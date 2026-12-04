@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --color-felt-950: #0b2e13;
+  --color-felt-900: #123f1c;
+  --color-felt-800: #1b5e20;
+  --color-felt-700: #2e7d32;
+  --color-felt-600: #388e3c;
+  --color-felt-500: #4caf50;
+  --color-gold-400: #fbbf24;
+  --color-gold-500: #f59e0b;
+  --color-suit-spade: #111827;
+  --color-suit-heart: #dc2626;
+  --color-suit-diamond: #2563eb;
+  --color-suit-club: #15803d;
+  --font-sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --animate-pop: pop 0.5s ease-out;
+  --animate-fade-up: fade-up 0.35s ease-out;
+  --animate-pulse-gold: pulse-gold 0.6s ease-in-out;
+
+  @keyframes pop {
+    0% { transform: scale(0.6); opacity: 0; }
+    60% { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+  @keyframes fade-up {
+    from { transform: translateY(12px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes pulse-gold {
+    0%, 100% { transform: scale(1) rotate(0); }
+    40% { transform: scale(1.18) rotate(-3deg); }
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100dvh;
+  color: white;
+  background:
+    radial-gradient(ellipse at 50% 30%, var(--color-felt-600) 0%, var(--color-felt-800) 55%, var(--color-felt-950) 100%) fixed;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 font-bold shadow-lg transition
+    active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400;
+}
+@utility btn-primary {
+  @apply btn bg-violet-600 text-white hover:bg-violet-500;
+}
+@utility btn-gold {
+  @apply btn bg-gold-400 text-felt-950 hover:bg-gold-500;
+}
+@utility btn-ghost {
+  @apply btn bg-white/15 text-white shadow-none hover:bg-white/25;
+}
+@utility panel {
+  @apply rounded-2xl border border-white/15 bg-black/25 backdrop-blur-sm;
+}
+@utility input {
+  @apply w-full rounded-xl border border-white/20 bg-black/30 px-4 py-3 text-lg font-bold text-white
+    placeholder:text-white/40 focus:border-gold-400 focus:outline-none;
+}
