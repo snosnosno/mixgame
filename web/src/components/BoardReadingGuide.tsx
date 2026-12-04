@@ -13,14 +13,14 @@ export function BoardReadingGuide({ open, onClose }: { open: boolean; onClose: (
         {guide.sections.map((s) => (
           <section key={s.title}>
             <h3 className="mb-1.5 font-bold text-felt-800">{s.title}</h3>
-            <ul className="list-disc space-y-1 rounded-xl bg-gray-100 py-3 pl-8 pr-3 text-[15px] leading-relaxed">
+            <ul className="list-disc space-y-1 rounded-xl bg-felt-950/[0.05] py-3 pl-8 pr-3 marker:text-gold-500 text-[15px] leading-relaxed">
               {s.points.map((p) => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
           </section>
         ))}
-        <p className="rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm italic">{guide.footer}</p>
+        <p className="rounded-xl border border-gold-500/50 bg-gold-200/30 p-3 text-sm">{guide.footer}</p>
       </div>
     </Modal>
   );

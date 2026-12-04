@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { formatAmount, parseAmount, postflopPotLimit, preflopPotLimit, type CalcResult } from "@/lib/game/potLimit";
 import { useI18n } from "@/i18n/useI18n";
-import { PageShell, SettingsButtons } from "../Shell";
+import { PageShell } from "../Shell";
+import { IconCalculator, IconClose, IconPlus } from "../Icons";
 
 type Tab = "preflop" | "postflop";
 
@@ -22,12 +23,12 @@ function NumberField({
 }) {
   return (
     <div className="flex-1">
-      <label htmlFor={id} className="mb-1 block text-sm font-bold text-white/85">
+      <label htmlFor={id} className="eyebrow mb-1.5 block">
         {label}
       </label>
       <input
         id={id}
-        className="input"
+        className="input tabular"
         inputMode="numeric"
         autoComplete="off"
         value={value}
@@ -102,10 +103,10 @@ export function PotCalculator() {
   };
 
   const tabClass = (v: Tab) =>
-    `flex-1 rounded-xl py-2.5 font-bold transition ${tab === v ? "bg-gold-400 text-felt-950" : "text-white/80 hover:bg-white/10"}`;
+    `flex-1 rounded-xl py-2.5 font-bold transition ${tab === v ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
 
   return (
-    <PageShell title={t("potLimitCalculator")} right={<SettingsButtons />}>
+    <PageShell title={t("potLimitCalculator")} icon={<IconCalculator className="h-5 w-5" />}>
       <div className="mx-auto flex w-full max-w-md flex-col gap-4">
         <div role="tablist" className="panel flex gap-1 p-1">
           <button role="tab" aria-selected={tab === "preflop"} type="button" className={tabClass("preflop")} onClick={() => switchTab("preflop")}>
@@ -130,23 +131,29 @@ export function PotCalculator() {
             <div className="flex items-end gap-2">
               <NumberField id="bet" label={t("betRaiseAmount")} value={betInput} onChange={setBetInput} placeholder={tab === "preflop" ? "2400" : "2500"} />
               <button type="button" className="btn-gold px-4" onClick={addBet}>
-                + {t("add")}
+                <IconPlus className="h-4 w-4" /> {t("add")}
               </button>
             </div>
-            <p className="mt-1.5 text-xs text-white/70">{tab === "preflop" ? t("calcHintPreflop") : t("calcHintPostflop")}</p>
+            <p className="mt-1.5 text-xs text-white/55">{tab === "preflop" ? t("calcHintPreflop") : t("calcHintPostflop")}</p>
           </div>
 
           {currentBets.length > 0 && (
             <div>
-              <h3 className="mb-1 text-sm font-bold text-white/85">{t("addedBets")}</h3>
+              <h3 className="eyebrow mb-1.5">{t("addedBets")}</h3>
               <ol className="space-y-1">
                 {currentBets.map((b, i) => (
-                  <li key={i} className="flex items-center justify-between rounded-lg bg-black/25 px-3 py-1.5 font-mono">
-                    <span>
-                      {i + 1}. {formatAmount(b)}
+                  <li key={i} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-felt-950/40 py-1 pl-3 pr-1 tabular">
+                    <span className="flex items-center gap-2.5">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-white/70">{i + 1}</span>
+                      <span className="font-bold">{formatAmount(b)}</span>
                     </span>
-                    <button type="button" aria-label="remove" className="px-2 text-red-300 hover:text-red-200" onClick={() => removeBet(i)}>
-                      ✕
+                    <button
+                      type="button"
+                      aria-label={`${t("bet")} ${i + 1} ✕`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/50 hover:bg-lose/15 hover:text-lose"
+                      onClick={() => removeBet(i)}
+                    >
+                      <IconClose className="h-4 w-4" />
                     </button>
                   </li>
                 ))}
@@ -154,7 +161,7 @@ export function PotCalculator() {
             </div>
           )}
 
-          {error && <p className="text-sm text-red-300">{error}</p>}
+          {error && <p className="text-sm text-lose">{error}</p>}
 
           <div className="flex gap-2">
             <button type="button" className="btn-ghost flex-1" onClick={reset}>
@@ -167,10 +174,12 @@ export function PotCalculator() {
         </div>
 
         {result && (
-          <div className="animate-pop rounded-2xl bg-gold-400 p-4 text-center text-felt-950 shadow-xl">
-            <h2 className="text-sm font-bold uppercase tracking-wide">{t("potBetting")}</h2>
-            <p className="font-mono text-4xl font-extrabold">{formatAmount(result.potLimit)}</p>
-            <p className="mt-2 whitespace-pre-line font-mono text-sm">{result.explanation}</p>
+          <div role="status" className="animate-pop overflow-hidden rounded-3xl border border-gold-400/40 bg-ivory text-center text-felt-950 shadow-lift">
+            <div className="bg-gradient-to-b from-gold-300 to-gold-400 px-4 pb-4 pt-3">
+              <h2 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-felt-950/70">{t("potBetting")}</h2>
+              <p className="tabular text-5xl font-black tracking-tight">{formatAmount(result.potLimit)}</p>
+            </div>
+            <p className="tabular whitespace-pre-line px-4 py-3 text-left text-sm leading-relaxed text-felt-950/80">{result.explanation}</p>
           </div>
         )}
       </div>

@@ -8,8 +8,9 @@ import { useSettings } from "@/stores/settings";
 import { useCountdown } from "@/lib/useCountdown";
 import { useCardWidths } from "@/lib/useCardWidth";
 import { playSound } from "@/lib/sound";
-import { PageShell, PlayerCountPicker, SettingsButtons, StatusBar } from "../Shell";
-import { Board, PlayerTile, type TileState } from "../Table";
+import { PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../Shell";
+import { Board, Feedback, PlayerTile, type TileState } from "../Table";
+import { IconBoardReading, IconCrown, IconInfo, IconPlay } from "../Icons";
 import { GameOverPanel } from "../GameOver";
 import { BoardReadingGuide } from "../BoardReadingGuide";
 import { ReviewNav } from "../ReviewNav";
@@ -92,7 +93,7 @@ export function BoardReadingGame() {
     const winCards = answered ? r.result.best.cards : undefined;
     return (
       <>
-        <Board cards={r.board} width={widths.board} highlightCards={winCards} />
+        <Board cards={r.board} width={widths.board} highlightCards={winCards} deal={interactive && !answered} />
         <div className="grid grid-cols-2 gap-3">
           {r.hands.map((hand, i) => {
             const isWinner = r.result.winners.includes(i);
@@ -104,7 +105,7 @@ export function BoardReadingGame() {
                 cards={hand}
                 width={widths.hand}
                 state={tileState(r, i)}
-                badge={answered && isWinner ? <span aria-hidden>👑</span> : null}
+                badge={answered && isWinner ? <IconCrown className="h-4 w-4 text-gold-300" /> : null}
                 caption={showCaption ? describeHigh(r.result.perPlayer[i]) : undefined}
                 highlightCards={answered && isWinner ? winCards : undefined}
                 onClick={interactive ? () => pick(i) : undefined}
@@ -118,43 +119,43 @@ export function BoardReadingGame() {
   };
 
   const feedback = (r: Round) => {
-    if (r.picked === null) return <p className="text-center text-white/80">{t("tapWinner")}</p>;
+    if (r.picked === null) return <p className="py-3 text-center text-sm font-medium text-white/60">{t("tapWinner")}</p>;
     const correct = r.result.winners.includes(r.picked);
     const split = r.result.winners.length > 1;
     return (
-      <div key={log.length} className={`panel animate-fade-up px-4 py-3 text-center ${correct ? "text-emerald-300" : "text-red-300"}`}>
-        <p className="text-lg font-extrabold">{correct ? t("correctTitle") : t("wrongTitle")}</p>
-        <p className="text-sm text-white/90">
-          {!correct && `${t("correctAnswerIs")}: ${r.result.winners.map((w) => `${t("player")} ${w + 1}`).join(", ")} · `}
-          {split && `${t("split")} · `}
-          {describeHigh(r.result.best)}
-        </p>
-      </div>
+      <Feedback key={log.length} tone={correct ? "win" : "lose"} title={correct ? t("correctTitle") : t("wrongTitle")}>
+        {!correct && `${t("correctAnswerIs")}: ${r.result.winners.map((w) => `${t("player")} ${w + 1}`).join(", ")} · `}
+        {split && `${t("split")} · `}
+        {describeHigh(r.result.best)}
+      </Feedback>
     );
   };
 
   return (
     <PageShell
       title={t("boardReading")}
+      icon={<IconBoardReading className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
-      right={<SettingsButtons />}
     >
       {phase === "start" && (
-        <div className="mt-6 flex flex-col items-center gap-6">
+        <StartScreen
+          icon={<IconBoardReading className="h-9 w-9" />}
+          title={t("boardReading")}
+          description={t("boardReadingDescription")}
+          highScore={highScores[players] ?? 0}
+          actions={
+            <>
+              <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={start}>
+                <IconPlay className="h-4 w-4" /> {t("startGame")}
+              </button>
+              <button type="button" className="btn-ghost" onClick={() => setGuideOpen(true)}>
+                <IconInfo className="h-4 w-4" /> {t("boardReadingHelp")}
+              </button>
+            </>
+          }
+        >
           <PlayerCountPicker value={players} onChange={setPlayers} />
-          <div className="panel px-5 py-2 text-lg font-bold text-gold-400">
-            {t("highScore")}: {highScores[players] ?? 0}
-          </div>
-          <p className="max-w-md text-center text-white/85">{t("boardReadingDescription")}</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button type="button" className="btn-gold" onClick={() => setGuideOpen(true)}>
-              ℹ️ {t("boardReadingHelp")}
-            </button>
-            <button type="button" className="btn-primary text-lg" onClick={start}>
-              {t("startGame")}
-            </button>
-          </div>
-        </div>
+        </StartScreen>
       )}
 
       {phase === "playing" && round && (

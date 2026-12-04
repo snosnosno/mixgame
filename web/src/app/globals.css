@@ -1,66 +1,141 @@
 @import "tailwindcss";
+@import "./pretendard.css";
 
+/*
+ * Design tokens — "card room": deep emerald felt, brass accents, ivory cards.
+ */
 @theme {
-  --color-felt-950: #0b2e13;
-  --color-felt-900: #123f1c;
-  --color-felt-800: #1b5e20;
-  --color-felt-700: #2e7d32;
-  --color-felt-600: #388e3c;
-  --color-felt-500: #4caf50;
-  --color-gold-400: #fbbf24;
-  --color-gold-500: #f59e0b;
-  --color-suit-spade: #111827;
-  --color-suit-heart: #dc2626;
-  --color-suit-diamond: #2563eb;
-  --color-suit-club: #15803d;
-  --font-sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --animate-pop: pop 0.5s ease-out;
+  /* Felt */
+  --color-felt-950: #04170c;
+  --color-felt-900: #082515;
+  --color-felt-850: #0b301b;
+  --color-felt-800: #0f3d22;
+  --color-felt-700: #155231;
+  --color-felt-600: #1c6a40;
+  --color-felt-500: #26864f;
+
+  /* Brass / gold accent */
+  --color-gold-200: #fbe7b0;
+  --color-gold-300: #f5d27a;
+  --color-gold-400: #e9b949;
+  --color-gold-500: #d19b2a;
+  --color-gold-600: #a8761a;
+
+  /* Card stock */
+  --color-ivory: #fffdf7;
+  --color-ivory-edge: #e8e1cf;
+
+  /* Four-colour deck */
+  --color-suit-spade: #1a1d24;
+  --color-suit-heart: #d42a3a;
+  --color-suit-diamond: #1f5fd1;
+  --color-suit-club: #138a4a;
+
+  /* Feedback */
+  --color-win: #34d399;
+  --color-lose: #f87171;
+  --color-low: #7cc7ff;
+
+  --font-sans: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: "Pretendard Variable", ui-monospace, monospace;
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 2px 4px rgb(0 0 0 / 0.25), 0 6px 14px rgb(0 0 0 / 0.25);
+  --shadow-lift: 0 10px 30px -10px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  --animate-pop: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
   --animate-fade-up: fade-up 0.35s ease-out;
-  --animate-pulse-gold: pulse-gold 0.6s ease-in-out;
+  --animate-pulse-gold: pulse-gold 0.7s ease-in-out;
+  --animate-deal: deal 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  --animate-shake: shake 0.4s ease-in-out;
 
   @keyframes pop {
-    0% { transform: scale(0.6); opacity: 0; }
-    60% { transform: scale(1.08); opacity: 1; }
-    100% { transform: scale(1); }
+    0% { transform: scale(0.85); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
   }
   @keyframes fade-up {
-    from { transform: translateY(12px); opacity: 0; }
+    from { transform: translateY(10px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
   }
   @keyframes pulse-gold {
-    0%, 100% { transform: scale(1) rotate(0); }
-    40% { transform: scale(1.18) rotate(-3deg); }
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(233 185 73 / 0.7); }
+    45% { transform: scale(1.12); box-shadow: 0 0 0 14px rgb(233 185 73 / 0); }
+  }
+  @keyframes deal {
+    from { transform: translateY(-18px) rotate(-6deg) scale(0.9); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
   }
 }
 
 html {
   -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "tnum" 0;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   min-height: 100dvh;
-  color: white;
-  background:
-    radial-gradient(ellipse at 50% 30%, var(--color-felt-600) 0%, var(--color-felt-800) 55%, var(--color-felt-950) 100%) fixed;
+  color: #f4f1e8;
+  letter-spacing: -0.01em;
+  background-color: var(--color-felt-900);
+  background-image:
+    /* fine felt grain */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    /* table light + vignette */
+    radial-gradient(ellipse 90% 70% at 50% 28%, var(--color-felt-600) 0%, var(--color-felt-800) 48%, var(--color-felt-950) 100%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: var(--color-gold-400);
+  color: var(--color-felt-950);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 font-bold shadow-lg transition
-    active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400;
+  @apply inline-flex select-none items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold tracking-tight transition
+    duration-150 active:translate-y-px active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300;
 }
+/* Main call to action: brass */
 @utility btn-primary {
-  @apply btn bg-violet-600 text-white hover:bg-violet-500;
+  @apply btn text-felt-950;
+  background: linear-gradient(180deg, var(--color-gold-300), var(--color-gold-500));
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 -2px 0 rgb(0 0 0 / 0.15) inset, 0 6px 16px -6px rgb(209 155 42 / 0.8);
+  &:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--color-gold-200), var(--color-gold-400));
+  }
 }
+/* Secondary: light outline on felt */
 @utility btn-gold {
-  @apply btn bg-gold-400 text-felt-950 hover:bg-gold-500;
+  @apply btn border border-gold-400/60 bg-gold-400/10 text-gold-300 hover:bg-gold-400/20;
 }
 @utility btn-ghost {
-  @apply btn bg-white/15 text-white shadow-none hover:bg-white/25;
+  @apply btn border border-white/10 bg-white/[0.07] text-white/90 hover:bg-white/[0.14];
 }
 @utility panel {
-  @apply rounded-2xl border border-white/15 bg-black/25 backdrop-blur-sm;
+  @apply rounded-2xl border border-white/10 bg-felt-950/45 backdrop-blur-md;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, var(--shadow-lift);
+}
+@utility eyebrow {
+  @apply text-[11px] font-bold uppercase tracking-[0.14em] text-gold-400/90;
 }
 @utility input {
-  @apply w-full rounded-xl border border-white/20 bg-black/30 px-4 py-3 text-lg font-bold text-white
-    placeholder:text-white/40 focus:border-gold-400 focus:outline-none;
+  @apply w-full rounded-xl border border-white/12 bg-felt-950/60 px-4 py-3 text-lg font-semibold tabular text-white
+    transition placeholder:font-normal placeholder:text-white/30 focus:border-gold-400 focus:bg-felt-950/80 focus:outline-none
+    focus:ring-4 focus:ring-gold-400/15;
 }

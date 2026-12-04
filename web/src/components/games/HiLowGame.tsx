@@ -9,8 +9,9 @@ import { useSettings } from "@/stores/settings";
 import { useCountdown } from "@/lib/useCountdown";
 import { useCardWidths } from "@/lib/useCardWidth";
 import { playSound } from "@/lib/sound";
-import { Modal, PageShell, PlayerCountPicker, SettingsButtons, StatusBar } from "../Shell";
-import { Board, PlayerTile, type TileState } from "../Table";
+import { Modal, PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../Shell";
+import { Badge, Board, PlayerTile, type TileState } from "../Table";
+import { IconHiLow, IconInfo, IconPlay } from "../Icons";
 import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 
@@ -142,7 +143,7 @@ export function HiLowGame() {
     const done = r.stage === "done";
     return (
       <>
-        <Board cards={r.board} width={widths.board} />
+        <Board cards={r.board} width={widths.board} deal={interactive && r.stage === "high"} />
         <div className="grid grid-cols-2 gap-3">
           {r.hands.map((hand, i) => {
             const isHigh = r.high.winners.includes(i);
@@ -159,17 +160,16 @@ export function HiLowGame() {
                 badge={
                   done && (
                     <>
-                      {isHigh && <span className="rounded bg-gold-400 px-1 text-[10px] text-felt-950">HI</span>}
-                      {isLow && <span className="rounded bg-sky-400 px-1 text-[10px] text-felt-950">LO</span>}
+                      {isHigh && <Badge tone="gold">HI</Badge>}
+                      {isLow && <Badge tone="sky">LO</Badge>}
                     </>
                   )
                 }
                 caption={
                   show && (
                     <>
-                      HI: {describeHigh(r.high.perPlayer[i])}
-                      <br />
-                      LO: {low ? `${describeLow(low)} (${describeCards(low.cards)})` : "-"}
+                      <span className="block"><b className="mr-1 text-gold-300">HI</b>{describeHigh(r.high.perPlayer[i])}</span>
+                      <span className="block"><b className="mr-1 text-low">LO</b>{low ? `${describeLow(low)} (${describeCards(low.cards)})` : "-"}</span>
                     </>
                   )
                 }
@@ -183,26 +183,33 @@ export function HiLowGame() {
   };
 
   const prompt = (r: Round) => {
-    if (r.stage === "high") return <p className="text-center font-bold text-gold-400">{t("selectHigh")}</p>;
+    if (r.stage === "high")
+      return (
+        <p className="flex items-center justify-center gap-2 py-3 text-sm font-bold text-gold-300">
+          <Badge tone="gold">HI</Badge> {t("selectHigh")}
+        </p>
+      );
     if (r.stage === "low")
       return (
-        <div className="space-y-1 text-center">
-          <p className={r.highCorrect ? "text-emerald-300" : "text-red-300"}>
+        <div className="space-y-1.5 py-2 text-center text-sm">
+          <p className={`font-semibold ${r.highCorrect ? "text-win" : "text-lose"}`}>
             HI {r.highCorrect ? "✓" : `✗ (${t("correctAnswerIs")}: ${players_(r.high.winners)})`}
           </p>
-          <p className="font-bold text-sky-300">{r.lowPicks.length > 0 ? t("lowCorrectMore") : t("selectLow")}</p>
+          <p className="flex items-center justify-center gap-2 font-bold text-low">
+            <Badge tone="sky">LO</Badge> {r.lowPicks.length > 0 ? t("lowCorrectMore") : t("selectLow")}
+          </p>
         </div>
       );
     return null;
   };
 
   const result = (r: Round) => (
-    <div key={`${log.length}-${r.board.join()}`} className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
-      <p className={r.highCorrect ? "text-emerald-300" : "text-red-300"}>
+    <div key={`${log.length}-${r.board.join()}`} role="status" className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
+      <p className={r.highCorrect ? "text-win" : "text-lose"}>
         <b>HI {r.highCorrect ? "✓" : "✗"}</b> {players_(r.high.winners)}
         {r.high.winners.length > 1 && ` (${t("split")})`} · {describeHigh(r.high.best)}
       </p>
-      <p className={r.lowCorrect === null ? "text-white/80" : r.lowCorrect ? "text-emerald-300" : "text-red-300"}>
+      <p className={r.lowCorrect === null ? "text-white/80" : r.lowCorrect ? "text-win" : "text-lose"}>
         <b>LO {r.lowCorrect === null ? "" : r.lowCorrect ? "✓" : "✗"}</b>{" "}
         {r.low.best
           ? `${players_(r.low.winners)}${r.low.winners.length > 1 ? ` (${t("split")})` : ""} · ${describeLow(r.low.best)}`
@@ -216,27 +223,28 @@ export function HiLowGame() {
   return (
     <PageShell
       title={t("hiLowBoardReading")}
+      icon={<IconHiLow className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
-      right={<SettingsButtons />}
     >
       {phase === "start" && (
-        <div className="mt-6 flex flex-col items-center gap-6">
+        <StartScreen
+          icon={<IconHiLow className="h-9 w-9" />}
+          title={t("hiLowBoardReading")}
+          description={`${t("hiLowBoardReadingDescription")} ${t("roundPointRule")}`}
+          highScore={highScores[players] ?? 0}
+          actions={
+            <>
+              <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={start}>
+                <IconPlay className="h-4 w-4" /> {t("startGame")}
+              </button>
+              <button type="button" className="btn-ghost" onClick={() => setRulesOpen(true)}>
+                <IconInfo className="h-4 w-4" /> {t("hiLowRuleTitle")}
+              </button>
+            </>
+          }
+        >
           <PlayerCountPicker value={players} onChange={setPlayers} />
-          <div className="panel px-5 py-2 text-lg font-bold text-gold-400">
-            {t("highScore")}: {highScores[players] ?? 0}
-          </div>
-          <p className="max-w-md text-center text-white/85">
-            {t("hiLowBoardReadingDescription")} {t("roundPointRule")}
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button type="button" className="btn-gold" onClick={() => setRulesOpen(true)}>
-              ℹ️ {t("hiLowRuleTitle")}
-            </button>
-            <button type="button" className="btn-primary text-lg" onClick={start}>
-              {t("startGame")}
-            </button>
-          </div>
-        </div>
+        </StartScreen>
       )}
 
       {phase === "playing" && round && (
@@ -269,7 +277,7 @@ export function HiLowGame() {
       )}
 
       <Modal open={rulesOpen} onClose={() => setRulesOpen(false)} title={t("hiLowRuleTitle")}>
-        <p className="leading-relaxed">{t("hiLowRuleDescription")}</p>
+        <p>{t("hiLowRuleDescription")}</p>
         <p className="mt-3 font-bold">{t("roundPointRule")}</p>
       </Modal>
     </PageShell>
