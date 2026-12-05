@@ -42,7 +42,7 @@ function lowLine(values: readonly number[], lang: Lang): string {
 }
 
 /** "K 하이 스트레이트" / "K-high Straight", "풀하우스" / "Full House". */
-export function highName(hand: HighHand, lang: Lang): string {
+export function highName(hand: Pick<HighHand, "category" | "straightHigh">, lang: Lang): string {
   const name = HAND_NAMES[lang][hand.category];
   if (hand.category !== HandCategory.Straight && hand.category !== HandCategory.StraightFlush) return name;
   const top = RANK_LABELS[hand.straightHigh];
