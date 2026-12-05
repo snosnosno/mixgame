@@ -22,6 +22,7 @@ import { CardPicker, type PickState } from "../CardPicker";
 import { PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
+import { ruleKey } from "@/lib/ruleText";
 import type { DrillUI } from "./types";
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? `{${k}}`));
@@ -110,7 +111,7 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: BestHandQuestion; a: Bes
           ))}
         </div>
         <p className="mt-3 text-sm text-felt-950/70">{t(spec.use === "omaha" ? "useOmaha" : "useAny")}</p>
-        {spec.high === "shortDeck" && <p className="text-sm text-felt-950/70">{t("rule_shortDeck")}</p>}
+        {spec.high === "shortDeck" && <p className="text-sm text-felt-950/70">{t(ruleKey("shortDeck", q.rules))}</p>}
       </ExplainSheet>
     </div>
   );

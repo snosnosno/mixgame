@@ -6,6 +6,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { useCardWidths } from "@/lib/useCardWidth";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { HAND_NAMES } from "@/poker/eval/describe";
+import { ruleKey } from "@/lib/ruleText";
 import {
   canHaveNoWinner,
   declareNoWinner,
@@ -172,7 +173,7 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
           {s.notes.map((n) => (
             <NoteLine key={n.kind} note={n} />
           ))}
-          <p className="mt-2 text-sm text-felt-950/70">{t(`rule_${s.rule}` as MessageKey)}</p>
+          <p className="mt-2 text-sm text-felt-950/70">{t(ruleKey(s.rule, q.rules))}</p>
           {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
         </section>
       ))}

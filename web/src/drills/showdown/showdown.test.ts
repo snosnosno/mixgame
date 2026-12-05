@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import { showdown } from "@/poker/showdown";
+import { APT_HOUSE_RULES, withShortDeck } from "@/poker/rules/houseRules";
+import { ruleKey } from "@/lib/ruleText";
+import { shortDeckPresetFrom } from "@/stores/settings";
 import {
   declareNoWinner,
   explainShowdown,
@@ -209,5 +212,33 @@ describe("hold'em notes (board plays, kicker, split)", () => {
   it("explanations carry the notes", () => {
     const q = question("nlhe", [["AH", "KC"], ["AD", "QH"]], ["AS", "8D", "4C", "9H", "2S"]);
     expect(explainShowdown(q, "ko")[0].notes[0].kind).toBe("kicker");
+  });
+});
+
+describe("house rules travel with the question", () => {
+  const sd = getVariant("shortdeck");
+  it("a short-deck question is judged by the rules it was made with", () => {
+    const holdemOrder = withShortDeck(APT_HOUSE_RULES, "holdem");
+    let differs = 0;
+    for (let i = 0; i < 400; i++) {
+      const apt = showdownDrill.generate(sd, createRng(`r${i}`), { players: 9 });
+      const alt = showdownDrill.generate(sd, createRng(`r${i}`), { players: 9, rules: holdemOrder });
+      expect(alt.rules).toBe(holdemOrder);
+      expect(alt.result).toEqual(showdown(sd, { hands: alt.hands, board: alt.board }, holdemOrder));
+      if (apt.hands.join() === alt.hands.join() && apt.result.high!.winners.join() !== alt.result.high!.winners.join()) differs++;
+    }
+    expect(differs).toBeGreaterThan(0);
+  });
+
+  it("rule text follows the preset", () => {
+    expect(ruleKey("shortDeck")).toBe("rule_shortDeck");
+    expect(ruleKey("shortDeck", withShortDeck(APT_HOUSE_RULES, "flushOnly"))).toBe("rule_shortDeck_flushOnly");
+    expect(ruleKey("a5-8")).toBe("rule_a5-8");
+  });
+
+  it("an unknown saved preset falls back to APT", () => {
+    expect(shortDeckPresetFrom("holdem")).toBe("holdem");
+    expect(shortDeckPresetFrom("nonsense")).toBe("apt");
+    expect(shortDeckPresetFrom(undefined)).toBe("apt");
   });
 });

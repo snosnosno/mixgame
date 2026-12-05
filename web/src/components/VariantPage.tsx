@@ -6,7 +6,9 @@ import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { getVariant } from "@/poker/variants/registry";
 import { playableDrills } from "@/drills/registry";
-import { useSettings } from "@/stores/settings";
+import { shortDeckPresetFrom, useHouseRules, useSettings } from "@/stores/settings";
+import { SHORT_DECK_PRESET_IDS } from "@/poker/rules/houseRules";
+import { ruleKey } from "@/lib/ruleText";
 import { recordKey } from "@/stores/records";
 import { PageShell } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
@@ -17,17 +19,46 @@ import { IconChevron, IconInfo } from "./Icons";
 function useRuleLines(id: string): string[] {
   const { t } = useI18n();
   const spec = getVariant(id);
+  const rules = useHouseRules();
   const n = (key: MessageKey, value: number) => t(key).replace("{n}", String(value));
   const boardCards = (spec.board ?? []).reduce((a, b) => a + b, 0);
   const lines = [
     `${t(`deck_${spec.deck}` as MessageKey)} · ${n("holeCardsN", spec.holeCards)}${boardCards ? ` · ${n("boardN", boardCards)}` : ""}`,
     spec.use === "omaha" ? t("useOmaha") : t("useAny"),
   ];
-  if (spec.high) lines.push(t(`rule_${spec.high}` as MessageKey));
+  if (spec.high) lines.push(t(ruleKey(spec.high, rules)));
   if (spec.low) lines.push(t(`rule_${spec.low}` as MessageKey));
   if (spec.high && spec.low) lines.push(`${t("noLowScoops")} · ${t("oddChipHigh")}`);
   lines.push(t(`betting_${spec.betting}` as MessageKey));
   return lines;
+}
+
+/** House-rule option for the short-deck ranking (default: APT text, user-confirmed 2026-12-05). */
+function ShortDeckOption() {
+  const { t } = useI18n();
+  const preset = useSettings((s) => shortDeckPresetFrom(s.shortDeck));
+  const setShortDeck = useSettings((s) => s.setShortDeck);
+  return (
+    <fieldset className="mt-4">
+      <legend className="eyebrow mb-2">{t("shortDeckRanking")}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {SHORT_DECK_PRESET_IDS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={preset === p}
+            onClick={() => setShortDeck(p)}
+            className={`min-h-11 rounded-full border px-3.5 text-sm font-bold transition ${
+              preset === p ? "border-gold-300 bg-gold-400/20 text-gold-200" : "border-white/15 text-white/70 hover:border-white/30"
+            }`}
+          >
+            {t(`sd_${p}` as MessageKey)}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-white/55">{t("shortDeckRankingNote")}</p>
+    </fieldset>
+  );
 }
 
 /** S2: one game — rules summary, house rules and its drills with my records. */
@@ -38,6 +69,7 @@ export function VariantPage({ id }: { id: string }) {
   const playable = playableDrills(spec);
   const records = useSettings((s) => s.records);
   const [guideOpen, setGuideOpen] = useState(false);
+  const sdPreset = useSettings((s) => shortDeckPresetFrom(s.shortDeck));
 
   return (
     <PageShell title={spec.name[lang]}>
@@ -46,6 +78,7 @@ export function VariantPage({ id }: { id: string }) {
           <VariantBadges spec={spec} size="md" />
           <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs font-semibold text-white/70">
             {t("houseRules")}: {t("aptRules")}
+            {spec.high === "shortDeck" && sdPreset !== "apt" && ` · ${t(`sd_${sdPreset}` as MessageKey)}`}
           </span>
         </div>
         <h2 className="eyebrow mb-2">{t("rulesSummary")}</h2>
@@ -57,6 +90,7 @@ export function VariantPage({ id }: { id: string }) {
             </li>
           ))}
         </ul>
+        {spec.high === "shortDeck" && <ShortDeckOption />}
         {spec.use === "omaha" && (
           <button type="button" className="btn-ghost mt-4 min-h-11 text-sm" onClick={() => setGuideOpen(true)}>
             <IconInfo className="h-4 w-4" /> {t("boardReadingGuide")}

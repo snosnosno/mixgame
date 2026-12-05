@@ -1,3 +1,4 @@
+import type { ShortDeckPreset } from "@/poker/rules/houseRules";
 /**
  * Saved progress (plan/02-architecture.md §7). Pure functions so migration and scoring are tested
  * without a browser; stores/settings.ts wires them into zustand.
@@ -21,6 +22,8 @@ export interface PersistedV2 {
   sound: boolean;
   /** Keyed by recordKey(variant, drill), e.g. "plo/showdown". */
   records: Record<string, DrillRecord>;
+  /** House-rule option: short-deck ranking (absent = APT text, the default). */
+  shortDeck?: ShortDeckPreset;
 }
 
 export const STORAGE_KEY = "mixgame-v2";

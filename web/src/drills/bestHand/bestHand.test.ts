@@ -3,6 +3,7 @@ import { createRng } from "@/poker/core/rng";
 import { evaluateHigh } from "@/poker/eval/high";
 import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import { bestHandFor } from "@/poker/showdown";
+import { APT_HOUSE_RULES, withShortDeck } from "@/poker/rules/houseRules";
 import {
   bestHandDrill,
   canPick,
@@ -119,6 +120,17 @@ describe("judging", () => {
     expect(submitBestHand(sd, h, pickAll("shortdeck", h, ["9S", "9H", "9D", "KS", "QH"])).status).toBe("correct");
     // The same cards in regular hold'em: the straight wins.
     expect(evaluateHigh(["9S", "10C", "JD", "QH", "KS"]).category).toBe(5);
+  });
+
+  it("follows the short-deck house rule stored in the question", () => {
+    const sd = getVariant("shortdeck");
+    const rules = withShortDeck(APT_HOUSE_RULES, "holdem");
+    const hole = ["9S", "9H"];
+    const board = ["9D", "10C", "JD", "QH", "KS"];
+    const h: BestHandQuestion = { variant: "shortdeck", hole, board, best: bestHandFor("shortDeck", sd, hole, board, rules)! as never, rules };
+    expect(h.best.category).toBe(5); // straight under hold'em order
+    expect(submitBestHand(sd, h, pickAll("shortdeck", h, ["9S", "10C", "JD", "QH", "KS"])).status).toBe("correct");
+    expect(submitBestHand(sd, h, pickAll("shortdeck", h, ["9S", "9H", "9D", "KS", "QH"])).status).toBe("wrong");
   });
 
   it("explains what the picked cards made", () => {

@@ -10,6 +10,7 @@ import { Board } from "../Table";
 import { CardRow, PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
+import { ruleKey } from "@/lib/ruleText";
 import type { DrillUI } from "./types";
 
 function Cards({ spec, q, reveal }: { spec: VariantSpec; q: HandNameQuestion; reveal: boolean }) {
@@ -83,7 +84,7 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: HandNameQuestion; a: Han
           ))}
         </div>
         <p className="mt-3 text-sm text-felt-950/70">{t(spec.use === "omaha" ? "useOmaha" : "useAny")}</p>
-        {spec.high === "shortDeck" && <p className="text-sm text-felt-950/70">{t("rule_shortDeck")}</p>}
+        {spec.high === "shortDeck" && <p className="text-sm text-felt-950/70">{t(ruleKey("shortDeck", q.rules))}</p>}
       </ExplainSheet>
     </div>
   );

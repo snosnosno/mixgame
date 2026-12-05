@@ -18,6 +18,8 @@ export interface BestHandQuestion {
   hole: string[];
   board: string[];
   best: HighHand;
+  /** Rules the hand was valued under (short-deck ranking); absent = APT. */
+  rules?: HouseRules;
 }
 
 export interface BestHandAttempt {
@@ -36,7 +38,7 @@ export const bestHandDrill: DrillDefinition<BestHandQuestion> = {
   // Board games with a high hand; stud arrives with its table (Phase 5).
   supports: (spec) => spec.family === "board" && spec.high !== null && spec.drills.includes("bestHand"),
   playerRange: () => [1, 1],
-  generate: (spec, rng) => generateBestHand(spec, rng),
+  generate: (spec, rng, opts) => generateBestHand(spec, rng, opts.rules),
 };
 
 export function generateBestHand(spec: VariantSpec, rng: Rng, rules: HouseRules = APT_HOUSE_RULES): BestHandQuestion {
@@ -45,7 +47,7 @@ export function generateBestHand(spec: VariantSpec, rng: Rng, rules: HouseRules 
   const board = deck.slice(0, boardCount);
   const hole = deck.slice(boardCount, boardCount + spec.holeCards);
   const best = bestHandFor(highRule(spec), spec, hole, board, rules) as HighHand;
-  return { variant: spec.id, hole, board, best };
+  return { variant: spec.id, hole, board, best, rules };
 }
 
 export const startAttempt = (): BestHandAttempt => ({ picks: [], status: "open" });
@@ -73,20 +75,20 @@ export function togglePick(spec: VariantSpec, q: BestHandQuestion, a: BestHandAt
 }
 
 /** The hand the picked five cards make, or null if they are not a legal hand for this game. */
-export function pickedHand(spec: VariantSpec, q: BestHandQuestion, picks: readonly string[], rules: HouseRules = APT_HOUSE_RULES): HighHand | null {
+export function pickedHand(spec: VariantSpec, q: BestHandQuestion, picks: readonly string[]): HighHand | null {
   if (picks.length !== HAND_SIZE) return null;
   const hole = picks.filter((c) => q.hole.includes(c));
   const board = picks.filter((c) => q.board.includes(c));
   if (hole.length + board.length !== HAND_SIZE) return null;
   if (spec.use === "omaha" && hole.length !== OMAHA_HOLE) return null;
   // Exactly these five: as "any five" of the picks (Omaha 2 + 3 gives one combination too).
-  return bestHandFor(highRule(spec), { ...spec, use: "any" }, [...hole, ...board], [], rules) as HighHand;
+  return bestHandFor(highRule(spec), { ...spec, use: "any" }, [...hole, ...board], [], q.rules ?? APT_HOUSE_RULES) as HighHand;
 }
 
 /** Submit five cards: correct when they make a hand as good as the best one. */
-export function submitBestHand(spec: VariantSpec, q: BestHandQuestion, a: BestHandAttempt, rules: HouseRules = APT_HOUSE_RULES): BestHandAttempt {
+export function submitBestHand(spec: VariantSpec, q: BestHandQuestion, a: BestHandAttempt): BestHandAttempt {
   if (isDone(q, a) || a.picks.length !== HAND_SIZE) return a;
-  const hand = pickedHand(spec, q, a.picks, rules);
+  const hand = pickedHand(spec, q, a.picks);
   return { ...a, status: hand && compareScore(hand.score, q.best.score) === 0 ? "correct" : "wrong" };
 }
 

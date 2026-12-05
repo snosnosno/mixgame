@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { useSettings, useRecord } from "@/stores/settings";
+import { useHouseRules, useSettings, useRecord } from "@/stores/settings";
 import { useCountdown } from "@/lib/useCountdown";
 import { playSound } from "@/lib/sound";
 import { createRng, randomSeed } from "@/poker/core/rng";
@@ -40,6 +40,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
   const record = useRecord(variant, drill);
   const submitResult = useSettings((s) => s.submitResult);
+  const rules = useHouseRules();
 
   const [players, setPlayers] = useState(Math.max(minPlayers, Math.min(4, maxPlayers)));
   const [phase, setPhase] = useState<Phase>("start");
@@ -77,7 +78,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   });
 
   const question = (s: string, n: number): Played => {
-    const q = def.generate(spec, createRng(`${s}:${n}`), { players });
+    const q = def.generate(spec, createRng(`${s}:${n}`), { players, rules });
     return { n, q, a: ui.begin(q) };
   };
 

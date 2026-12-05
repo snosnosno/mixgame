@@ -19,6 +19,8 @@ export interface ShowdownQuestion {
   hands: string[][];
   board: string[];
   result: ShowdownResult;
+  /** Rules the result was judged under; absent = APT. */
+  rules?: HouseRules;
 }
 
 export type SideStatus = "open" | "correct" | "wrong";
@@ -53,13 +55,13 @@ export const showdownDrill: DrillDefinition<ShowdownQuestion> = {
   generate: (spec, rng, opts) => (hasHoldemNotes(spec) ? generateFocused(spec, rng, opts, HOLDEM_FOCUS) : generateShowdown(spec, rng, opts)),
 };
 
-export function generateShowdown(spec: VariantSpec, rng: Rng, { players }: DrillOptions, rules: HouseRules = APT_HOUSE_RULES): ShowdownQuestion {
+export function generateShowdown(spec: VariantSpec, rng: Rng, { players, rules = APT_HOUSE_RULES }: DrillOptions): ShowdownQuestion {
   const boardCount = (spec.board ?? []).reduce((a, b) => a + b, 0);
   const deck = shuffle(deckFor(spec.deck), rng);
   if (players * spec.holeCards + boardCount > deck.length) throw new Error(`Not enough cards for ${players} players`);
   const board = deck.slice(0, boardCount);
   const hands = Array.from({ length: players }, (_, i) => deck.slice(boardCount + i * spec.holeCards, boardCount + (i + 1) * spec.holeCards));
-  return { variant: spec.id, hands, board, result: showdown(spec, { hands, board }, rules) };
+  return { variant: spec.id, hands, board, result: showdown(spec, { hands, board }, rules), rules };
 }
 
 /** Share of hold'em questions dealt until they show a kicker decision or the board playing. */
@@ -74,11 +76,11 @@ export const hasHoldemNotes = (spec: VariantSpec) => spec.family === "board" && 
  * still reproducible) until the question shows that situation — so kicker fights and the board
  * playing come up far more often than in random deals.
  */
-export function generateFocused(spec: VariantSpec, rng: Rng, opts: DrillOptions, focus: Partial<Record<ShowdownNote["kind"], number>>, rules: HouseRules = APT_HOUSE_RULES): ShowdownQuestion {
+export function generateFocused(spec: VariantSpec, rng: Rng, opts: DrillOptions, focus: Partial<Record<ShowdownNote["kind"], number>>): ShowdownQuestion {
   let x = rng();
   const target = (Object.entries(focus) as [ShowdownNote["kind"], number][]).find(([, p]) => (x -= p) < 0)?.[0];
-  let q = generateShowdown(spec, rng, opts, rules);
-  for (let i = 0; target && i < FOCUS_TRIES && !showdownNotes(q, rules)[0].some((n) => n.kind === target); i++) q = generateShowdown(spec, rng, opts, rules);
+  let q = generateShowdown(spec, rng, opts);
+  for (let i = 0; target && i < FOCUS_TRIES && !showdownNotes(q)[0].some((n) => n.kind === target); i++) q = generateShowdown(spec, rng, opts);
   return q;
 }
 
@@ -124,7 +126,8 @@ function kickerNote(side: Side): ShowdownNote | null {
 }
 
 /** Notes for each side of the pot, in result.sides order (pure; the UI words them). */
-export function showdownNotes(q: ShowdownQuestion, rules: HouseRules = APT_HOUSE_RULES): ShowdownNote[][] {
+export function showdownNotes(q: ShowdownQuestion): ShowdownNote[][] {
+  const rules = q.rules ?? APT_HOUSE_RULES;
   const spec = getVariant(q.variant);
   return q.result.sides.map((side) => {
     const notes: ShowdownNote[] = [];

@@ -23,6 +23,7 @@ export interface HandNameQuestion {
   hole: string[];
   board: string[];
   best: HighHand;
+  rules?: HouseRules;
   options: HandNameOption[];
   /** Index of the right option. */
   answer: number;
@@ -44,7 +45,7 @@ export const handNameDrill: DrillDefinition<HandNameQuestion> = {
   // Board games with a high hand for now; stud, draw and lowball names come with their packs.
   supports: (spec) => spec.family === "board" && spec.high !== null && spec.drills.includes("handName"),
   playerRange: () => [1, 1],
-  generate: (spec, rng) => generateHandName(spec, rng),
+  generate: (spec, rng, opts) => generateHandName(spec, rng, opts.rules),
 };
 
 export function generateHandName(spec: VariantSpec, rng: Rng, rules: HouseRules = APT_HOUSE_RULES): HandNameQuestion {
@@ -85,7 +86,7 @@ export function generateHandName(spec: VariantSpec, rng: Rng, rules: HouseRules 
   }
 
   const options = shuffle([right, ...wrong], rng);
-  return { variant: spec.id, hole, board, best, options, answer: options.findIndex((o) => key(o) === key(right)) };
+  return { variant: spec.id, hole, board, best, rules, options, answer: options.findIndex((o) => key(o) === key(right)) };
 }
 
 export const startAttempt = (): HandNameAttempt => ({ choice: null, status: "open" });

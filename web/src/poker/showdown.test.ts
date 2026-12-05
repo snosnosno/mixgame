@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HandCategory, type HighHand } from "./eval/high";
 import type { LowHand } from "./eval/lowA5";
-import { APT_HOUSE_RULES } from "./rules/houseRules";
+import { APT_HOUSE_RULES, SHORT_DECK_PRESET_IDS, SHORT_DECK_PRESETS, shortDeckPresetOf, withShortDeck, type ShortDeckPreset } from "./rules/houseRules";
 import { playableHands, showdown } from "./showdown";
 import { getVariant } from "./variants/registry";
 
@@ -96,5 +96,23 @@ describe("short deck uses the house rules", () => {
     expect((r.high!.perPlayer[1] as HighHand).category).toBe(HandCategory.FullHouse);
     const normal = { ...APT_HOUSE_RULES, shortDeck: { flushBeatsFullHouse: false, tripsBeatStraight: false } };
     expect(showdown(v("shortdeck"), deal, normal).high!.winners).toEqual([1]);
+  });
+
+  it("each house-rule preset decides trips against a straight and flush against a full house", () => {
+    // P1: trip nines; P2: K-high straight (board 9 10 J Q 6).
+    const tripsVsStraight = { hands: [h("9S 9H"), h("KD 8C")], board: h("9D 10C JD QH 6S") };
+    // P1: heart flush; P2: queens full.
+    const flushVsFull = { hands: [h("AH KH"), h("QS QD")], board: h("QH 9H 6H AS AD") };
+    const winners = (preset: ShortDeckPreset) => [tripsVsStraight, flushVsFull].map((d) => showdown(v("shortdeck"), d, withShortDeck(APT_HOUSE_RULES, preset)).high!.winners[0]);
+    expect(winners("apt")).toEqual([0, 0]);
+    expect(winners("flushOnly")).toEqual([1, 0]);
+    expect(winners("holdem")).toEqual([1, 1]);
+  });
+
+  it("presets are named and the APT preset is the APT rules object itself", () => {
+    expect(withShortDeck(APT_HOUSE_RULES, "apt")).toBe(APT_HOUSE_RULES);
+    expect(withShortDeck(APT_HOUSE_RULES, "holdem").id).toBe("apt+sd-holdem");
+    for (const p of SHORT_DECK_PRESET_IDS) expect(shortDeckPresetOf(SHORT_DECK_PRESETS[p])).toBe(p);
+    expect(shortDeckPresetOf({ flushBeatsFullHouse: false, tripsBeatStraight: true })).toBeNull();
   });
 });

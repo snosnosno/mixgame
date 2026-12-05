@@ -27,3 +27,27 @@ export const APT_HOUSE_RULES: HouseRules = Object.freeze({
   oddChip: "apt",
   suitOrder: SUIT_ORDER,
 });
+
+/**
+ * Short-deck rankings rooms use (plan/06-house-rules.md §3, adr/0003). APT's text (default):
+ * flush > full house and trips > straight. APT's own ranking list shows the hold'em order, and some
+ * rooms only swap flush and full house, so both are offered as house-rule options.
+ */
+export type ShortDeckPreset = "apt" | "flushOnly" | "holdem";
+export const SHORT_DECK_PRESETS: Readonly<Record<ShortDeckPreset, ShortDeckRanking>> = Object.freeze({
+  apt: APT_HOUSE_RULES.shortDeck,
+  flushOnly: Object.freeze({ flushBeatsFullHouse: true, tripsBeatStraight: false }),
+  holdem: Object.freeze({ flushBeatsFullHouse: false, tripsBeatStraight: false }),
+});
+export const SHORT_DECK_PRESET_IDS = Object.keys(SHORT_DECK_PRESETS) as ShortDeckPreset[];
+
+/** House rules with another short-deck ranking; the id records the change ("apt+sd-holdem"). */
+export function withShortDeck(base: HouseRules, preset: ShortDeckPreset): HouseRules {
+  if (SHORT_DECK_PRESETS[preset] === base.shortDeck) return base;
+  return Object.freeze({ ...base, id: `${base.id}+sd-${preset}`, shortDeck: SHORT_DECK_PRESETS[preset] });
+}
+
+/** Which preset a ranking is (for labels); null for a ranking no preset uses. */
+export function shortDeckPresetOf(ranking: ShortDeckRanking): ShortDeckPreset | null {
+  return SHORT_DECK_PRESET_IDS.find((p) => SHORT_DECK_PRESETS[p].flushBeatsFullHouse === ranking.flushBeatsFullHouse && SHORT_DECK_PRESETS[p].tripsBeatStraight === ranking.tripsBeatStraight) ?? null;
+}
