@@ -57,6 +57,7 @@ export function PlayerTile({
   onClick,
   disabled,
   deal,
+  compact,
 }: {
   index: number;
   cards: string[];
@@ -68,6 +69,8 @@ export function PlayerTile({
   onClick?: () => void;
   disabled?: boolean;
   deal?: boolean;
+  /** Narrow tiles (3 columns): drop the seat-number circle so name and badge fit on one line. */
+  compact?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -78,8 +81,8 @@ export function PlayerTile({
       className={`group relative flex flex-col items-center gap-2 rounded-2xl border-[1.5px] px-2 pb-2.5 pt-2 transition duration-200
         enabled:active:scale-[0.97] disabled:cursor-default ${tileStyles[state]}`}
     >
-      <span className="flex h-5 items-center gap-1.5 text-[13px] font-bold text-white/85">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] tabular">{index + 1}</span>
+      <span className="flex h-5 items-center gap-1.5 whitespace-nowrap text-[13px] font-bold text-white/85">
+        {!compact && <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] tabular">{index + 1}</span>}
         {t("player")} {index + 1}
         {badge}
       </span>

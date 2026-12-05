@@ -182,6 +182,11 @@ export const ko = {
   nlRule49: "TDA 49-A: 완전 레이즈에 못 미친 올인(여러 개의 합 포함)은 이미 행동한 플레이어에게 다시 열리지 않습니다.",
   yourAnswer: "내 답",
   nlShortTag: "부족",
+  noteShort_kicker: "킥커",
+  noteShort_boardPlays: "보드 플레이",
+  note_boardPlays: "보드 플레이: 보드 5장이 그대로 가장 좋은 핸드입니다. 홀카드로 보드보다 나은 핸드를 만든 사람이 없습니다.",
+  note_kicker: "킥커 승부: 같은 {hand}에서 {w}의 {wk} 킥커가 {l}의 {lk} 킥커를 이깁니다.",
+  note_split: "스플릿: {seats} 모두 같은 순위라 이 팟을 똑같이 나눕니다. 남는 칩은 버튼 왼쪽에 가장 가까운 승자에게 (APT).",
   numpadClear: "지우기",
   numpadBackspace: "한 자리 지우기",
 };
@@ -367,6 +372,11 @@ export const en: Record<MessageKey, string> = {
   nlRule49: "TDA 49-A: all-ins short of a full raise (even added together) do not re-open the betting for players who already acted.",
   yourAnswer: "Your answer",
   nlShortTag: "short",
+  noteShort_kicker: "kicker",
+  noteShort_boardPlays: "board plays",
+  note_boardPlays: "The board plays: the five board cards are the best hand; no one beats the board with their hole cards.",
+  note_kicker: "Kicker: same {hand}; {w}'s {wk} kicker beats {l}'s {lk}.",
+  note_split: "Split: {seats} have the same hand and share this pot equally. An odd chip goes to the winner closest to the button's left (APT).",
   numpadClear: "Clear",
   numpadBackspace: "Delete one digit",
 };

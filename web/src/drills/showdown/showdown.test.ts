@@ -11,6 +11,8 @@ import {
   points,
   possiblePoints,
   showdownDrill,
+  showdownNotes,
+  tableColumns,
   startAttempt,
   type ShowdownQuestion,
 } from "./showdown";
@@ -58,6 +60,15 @@ describe("showdownDrill", () => {
     expect(showdownDrill.supports(getVariant("stud"))).toBe(false);
     expect(showdownDrill.supports(getVariant("badugi"))).toBe(false);
     expect(showdownDrill.playerRange(plo)).toEqual([2, 6]);
+    // Two-card games seat a full ring.
+    expect(showdownDrill.playerRange(getVariant("nlhe"))).toEqual([2, 9]);
+    expect(showdownDrill.playerRange(getVariant("shortdeck"))).toEqual([2, 9]);
+  });
+
+  it("lays out big hold'em tables in three columns", () => {
+    expect(tableColumns(2, 9)).toBe(3);
+    expect(tableColumns(2, 4)).toBe(2);
+    expect(tableColumns(4, 6)).toBe(2);
   });
 });
 
@@ -141,5 +152,62 @@ describe("explainShowdown", () => {
     const low = explainShowdown(q, "en")[1];
     expect(low.best).toBeNull();
     expect(low.perPlayer).toEqual([null, null]);
+  });
+});
+
+describe("hold'em notes (board plays, kicker, split)", () => {
+  const nlhe = getVariant("nlhe");
+  const notes = (hands: string[][], board: string[]) => showdownNotes(question("nlhe", hands, board))[0];
+
+  it("the board plays: everyone ties with the board and splits", () => {
+    const n = notes([["2C", "3D"], ["4H", "5S"]], ["AS", "KH", "QD", "JC", "9S"]);
+    expect(n).toEqual([
+      { kind: "boardPlays", seats: [0, 1] },
+      { kind: "split", seats: [0, 1] },
+    ]);
+  });
+
+  it("a board straight that nobody improves plays for everyone", () => {
+    const n = notes([["2C", "3D"], ["4H", "6S"]], ["10S", "JH", "QD", "KC", "AS"]);
+    expect(n[0]).toEqual({ kind: "boardPlays", seats: [0, 1] });
+  });
+
+  it("pair of aces, king kicker beats queen kicker", () => {
+    const n = notes([["AH", "KC"], ["AD", "QH"], ["7S", "7C"]], ["AS", "8D", "4C", "9H", "2S"]);
+    expect(n).toEqual([{ kind: "kicker", winner: 0, loser: 1, category: 2, winnerKicker: "K", loserKicker: "Q" }]);
+  });
+
+  it("two pair on the board: the kicker decides", () => {
+    const n = notes([["AH", "3C"], ["QD", "4H"]], ["KS", "KD", "7C", "7H", "2S"]);
+    expect(n).toEqual([{ kind: "kicker", winner: 0, loser: 1, category: 3, winnerKicker: "A", loserKicker: "Q" }]);
+  });
+
+  it("the kicker plays but ties: split, no kicker note", () => {
+    const n = notes([["AH", "3C"], ["AD", "4H"]], ["AS", "KD", "QC", "9H", "7S"]);
+    expect(n).toEqual([{ kind: "split", seats: [0, 1] }]);
+  });
+
+  it("a higher pair is not a kicker decision", () => {
+    expect(notes([["AH", "AC"], ["KD", "KH"]], ["2S", "5D", "8C", "9H", "JS"])).toEqual([]);
+  });
+
+  it("omaha and hi-lo games get only split notes", () => {
+    const q = question("plo", [["AS", "AH", "2C", "3C"], ["AD", "AC", "2D", "3D"]], ["KS", "QH", "JD", "4C", "8S"]);
+    expect(showdownNotes(q)[0]).toEqual([{ kind: "split", seats: [0, 1] }]);
+  });
+
+  it("focused hold'em deals show kicker and board-play spots often, and stay reproducible", () => {
+    const qs = Array.from({ length: 300 }, (_, i) => showdownDrill.generate(nlhe, createRng(`k:${i}`), { players: 6 }));
+    const kinds = qs.map((q) => showdownNotes(q)[0].map((n) => n.kind));
+    expect(kinds.filter((k) => k.includes("kicker")).length / qs.length).toBeGreaterThan(0.25);
+    expect(kinds.filter((k) => k.includes("boardPlays")).length / qs.length).toBeGreaterThan(0.1);
+    expect(showdownDrill.generate(nlhe, createRng("same"), { players: 9 })).toEqual(showdownDrill.generate(nlhe, createRng("same"), { players: 9 }));
+    // Focusing only re-deals; every question is still judged by the engine.
+    for (const q of qs.slice(0, 20)) expect(q.result).toEqual(showdown(nlhe, { hands: q.hands, board: q.board }));
+  });
+
+  it("explanations carry the notes", () => {
+    const q = question("nlhe", [["AH", "KC"], ["AD", "QH"]], ["AS", "8D", "4C", "9H", "2S"]);
+    expect(explainShowdown(q, "ko")[0].notes[0].kind).toBe("kicker");
   });
 });

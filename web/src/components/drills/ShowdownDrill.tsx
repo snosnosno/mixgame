@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { useCardWidths } from "@/lib/useCardWidth";
 import type { VariantSpec } from "@/poker/variants/spec";
+import { HAND_NAMES } from "@/poker/eval/describe";
 import {
   canHaveNoWinner,
   declareNoWinner,
@@ -14,8 +15,10 @@ import {
   points,
   possiblePoints,
   startAttempt,
+  tableColumns,
   type ShowdownAttempt,
   type ShowdownQuestion,
+  type ShowdownNote,
   type SideExplanation,
 } from "@/drills/showdown/showdown";
 import { Badge, Board, PlayerTile, type TileState } from "../Table";
@@ -48,7 +51,8 @@ function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal
 
 function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
   const { lang } = useI18n();
-  const widths = useCardWidths(spec.holeCards);
+  const columns = tableColumns(spec.holeCards, q.hands.length);
+  const widths = useCardWidths(spec.holeCards, columns);
   // Deal-in only when the question first appears (not again after a pick is taken back).
   const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
@@ -56,13 +60,14 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
   return (
     <>
       <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />
-      <div className="grid grid-cols-2 gap-3">
+      <div className={`grid gap-3 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {q.hands.map((hand, seat) => (
           <PlayerTile
             key={hand.join()}
             index={seat}
             cards={hand}
             width={widths.hand}
+            compact={columns === 3}
             state={tileState(q, a, seat, reveal)}
             badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s.half, lowOnly)}</span>)}
             caption={
@@ -96,6 +101,9 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
               {s.half === "high" ? "HI" : lowOnly ? "LOW" : "LO"} {ok ? "✓" : "✗"}
             </b>
             {s.best ? `${names(s.winners)}${s.winners.length > 1 ? ` (${t("split")})` : ""} · ${s.best}` : t("noLow")}
+            {s.notes.map((n) =>
+              n.kind === "kicker" ? ` · ${t("noteShort_kicker")} ${n.winnerKicker}` : n.kind === "boardPlays" ? ` · ${t("noteShort_boardPlays")}` : null,
+            )}
           </p>
         );
       })}
@@ -125,6 +133,21 @@ function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt;
   );
 }
 
+const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? `{${k}}`);
+
+/** One dealer note (board plays / kicker / split) in words. */
+function NoteLine({ note }: { note: ShowdownNote }) {
+  const { lang, t } = useI18n();
+  const names = useNames();
+  const text =
+    note.kind === "kicker"
+      ? fill(t("note_kicker"), { hand: HAND_NAMES[lang][note.category], w: names([note.winner]), wk: note.winnerKicker, l: names([note.loser]), lk: note.loserKicker })
+      : note.kind === "split"
+        ? fill(t("note_split"), { seats: names(note.seats) })
+        : t("note_boardPlays");
+  return <p className="mt-2 rounded-xl bg-gold-400/15 px-3 py-2 text-sm font-semibold text-felt-900">{text}</p>;
+}
+
 /** Explanation of one finished question: per half, the winners, their hand, the cards and the rule. */
 export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
   const { lang, t } = useI18n();
@@ -146,6 +169,9 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
               ))}
             </div>
           )}
+          {s.notes.map((n) => (
+            <NoteLine key={n.kind} note={n} />
+          ))}
           <p className="mt-2 text-sm text-felt-950/70">{t(`rule_${s.rule}` as MessageKey)}</p>
           {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
         </section>
