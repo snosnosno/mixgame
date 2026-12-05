@@ -38,22 +38,34 @@ export function CardPicker({
           const m = mark(c);
           const picked = m === "picked";
           const enabled = !!onToggle && (picked || canPick(c));
+          // Read-only (answered, or the hand-name drill): plain cards, not disabled buttons.
+          if (!onToggle)
+            return (
+              <div key={c} className="relative">
+                <PlayingCard code={c} width={width} highlight={m === "best"} dim={m === "unused"} dealIndex={deal ? dealOffset + i : undefined} />
+                {m === "wrong" && (
+                  <span aria-hidden className="absolute inset-0 flex items-center justify-center rounded-[6px] bg-lose/35 text-2xl font-black text-white drop-shadow">
+                    ✗
+                  </span>
+                )}
+              </div>
+            );
           return (
             <button
               key={c}
               type="button"
-              aria-pressed={onToggle ? picked : undefined}
+              aria-pressed={picked}
               disabled={!enabled}
-              onClick={() => onToggle?.(c)}
+              onClick={() => onToggle(c)}
               className={`relative rounded-[6px] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 ${
                 picked ? "-translate-y-2" : ""
-              } ${onToggle && !enabled ? "cursor-not-allowed" : ""} ${onToggle ? "active:scale-95" : "cursor-default"}`}
+              } ${enabled ? "active:scale-95" : "cursor-not-allowed"}`}
             >
               <PlayingCard
                 code={c}
                 width={width}
                 highlight={picked || m === "best"}
-                dim={(!!onToggle && !enabled) || m === "unused"}
+                dim={!enabled || m === "unused"}
                 dealIndex={deal ? dealOffset + i : undefined}
               />
               {m === "wrong" && (

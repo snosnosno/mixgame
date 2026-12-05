@@ -44,6 +44,9 @@ export function HandExplain({ spec, q, picks, misread }: { spec: VariantSpec; q:
   const ruleText = useRuleText();
   const n = holeCardsNeeded(spec, q);
   const mine = picks && picks.length === 5 ? evaluatePicks(spec, q, picks) : null;
+  // A null hand is either a broken 2 + 3 split (Omaha) or five cards with no qualifying low.
+  const holePicked = picks ? picks.filter((c) => q.hole.includes(c)).length : 0;
+  const brokeOmaha = spec.use === "omaha" && holePicked !== 2;
   return (
     <div className="space-y-3">
       <section className="rounded-2xl bg-felt-950/[0.05] p-3">
@@ -64,7 +67,7 @@ export function HandExplain({ spec, q, picks, misread }: { spec: VariantSpec; q:
       {picks && picks.length === 5 && (
         <section className="rounded-2xl bg-felt-950/[0.05] p-3">
           <h3 className="mb-1 font-bold text-felt-800">{t("yourPick")}</h3>
-          <p className="text-sm">{mine ? describeRuleHand(q.rule, mine, lang) : spec.use === "omaha" ? t("notOmahaHand") : t("noQualifyingHand")}</p>
+          <p className="text-sm">{mine ? describeRuleHand(q.rule, mine, lang) : brokeOmaha ? t("notOmahaHand") : t("noQualifyingHand")}</p>
         </section>
       )}
       <p className="text-sm text-felt-950/70">{ruleText(q.rule, q.rules ?? APT_HOUSE_RULES)}</p>
@@ -196,10 +199,10 @@ function HandCards({ q, reveal }: { q: HandQuestion; reveal: boolean }) {
 }
 
 function Options({ q, a, onChoose }: { q: HandNameQuestion; a: HandNameAnswer; onChoose?: (i: number) => void }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const done = a.choice !== null;
   return (
-    <div className="mt-4 grid grid-cols-2 gap-2.5" role="group">
+    <div className="mt-4 grid grid-cols-2 gap-2.5" role="group" aria-label={t("askHandName")}>
       {q.options.map((p, i) => {
         const right = i === q.answer;
         const chosen = i === a.choice;

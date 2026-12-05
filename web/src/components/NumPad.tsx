@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/useI18n";
 
 /** Longest amount the pad accepts (digits). */
@@ -27,6 +27,7 @@ export function NumPad({
   disabled?: boolean;
 }) {
   const { t } = useI18n();
+  const padRef = useRef<HTMLDivElement>(null);
   const push = (digits: string) => {
     // No leading zeros: an amount never starts with 0.
     if (disabled || (value === "" && digits.startsWith("0"))) return;
@@ -39,6 +40,9 @@ export function NumPad({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Leave keys to other focused controls (header buttons, links, inputs) outside the pad.
+      const target = e.target as HTMLElement | null;
+      if (target && target !== document.body && !padRef.current?.contains(target) && target.closest("button, a, input, select, textarea")) return;
       if (/^\d$/.test(e.key)) push(e.key);
       else if (e.key === "Backspace") back();
       else if (e.key === "Enter") submit();
@@ -54,7 +58,7 @@ export function NumPad({
   const amount = value === "" ? "" : formatAmount(Number(value));
 
   return (
-    <div className="sticky bottom-0 z-10 -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
+    <div ref={padRef} className="sticky bottom-0 z-10 -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
       <output aria-live="polite" aria-label={label} className="mb-2.5 flex h-12 items-center justify-end rounded-xl border border-gold-400/40 bg-felt-950/60 px-4">
         <span className={`tabular text-2xl font-extrabold ${amount ? "text-gold-200" : "text-white/30"}`}>{amount || "0"}</span>
       </output>

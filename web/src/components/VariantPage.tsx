@@ -91,7 +91,7 @@ export function VariantPage({ id }: { id: string }) {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <VariantBadges spec={spec} size="md" />
           <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs font-semibold text-white/70">
-            {t("houseRules")}: {isDefaultRules(rules) ? t("aptRules") : t("customRules")}
+            {t("houseRules")}: {spec.high !== "shortDeck" || isDefaultRules(rules) ? t("aptRules") : t("customRules")}
           </span>
         </div>
         <h2 className="eyebrow mb-2">{t("rulesSummary")}</h2>

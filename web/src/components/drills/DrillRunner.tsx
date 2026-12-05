@@ -93,6 +93,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
     rulesRef.current = urlRules.current ?? savedRules;
+    urlRules.current = null; // like the seed, a link's house rules apply to its own game only
     setSeed(s);
     // Keep the address bar on this game so a copied link replays exactly what was played.
     const sd = spec.high === "shortDeck" && !isDefaultRules(rulesRef.current) ? `&sd=${encodeShortDeck(rulesRef.current.shortDeck)}` : "";
