@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { useSettings, type Lang } from "@/stores/settings";
+import { STORAGE_VERSION, useSettings, type Lang } from "@/stores/settings";
+import { migrateStorage } from "@/stores/records";
 import { en, ko, type MessageKey } from "./messages";
 import type { HighHand } from "@/poker/eval/high";
 import { describeHigh as describeHighHand } from "@/poker/eval/describe";
@@ -14,6 +15,11 @@ const dictionaries = { ko, en };
  */
 export function useHydrateSettings() {
   useEffect(() => {
+    try {
+      migrateStorage(localStorage, STORAGE_VERSION);
+    } catch {
+      // Storage blocked (private mode): start fresh.
+    }
     void Promise.resolve(useSettings.persist.rehydrate()).then(() => {
       const { lang, setLang } = useSettings.getState();
       if (lang === null) setLang(navigator.language.toLowerCase().startsWith("ko") ? "ko" : "en");

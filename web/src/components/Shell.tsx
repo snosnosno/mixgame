@@ -14,13 +14,16 @@ export function PageShell({
   title,
   icon,
   onBack,
+  backHref = "/",
   right,
   children,
 }: {
   title: string;
   icon?: ReactNode;
-  /** Called instead of going home (e.g. to leave a running game). */
+  /** Called instead of going back (e.g. to leave a running game). */
   onBack?: () => void;
+  /** Where the back link goes when there is no onBack (default: home). */
+  backHref?: string;
   right?: ReactNode;
   children: ReactNode;
 }) {
@@ -34,7 +37,7 @@ export function PageShell({
               <IconBack />
             </button>
           ) : (
-            <Link href="/" className={iconBtn} aria-label={t("back")}>
+            <Link href={backHref} className={iconBtn} aria-label={t("back")}>
               <IconBack />
             </Link>
           )}
@@ -163,13 +166,14 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS }: { score: n
   );
 }
 
-export function PlayerCountPicker({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
   const { t } = useI18n();
+  const options = Array.from({ length: max - min + 1 }, (_, i) => min + i);
   return (
     <fieldset className="flex flex-col items-center gap-2.5">
       <legend className="eyebrow mb-2.5 text-center">{t("playerCount")}</legend>
       <div className="flex gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">
-        {[2, 3, 4, 5, 6].map((n) => (
+        {options.map((n) => (
           <button
             key={n}
             type="button"

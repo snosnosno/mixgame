@@ -1,0 +1,193 @@
+"use client";
+
+import { useState } from "react";
+import { useI18n } from "@/i18n/useI18n";
+import type { MessageKey } from "@/i18n/messages";
+import { useCardWidths } from "@/lib/useCardWidth";
+import type { VariantSpec } from "@/poker/variants/spec";
+import {
+  canHaveNoWinner,
+  declareNoWinner,
+  explainShowdown,
+  isDone,
+  pickSeat,
+  points,
+  possiblePoints,
+  startAttempt,
+  type ShowdownAttempt,
+  type ShowdownQuestion,
+  type SideExplanation,
+} from "@/drills/showdown/showdown";
+import { Badge, Board, PlayerTile, type TileState } from "../Table";
+import { PlayingCard } from "../PlayingCard";
+import { ExplainSheet } from "../ExplainSheet";
+import { IconInfo } from "../Icons";
+import type { DrillUI } from "./types";
+
+const halfBadge = (half: SideExplanation["half"], lowOnly: boolean) =>
+  half === "high" ? <Badge tone="gold">HI</Badge> : <Badge tone="sky">{lowOnly ? "LOW" : "LO"}</Badge>;
+
+function useNames() {
+  const { t } = useI18n();
+  return (seats: number[]) => seats.map((s) => `${t("player")} ${s + 1}`).join(", ");
+}
+
+function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal: boolean): TileState {
+  const sides = q.result.sides;
+  // The half being answered shows the current picks.
+  if (!reveal && a.stage < sides.length && a.answers[a.stage].picks.includes(seat)) return sides[a.stage].half === "low" ? "low" : "picked";
+  let state: TileState = "idle";
+  sides.forEach((side, i) => {
+    const ans = a.answers[i];
+    if (ans.status === "open") return;
+    if (ans.picks.includes(seat)) state = side.winners.includes(seat) ? (state === "wrong" ? "wrong" : "correct") : "wrong";
+    else if (reveal && side.winners.includes(seat) && state === "idle") state = "answer";
+  });
+  return state;
+}
+
+function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
+  const { lang } = useI18n();
+  const widths = useCardWidths(spec.holeCards);
+  const explain = reveal ? explainShowdown(q, lang) : null;
+  const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
+  return (
+    <>
+      <Board cards={q.board} width={widths.board} deal={!reveal && a.stage === 0 && a.answers[0].picks.length === 0} />
+      <div className="grid grid-cols-2 gap-3">
+        {q.hands.map((hand, seat) => (
+          <PlayerTile
+            key={hand.join()}
+            index={seat}
+            cards={hand}
+            width={widths.hand}
+            state={tileState(q, a, seat, reveal)}
+            badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s.half, lowOnly)}</span>)}
+            caption={
+              explain &&
+              explain.map((s) => (
+                <span key={s.half} className="block">
+                  {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{s.half === "high" ? "HI" : "LO"}</b>}
+                  {s.perPlayer[seat] ?? "-"}
+                </span>
+              ))
+            }
+            onClick={onPick ? () => onPick(seat) : undefined}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
+  const { lang, t } = useI18n();
+  const names = useNames();
+  const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
+  return (
+    <div role="status" className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
+      {explainShowdown(q, lang).map((s, i) => {
+        const ok = a.answers[i].status === "correct";
+        return (
+          <p key={s.half} className={ok ? "text-win" : "text-lose"}>
+            <b className="mr-1">
+              {s.half === "high" ? "HI" : lowOnly ? "LOW" : "LO"} {ok ? "✓" : "✗"}
+            </b>
+            {s.best ? `${names(s.winners)}${s.winners.length > 1 ? ` (${t("split")})` : ""} · ${s.best}` : t("noLow")}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt; onNoWinner: () => void }) {
+  const { t } = useI18n();
+  const sides = q.result.sides;
+  const side = sides[a.stage];
+  const ans = a.answers[a.stage];
+  const key: MessageKey = sides.length === 1 ? "selectWinner" : side.half === "high" ? "selectHighAll" : "selectLowAll";
+  const prev = a.stage > 0 ? a.answers[a.stage - 1] : null;
+  return (
+    <div className="space-y-2 py-2 text-center text-sm">
+      {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>HI {prev.status === "correct" ? "✓" : "✗"}</p>}
+      <p className={`flex items-center justify-center gap-2 font-bold ${side.half === "high" ? "text-gold-300" : "text-low"}`}>
+        {sides.length > 1 && halfBadge(side.half, false)} {ans.picks.length > 0 ? t("moreWinners") : t(key)}
+      </p>
+      {canHaveNoWinner(side.rule) && (
+        <button type="button" className="btn-ghost min-h-11 border-low/40 text-low" onClick={onNoWinner}>
+          {t("noLow")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Explanation of one finished question: per half, the winners, their hand, the cards and the rule. */
+export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
+  const { lang, t } = useI18n();
+  const names = useNames();
+  const sides = explainShowdown(q, lang);
+  return (
+    <div className="space-y-4">
+      {sides.map((s) => (
+        <section key={s.half} className="rounded-2xl bg-felt-950/[0.05] p-3">
+          <h3 className="mb-1 flex items-center gap-2 font-bold text-felt-800">
+            {s.half === "high" ? "HIGH" : "LOW"} · {s.best ? names(s.winners) : t("noLow")}
+            {s.winners.length > 1 && <span className="rounded-md bg-felt-800 px-1.5 text-xs text-ivory">{t("split")}</span>}
+          </h3>
+          {s.best && <p className="font-semibold">{s.best}</p>}
+          {s.bestCards.length > 0 && (
+            <div className="mt-2 flex gap-1">
+              {s.bestCards.map((c) => (
+                <PlayingCard key={c} code={c} width={40} />
+              ))}
+            </div>
+          )}
+          <p className="mt-2 text-sm text-felt-950/70">{t(`rule_${s.rule}` as MessageKey)}</p>
+          {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; onChange: (a: ShowdownAttempt) => void }) {
+  const done = isDone(q, a);
+  return (
+    <>
+      <Table spec={spec} q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
+      <div className="mt-3">{done ? <Result q={q} a={a} /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} />}</div>
+    </>
+  );
+}
+
+function Review({ spec, q, a }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Table spec={spec} q={q} a={a} reveal />
+      <div className="mt-3 space-y-2">
+        <Result q={q} a={a} />
+        <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
+          <IconInfo className="h-4 w-4" /> {t("explanation")}
+        </button>
+      </div>
+      <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
+        <ShowdownExplain q={q} />
+      </ExplainSheet>
+    </>
+  );
+}
+
+export const showdownUI: DrillUI<ShowdownQuestion, ShowdownAttempt> = {
+  description: "showdownDrillDescription",
+  pointRule: "showdownPointRule",
+  begin: startAttempt,
+  isDone,
+  points,
+  possible: possiblePoints,
+  Play,
+  Review,
+};

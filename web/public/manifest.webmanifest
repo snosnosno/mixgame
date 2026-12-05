@@ -1,7 +1,7 @@
 {
-  "name": "PL OMAHA 연습 · PLO Practice",
-  "short_name": "PLO 연습",
-  "description": "팟 리밋 오마하 보드 리딩 · Hi/Low · 팟 리밋 계산 훈련",
+  "name": "딜러 마스터 · Dealer Master",
+  "short_name": "딜러 마스터",
+  "description": "포커 딜러 훈련: 쇼다운 판정 · 팟 계산 · 전 종목 규칙",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#082515",

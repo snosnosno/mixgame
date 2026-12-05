@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { applyResult, LEGACY_KEY, migrateLegacy, migrateStorage, STORAGE_KEY } from "./records";
+
+const legacy = JSON.stringify({
+  state: { lang: "en", sound: false, highScores: { board: { 3: 12, 4: 7 }, hilo: { 2: 9 }, pot: {} } },
+  version: 1,
+});
+
+describe("applyResult", () => {
+  const at = new Date("2026-12-05T00:00:00Z");
+  it("starts a record and tracks the best per player count", () => {
+    const first = applyResult(undefined, { players: 3, score: 5, total: 8, at });
+    expect(first.isNewBest).toBe(true);
+    expect(first.record).toEqual({ best: { 3: 5 }, plays: 1, correct: 5, total: 8, lastPlayed: at.toISOString() });
+    const worse = applyResult(first.record, { players: 3, score: 4, total: 6, at });
+    expect(worse.isNewBest).toBe(false);
+    expect(worse.record.best).toEqual({ 3: 5 });
+    expect(worse.record).toMatchObject({ plays: 2, correct: 9, total: 14 });
+    const other = applyResult(worse.record, { players: 5, score: 1, total: 3, at });
+    expect(other.isNewBest).toBe(true);
+    expect(other.record.best).toEqual({ 3: 5, 5: 1 });
+  });
+
+  it("a score of zero is never a new best", () => {
+    expect(applyResult(undefined, { players: 2, score: 0, total: 4, at }).isNewBest).toBe(false);
+  });
+});
+
+describe("migrateLegacy", () => {
+  it("moves board reading to plo/showdown and Hi/Low to o8/showdown", () => {
+    expect(migrateLegacy(legacy)).toEqual({
+      lang: "en",
+      sound: false,
+      records: {
+        "plo/showdown": { best: { 3: 12, 4: 7 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
+        "o8/showdown": { best: { 2: 9 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
+      },
+    });
+  });
+
+  it("skips malformed values instead of trusting them", () => {
+    const bad = JSON.stringify({ state: { lang: "fr", sound: "yes", highScores: { board: { x: 3, 2: "9", 3: -1, 4: 6 }, hilo: [1, 2] } } });
+    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } } });
+    expect(migrateLegacy("{not json")).toBeNull();
+    expect(migrateLegacy("null")).toBeNull();
+    expect(migrateLegacy(null)).toBeNull();
+  });
+});
+
+describe("migrateStorage", () => {
+  const memory = (init: Record<string, string>) => {
+    const data = { ...init };
+    return { data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v) };
+  };
+
+  it("writes v2 once from the old key and keeps the old key", () => {
+    const s = memory({ [LEGACY_KEY]: legacy });
+    expect(migrateStorage(s, 2)).toBe(true);
+    const v2 = JSON.parse(s.data[STORAGE_KEY]);
+    expect(v2.version).toBe(2);
+    expect(v2.state.records["plo/showdown"].best[3]).toBe(12);
+    expect(s.data[LEGACY_KEY]).toBe(legacy);
+    expect(migrateStorage(s, 2)).toBe(false);
+  });
+
+  it("never overwrites existing v2 data", () => {
+    const s = memory({ [LEGACY_KEY]: legacy, [STORAGE_KEY]: "{}" });
+    expect(migrateStorage(s, 2)).toBe(false);
+    expect(s.data[STORAGE_KEY]).toBe("{}");
+  });
+
+  it("does nothing for a first visit", () => {
+    const s = memory({});
+    expect(migrateStorage(s, 2)).toBe(false);
+    expect(s.data).toEqual({});
+  });
+});

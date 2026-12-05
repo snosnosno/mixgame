@@ -35,6 +35,9 @@
   --color-win: #34d399;
   --color-lose: #f87171;
   --color-low: #7cc7ff;
+  /* Family accents (plan/03-design.md §1): badges and icon backgrounds only. */
+  --color-stud: #8c2f3a;
+  --color-draw: #2a4b8d;
 
   --font-sans: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-mono: "Pretendard Variable", ui-monospace, monospace;
