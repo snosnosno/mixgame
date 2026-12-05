@@ -1,3 +1,7 @@
+import type { Rng } from "./rng";
+
+export type { Rng } from "./rng";
+
 /**
  * Card primitives. Cards are strings like "AS", "10H", "7D", "QC"
  * (rank + suit letter), the same format the Flutter app used.
@@ -16,6 +20,8 @@ export interface Card {
 export const RANK_LABELS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] as const;
 export const ACE = 12;
 export const FIVE = 3;
+export const SIX = 4;
+export const NINE = 7;
 
 export const SUITS: Suit[] = ["S", "H", "D", "C"];
 
@@ -25,10 +31,6 @@ export const SUIT_SYMBOLS: Record<Suit, string> = {
   D: "♦",
   C: "♣",
 };
-
-export const FULL_DECK: readonly string[] = SUITS.flatMap((suit) =>
-  ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"].map((r) => `${r}${suit}`),
-);
 
 const cache = new Map<string, Card>();
 
@@ -44,6 +46,25 @@ export function parseCard(code: string): Card {
   const card = { rank, suit };
   cache.set(code, card);
   return card;
+}
+
+/** Suit order used for stud bring-in and odd-chip tie-breaks: clubs (lowest) < diamonds < hearts < spades. */
+export const SUIT_ORDER: readonly Suit[] = ["C", "D", "H", "S"];
+
+export const FULL_DECK: readonly string[] = SUITS.flatMap((suit) =>
+  ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"].map((r) => `${r}${suit}`),
+);
+
+/** 52-card deck (alias of FULL_DECK). */
+export const STANDARD_DECK = FULL_DECK;
+
+/** 36-card short deck: 6 through A in every suit (2-5 removed). */
+export const SHORT_DECK: readonly string[] = FULL_DECK.filter((c) => parseCard(c).rank >= SIX);
+
+export type DeckKind = "standard" | "short";
+
+export function deckFor(kind: DeckKind): readonly string[] {
+  return kind === "short" ? SHORT_DECK : STANDARD_DECK;
 }
 
 export function isRed(code: string): boolean {
@@ -72,7 +93,12 @@ export function describeCards(codes: string[]): string {
     .join(" ");
 }
 
-export type Rng = () => number;
+/** Compares two cards by rank, then suit (clubs lowest). Positive when a is higher. */
+export function compareCardsBySuitOrder(a: string, b: string): number {
+  const ca = parseCard(a);
+  const cb = parseCard(b);
+  return ca.rank - cb.rank || SUIT_ORDER.indexOf(ca.suit) - SUIT_ORDER.indexOf(cb.suit);
+}
 
 /** Fisher–Yates shuffle (returns a new array). */
 export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
@@ -95,28 +121,4 @@ export function dealPLO(numberOfPlayers: number, rng: Rng = Math.random): Deal {
   const board = deck.slice(0, 5);
   const hands = Array.from({ length: numberOfPlayers }, (_, i) => deck.slice(5 + i * 4, 5 + (i + 1) * 4));
   return { board, hands };
-}
-
-/** All r-element combinations of items, in order. */
-export function combinations<T>(items: readonly T[], r: number): T[][] {
-  if (r === 0) return [[]];
-  const out: T[][] = [];
-  for (let i = 0; i <= items.length - r; i++) {
-    for (const tail of combinations(items.slice(i + 1), r - 1)) {
-      out.push([items[i], ...tail]);
-    }
-  }
-  return out;
-}
-
-/**
- * Every legal 5-card PLO hand: exactly 2 hole cards + exactly 3 board cards.
- * 4 hole cards and 5 board cards give 6 x 10 = 60 hands.
- */
-export function ploHands(hole: readonly string[], board: readonly string[]): string[][] {
-  const holePairs = combinations(hole, 2);
-  const boardTriples = combinations(board, 3);
-  const out: string[][] = [];
-  for (const h of holePairs) for (const b of boardTriples) out.push([...h, ...b]);
-  return out;
 }

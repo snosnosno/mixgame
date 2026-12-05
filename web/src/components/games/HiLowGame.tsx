@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { dealPLO, describeCards, type Deal } from "@/lib/game/cards";
-import { evaluateHighWinners, evaluateLowWinners, type HighResult, type LowResult } from "@/lib/game/plo";
-import { describeLow } from "@/lib/game/lowHand";
+import { dealPLO, describeCards, type Deal } from "@/poker/core/cards";
+import { evaluateHighWinners, evaluateLowWinners, type HighResult, type LowResult } from "@/poker/plo";
+import { describeLow } from "@/poker/eval/lowA5";
 import { useI18n } from "@/i18n/useI18n";
 import { useSettings } from "@/stores/settings";
 import { useCountdown } from "@/lib/useCountdown";

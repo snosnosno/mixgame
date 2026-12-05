@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import { useSettings, type Lang } from "@/stores/settings";
-import { en, handNames, ko, type MessageKey } from "./messages";
-import { HandCategory, straightHighLabel, type HighHand } from "@/lib/game/handRank";
-import { describeCards } from "@/lib/game/cards";
+import { en, ko, type MessageKey } from "./messages";
+import type { HighHand } from "@/poker/eval/high";
+import { describeHigh as describeHighHand } from "@/poker/eval/describe";
 
 const dictionaries = { ko, en };
 
@@ -28,13 +28,7 @@ export function useI18n() {
   const t = (key: MessageKey) => dict[key];
 
   /** "풀하우스 · K♠ K♥ K♦ 7♣ 7♦" */
-  const describeHigh = (hand: HighHand) => {
-    let name: string = handNames[lang][hand.category];
-    if (hand.category === HandCategory.Straight || hand.category === HandCategory.StraightFlush) {
-      name = lang === "ko" ? `${straightHighLabel(hand)} 하이 ${name}` : `${straightHighLabel(hand)}-high ${name}`;
-    }
-    return `${name} · ${describeCards(hand.cards)}`;
-  };
+  const describeHigh = (hand: HighHand) => describeHighHand(hand, lang);
 
   return { lang, t, describeHigh };
 }

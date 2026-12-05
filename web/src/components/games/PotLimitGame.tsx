@@ -10,8 +10,8 @@ import {
   step,
   type PotGameState,
   type PotQuestion,
-} from "@/lib/game/potGame";
-import { formatAmount, parseAmount } from "@/lib/game/potLimit";
+} from "@/poker/betting/potGame";
+import { formatAmount, parseAmount } from "@/poker/betting/potLimit";
 import { useI18n } from "@/i18n/useI18n";
 import { playSound } from "@/lib/sound";
 import { Modal, PageShell, StartScreen } from "../Shell";

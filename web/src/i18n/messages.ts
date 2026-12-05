@@ -233,33 +233,6 @@ export const en: Record<MessageKey, string> = {
   maxBet: "Max bet",
 };
 
-export const handNames = {
-  ko: {
-    1: "하이카드",
-    2: "원페어",
-    3: "투페어",
-    4: "트리플",
-    5: "스트레이트",
-    6: "플러시",
-    7: "풀하우스",
-    8: "포카드",
-    9: "스트레이트 플러시",
-    10: "로열 스트레이트 플러시",
-  },
-  en: {
-    1: "High Card",
-    2: "One Pair",
-    3: "Two Pair",
-    4: "Three of a Kind",
-    5: "Straight",
-    6: "Flush",
-    7: "Full House",
-    8: "Four of a Kind",
-    9: "Straight Flush",
-    10: "Royal Flush",
-  },
-} as const;
-
 export interface GuideSection {
   title: string;
   points: string[];

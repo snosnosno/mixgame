@@ -1,4 +1,4 @@
-import type { Rng } from "./cards";
+import type { Rng } from "../core/cards";
 import { potLimit } from "./potLimit";
 
 /**

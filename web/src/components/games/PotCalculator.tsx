@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatAmount, parseAmount, postflopPotLimit, preflopPotLimit, type CalcResult } from "@/lib/game/potLimit";
+import { formatAmount, parseAmount, postflopPotLimit, preflopPotLimit, type CalcResult } from "@/poker/betting/potLimit";
 import { useI18n } from "@/i18n/useI18n";
 import { PageShell } from "../Shell";
 import { IconCalculator, IconClose, IconPlus } from "../Icons";

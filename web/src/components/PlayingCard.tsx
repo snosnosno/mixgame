@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { FULL_DECK } from "@/lib/game/cards";
+import { FULL_DECK } from "@/poker/core/cards";
 
 /**
  * Card faces are Adrian Kennard's four-colour, large-index SVG deck (CC0), served from /cards.

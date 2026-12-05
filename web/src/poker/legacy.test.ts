@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { combinations, dealPLO, FULL_DECK, ploHands } from "./cards";
-import { compareHigh, evaluateHigh, HandCategory } from "./handRank";
-import { compareLow, describeLow, evaluateLow } from "./lowHand";
+import { dealPLO, FULL_DECK } from "./core/cards";
+import { combinations, ploHands } from "./core/combos";
+import { compareHigh, evaluateHigh, HandCategory } from "./eval/high";
+import { compareLow, describeLow, evaluateLow } from "./eval/lowA5";
 import { bestHighHand, bestLowHand, evaluateHighWinners, evaluateLowWinners } from "./plo";
-import { postflopPotLimit, preflopPotLimit, parseAmount, formatAmount } from "./potLimit";
-import { isGuessCorrect, newHand, potQuestionFor, step } from "./potGame";
+import { postflopPotLimit, preflopPotLimit, parseAmount, formatAmount } from "./betting/potLimit";
+import { isGuessCorrect, newHand, potQuestionFor, step } from "./betting/potGame";
 
 const h = (s: string) => s.split(" ");
 
