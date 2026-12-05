@@ -105,6 +105,9 @@ interface DrillDefinition<Q, A> {
 - **배두기**: 4장 중 랭크·무늬가 겹치지 않는 최대 부분집합을 씁니다. 장수가 많을수록 이기고, 장수가 같으면 가장 높은 카드부터 비교합니다(낮을수록 좋음). A는 로우입니다.
 - **숏덱**: 6~A 36장. A-6-7-8-9 스트레이트, 플러시 > 풀하우스, 트립스 > 스트레이트(APT). 하우스 룰 옵션으로 바꿀 수 있게 둡니다.
 - **스터드·라즈 브링인, 4구 이후 선행, 홀수 칩, 리밋 캡(5벳), 쇼다운 공개 순서**: [06-house-rules.md](06-house-rules.md)를 단일 기준으로 삼습니다. 구현 전에 APT 원문 페이지를 다시 열어 대조합니다.
+- **팟 리밋 최대 레이즈**: `poker/betting/potLimit.ts`의 `potRaiseTo(table, seat, deadPot)`. 먼저 콜하고 그 뒤 팟만큼 레이즈합니다. 자기 칩은 콜에 들어가므로 두 번 세지 않습니다(06의 700 / 2,400, 리레이즈 7,500).
+- **분배**: `poker/betting/payout.ts`의 `splitPot`. 하이로는 반으로 나누고 남는 칩은 하이 쪽, 반쪽 안에서는 버튼 왼쪽에 가까운 순서(`order`)로 줍니다. 쇼다운 드릴은 마지막 플레이어 앞에 버튼이 있다고 봅니다(Player 1 = 버튼 바로 왼쪽).
+- **액션 순서**: 프리플랍은 BB 다음 사람부터(헤즈업은 SB = 버튼부터), 포스트플랍은 SB부터(헤즈업은 BB부터). 좌석 이름은 `drills/noLimit/table.ts`의 `seatPositions`(SB, BB, UTG … CO, BTN).
 - 하우스 룰은 `poker/rules/houseRules.ts`의 설정 객체(`{ limitCap: 5, shortDeckTripsBeatStraight: true, oddChip: "apt" ... }`)로 두고, 모든 계산 함수가 이 객체를 인자로 받습니다.
 
 ## 6. 테스트 전략
