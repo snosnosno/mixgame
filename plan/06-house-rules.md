@@ -10,7 +10,7 @@
 - APT Poker Rules 목록: https://www.theasianpokertour.com/info/poker-rules
 - 종목별 페이지: `.../poker-rules/{introductionforbeginners, texasholdem, shortdeck, omahahigh, omahahilo, omahabigo, sevencardstud, sevencardstudhilo, sevencardstudhiloregular, razz, deucetoseven, acetofive, badugi, badacey, badeucey, 5carddrawhigh}`
 - APT Tournament Rules: https://www.theasianpokertour.com/info/tournament-rules ("2026 TDA Rules" 채택 명시)
-- 이 환경에서 위 도메인을 읽으려면 네트워크 허용이 필요합니다(이미 추가됨). TDA 원문(pokertda.com)은 아직 허용 목록에 없습니다.
+- 이 환경에서 위 도메인을 읽으려면 네트워크 허용이 필요합니다(이미 추가됨). TDA 원문 https://www.pokertda.com/view-poker-tda-rules/ 도 2026-12-05 기준 읽을 수 있습니다(규칙 45·49 대조함).
 
 > 아래는 원문을 우리 말로 요약한 것입니다. 원문을 그대로 옮기지 않았습니다. 구현 전에 해당 페이지를 다시 열어 대조합니다.
 
@@ -21,6 +21,7 @@
 | 리밋 캡 | 한 라운드에 **1벳 + 4레이즈 = 5벳**까지 | 리밋 베팅 드릴 기본값 `cap = 5` |
 | 리밋 단위 | 프리플랍·플랍은 스몰 벳, 턴·리버는 두 배 | 홀덤·오마하 리밋 |
 | NL 최소 레이즈 | 직전 벳/레이즈 **증가분 이상**. 예: 100/200에서 500으로 레이즈하면(증가분 300) 다음 레이즈는 최소 800 | NL 최소 레이즈 드릴, 해설 예시로 그대로 사용 |
+| NL 불완전 올인 (TDA 45·49-A) | 풀 레이즈보다 적은 올인은 최소 레이즈 크기를 바꾸지 않고, 이미 액션한 사람에게 베팅을 다시 열지 않습니다. 여러 올인이 **합쳐서** 풀 벳·레이즈 이상이면 다시 열립니다. 이때도 최소 레이즈는 마지막 풀 벳·레이즈 | `poker/betting/noLimit.ts` (`canRaise`, `raiseEffect`), NL 드릴 "다시 레이즈할 수 있나요?" |
 | PL 최대 레이즈 | 팟 = 현재 팟 + 테이블 위 모든 베팅 + 내가 먼저 콜해야 할 금액. 예: 100/200에서 첫 POT = 700(200 콜 → 팟 500 → 500 레이즈), 다음 POT = 2,400(700 콜 → 팟 1,700 → 1,700 레이즈) | 기존 POT! 계산식과 일치. 이 두 숫자를 테스트 케이스로 추가 |
 | PL 레이즈 횟수 | 캡 없음 | — |
 | PL·NL 최소 벳 | 빅 블라인드 | — |
