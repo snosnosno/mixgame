@@ -23,12 +23,12 @@
 - [x] 기존 4개 게임이 새 엔진으로 동작 (e2e 12개 통과, UI 변경 없음)
 
 ## Phase 2 — 드릴 프레임워크 + 새 내비게이션 (2 세션)
-- [ ] `DrillDefinition`, `DrillRunner` 셸 (타이머·점수·리뷰·사운드 통합)
-- [ ] 라우트: `/games/[variant]/[drill]/` + `generateStaticParams`, 기존 URL 안내 페이지
-- [ ] 홈(S1)·종목 페이지(S2)·해설 시트(S10)
-- [ ] 기록 저장소 `mixgame-v2` + 기존 점수 이전
-- [ ] 쇼다운 판정 드릴을 프레임워크로 옮김 (PLO, O8) → 기존 게임 대체
-- [ ] 브랜딩 반영 (D1): 이름·manifest·OG·로고 문구
+- [x] `DrillDefinition`, `DrillRunner` 셸 (타이머·점수·리뷰·사운드 통합, 시드 URL `?seed=&players=`)
+- [x] 라우트: `/games/[variant]/[drill]/` + `generateStaticParams`, 기존 URL 안내 페이지
+- [x] 홈(S1)·종목 페이지(S2)·해설 시트(S10)
+- [x] 기록 저장소 `mixgame-v2` + 기존 점수 이전
+- [x] 쇼다운 판정 드릴을 프레임워크로 옮김 (플랍 게임 9종, PLO·O8 포함) → 기존 게임 대체, `plo.ts` 래퍼 제거
+- [x] 브랜딩 반영 (D1): 이름·manifest·OG·로고 문구
 
 ## Phase 3 — 홀덤 팩 (1~2 세션)
 - [ ] NLHE: 쇼다운(보드 플레이·키커·스플릿), 베스트 핸드, 핸드 이름
@@ -105,3 +105,4 @@
 | 2026-12-05 | 기획 문서 작성 (이 폴더) | `plan/` 커밋 |
 | 2026-12-05 | 결정 D1~D7 확정, APT 룰 반영(06-house-rules), 다음 세션 프롬프트 작성 | `plan/` 커밋 |
 | 2026-12-05 | Phase 0(PR #1, 라벨·마일스톤·이슈 #2~#25, 템플릿, e2e+CI, ADR 0001~0004) + Phase 1 엔진(`src/poker`, 평가기 5종, 레지스트리, showdown, 오라클·속성 테스트) | 테스트 Vitest 141개 + e2e 12개 통과. 남은 것: Cloudflare 연결(사용자), PR 머지(사용자) |
+| 2026-12-05 | PR #1 머지, 숏덱 순위 본문 기준 확정(사용자). Phase 2: 드릴 프레임워크(`src/drills`), `DrillRunner`, `/games/[variant]/[drill]` 24개 정적 경로, 홈·종목 페이지·해설 시트, `mixgame-v2` 저장소 + 이전, 브랜딩 | Vitest 165개 + e2e 18개 통과. 리뷰 지적 1건(하이로 리뷰 타일 색)은 Phase 4로 |

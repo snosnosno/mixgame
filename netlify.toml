@@ -1,0 +1,9 @@
+# Deploy previews (PRs) build the new Next.js app in web/ so it can be tried before merging.
+# Production keeps the site's own settings (the old app in docs/) until the move to
+# Cloudflare Pages (plan/01-product.md D5) or a decision to switch production here.
+[context.deploy-preview]
+  command = "cd web && npm ci && npm run build"
+  publish = "web/out"
+
+[context.deploy-preview.environment]
+  NODE_VERSION = "22"

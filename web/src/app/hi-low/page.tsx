@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { HiLowGame } from "@/components/games/HiLowGame";
+import { Moved } from "@/components/Moved";
 
-export const metadata: Metadata = { title: "Hi/Low 보드 리딩" };
+export const metadata: Metadata = { title: "Hi/Low 보드 리딩 · Hi/Low Board Reading" };
 
 export default function Page() {
-  return <HiLowGame />;
+  return <Moved to="/games/o8/showdown/" />;
 }

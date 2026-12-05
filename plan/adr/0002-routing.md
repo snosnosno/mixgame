@@ -46,6 +46,6 @@ B는 단순하지만 레지스트리 중복이 생기고, C는 SEO·공유 링�
 - 다시 볼 것: 경로가 수백 개를 넘거나 다국어 경로(`/en/...`)가 필요해지면 재검토.
 
 ## Action Items
-1. [ ] Phase 2: 동적 라우트 + `generateStaticParams` + `dynamicParams = false`
-2. [ ] Phase 2: 기존 URL 안내 페이지, e2e로 확인
-3. [ ] Phase 2: 레지스트리-드릴 일치 테스트
+1. [x] Phase 2: 동적 라우트 + `generateStaticParams` + `dynamicParams = false` (드릴 경로는 자식이 두 세그먼트를 모두 반환: 드릴이 없는 종목에 빈 배열이 생기면 export 빌드가 실패하기 때문)
+2. [x] Phase 2: 기존 URL 안내 페이지, e2e로 확인
+3. [x] Phase 2: 레지스트리-드릴 일치 테스트 (`src/drills/registry.test.ts`)

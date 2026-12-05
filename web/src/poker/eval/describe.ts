@@ -3,6 +3,7 @@ import type { BadugiHand } from "./badugi";
 import { HandCategory, type HighHand } from "./high";
 import type { Low27Hand } from "./low27";
 import { lowLabel, type LowHand } from "./lowA5";
+import type { HighRule, LowRule } from "../variants/spec";
 
 /** Hand names in Korean and English. Pure data so drills, tests and the UI share it. */
 export type Lang = "ko" | "en";
@@ -72,4 +73,21 @@ export function describeBadugi(hand: BadugiHand, lang: Lang): string {
   const digits = hand.values.map(lowLabel).join("-");
   const n = hand.cards.length;
   return lang === "ko" ? `${n}장 배두기 · ${digits}` : `${n}-card badugi · ${digits}`;
+}
+
+/** Describes a hand evaluated under any showdown rule (see poker/showdown.ts RULES). */
+export function describeRuleHand(rule: HighRule | LowRule, hand: HighHand | LowHand | Low27Hand | BadugiHand, lang: Lang): string {
+  switch (rule) {
+    case "standard":
+    case "shortDeck":
+      return describeHigh(hand as HighHand, lang);
+    case "a5-8":
+    case "a5":
+      return describeLowA5(hand as LowHand, lang);
+    case "27":
+      return describeLow27(hand as Low27Hand, lang);
+    case "badugi":
+    case "badugiAceHigh":
+      return describeBadugi(hand as BadugiHand, lang);
+  }
 }

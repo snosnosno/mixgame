@@ -1,22 +1,43 @@
 import { expect, test } from "@playwright/test";
 
-test("home lists the four games and switches language", async ({ page }) => {
+test("home: brand, family tabs, language persists", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("PL OMAHA 연습");
-  for (const name of ["보드 리딩", "Hi/Low 보드 리딩", "팟 리밋 계산기"]) {
-    await expect(page.getByRole("link", { name: new RegExp(name) }).first()).toBeVisible();
-  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("딜러 마스터");
+  await expect(page.getByRole("link", { name: /팟 리밋 오마하/ }).first()).toBeVisible();
+  await page.getByRole("tab", { name: "스터드" }).click();
+  await expect(page.getByRole("link", { name: /세븐 카드 스터드/ })).toBeVisible();
   await page.getByRole("button", { name: /Language/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("PL OMAHA Practice");
-  // Language persists across reloads (zustand persist).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dealer Master");
+  // Language persists across reloads (zustand persist, key mixgame-v2).
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("PL OMAHA Practice");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dealer Master");
 });
 
-test("game cards navigate to each screen", async ({ page }) => {
+test("home → game page → drill → back to the game page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^HIGH/ }).click();
-  await expect(page).toHaveURL(/\/board-reading\/$/);
-  await page.getByRole("link", { name: "뒤로" }).or(page.getByRole("link", { name: "Back" })).first().click();
-  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("link", { name: /^팟 리밋 오마하 PLO/ }).click();
+  await expect(page).toHaveURL(/\/games\/plo\/$/);
+  await expect(page.getByText("홀카드 정확히 2장 + 보드 3장")).toBeVisible();
+  await expect(page.getByText("준비 중").first()).toBeVisible();
+  await page.getByRole("link", { name: /쇼다운 판정/ }).click();
+  await expect(page).toHaveURL(/\/games\/plo\/showdown\/$/);
+  await page.getByRole("link", { name: "뒤로" }).click();
+  await expect(page).toHaveURL(/\/games\/plo\/$/);
+});
+
+test("old URLs forward to the new drills", async ({ page }) => {
+  await page.goto("/board-reading/");
+  await expect(page).toHaveURL(/\/games\/plo\/showdown\/$/, { timeout: 10_000 });
+  await page.goto("/hi-low/");
+  await page.getByRole("link", { name: "바로 가기" }).click();
+  await expect(page).toHaveURL(/\/games\/o8\/showdown\/$/);
+});
+
+test("old high scores carry over to the new records", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("plo-practice"))
+      localStorage.setItem("plo-practice", JSON.stringify({ state: { lang: "ko", sound: true, highScores: { board: { 3: 12 }, hilo: {}, pot: {} } }, version: 1 }));
+  });
+  await page.goto("/games/plo/showdown/?players=3");
+  await expect(page.getByText("최고 점수").locator("..")).toContainText("12");
 });

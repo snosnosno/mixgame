@@ -8,6 +8,8 @@
 - `web/AGENTS.md`: Next.js 16은 학습 데이터와 다릅니다. Next 관련 코드를 쓰기 전에 `web/node_modules/next/dist/docs/`를 확인합니다.
 
 ## 구조
+- `web/src/drills/`: 드릴의 순수 로직(문제 생성·채점·해설, 시드 RNG). 화면은 `web/src/components/drills/`(`DrillRunner` 셸 + 드릴별 View), 라우트는 `app/games/[variant]/[drill]/`
+- `web/src/stores/records.ts`: 저장 구조 `mixgame-v2`와 이전 키 `plo-practice` 마이그레이션(순수 함수)
 - `web/src/poker/`: 순수 TS 포커 엔진 (core, eval, variants, rules, betting, showdown). 스펙 `plan/07-engine-spec.md`, 결정 `plan/adr/`
 - `web/`: 현재 앱 (Next.js 16 정적 export, React 19, TypeScript, Tailwind 4, zustand, Vitest)
 - `lib/`, `docs/`: 이전 Flutter 앱과 그 빌드 결과. 참고용이며 수정하지 않습니다.

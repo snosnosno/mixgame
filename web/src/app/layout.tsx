@@ -3,17 +3,17 @@ import Script from "next/script";
 import { SettingsHydrator } from "@/components/SettingsHydrator";
 import "./globals.css";
 
-// Set NEXT_PUBLIC_SITE_URL (e.g. https://plo.example.com) at build time so share previews get absolute URLs.
+// Set NEXT_PUBLIC_SITE_URL (e.g. https://dealer-master.pages.dev) at build time so share previews get absolute URLs.
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 export const metadata: Metadata = {
   metadataBase: siteUrl ? new URL(siteUrl) : undefined,
   title: {
-    default: "PL OMAHA 연습 · PLO Practice",
-    template: "%s · PLO Practice",
+    default: "딜러 마스터 · Dealer Master",
+    template: "%s · 딜러 마스터",
   },
   description:
-    "팟 리밋 오마하(PLO) 보드 리딩, Hi/Low 판정, 팟 리밋 계산을 연습하는 무료 웹 게임. Practice PLO board reading and pot-limit math.",
+    "포커 딜러를 위한 무료 훈련: 홀덤·오마하·스터드·드로우 쇼다운 판정과 팟 계산. Free dealer training for showdowns and pot math in every poker game.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -24,9 +24,9 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "PL OMAHA 연습",
-    title: "PL OMAHA 연습 · PLO Practice",
-    description: "보드 리딩 · Hi/Low 판정 · 팟 리밋 계산. 딜러와 플레이어를 위한 무료 훈련.",
+    siteName: "딜러 마스터 · Dealer Master",
+    title: "딜러 마스터 · Dealer Master",
+    description: "쇼다운 판정 · 팟 계산 · 전 종목 규칙. 포커 딜러를 위한 무료 훈련.",
     images: [{ url: "/og.jpg", width: 1200, height: 630 }],
   },
   twitter: { card: "summary_large_image", images: ["/og.jpg"] },

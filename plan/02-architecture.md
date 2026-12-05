@@ -94,6 +94,8 @@ interface DrillDefinition<Q, A> {
 
 공통 셸인 `DrillRunner`가 타이머, 점수, 기록, 오답 리뷰, 사운드를 담당합니다. 현재 `BoardReadingGame`과 `HiLowGame`에 중복된 로직을 여기로 흡수합니다.
 
+> **구현 (Phase 2):** 순수 부분(`supports`, `playerRange`, `generate` + 드릴별 답 처리·해설 함수)은 `web/src/drills/`에, React 부분(`DrillUI`: `begin`·`isDone`·`points`·`possible`·`Play`·`Review`)은 `web/src/components/drills/`에 나눴습니다. 순수 로직을 DOM 없이 테스트하기 위해서입니다. 문제 n번은 `createRng("<seed>:<n>")`로 만들고, 시드와 인원은 URL(`?seed=&players=`)에 남아 같은 게임을 다시 열 수 있습니다.
+
 ## 5. 규칙 메모 (구현 시 주의)
 
 - **오마하**: 홀카드 정확히 2장 + 보드 정확히 3장. 로우도 같은 규칙입니다(보드에 8 이하 서로 다른 랭크 3장이 있어야 로우 가능).
