@@ -35,7 +35,10 @@ export type NoLimitKind = "minRaise" | "reopen";
 
 export interface NoLimitQuestion {
   kind: NoLimitKind;
+  /** First round (blinds in) or a later one (after the flop / the draw). */
   street: "preflop" | "postflop";
+  /** Board games say "preflop" / "after the flop"; draw games "before" / "after the draw". */
+  family: "board" | "draw";
   smallBlind: number;
   bigBlind: number;
   players: number;
@@ -60,7 +63,7 @@ export const noLimitDrill: DrillDefinition<NoLimitQuestion> = {
   id: "noLimit",
   supports: (spec) => spec.betting === "NL" && spec.drills.includes("noLimit"),
   playerRange: (spec) => [3, Math.min(spec.maxPlayers, 9)],
-  generate: (_spec, rng, opts) => generateNoLimit(rng, opts),
+  generate: (spec, rng, opts) => generateNoLimit(rng, opts, spec.family === "draw" ? "draw" : "board"),
 };
 
 const int = (rng: Rng, lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -140,7 +143,7 @@ function simulate(rng: Rng, players: number, bb: number, preflop: boolean, upTo:
 
 const aggressive = (a: NlAction) => a.to > a.before;
 
-function minRaiseQuestion(rng: Rng, players: number, bb: number, preflop: boolean): Omit<NoLimitQuestion, "street" | "smallBlind" | "bigBlind" | "players"> | null {
+function minRaiseQuestion(rng: Rng, players: number, bb: number, preflop: boolean): Omit<NoLimitQuestion, "street" | "family" | "smallBlind" | "bigBlind" | "players"> | null {
   const actor = int(rng, 1, players - 1);
   const sim = simulate(rng, players, bb, preflop, actor);
   if (!sim.actions.some(aggressive)) return null;
@@ -150,11 +153,13 @@ function minRaiseQuestion(rng: Rng, players: number, bb: number, preflop: boolea
   return { kind: "minRaise", actions: sim.actions, actor, actorActedAt: null, round: sim.round, answer: minRaiseTo(sim.round) };
 }
 
-function reopenQuestion(rng: Rng, players: number, bb: number, preflop: boolean): Omit<NoLimitQuestion, "street" | "smallBlind" | "bigBlind" | "players"> | null {
+function reopenQuestion(rng: Rng, players: number, bb: number, preflop: boolean): Omit<NoLimitQuestion, "street" | "family" | "smallBlind" | "bigBlind" | "players"> | null {
   const sim = simulate(rng, players, bb, preflop, players);
   // Action returns to the first player still in who owes more.
   const actor = sim.actedAt.findIndex((at, s) => at !== null && !sim.out[s] && at < sim.round.currentBet);
   if (actor < 0) return null;
+  // With every opponent all-in or folded there is nobody to raise: only call or fold remain.
+  if (!sim.out.some((o, s) => s !== actor && !o)) return null;
   const actedAt = sim.actedAt[actor]!;
   const since = sim.actions.slice(sim.actions.findIndex((a) => a.seat === actor) + 1);
   if (!since.some((a) => a.kind === "allIn" && aggressive(a))) return null;
@@ -165,13 +170,13 @@ function reopenQuestion(rng: Rng, players: number, bb: number, preflop: boolean)
  * Same rng sequence → same question. Half the questions are about re-opening, and those are
  * balanced between "yes" and "no" so guessing does not pay.
  */
-export function generateNoLimit(rng: Rng, { players }: DrillOptions): NoLimitQuestion {
+export function generateNoLimit(rng: Rng, { players }: DrillOptions, family: NoLimitQuestion["family"] = "board"): NoLimitQuestion {
   if (players < 3) throw new Error("The no-limit drill needs at least 3 players");
   const bigBlind = BIG_BLINDS[int(rng, 0, BIG_BLINDS.length - 1)];
   const preflop = rng() < 0.5;
   const kind: NoLimitKind = rng() < 0.5 ? "minRaise" : "reopen";
   const wantYes = rng() < 0.5;
-  const base = { street: preflop ? "preflop" : "postflop", smallBlind: bigBlind / 2, bigBlind, players } as const;
+  const base = { street: preflop ? "preflop" : "postflop", family, smallBlind: bigBlind / 2, bigBlind, players } as const;
   for (let i = 0; i < MAX_TRIES; i++) {
     const q = kind === "minRaise" ? minRaiseQuestion(rng, players, bigBlind, preflop) : reopenQuestion(rng, players, bigBlind, preflop);
     if (q && (kind === "minRaise" || q.answer === wantYes)) return { ...base, ...q };

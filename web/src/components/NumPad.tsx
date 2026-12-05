@@ -28,6 +28,8 @@ export function NumPad({ value, onChange, onSubmit, label }: { value: string; on
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // A focused button (keypad key, "clear", submit) keeps its own Enter / Space activation.
+      if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.closest("button, a, input, select, textarea")) return;
       const { value: v, onChange: change, onSubmit: submit } = latest.current;
       if (/^\d$/.test(e.key)) change(applyKey(v, e.key));
       else if (e.key === "Backspace") change(applyKey(v, "⌫"));

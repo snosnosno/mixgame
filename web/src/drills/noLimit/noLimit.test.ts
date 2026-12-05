@@ -80,6 +80,21 @@ describe("generateNoLimit", () => {
     expect(qs.some((q) => q.kind === "reopen" && q.answer === true && explainNoLimit(q).shortAllIns.length >= 2 && !q.actions.some((a) => a.full && a.seat > q.actor))).toBe(true);
   });
 
+  it("re-open questions always leave someone to raise against", () => {
+    for (const players of [3, 6]) {
+      for (const q of many(players).filter((x) => x.kind === "reopen")) {
+        const out = new Set(q.actions.filter((a) => a.kind === "fold" || a.kind === "allIn").map((a) => a.seat));
+        const live = Array.from({ length: q.players }, (_, s) => s).filter((s) => s !== q.actor && !out.has(s));
+        expect(live.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("draw games are labelled as draw rounds", () => {
+    expect(noLimitDrill.generate(getVariant("27sd"), createRng("d"), { players: 4 }).family).toBe("draw");
+    expect(noLimitDrill.generate(getVariant("nlhe"), createRng("d"), { players: 4 }).family).toBe("board");
+  });
+
   it("needs at least 3 players and supports only no-limit games", () => {
     expect(() => generateNoLimit(createRng("x"), { players: 2 })).toThrow();
     for (const v of VARIANTS) expect(noLimitDrill.supports(v)).toBe(v.betting === "NL" && v.drills.includes("noLimit"));
@@ -93,6 +108,7 @@ describe("answers and explanation", () => {
   const minQ: NoLimitQuestion = {
     kind: "minRaise",
     street: "preflop",
+    family: "board",
     smallBlind: 100,
     bigBlind: 200,
     players: 4,

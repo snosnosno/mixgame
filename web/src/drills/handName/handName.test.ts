@@ -48,6 +48,12 @@ describe("generateHandName", () => {
     expect(seen).toBeGreaterThan(20);
   });
 
+  it("never offers an ace-high straight flush (that is the royal flush)", () => {
+    for (const id of ["nlhe", "plo", "shortdeck"])
+      for (let i = 0; i < 400; i++)
+        for (const o of generateHandName(getVariant(id), createRng(`r${id}${i}`)).options) if (o.category === 9) expect(o.straightHigh).toBeLessThan(12);
+  });
+
   it("straights in short deck stay between 9-high and A-high", () => {
     const sd = getVariant("shortdeck");
     for (let i = 0; i < 300; i++)

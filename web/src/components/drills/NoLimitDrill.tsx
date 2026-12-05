@@ -40,14 +40,14 @@ function ActionLog({ q, highlight }: { q: NoLimitQuestion; highlight?: boolean }
   return (
     <section className="panel mx-auto w-full max-w-sm px-4 py-3">
       <h2 className="eyebrow mb-2 flex justify-between">
-        <span>{t(q.street === "preflop" ? "nlPreflop" : "nlPostflop")}</span>
+        <span>{t(q.family === "draw" ? (q.street === "preflop" ? "nlPredraw" : "nlPostdraw") : q.street === "preflop" ? "nlPreflop" : "nlPostflop")}</span>
         <span className="tabular">{fill(t("nlBlinds"), { sb: money(q.smallBlind), bb: money(q.bigBlind) })}</span>
       </h2>
       <ol className="space-y-1 text-[15px]">
         {q.street === "preflop" &&
           [
-            [n - 2, "SB", q.smallBlind],
-            [n - 1, "BB", q.bigBlind],
+            [n - 2, t("nlSb"), q.smallBlind],
+            [n - 1, t("nlBb"), q.bigBlind],
           ].map(([s, label, amount]) => (
             <li key={label} className="flex justify-between text-white/55">
               <span>
@@ -114,7 +114,7 @@ export function NoLimitExplain({ q }: { q: NoLimitQuestion }) {
     <div className="space-y-2">
       <p>
         {e.lastFull.seat === null
-          ? fill(t("nlNoFullBet"), { bb: money(q.bigBlind) })
+          ? fill(t(q.street === "preflop" ? "nlBlindIsFull" : "nlNoFullBet"), { bb: money(q.bigBlind) })
           : fill(t("nlLastFull"), { who: seat(e.lastFull.seat), from: money(e.lastFull.from), to: money(e.lastFull.to), size })}
       </p>
       {e.shortAllIns.length > 0 && (

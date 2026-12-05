@@ -48,7 +48,7 @@ export const useRecord = (variant: string, drill: string): DrillRecord | undefin
 export const shortDeckPresetFrom = (value: unknown): ShortDeckPreset => (SHORT_DECK_PRESET_IDS.includes(value as ShortDeckPreset) ? (value as ShortDeckPreset) : "apt");
 
 /** The house rules the drills judge by, from the saved options. */
-const RULES_BY_PRESET = Object.fromEntries(SHORT_DECK_PRESET_IDS.map((p) => [p, withShortDeck(APT_HOUSE_RULES, p)])) as Record<ShortDeckPreset, HouseRules>;
+export const RULES_BY_PRESET = Object.fromEntries(SHORT_DECK_PRESET_IDS.map((p) => [p, withShortDeck(APT_HOUSE_RULES, p)])) as Record<ShortDeckPreset, HouseRules>;
 
 export function useHouseRules(): HouseRules {
   return RULES_BY_PRESET[useSettings((s) => shortDeckPresetFrom(s.shortDeck))];

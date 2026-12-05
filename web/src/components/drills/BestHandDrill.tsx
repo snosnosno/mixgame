@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { useCardWidths } from "@/lib/useCardWidth";
 import type { VariantSpec } from "@/poker/variants/spec";
 import {
+  bestCardsAnyWay,
   canPick,
   explainBestHand,
   HAND_SIZE,
@@ -27,10 +28,11 @@ import type { DrillUI } from "./types";
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? `{${k}}`));
 
-function stateOf(q: BestHandQuestion, a: BestHandAttempt, card: string): PickState {
+/** Ring per card: picks are right when some best-valued hand uses them; missed best cards show gold. */
+function stateOf(q: BestHandQuestion, a: BestHandAttempt, good: Set<string>, card: string): PickState {
   const picked = a.picks.includes(card);
   if (a.status === "open") return picked ? "picked" : "idle";
-  if (picked) return a.status === "correct" ? "correct" : q.best.cards.includes(card) ? "correct" : "wrong";
+  if (picked) return a.status === "correct" || good.has(card) ? "correct" : "wrong";
   return a.status === "wrong" && q.best.cards.includes(card) ? "answer" : "idle";
 }
 
@@ -42,10 +44,12 @@ function Cards({ spec, q, a, onChange }: { spec: VariantSpec; q: BestHandQuestio
   const holeWidth = Math.min(boardWidth, Math.floor((boardWidth * 5) / Math.max(5, spec.holeCards)));
   const toggle = onChange && ((c: string) => onChange(togglePick(spec, q, a, c)));
   const allowed = (c: string) => canPick(spec, q, a.picks, c);
+  const good = a.status === "wrong" ? bestCardsAnyWay(spec, q) : new Set<string>();
+  const state = (c: string) => stateOf(q, a, good, c);
   return (
     <div className="space-y-4">
-      <CardPicker label={t("communityCards")} cards={q.board} width={boardWidth} stateOf={(c) => stateOf(q, a, c)} canPick={allowed} onToggle={toggle} />
-      <CardPicker label={t("yourHoleCards")} cards={q.hole} width={holeWidth} stateOf={(c) => stateOf(q, a, c)} canPick={allowed} onToggle={toggle} />
+      <CardPicker label={t("communityCards")} cards={q.board} width={boardWidth} stateOf={state} canPick={allowed} onToggle={toggle} />
+      <CardPicker label={t("yourHoleCards")} cards={q.hole} width={holeWidth} stateOf={state} canPick={allowed} onToggle={toggle} />
     </div>
   );
 }

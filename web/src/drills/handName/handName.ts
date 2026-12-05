@@ -1,4 +1,6 @@
 import { ACE, FIVE, NINE, deckFor, shuffle } from "@/poker/core/cards";
+
+const KING = ACE - 1;
 import type { Rng } from "@/poker/core/rng";
 import { highName, type Lang } from "@/poker/eval/describe";
 import { HandCategory, type HighHand } from "@/poker/eval/high";
@@ -70,7 +72,8 @@ export function generateHandName(spec: VariantSpec, rng: Rng, rules: HouseRules 
   if (spec.use === "omaha") add(option(bestHandFor(rule, { ...spec, use: "any" }, hole, board, rules) as HighHand));
   add(option(boardOnly));
   const lowTop = spec.deck === "short" ? NINE : FIVE;
-  const top = (t: number) => Math.min(ACE, Math.max(lowTop, t));
+  // An ace-high straight flush is called a royal flush, so straight-flush options stop at king.
+  const top = (t: number, category: HandCategory = right.category) => Math.min(category === HandCategory.StraightFlush ? KING : ACE, Math.max(lowTop, t));
   if (isStraight(right.category)) {
     add({ ...right, straightHigh: top(right.straightHigh + 1) });
     add({ ...right, straightHigh: top(right.straightHigh - 1) });
@@ -82,7 +85,7 @@ export function generateHandName(spec: VariantSpec, rng: Rng, rules: HouseRules 
     rng,
   );
   for (const c of [...shuffle(near, rng), ...rest]) {
-    add({ category: c, straightHigh: isStraight(c) ? top(right.straightHigh >= 0 ? right.straightHigh : lowTop + Math.floor(rng() * (ACE - lowTop + 1))) : -1 });
+    add({ category: c, straightHigh: isStraight(c) ? top(right.straightHigh >= 0 ? right.straightHigh : lowTop + Math.floor(rng() * (ACE - lowTop + 1)), c) : -1 });
   }
 
   const options = shuffle([right, ...wrong], rng);

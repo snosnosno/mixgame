@@ -13,6 +13,10 @@ test("NL drill: answer by number pad or yes/no, then read the TDA explanation", 
     await page.getByRole("button", { name: "1", exact: true }).click();
     await page.keyboard.type("00");
     await expect(page.getByLabel("내 답")).toHaveText("100");
+    // Enter on a focused key presses that key; with nothing focused, Enter submits.
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("내 답")).toHaveText("1,001");
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Enter");
   }
   await expect(page.getByText(/정답!|오답!/)).toBeVisible();
@@ -62,4 +66,15 @@ test("short deck: the ranking house rule is saved and shown", async ({ page }) =
   await page.reload();
   await expect(page.getByRole("button", { name: "홀덤 순위" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/APT 룰 기준 · 홀덤 순위/)).toBeVisible();
+});
+
+test("short deck: a replay link carries the ranking", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/shortdeck/showdown/?seed=sd&players=3&sd=holdem");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(page).toHaveURL(/sd=holdem/);
+  // Default games (APT) keep the link short.
+  await page.goto("/games/shortdeck/showdown/?seed=sd&players=3");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(page).not.toHaveURL(/sd=/);
 });

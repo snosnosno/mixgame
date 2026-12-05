@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { useHouseRules, useSettings, useRecord } from "@/stores/settings";
+import { RULES_BY_PRESET, shortDeckPresetFrom, useSettings, useRecord } from "@/stores/settings";
+import type { ShortDeckPreset } from "@/poker/rules/houseRules";
 import { useCountdown } from "@/lib/useCountdown";
 import { playSound } from "@/lib/sound";
 import { createRng, randomSeed } from "@/poker/core/rng";
@@ -40,7 +41,12 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
   const record = useRecord(variant, drill);
   const submitResult = useSettings((s) => s.submitResult);
-  const rules = useHouseRules();
+  const savedPreset = useSettings((s) => shortDeckPresetFrom(s.shortDeck));
+  // Only short-deck games depend on the ranking; a link carries it (&sd=) so a replay judges alike.
+  const usesPreset = spec.high === "shortDeck";
+  const [preset, setPreset] = useState<ShortDeckPreset>("apt");
+  const urlPreset = useRef<ShortDeckPreset | null>(null);
+  const rules = RULES_BY_PRESET[usesPreset ? preset : "apt"];
 
   const [players, setPlayers] = useState(Math.max(minPlayers, Math.min(4, maxPlayers)));
   const [phase, setPhase] = useState<Phase>("start");
@@ -58,6 +64,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     urlSeed.current = parseSeed(params.get("seed"));
+    urlPreset.current = params.has("sd") ? shortDeckPresetFrom(params.get("sd")) : null;
     const n = Number(params.get("players"));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
     if (Number.isInteger(n) && n >= minPlayers && n <= maxPlayers) setPlayers(n);
@@ -77,21 +84,24 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setIsNewBest(submitResult(variant, drill, { players, score, total }));
   });
 
-  const question = (s: string, n: number): Played => {
-    const q = def.generate(spec, createRng(`${s}:${n}`), { players, rules });
+  const question = (s: string, n: number, r = rules): Played => {
+    const q = def.generate(spec, createRng(`${s}:${n}`), { players, rules: r });
     return { n, q, a: ui.begin(q) };
   };
 
   const start = () => {
     clearTimeout(nextRef.current);
     const s = urlSeed.current ?? randomSeed();
+    const p = urlPreset.current ?? savedPreset;
     urlSeed.current = null; // "play again" deals a new game
+    urlPreset.current = null;
     setSeed(s);
+    setPreset(p);
     // Keep the address bar on this game so a copied link replays exactly what was played.
-    window.history.replaceState(null, "", `?seed=${s}&players=${players}`);
+    window.history.replaceState(null, "", `?seed=${s}&players=${players}${usesPreset && p !== "apt" ? `&sd=${p}` : ""}`);
     setLog([]);
     setIsNewBest(false);
-    setCurrent(question(s, 1));
+    setCurrent(question(s, 1, RULES_BY_PRESET[usesPreset ? p : "apt"]));
     timer.reset();
     go("playing");
   };
@@ -162,6 +172,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           <p className="text-center text-xs text-white/45">
             {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}
             {minPlayers < maxPlayers && ` · ${t("playersN").replace("{n}", String(players))}`}
+            {usesPreset && preset !== "apt" && ` · ${t(`sd_${preset}` as MessageKey)}`}
           </p>
         </ReviewNav>
       )}

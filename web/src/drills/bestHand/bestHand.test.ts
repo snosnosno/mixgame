@@ -5,6 +5,7 @@ import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import { bestHandFor } from "@/poker/showdown";
 import { APT_HOUSE_RULES, withShortDeck } from "@/poker/rules/houseRules";
 import {
+  bestCardsAnyWay,
   bestHandDrill,
   canPick,
   explainBestHand,
@@ -105,6 +106,10 @@ describe("judging", () => {
     const h = question("nlhe", ["9C", "2D"], ["5S", "6H", "7D", "8C", "9S"]);
     expect(h.best.category).toBe(5);
     for (const nine of ["9C", "9S"]) expect(submitBestHand(nlhe, h, pickAll("nlhe", h, ["5S", "6H", "7D", "8C", nine])).status).toBe("correct");
+    // Both nines are "right" cards for the result rings; the deuce is not.
+    const good = bestCardsAnyWay(nlhe, h);
+    expect(good.has("9C") && good.has("9S")).toBe(true);
+    expect(good.has("2D")).toBe(false);
   });
 
   it("a worse kicker is wrong", () => {

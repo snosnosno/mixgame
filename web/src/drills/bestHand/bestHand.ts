@@ -4,7 +4,7 @@ import { describeHigh, type Lang } from "@/poker/eval/describe";
 import type { HighHand } from "@/poker/eval/high";
 import { compareScore } from "@/poker/eval/score";
 import { APT_HOUSE_RULES, type HouseRules } from "@/poker/rules/houseRules";
-import { bestHandFor } from "@/poker/showdown";
+import { bestHandFor, playableHands } from "@/poker/showdown";
 import type { VariantSpec } from "@/poker/variants/spec";
 import type { DrillDefinition } from "../types";
 
@@ -90,6 +90,18 @@ export function submitBestHand(spec: VariantSpec, q: BestHandQuestion, a: BestHa
   if (isDone(q, a) || a.picks.length !== HAND_SIZE) return a;
   const hand = pickedHand(spec, q, a.picks);
   return { ...a, status: hand && compareScore(hand.score, q.best.score) === 0 ? "correct" : "wrong" };
+}
+
+/** Every card that appears in some hand worth as much as the best (equal kickers, either nine…). */
+export function bestCardsAnyWay(spec: VariantSpec, q: BestHandQuestion): Set<string> {
+  const rules = q.rules ?? APT_HOUSE_RULES;
+  const rule = highRule(spec);
+  const out = new Set<string>();
+  for (const five of playableHands(spec, q.hole, q.board)) {
+    const h = bestHandFor(rule, { ...spec, use: "any" }, five, [], rules);
+    if (h && compareScore(h.score, q.best.score) === 0) five.forEach((c) => out.add(c));
+  }
+  return out;
 }
 
 export const points = (a: BestHandAttempt) => (a.status === "correct" ? 1 : 0);
