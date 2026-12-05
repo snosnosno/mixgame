@@ -1,8 +1,6 @@
 /** UI strings. Keys are shared; `ko` is the reference set. */
 export const ko = {
   appTitle: "딜러 마스터",
-  boardReading: "보드 리딩",
-  hiLowBoardReading: "Hi/Low 보드 리딩",
   potLimitCalculation: "팟 리밋 계산",
   potLimitCalculator: "팟 리밋 계산기",
   donate: "후원하기",
@@ -20,10 +18,6 @@ export const ko = {
   on: "켜짐",
   off: "꺼짐",
 
-  boardReadingDescription:
-    "오마하 포커의 보드 리딩 능력을 키우는 훈련입니다. 커뮤니티 카드와 각 플레이어의 홀 카드를 보고 승자를 맞춰 보세요.",
-  hiLowBoardReadingDescription:
-    "오마하 Hi/Low 포커의 보드 리딩 훈련입니다. 하이 핸드와 로우 핸드 승자를 모두 맞춰 보세요.",
   potLimitDescription:
     "팟 리밋 오마하에서 POT! 베팅 금액을 계산하는 연습입니다. 다양한 상황에서 정확한 금액을 빠르게 계산하는 능력을 키울 수 있습니다.",
   potLimitCalculatorDescription:
@@ -34,38 +28,24 @@ export const ko = {
   playAgain: "다시 하기",
   correctTitle: "정답!",
   wrongTitle: "오답!",
-  currentScore: "현재 점수",
-  correctAnswerIs: "정답",
   gameOver: "게임 종료",
   finalScore: "최종 점수",
   highScore: "최고 점수",
   newHighScore: "🎉 새로운 최고 점수!",
   accuracy: "정답률",
-  winningHand: "이긴 패",
   split: "스플릿",
   communityCards: "커뮤니티 카드",
-  tapWinner: "가장 강한 핸드를 가진 플레이어를 누르세요",
   round: "라운드",
   review: "리뷰",
-  reviewEmpty: "아직 플레이한 라운드가 없습니다.",
-  yourPick: "내 선택",
   answer: "정답",
   previous: "이전",
   next: "다음",
   player: "Player",
 
   // Hi/Low
-  selectHigh: "하이 승자를 선택하세요",
-  selectLow: "로우 승자를 선택하세요 (동점이면 모두 선택)",
   noLow: "로우 핸드 없음",
-  lowCorrectMore: "정답! 다른 로우 승자도 선택하세요.",
-  hiLowRuleTitle: "PLO Hi/Low 규칙",
-  hiLowRuleDescription:
-    "PLO Hi/Low는 하이(가장 강한 패)와 로우(8 이하 5장, 페어 없이 가장 낮은 패)로 팟을 나눕니다. 각 플레이어는 반드시 홀 카드 2장과 커뮤니티 카드 3장으로 하이와 로우를 각각 만듭니다. 로우는 8-or-better만 인정되며 A-2-3-4-5가 최강입니다. 로우를 만든 사람이 없으면 하이가 팟 전체를 가져갑니다.",
-  roundPointRule: "하이 승자와 로우 승자를 맞힐 때마다 각각 1점입니다.",
 
   // Board reading guide
-  boardReadingHelp: "보드 리딩 가이드",
   boardReadingGuide: "오마하 포커 보드 리딩 가이드",
 
   // Pot game
@@ -178,8 +158,6 @@ export type MessageKey = keyof typeof ko;
 
 export const en: Record<MessageKey, string> = {
   appTitle: "Dealer Master",
-  boardReading: "Board Reading",
-  hiLowBoardReading: "Hi/Low Board Reading",
   potLimitCalculation: "Pot Limit Practice",
   potLimitCalculator: "Pot Limit Calculator",
   donate: "Donate",
@@ -197,10 +175,6 @@ export const en: Record<MessageKey, string> = {
   on: "On",
   off: "Off",
 
-  boardReadingDescription:
-    "Train your Omaha board reading. Look at the board and every player's hole cards, then pick the winner.",
-  hiLowBoardReadingDescription:
-    "Board reading for Omaha Hi/Low. Pick both the high winner and the low winner.",
   potLimitDescription:
     "Practice calculating the POT! bet in Pot Limit Omaha, fast and accurately, in many different spots.",
   potLimitCalculatorDescription:
@@ -211,36 +185,22 @@ export const en: Record<MessageKey, string> = {
   playAgain: "Play Again",
   correctTitle: "Correct!",
   wrongTitle: "Wrong!",
-  currentScore: "Score",
-  correctAnswerIs: "Answer",
   gameOver: "Game Over",
   finalScore: "Final score",
   highScore: "High score",
   newHighScore: "🎉 New high score!",
   accuracy: "Accuracy",
-  winningHand: "Winning hand",
   split: "Split",
   communityCards: "Community Cards",
-  tapWinner: "Tap the player with the best hand",
   round: "Round",
   review: "Review",
-  reviewEmpty: "No rounds played yet.",
-  yourPick: "Your pick",
   answer: "Answer",
   previous: "Prev",
   next: "Next",
   player: "Player",
 
-  selectHigh: "Pick the HIGH winner",
-  selectLow: "Pick the LOW winner(s) (select all on a tie)",
   noLow: "No low",
-  lowCorrectMore: "Correct! Pick the other low winner too.",
-  hiLowRuleTitle: "PLO Hi/Low Rules",
-  hiLowRuleDescription:
-    "PLO Hi/Low splits the pot between the best high hand and the best low hand (five unpaired cards 8 or lower). Each player must use exactly 2 hole cards and 3 board cards for each half. Only 8-or-better lows qualify and A-2-3-4-5 is the best. If nobody makes a low, the high hand wins the whole pot.",
-  roundPointRule: "You get 1 point for the right high winner and 1 for the right low winner(s).",
 
-  boardReadingHelp: "Board Reading Guide",
   boardReadingGuide: "Omaha Board Reading Guide",
 
   customBlinds: "Blinds",

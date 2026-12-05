@@ -3,9 +3,18 @@ import { dealPLO, FULL_DECK } from "./core/cards";
 import { combinations, ploHands } from "./core/combos";
 import { compareHigh, evaluateHigh, HandCategory } from "./eval/high";
 import { compareLow, describeLow, evaluateLow } from "./eval/lowA5";
-import { bestHighHand, bestLowHand, evaluateHighWinners, evaluateLowWinners } from "./plo";
+import { bestHandFor, showdown } from "./showdown";
+import { getVariant } from "./variants/registry";
 import { postflopPotLimit, preflopPotLimit, parseAmount, formatAmount } from "./betting/potLimit";
 import { isGuessCorrect, newHand, potQuestionFor, step } from "./betting/potGame";
+
+// The original PLO tests, now asked through the generic showdown (the old plo.ts wrapper is gone).
+const PLO = getVariant("plo");
+const PLO8 = getVariant("plo8");
+const bestHighHand = (hole: string[], board: string[]) => bestHandFor("standard", PLO, hole, board)!;
+const bestLowHand = (hole: string[], board: string[]) => bestHandFor("a5-8", PLO8, hole, board);
+const evaluateHighWinners = (hands: string[][], board: string[]) => showdown(PLO, { hands, board }).high!;
+const evaluateLowWinners = (hands: string[][], board: string[]) => showdown(PLO8, { hands, board }).low!;
 
 const h = (s: string) => s.split(" ");
 
