@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dealPLO, type Deal } from "@/lib/game/cards";
 import { evaluateHighWinners, type HighResult } from "@/lib/game/plo";
 import { useI18n } from "@/i18n/useI18n";
@@ -46,6 +46,9 @@ export function BoardReadingGame() {
   const [reviewIndex, setReviewIndex] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
   const phaseRef = useRef<Phase>("start");
+  // Pending "deal the next round" timer; cleared on restart/unmount so an old game can't touch a new one.
+  const nextRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(nextRef.current), []);
   const go = (p: Phase) => {
     phaseRef.current = p;
     setPhase(p);
@@ -58,6 +61,7 @@ export function BoardReadingGame() {
   });
 
   const start = () => {
+    clearTimeout(nextRef.current);
     scoreRef.current = 0;
     setScore(0);
     setLog([]);
@@ -78,7 +82,7 @@ export function BoardReadingGame() {
       scoreRef.current += 1;
       setScore(scoreRef.current);
     }
-    setTimeout(() => {
+    nextRef.current = setTimeout(() => {
       if (phaseRef.current === "playing") setRound(newRound(players));
     }, FEEDBACK_MS);
   };

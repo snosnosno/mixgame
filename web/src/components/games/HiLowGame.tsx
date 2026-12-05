@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dealPLO, describeCards, type Deal } from "@/lib/game/cards";
 import { evaluateHighWinners, evaluateLowWinners, type HighResult, type LowResult } from "@/lib/game/plo";
 import { describeLow } from "@/lib/game/lowHand";
@@ -63,6 +63,9 @@ export function HiLowGame() {
   const [reviewIndex, setReviewIndex] = useState(0);
   const [rulesOpen, setRulesOpen] = useState(false);
   const phaseRef = useRef<Phase>("start");
+  // Pending "deal the next round" timer; cleared on restart/unmount so an old game can't touch a new one.
+  const nextRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(nextRef.current), []);
   const scoreRef = useRef(0);
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -75,6 +78,7 @@ export function HiLowGame() {
   });
 
   const start = () => {
+    clearTimeout(nextRef.current);
     scoreRef.current = 0;
     setScore(0);
     setLog([]);
@@ -94,7 +98,7 @@ export function HiLowGame() {
     setRound(done);
     setLog((l) => [...l, done]);
     playSound(done.highCorrect && done.lowCorrect !== false ? "correct" : "wrong");
-    setTimeout(() => {
+    nextRef.current = setTimeout(() => {
       if (phaseRef.current === "playing") setRound(newRound(players));
     }, FEEDBACK_MS);
   };
