@@ -1,42 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Phase 3 (hold'em pack): best hand, hand name, NL minimum raise, short-deck house rules, 9-handed table.
-
-test("best hand: pick five cards, the fifth is judged, review explains", async ({ page }) => {
-  await page.clock.install();
-  await page.goto("/games/nlhe/bestHand/?seed=e2e");
-  // One-hand drills have no player-count choice.
-  await expect(page.getByText("플레이어 수")).toHaveCount(0);
-  await page.getByRole("button", { name: "게임 시작" }).click();
-  await expect(page.getByText("쓰는 5장을 고르세요")).toBeVisible();
-  const board = page.getByRole("region", { name: "커뮤니티 카드" }).getByRole("button");
-  await expect(board).toHaveCount(5);
-  await expect(page.getByRole("region", { name: "내 카드" }).getByRole("button")).toHaveCount(2);
-  // Pick and put back one card, then pick the five board cards.
-  await board.first().click();
-  await expect(page.getByText("선택 1/5")).toBeVisible();
-  await board.first().click();
-  await expect(page.getByText("선택 0/5")).toBeVisible();
-  for (let i = 0; i < 5; i++) await board.nth(i).click();
-  await expect(page.getByText(/정답!|오답!/)).toBeVisible();
-  await expect(page.getByText(/가장 좋은 5장:/)).toBeVisible();
-  await page.clock.runFor(61_000);
-  await page.getByRole("button", { name: /리뷰/ }).click();
-  await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog")).toContainText("내가 고른 5장");
-});
-
-test("best hand (Omaha): no more than two hole cards can be picked", async ({ page }) => {
-  await page.goto("/games/plo/bestHand/?seed=omaha");
-  await page.getByRole("button", { name: "게임 시작" }).click();
-  await expect(page.getByText("홀카드 2 + 보드 3")).toBeVisible();
-  const hole = page.getByRole("region", { name: "내 카드" }).getByRole("button");
-  await hole.nth(0).click();
-  await hole.nth(1).click();
-  await expect(page.getByText("홀카드 2/2 · 보드 0/3")).toBeVisible();
-  await expect(hole.nth(2)).toBeDisabled();
-  await expect(hole.nth(3)).toBeDisabled();
-});
+// Phase 3 (hold'em pack): hand name, NL minimum raise, short-deck house rules, 9-handed table.
 
 test("hand name: four options, one answer, the right one is marked", async ({ page }) => {
   await page.goto("/games/nlhe/handName/?seed=names");

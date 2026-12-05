@@ -1,6 +1,5 @@
 import { VARIANTS } from "@/poker/variants/registry";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
-import { bestHandDrill } from "./bestHand/bestHand";
 import { handNameDrill } from "./handName/handName";
 import { noLimitDrill } from "./noLimit/noLimit";
 import { showdownDrill } from "./showdown/showdown";
@@ -9,7 +8,6 @@ import type { DrillDefinition } from "./types";
 /** Drills implemented so far. A variant lists more drills; the rest show as "coming soon". */
 export const DRILLS: Partial<Record<DrillId, DrillDefinition<unknown>>> = {
   showdown: showdownDrill as DrillDefinition<unknown>,
-  bestHand: bestHandDrill as DrillDefinition<unknown>,
   handName: handNameDrill as DrillDefinition<unknown>,
   noLimit: noLimitDrill as DrillDefinition<unknown>,
 };

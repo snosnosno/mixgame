@@ -47,7 +47,7 @@ web/src/poker/                    # 순수 로직 (React 의존 금지)
   scenarios/        # 드릴용 상황 생성기 (시드 RNG 사용)
 web/src/drills/
   types.ts          # DrillDefinition
-  showdown/ bestHand/ lowCompare/ handName/ potLimit/ noLimit/ fixedLimit/ sidePot/ payout/ bringIn/
+  showdown/ lowCompare/ handName/ potLimit/ noLimit/ fixedLimit/ sidePot/ payout/ bringIn/
 web/src/app/
   page.tsx                          # 홈: 계열 → 종목
   games/[variant]/page.tsx          # 종목 소개 + 드릴 목록 + 기록

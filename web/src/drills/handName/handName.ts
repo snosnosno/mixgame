@@ -7,7 +7,7 @@ import { compareScore } from "@/poker/eval/score";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { bestHandFor, type AnyHand, type EvalRule } from "@/poker/showdown";
 import type { VariantSpec } from "@/poker/variants/spec";
-import { dealOneHand, supportsOneHand, type HandQuestion } from "../bestHand/bestHand";
+import { dealOneHand, supportsOneHand, type HandQuestion } from "./oneHand";
 import type { DrillDefinition } from "../types";
 
 /**

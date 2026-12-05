@@ -3,24 +3,15 @@
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useCardWidths } from "@/lib/useCardWidth";
-import { describeRuleHand, formatTitle, handTitle } from "@/poker/eval/describe";
+import { describeRuleHand, formatTitle } from "@/poker/eval/describe";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import type { VariantSpec } from "@/poker/variants/spec";
-import {
-  canPick,
-  evaluatePicks,
-  holeCardsNeeded,
-  pickLimits,
-  startBestHand,
-  togglePick,
-  type BestHandAttempt,
-  type HandQuestion,
-} from "@/drills/bestHand/bestHand";
+import { holeCardsNeeded, type HandQuestion } from "@/drills/handName/oneHand";
 import { handNamePoints, startHandName, type HandNameAnswer, type HandNameQuestion } from "@/drills/handName/handName";
-import { CardPicker, type PickMark } from "../CardPicker";
+import { CardRow, type CardMark } from "../CardRow";
 import { PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
-import { Badge, Feedback } from "../Table";
+import { Badge } from "../Table";
 import { IconInfo } from "../Icons";
 import { useRuleText } from "../useRuleText";
 import type { DrillUI } from "./types";
@@ -38,15 +29,11 @@ function HalfBadge({ q }: { q: HandQuestion }) {
   return q.half === "high" ? <Badge tone="gold">{t("highHand")}</Badge> : <Badge tone="sky">{t("lowHand")}</Badge>;
 }
 
-/** Why these five cards: the name, the cards, how many hole cards play, the rule. Shared by both drills. */
-export function HandExplain({ spec, q, picks, misread }: { spec: VariantSpec; q: HandQuestion; picks?: string[]; misread?: string | null }) {
+/** Why these five cards: the name, the cards, how many hole cards play, the rule. */
+export function HandExplain({ spec, q, misread }: { spec: VariantSpec; q: HandQuestion; misread?: string | null }) {
   const { lang, t } = useI18n();
   const ruleText = useRuleText();
   const n = holeCardsNeeded(spec, q);
-  const mine = picks && picks.length === 5 ? evaluatePicks(spec, q, picks) : null;
-  // A null hand is either a broken 2 + 3 split (Omaha) or five cards with no qualifying low.
-  const holePicked = picks ? picks.filter((c) => q.hole.includes(c)).length : 0;
-  const brokeOmaha = spec.use === "omaha" && holePicked !== 2;
   return (
     <div className="space-y-3">
       <section className="rounded-2xl bg-felt-950/[0.05] p-3">
@@ -64,12 +51,6 @@ export function HandExplain({ spec, q, picks, misread }: { spec: VariantSpec; q:
           {misread && <li className="font-semibold text-lose">{fill(t("misreadNote"), { name: misread })}</li>}
         </ul>
       </section>
-      {picks && picks.length === 5 && (
-        <section className="rounded-2xl bg-felt-950/[0.05] p-3">
-          <h3 className="mb-1 font-bold text-felt-800">{t("yourPick")}</h3>
-          <p className="text-sm">{mine ? describeRuleHand(q.rule, mine, lang) : brokeOmaha ? t("notOmahaHand") : t("noQualifyingHand")}</p>
-        </section>
-      )}
       <p className="text-sm text-felt-950/70">{ruleText(q.rule, q.rules ?? APT_HOUSE_RULES)}</p>
     </div>
   );
@@ -90,110 +71,18 @@ function ExplainButton({ children }: { children: ReactNode }) {
   );
 }
 
-// ── Best hand ──
-
-function pickMark(q: HandQuestion, a: BestHandAttempt, card: string): PickMark {
-  if (a.status === "open") return a.picks.includes(card) ? "picked" : "idle";
-  if (q.best.cards.includes(card)) return "best";
-  if (a.picks.includes(card)) return a.status === "correct" ? "best" : "wrong";
-  return "unused";
-}
-
-function BestHandTable({ spec, q, a, onChange }: { spec: VariantSpec; q: HandQuestion; a: BestHandAttempt; onChange?: (a: BestHandAttempt) => void }) {
-  const { t } = useI18n();
-  const widths = useWidths(q.hole.length);
-  const [dealIn] = useState(!!onChange);
-  // A correct pick that differs from the engine's cards (a tie) shows the player's own cards.
-  const shown: HandQuestion = a.status === "correct" ? { ...q, best: { ...q.best, cards: a.picks } } : q;
-  const props = {
-    mark: (c: string) => pickMark(shown, a, c),
-    canPick: (c: string) => canPick(spec, q, a, c),
-    onToggle: onChange && a.status === "open" ? (c: string) => onChange(togglePick(spec, q, a, c)) : undefined,
-    deal: dealIn && a.status === "open",
-  };
-  return (
-    <div className="flex flex-col gap-4">
-      <CardPicker label={t("communityCards")} cards={q.board} width={widths.board} {...props} />
-      <CardPicker label={t("yourCards")} cards={q.hole} width={widths.hole} dealOffset={q.board.length} {...props} />
-    </div>
-  );
-}
-
-function PickCounter({ spec, q, a }: { spec: VariantSpec; q: HandQuestion; a: BestHandAttempt }) {
-  const { t } = useI18n();
-  const limits = pickLimits(spec, q);
-  const hole = a.picks.filter((c) => q.hole.includes(c)).length;
-  const text =
-    spec.use === "omaha"
-      ? fill(t("pickOmahaCount"), { h: hole, b: a.picks.length - hole })
-      : fill(t("pickCount"), { n: a.picks.length, total: limits.total });
-  return (
-    <p className="tabular text-center text-sm font-semibold text-white/75" aria-live="polite">
-      {text}
-    </p>
-  );
-}
-
-function BestHandResult({ q, a }: { q: HandQuestion; a: BestHandAttempt }) {
-  const { lang, t } = useI18n();
-  const ok = a.status === "correct";
-  return (
-    <Feedback tone={ok ? "win" : "lose"} title={ok ? t("correctTitle") : t("wrongTitle")}>
-      {t("bestFive")}: <b>{handTitle(q.rule, q.best, lang)}</b>
-    </Feedback>
-  );
-}
-
-function BestHandPlay({ spec, q, a, onChange }: { spec: VariantSpec; q: HandQuestion; a: BestHandAttempt; onChange: (a: BestHandAttempt) => void }) {
-  const { t } = useI18n();
-  return (
-    <>
-      <p className="mb-3 flex items-center justify-center gap-2 text-center text-[17px] font-bold text-gold-200">
-        {spec.low && <HalfBadge q={q} />} {t(spec.use === "omaha" ? "pickFiveOmaha" : "pickFive")}
-      </p>
-      <BestHandTable spec={spec} q={q} a={a} onChange={onChange} />
-      <div className="mt-4">{a.status === "open" ? <PickCounter spec={spec} q={q} a={a} /> : <BestHandResult q={q} a={a} />}</div>
-    </>
-  );
-}
-
-function BestHandReview({ spec, q, a }: { spec: VariantSpec; q: HandQuestion; a: BestHandAttempt }) {
-  return (
-    <>
-      <BestHandTable spec={spec} q={q} a={a} />
-      <div className="mt-4 space-y-2">
-        <BestHandResult q={q} a={a} />
-        <ExplainButton>
-          <HandExplain spec={spec} q={q} picks={a.picks} />
-        </ExplainButton>
-      </div>
-    </>
-  );
-}
-
-export const bestHandUI: DrillUI<HandQuestion, BestHandAttempt> = {
-  description: "bestHandDrillDescription",
-  pointRule: "onePointEach",
-  begin: startBestHand,
-  isDone: (_q, a) => a.status !== "open",
-  points: (_q, a) => (a.status === "correct" ? 1 : 0),
-  possible: () => 1,
-  Play: BestHandPlay,
-  Review: BestHandReview,
-};
-
 // ── Hand name ──
 
 function HandCards({ q, reveal }: { q: HandQuestion; reveal: boolean }) {
   const { t } = useI18n();
   const widths = useWidths(q.hole.length);
   const [dealIn] = useState(!reveal);
-  const mark = (c: string): PickMark => (!reveal ? "idle" : q.best.cards.includes(c) ? "best" : "unused");
-  const props = { mark, canPick: () => false, deal: dealIn && !reveal };
+  const mark = (c: string): CardMark => (!reveal ? "idle" : q.best.cards.includes(c) ? "best" : "unused");
+  const props = { mark, deal: dealIn && !reveal };
   return (
     <div className="flex flex-col gap-4">
-      <CardPicker label={t("communityCards")} cards={q.board} width={widths.board} {...props} />
-      <CardPicker label={t("yourCards")} cards={q.hole} width={widths.hole} dealOffset={q.board.length} {...props} />
+      <CardRow label={t("communityCards")} cards={q.board} width={widths.board} {...props} />
+      <CardRow label={t("yourCards")} cards={q.hole} width={widths.hole} dealOffset={q.board.length} {...props} />
     </div>
   );
 }
@@ -270,4 +159,3 @@ export const handNameUI: DrillUI<HandNameQuestion, HandNameAnswer> = {
   Play: HandNamePlay,
   Review: HandNameReview,
 };
-
