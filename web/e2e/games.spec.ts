@@ -17,7 +17,7 @@ test("showdown drill: answer, time runs out, review and explanation", async ({ p
   await page.getByRole("button", { name: /리뷰/ }).click();
   await expect(page.getByText(/시드 e2e · 문제 1/)).toBeVisible();
   await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog")).toContainText("HIGH");
+  await expect(page.getByRole("dialog")).toContainText("하이 ·");
 });
 
 test("showdown drill: the same seed deals the same board", async ({ page }) => {

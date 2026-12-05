@@ -152,6 +152,8 @@ export const ko = {
   noLowScoops: "로우 자격자가 없으면 하이가 팟 전체",
   legacyGames: "기존 게임",
   playersN: "{n}명",
+  halfHigh: "하이",
+  halfLow: "로우",
 };
 
 export type MessageKey = keyof typeof ko;
@@ -305,6 +307,8 @@ export const en: Record<MessageKey, string> = {
   noLowScoops: "If nobody qualifies for low, the high hand scoops",
   legacyGames: "Classic games",
   playersN: "{n} players",
+  halfHigh: "High",
+  halfLow: "Low",
 };
 
 export interface GuideSection {

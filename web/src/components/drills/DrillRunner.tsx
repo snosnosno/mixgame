@@ -86,6 +86,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
     setSeed(s);
+    // Keep the address bar on this game so a copied link replays exactly what was played.
+    window.history.replaceState(null, "", `?seed=${s}&players=${players}`);
     setLog([]);
     setIsNewBest(false);
     setCurrent(question(s, 1));

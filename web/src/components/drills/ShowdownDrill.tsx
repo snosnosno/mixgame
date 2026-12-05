@@ -49,11 +49,13 @@ function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal
 function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
   const { lang } = useI18n();
   const widths = useCardWidths(spec.holeCards);
+  // Deal-in only when the question first appears (not again after a pick is taken back).
+  const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
   const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
   return (
     <>
-      <Board cards={q.board} width={widths.board} deal={!reveal && a.stage === 0 && a.answers[0].picks.length === 0} />
+      <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />
       <div className="grid grid-cols-2 gap-3">
         {q.hands.map((hand, seat) => (
           <PlayerTile
@@ -133,7 +135,7 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
       {sides.map((s) => (
         <section key={s.half} className="rounded-2xl bg-felt-950/[0.05] p-3">
           <h3 className="mb-1 flex items-center gap-2 font-bold text-felt-800">
-            {s.half === "high" ? "HIGH" : "LOW"} · {s.best ? names(s.winners) : t("noLow")}
+            {t(s.half === "high" ? "halfHigh" : "halfLow")} · {s.best ? names(s.winners) : t("noLow")}
             {s.winners.length > 1 && <span className="rounded-md bg-felt-800 px-1.5 text-xs text-ivory">{t("split")}</span>}
           </h3>
           {s.best && <p className="font-semibold">{s.best}</p>}
