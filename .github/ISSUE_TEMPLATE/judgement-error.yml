@@ -1,0 +1,46 @@
+name: 판정 오류 신고
+description: 쇼다운 판정·팟 계산·분배가 틀렸을 때 (가장 우선 처리합니다)
+title: "[판정 오류] "
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: 판정 오류는 이 앱에서 가장 치명적인 버그입니다. 시드가 있으면 같은 문제를 그대로 재현할 수 있습니다.
+  - type: dropdown
+    id: variant
+    attributes:
+      label: 종목
+      options: [NL 홀덤, 숏덱 홀덤, PLO, PLO5/6, 오마하 하이로(O8), 빅 O, 세븐 스터드, 스터드 하이로, 라즈, 2-7 트리플 드로우, 2-7 싱글 드로우, 배두기, 기타]
+    validations: { required: true }
+  - type: dropdown
+    id: drill
+    attributes:
+      label: 드릴
+      options: [쇼다운 판정, 베스트 핸드, 로우 비교, 핸드 이름, 팟 리밋 POT!, NL 최소 레이즈, 리밋 베팅 크기, 사이드팟, 팟 분배, 쇼다운 공개 순서, 브링인·액션 순서, 오늘의 믹스, 기존 게임(보드 리딩/Hi-Low/팟 리밋), 기타]
+    validations: { required: true }
+  - type: input
+    id: seed
+    attributes:
+      label: 시드
+      description: 리뷰 화면에 표시되는 시드(없으면 비워 두세요)
+  - type: textarea
+    id: hands
+    attributes:
+      label: 카드 / 상황
+      description: "예: 보드 AS KD 7H 2C 9S / 1번 QS QH JD 10C / 2번 ..."
+    validations: { required: true }
+  - type: input
+    id: my-answer
+    attributes:
+      label: 내 답
+    validations: { required: true }
+  - type: input
+    id: app-answer
+    attributes:
+      label: 앱이 정답이라고 한 답
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 답과 근거
+      description: 근거 규칙(APT, TDA, Robert's Rules 등)과 링크가 있으면 적어 주세요.
+    validations: { required: true }
