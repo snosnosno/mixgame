@@ -1,4 +1,4 @@
-import { ACE, FIVE, NINE, parseCard, RANK_LABELS } from "../core/cards";
+import { ACE, FIVE, NINE, parseCard } from "../core/cards";
 import type { Score } from "./score";
 import { compareScore } from "./score";
 
@@ -39,12 +39,10 @@ export interface HighOptions {
 
 export interface HighHand {
   category: HandCategory;
-  /** Tie-breaker inside the category; higher wins. */
-  tiebreak: number;
   /** Top card of a straight / straight flush (rank index), else -1. */
   straightHigh: number;
   cards: string[];
-  /** [category strength, tiebreak] — compare with compareScore / compareHigh. */
+  /** [category strength, tie-breaker inside the category] — compare with compareScore / compareHigh. */
   score: Score;
 }
 
@@ -98,7 +96,6 @@ export function evaluateHigh(codes: readonly string[], options: HighOptions = {}
 
   const result = (category: HandCategory, tiebreak: number, straightHigh = -1): HighHand => ({
     category,
-    tiebreak,
     straightHigh,
     cards: [...codes],
     score: [categoryStrength(category, options.shortDeck), tiebreak],
@@ -121,9 +118,4 @@ export function evaluateHigh(codes: readonly string[], options: HighOptions = {}
 /** Positive when a beats b, negative when b beats a, 0 for a tie. */
 export function compareHigh(a: HighHand, b: HighHand): number {
   return compareScore(a.score, b.score);
-}
-
-/** Display label of a straight's top card ("A", "K", ... "5"). */
-export function straightHighLabel(hand: HighHand): string {
-  return hand.straightHigh >= 0 ? RANK_LABELS[hand.straightHigh] : "";
 }

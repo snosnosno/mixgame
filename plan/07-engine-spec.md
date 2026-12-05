@@ -60,7 +60,8 @@
 ```ts
 // 모든 평가 결과는 score(사전식 비교, 클수록 좋음)와 사용 카드를 가진다.
 interface Ranked { score: readonly number[]; cards: string[] }
-compareRanked(a, b): number               // >0 이면 a가 더 좋음
+compareScore(a.score, b.score): number    // >0 이면 a가 더 좋음
+best(hands): Ranked | null                // 점수가 가장 큰 것 (동점이면 먼저 나온 것)
 
 evaluateHigh(cards5, opts?)  → HighHand  (category, straightHigh, ...Ranked)
 evaluateLowA5(cards5, { qualifier }) → LowA5Hand | null
@@ -68,6 +69,9 @@ evaluateLow27(cards5)        → Low27Hand
 evaluateBadugi(cards, { aceHigh }) → BadugiHand (1~4장 사용)
 
 showdown(spec, deal, rules = APT_HOUSE_RULES): ShowdownResult
+// ShowdownResult = { sides: Side[], high?, low?, wholePot: number[] | null }
+// Side = { rule, half: "high" | "low", winners, best, perPlayer }
+// 규칙 → 평가기는 showdown.ts의 RULES 표 하나로 연결 (종목별 분기 없음)
 ```
 
 ## 성공 지표

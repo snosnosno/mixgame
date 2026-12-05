@@ -5,22 +5,22 @@
 
 ## Phase 0 — 작업 환경 정비 (1 세션)
 - [x] 결정 필요 항목(D1~D7) 사용자 확인 → `01-product.md` 갱신 (2026-12-05)
-- [ ] 브랜치 전략 확정: `main` 보호, Phase별 `feat/phase-N-*` 브랜치 → PR
-- [ ] 현재 작업 브랜치(`claude/confident-goodall-k4kmil`) PR 생성·머지 (웹 v2 + 디자인 개편)
-- [ ] GitHub: 라벨(`phase:*`, `type:feat|bug|design|test|docs`, `variant:*`), 마일스톤(Phase 1~8), 아래 이슈 목록 등록 (`gh api`)
-- [ ] PR 템플릿(`.github/pull_request_template.md`)과 이슈 템플릿(버그: "판정 오류 신고" — 시드·종목·드릴 포함)
-- [ ] e2e를 저장소로 옮기기: `web/e2e/*.spec.ts` (@playwright/test), CI에서 실행
-- [ ] Cloudflare Pages 연결 → PR마다 프리뷰 URL (사용자 계정 필요)
-- [ ] `plan/adr/0001-evaluators.md`, `0002-routing.md` 작성
+- [x] 브랜치 전략 확정: Phase별 브랜치 → PR → 사용자 머지 (`main` 보호 규칙 설정은 사용자 몫, 보고 참고)
+- [x] 현재 작업 브랜치 PR 생성 — [#1](https://github.com/snosnosno/mixgame/pull/1) (`claude/charming-allen-ihiz6l` = confident-goodall 기준). 머지는 사용자
+- [x] GitHub: 라벨 20개, 마일스톤 Phase 0~8, 아래 이슈 #2~#25 등록 (`gh api`)
+- [x] PR 템플릿(`.github/pull_request_template.md`)과 이슈 템플릿(판정 오류 신고 / 기능 요청)
+- [x] e2e를 저장소로 옮기기: `web/e2e/*.spec.ts` (@playwright/test 1.63.0, 6개 × 390/1280px), CI `e2e` 잡
+- [ ] Cloudflare Pages 연결 → PR마다 프리뷰 URL (사용자 계정 필요 — 이슈 #4, 단계 안내는 `NEXT_SESSION_PROMPT.md`)
+- [x] `plan/adr/0001-evaluators.md`, `0002-routing.md`, `0003-house-rules.md`, `0004-testing-strategy.md` 작성
 
 ## Phase 1 — 포커 코어 엔진 (2 세션)
-- [ ] `src/poker/` 구조로 이동 (`lib/game` → `poker/core`, `poker/eval`), 기존 테스트 유지
-- [ ] 시드 RNG, 숏덱, any-5-of-7, n장 오마하 조합
-- [ ] 평가기: high(+숏덱 옵션), lowA5(8-or-better / 라즈), low27, badugi, describe(한/영)
-- [ ] `VariantSpec` + 레지스트리 (P0 종목 9개 정의)
-- [ ] `showdown.ts` 일반화 (하이/로우 승자, 사용 카드, 스플릿)
-- [ ] 오라클 교차검증(`handranker`) + `fast-check` 속성 테스트
-- [ ] 기존 4개 게임이 새 엔진으로 동작하는지 확인 (UI 변경 없음)
+- [x] `src/poker/` 구조로 이동 (`core`, `eval`, `variants`, `rules`, `betting`), 기존 21개 테스트 유지
+- [x] 시드 RNG, 숏덱, any-5-of-7, n장 오마하 조합
+- [x] 평가기: high(+숏덱 옵션), lowA5(8-or-better / 라즈), low27, badugi(+A 하이), describe(한/영)
+- [x] `VariantSpec` + 레지스트리 (P0 9종 + P1 6종, HORSE·8-Game), `HouseRules`(limitCap 5)
+- [x] `showdown.ts` 일반화 (sides[], 사용 카드, 스플릿, wholePot)
+- [x] 오라클 교차검증(`handranker` + 독립 브루트포스, 약 14만 판, 불일치 0 / 의도된 차이 1건) + `fast-check` 속성 18개
+- [x] 기존 4개 게임이 새 엔진으로 동작 (e2e 12개 통과, UI 변경 없음)
 
 ## Phase 2 — 드릴 프레임워크 + 새 내비게이션 (2 세션)
 - [ ] `DrillDefinition`, `DrillRunner` 셸 (타이머·점수·리뷰·사운드 통합)
@@ -104,3 +104,4 @@
 |---|---|---|
 | 2026-12-05 | 기획 문서 작성 (이 폴더) | `plan/` 커밋 |
 | 2026-12-05 | 결정 D1~D7 확정, APT 룰 반영(06-house-rules), 다음 세션 프롬프트 작성 | `plan/` 커밋 |
+| 2026-12-05 | Phase 0(PR #1, 라벨·마일스톤·이슈 #2~#25, 템플릿, e2e+CI, ADR 0001~0004) + Phase 1 엔진(`src/poker`, 평가기 5종, 레지스트리, showdown, 오라클·속성 테스트) | 테스트 Vitest 141개 + e2e 12개 통과. 남은 것: Cloudflare 연결(사용자), PR 머지(사용자) |

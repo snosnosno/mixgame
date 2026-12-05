@@ -33,14 +33,14 @@ export function createRng(seed: string | number): Rng {
   return mulberry32(typeof seed === "number" ? seed : hashSeed(seed));
 }
 
-/** A fresh, shareable seed (8 base-36 characters). */
-export function randomSeed(rng: Rng = Math.random): string {
-  let out = "";
-  for (let i = 0; i < 8; i++) out += Math.floor(rng() * 36).toString(36);
-  return out;
-}
-
 /** Integer in [0, n). */
 export function randomInt(rng: Rng, n: number): number {
   return Math.floor(rng() * n);
+}
+
+/** A fresh, shareable seed (8 base-36 characters). */
+export function randomSeed(rng: Rng = Math.random): string {
+  let out = "";
+  for (let i = 0; i < 8; i++) out += randomInt(rng, 36).toString(36);
+  return out;
 }

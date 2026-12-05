@@ -1,4 +1,5 @@
 import { ACE, parseCard } from "../core/cards";
+import { HandCategory } from "./high";
 import { compareScore, type Score } from "./score";
 
 /**
@@ -12,8 +13,8 @@ export interface LowHand {
   /** Low values (A = 1 ... K = 13) high to low, e.g. [7, 5, 4, 3, 1] for 7-5-4-3-A. */
   ranks: number[];
   cards: string[];
-  /** 0 = no pair, 1 = one pair, 2 = two pair, 3 = trips, 4 = full house, 5 = quads. */
-  pattern: number;
+  /** HighCard for an unpaired low; OnePair, TwoPair, ... for razz hands with pairs. */
+  category: HandCategory;
   /** Bigger = better low. */
   score: Score;
 }
@@ -27,7 +28,15 @@ export function lowValue(rank: number): number {
   return rank === ACE ? 1 : rank + 2;
 }
 
-const PATTERNS: Record<string, number> = { "11111": 0, "2111": 1, "221": 2, "311": 3, "32": 4, "41": 5 };
+/** Pair shapes in A-5 order, best first (the HandCategory numbers grow in the same order). */
+const SHAPES: Record<string, HandCategory> = {
+  "11111": HandCategory.HighCard,
+  "2111": HandCategory.OnePair,
+  "221": HandCategory.TwoPair,
+  "311": HandCategory.ThreeOfAKind,
+  "32": HandCategory.FullHouse,
+  "41": HandCategory.FourOfAKind,
+};
 
 /** Evaluates exactly 5 cards. Returns null only when a qualifier is set and not met. */
 export function evaluateLowA5(codes: readonly string[], { qualifier }: LowA5Options): LowHand | null {
@@ -36,13 +45,13 @@ export function evaluateLowA5(codes: readonly string[], { qualifier }: LowA5Opti
   const counts = new Map<number, number>();
   for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
   const groups = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
-  const pattern = PATTERNS[groups.map(([, n]) => n).join("")];
-  if (qualifier !== null && (pattern !== 0 || values[0] > qualifier)) return null;
+  const category = SHAPES[groups.map(([, n]) => n).join("")];
+  if (qualifier !== null && (category !== HandCategory.HighCard || values[0] > qualifier)) return null;
   return {
     ranks: values,
     cards: [...codes],
-    pattern,
-    score: [-pattern, ...groups.map(([v]) => -v)],
+    category,
+    score: [-category, ...groups.map(([v]) => -v)],
   };
 }
 
@@ -59,7 +68,12 @@ export function compareLow(a: LowHand | null, b: LowHand | null): number {
   return compareScore(b.score, a.score);
 }
 
+/** Label of a low value: 1 → "A", 11 → "J", 14 (ace-high badugi) → "A". */
+export function lowLabel(value: number): string {
+  return value === 1 || value === 14 ? "A" : value <= 10 ? String(value) : (["J", "Q", "K"] as const)[value - 11];
+}
+
 /** "8-6-4-2-A" */
 export function describeLow(low: LowHand): string {
-  return low.ranks.map((r) => (r === 1 ? "A" : r === 11 ? "J" : r === 12 ? "Q" : r === 13 ? "K" : String(r))).join("-");
+  return low.ranks.map(lowLabel).join("-");
 }

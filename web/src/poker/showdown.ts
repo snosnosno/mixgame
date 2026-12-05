@@ -3,22 +3,41 @@ import { evaluateBadugi, type BadugiHand } from "./eval/badugi";
 import { evaluateHigh, type HighHand } from "./eval/high";
 import { evaluateLow27, type Low27Hand } from "./eval/low27";
 import { evaluateLowA5, type LowHand } from "./eval/lowA5";
-import { compareScore, type Ranked } from "./eval/score";
+import { best, compareScore, type Ranked } from "./eval/score";
 import { APT_HOUSE_RULES, type HouseRules } from "./rules/houseRules";
 import type { HighRule, LowRule, VariantSpec } from "./variants/spec";
 
 export type EvalRule = HighRule | LowRule;
-
-/** What a rule evaluates to. */
-export type RuleHand<R extends EvalRule> = R extends HighRule
-  ? HighHand
-  : R extends "a5-8" | "a5"
-    ? LowHand
-    : R extends "27"
-      ? Low27Hand
-      : BadugiHand;
-
 export type AnyHand = HighHand | LowHand | Low27Hand | BadugiHand;
+
+/** What each rule evaluates a hand to. */
+export interface RuleHands {
+  standard: HighHand;
+  shortDeck: HighHand;
+  "a5-8": LowHand;
+  a5: LowHand;
+  "27": Low27Hand;
+  badugi: BadugiHand;
+  badugiAceHigh: BadugiHand;
+}
+
+interface RuleDef<H extends AnyHand> {
+  /** Poker rules play 5 cards (Omaha 2 + 3, otherwise any 5); badugi plays from the hand itself. */
+  plays: "five" | "hand";
+  /** null = this hand does not qualify (8-or-better). */
+  evaluate(cards: readonly string[], rules: HouseRules): H | null;
+}
+
+/** One table from rule to evaluator, so the showdown never switches on the game. */
+const RULES: { [R in EvalRule]: RuleDef<RuleHands[R]> } = {
+  standard: { plays: "five", evaluate: (c) => evaluateHigh(c) },
+  shortDeck: { plays: "five", evaluate: (c, rules) => evaluateHigh(c, { shortDeck: rules.shortDeck }) },
+  "a5-8": { plays: "five", evaluate: (c) => evaluateLowA5(c, { qualifier: 8 }) },
+  a5: { plays: "five", evaluate: (c) => evaluateLowA5(c, { qualifier: null }) },
+  "27": { plays: "five", evaluate: (c) => evaluateLow27(c) },
+  badugi: { plays: "hand", evaluate: (c) => evaluateBadugi(c) },
+  badugiAceHigh: { plays: "hand", evaluate: (c) => evaluateBadugi(c, { aceHigh: true }) },
+};
 
 export interface Deal {
   /** Each player's own cards (hole cards; stud: all 7 up + down; draw: final hand). */
@@ -59,39 +78,28 @@ export function playableHands(spec: VariantSpec, hole: readonly string[], board:
 }
 
 /**
- * Best hand for one rule. Ties between equal scores keep the first combination found
- * (hole pairs outer, board triples inner), the order the original PLO games used.
+ * Best hand for one rule, or null if nothing qualifies. Ties between equal scores keep the
+ * first combination found (hole pairs outer, board triples inner), the order the original
+ * PLO games used for highlighting.
  */
-export function bestHandFor(rule: EvalRule, spec: VariantSpec, hole: readonly string[], board: readonly string[] = [], rules: HouseRules = APT_HOUSE_RULES): AnyHand | null {
-  if (rule === "badugi" || rule === "badugiAceHigh") return evaluateBadugi(hole, { aceHigh: rule === "badugiAceHigh" });
-  let top: AnyHand | null = null;
-  for (const five of playableHands(spec, hole, board)) {
-    const hand: AnyHand | null =
-      rule === "standard"
-        ? evaluateHigh(five)
-        : rule === "shortDeck"
-          ? evaluateHigh(five, { shortDeck: rules.shortDeck })
-          : rule === "27"
-            ? evaluateLow27(five)
-            : evaluateLowA5(five, { qualifier: rule === "a5-8" ? 8 : null });
-    if (hand && (!top || compareScore(hand.score, top.score) > 0)) top = hand;
-  }
-  return top;
+export function bestHandFor<R extends EvalRule>(rule: R, spec: VariantSpec, hole: readonly string[], board: readonly string[] = [], rules: HouseRules = APT_HOUSE_RULES): RuleHands[R] | null {
+  const def = RULES[rule] as RuleDef<RuleHands[R]>;
+  const candidates = def.plays === "hand" ? [hole] : playableHands(spec, hole, board);
+  return best(candidates.map((cards) => def.evaluate(cards, rules)));
 }
 
-function side(rule: EvalRule, half: Side["half"], spec: VariantSpec, deal: Deal, rules: HouseRules): Side {
+function side<R extends EvalRule>(rule: R, half: Side["half"], spec: VariantSpec, deal: Deal, rules: HouseRules): Side<RuleHands[R]> {
   const perPlayer = deal.hands.map((h) => bestHandFor(rule, spec, h, deal.board, rules));
-  let best: AnyHand | null = null;
-  for (const h of perPlayer) if (h && (!best || compareScore(h.score, best.score) > 0)) best = h;
-  const winners = best ? perPlayer.flatMap((h, i) => (h && compareScore(h.score, best.score) === 0 ? [i] : [])) : [];
-  return { rule, half, winners, best, perPlayer };
+  const top = best(perPlayer);
+  const winners = top ? perPlayer.flatMap((h, i) => (h && compareScore(h.score, top.score) === 0 ? [i] : [])) : [];
+  return { rule, half, winners, best: top, perPlayer };
 }
 
 /** Judges a showdown for any variant: winners of each half, each player's best hand and its cards. */
 export function showdown(spec: VariantSpec, deal: Deal, rules: HouseRules = APT_HOUSE_RULES): ShowdownResult {
   if (deal.hands.length < 1) throw new Error("A showdown needs at least one player");
   const sides: Side[] = [];
-  const high = spec.high ? (side(spec.high, "high", spec, deal, rules) as Side<HighHand>) : undefined;
+  const high = spec.high ? side(spec.high, "high", spec, deal, rules) : undefined;
   if (high) sides.push(high);
   const low = spec.low ? side(spec.low, "low", spec, deal, rules) : undefined;
   if (low) sides.push(low);

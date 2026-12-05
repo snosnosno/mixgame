@@ -4,7 +4,7 @@
  */
 import type { HighHand } from "./eval/high";
 import type { LowHand } from "./eval/lowA5";
-import { bestHandFor, showdown } from "./showdown";
+import { bestHandFor, showdown, type Side } from "./showdown";
 import { getVariant } from "./variants/registry";
 
 const PLO = getVariant("plo");
@@ -12,12 +12,12 @@ const PLO8 = getVariant("plo8");
 
 /** Best high hand a player can make with exactly 2 hole + 3 board cards. */
 export function bestHighHand(hole: readonly string[], board: readonly string[]): HighHand {
-  return bestHandFor("standard", PLO, hole, board) as HighHand;
+  return bestHandFor("standard", PLO, hole, board)!;
 }
 
 /** Best qualifying low (8-or-better), or null. */
 export function bestLowHand(hole: readonly string[], board: readonly string[]): LowHand | null {
-  return bestHandFor("a5-8", PLO8, hole, board) as LowHand | null;
+  return bestHandFor("a5-8", PLO8, hole, board);
 }
 
 export interface HighResult {
@@ -28,8 +28,8 @@ export interface HighResult {
 }
 
 export function evaluateHighWinners(hands: readonly string[][], board: readonly string[]): HighResult {
-  const { high } = showdown(PLO, { hands, board });
-  return { winners: high!.winners, best: high!.best!, perPlayer: high!.perPlayer as HighHand[] };
+  const high = showdown(PLO, { hands, board }).high!;
+  return { winners: high.winners, best: high.best!, perPlayer: high.perPlayer as HighHand[] };
 }
 
 export interface LowResult {
@@ -40,6 +40,6 @@ export interface LowResult {
 }
 
 export function evaluateLowWinners(hands: readonly string[][], board: readonly string[]): LowResult {
-  const low = showdown(PLO8, { hands, board }).low!;
-  return { winners: low.winners, best: low.best as LowHand | null, perPlayer: low.perPlayer as (LowHand | null)[] };
+  const low = showdown(PLO8, { hands, board }).low as Side<LowHand>;
+  return { winners: low.winners, best: low.best, perPlayer: low.perPlayer };
 }

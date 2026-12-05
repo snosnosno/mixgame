@@ -3,8 +3,8 @@ import type { DrillId, VariantSpec } from "./spec";
 const HOLDEM_BOARD = [3, 1, 1] as const;
 const STUD_DEAL = { down: [2, 0, 0, 0, 1], up: [1, 1, 1, 1, 0] } as const;
 
-const common: DrillId[] = ["showdown", "handName", "sidePot", "payout", "showdownOrder"];
-const drills = (...extra: DrillId[]): DrillId[] => [...common.slice(0, 1), ...extra, ...common.slice(1)];
+/** Showdown first, then the variant's own drills, then the drills every game has. */
+const drills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "handName", "sidePot", "payout", "showdownOrder"];
 
 /** Every variant the app knows. P0 = first release (plan/01-product.md §3). */
 export const VARIANTS: readonly VariantSpec[] = [
@@ -35,10 +35,6 @@ export function getVariant(id: string): VariantSpec {
   const spec = byId.get(id);
   if (!spec) throw new Error(`Unknown variant: ${id}`);
   return spec;
-}
-
-export function variantsByFamily(family: VariantSpec["family"], priority?: VariantSpec["priority"]): VariantSpec[] {
-  return VARIANTS.filter((v) => v.family === family && (!priority || v.priority === priority));
 }
 
 export const P0_VARIANTS = VARIANTS.filter((v) => v.priority === "P0");
