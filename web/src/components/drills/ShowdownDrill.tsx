@@ -188,7 +188,7 @@ export const showdownUI: DrillUI<ShowdownQuestion, ShowdownAttempt> = {
   pointRule: "showdownPointRule",
   begin: startAttempt,
   isDone,
-  points,
+  points: (_q, a) => points(a),
   possible: possiblePoints,
   Play,
   Review,

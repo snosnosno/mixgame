@@ -39,10 +39,10 @@ export const showdownDrill: DrillDefinition<ShowdownQuestion> = {
   id: "showdown",
   supports: (spec) => spec.family === "board" && spec.drills.includes("showdown"),
   playerRange: (spec) => [2, Math.min(spec.maxPlayers, MAX_TABLE_PLAYERS)],
-  generate: (spec, rng, opts) => generateShowdown(spec, rng, opts),
+  generate: (spec, rng, opts) => generateShowdown(spec, rng, opts, opts.rules),
 };
 
-export function generateShowdown(spec: VariantSpec, rng: Rng, { players }: DrillOptions, rules: HouseRules = APT_HOUSE_RULES): ShowdownQuestion {
+export function generateShowdown(spec: VariantSpec, rng: Rng, { players }: Pick<DrillOptions, "players">, rules: HouseRules = APT_HOUSE_RULES): ShowdownQuestion {
   const boardCount = (spec.board ?? []).reduce((a, b) => a + b, 0);
   const deck = shuffle(deckFor(spec.deck), rng);
   if (players * spec.holeCards + boardCount > deck.length) throw new Error(`Not enough cards for ${players} players`);

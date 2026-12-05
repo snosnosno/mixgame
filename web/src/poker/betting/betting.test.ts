@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APT_HOUSE_RULES } from "../rules/houseRules";
+import { APT_HOUSE_RULES, decodeShortDeck, encodeShortDeck, isDefaultRules, resolveHouseRules } from "../rules/houseRules";
 import { betsLeft, capAmount, isCapped, limitBetSize } from "./fixedLimit";
 import { afterRaise, minRaiseTo, preflopRound } from "./noLimit";
 import { postflopPotLimit, preflopPotLimit } from "./potLimit";
@@ -37,5 +37,22 @@ describe("06-house-rules examples", () => {
     expect([0, 1, 2, 3].map((r) => limitBetSize(r, stakes))).toEqual([100, 100, 200, 200]);
     // Single draw: two rounds, big bet after the draw.
     expect([0, 1].map((r) => limitBetSize(r, stakes, 2))).toEqual([100, 200]);
+  });
+});
+
+describe("house rule choices", () => {
+  it("APT stays APT when nothing changes", () => {
+    expect(resolveHouseRules()).toBe(APT_HOUSE_RULES);
+    expect(resolveHouseRules({ shortDeck: { flushBeatsFullHouse: true, tripsBeatStraight: true } })).toBe(APT_HOUSE_RULES);
+    expect(isDefaultRules(resolveHouseRules({ shortDeck: null }))).toBe(true);
+  });
+  it("a changed short-deck order gets its own id and round-trips through a link", () => {
+    const r = resolveHouseRules({ shortDeck: { flushBeatsFullHouse: true, tripsBeatStraight: false } });
+    expect(r.id).toBe("apt+sd10");
+    expect(r.shortDeck).toEqual({ flushBeatsFullHouse: true, tripsBeatStraight: false });
+    expect(r.limitCap).toBe(5);
+    expect(decodeShortDeck(encodeShortDeck(r.shortDeck))).toEqual(r.shortDeck);
+    expect(decodeShortDeck("2x")).toBeNull();
+    expect(decodeShortDeck(null)).toBeNull();
   });
 });
