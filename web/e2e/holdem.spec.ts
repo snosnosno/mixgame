@@ -38,6 +38,22 @@ test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page
   await expect(page.getByRole("dialog")).toContainText("TDA");
 });
 
+test("NL drill: the betting replays on the table, seat by seat", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/nlhe/noLimit/?seed=t1&players=9");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  const table = page.getByRole("region", { name: "베팅 진행" });
+  for (const pos of ["SB", "BB", "UTG", "LJ", "HJ", "CO", "BTN"]) await expect(table.getByText(pos, { exact: true })).toBeVisible();
+  // Only the blinds are in before the first action.
+  await expect(table.getByText("1,000", { exact: true })).toBeVisible();
+  await expect(table.getByText(/레이즈/)).toHaveCount(0);
+  await page.clock.runFor(800);
+  await expect(table.getByText(/레이즈|폴드|콜|올인/).first()).toBeVisible();
+  await page.getByRole("button", { name: "바로 보기" }).click();
+  await expect(page.getByRole("button", { name: "바로 보기" })).toHaveCount(0);
+  await expect(table.locator("[aria-current]")).toHaveCount(1);
+});
+
 test("NL drill: the keyboard types amounts", async ({ page }) => {
   // Find a minimum-raise question (half the questions are).
   for (let i = 0; i < 12; i++) {
