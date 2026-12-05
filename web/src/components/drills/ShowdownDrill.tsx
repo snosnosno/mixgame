@@ -23,6 +23,10 @@ import { PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
+import { useRuleText } from "../useRuleText";
+import { RANK_LABELS } from "@/poker/core/cards";
+import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
+import type { HighNotes } from "@/poker/showdownNotes";
 
 const halfBadge = (half: SideExplanation["half"], lowOnly: boolean) =>
   half === "high" ? <Badge tone="gold">HI</Badge> : <Badge tone="sky">{lowOnly ? "LOW" : "LO"}</Badge>;
@@ -46,9 +50,13 @@ function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal
   return state;
 }
 
+/** Two-card hands fit three across, so a nine-handed hold'em table stays on one phone screen. */
+export const tableColumns = (holeCards: number, players: number) => (holeCards <= 2 && players >= 5 ? 3 : 2);
+
 function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
   const { lang } = useI18n();
-  const widths = useCardWidths(spec.holeCards);
+  const columns = tableColumns(spec.holeCards, q.hands.length);
+  const widths = useCardWidths(spec.holeCards, columns);
   // Deal-in only when the question first appears (not again after a pick is taken back).
   const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
@@ -56,7 +64,7 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
   return (
     <>
       <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />
-      <div className="grid grid-cols-2 gap-3">
+      <div className={`grid gap-3 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {q.hands.map((hand, seat) => (
           <PlayerTile
             key={hand.join()}
@@ -129,7 +137,9 @@ function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt;
 export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
   const { lang, t } = useI18n();
   const names = useNames();
+  const ruleText = useRuleText();
   const sides = explainShowdown(q, lang);
+  const rules = q.rules ?? APT_HOUSE_RULES;
   return (
     <div className="space-y-4">
       {sides.map((s) => (
@@ -146,11 +156,36 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
               ))}
             </div>
           )}
-          <p className="mt-2 text-sm text-felt-950/70">{t(`rule_${s.rule}` as MessageKey)}</p>
+          {s.notes && <HoldemNotes notes={s.notes} board={q.board.length} />}
+          <p className="mt-2 text-sm text-felt-950/70">{ruleText(s.rule, rules)}</p>
           {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
         </section>
       ))}
     </div>
+  );
+}
+
+/** Board plays, kicker and split, worded for the dealer (hold'em-style games only). */
+function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
+  const { t } = useI18n();
+  const name = (seat: number) => `${t("player")} ${seat + 1}`;
+  const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
+  const lines: string[] = [];
+  if (notes.boardPlays) lines.push(t("noteBoardPlays"));
+  else {
+    if (notes.kicker) lines.push(fill("noteKicker", { winner: name(notes.kicker.winner), loser: name(notes.kicker.loser), w: RANK_LABELS[notes.kicker.winnerRank], l: RANK_LABELS[notes.kicker.loserRank] }));
+    if (notes.split) lines.push(t("noteSplit"));
+    for (const [seat, n] of Object.entries(notes.holeCardsUsed)) lines.push(fill("noteHoleUsed", { player: name(Number(seat)), n, m: Math.min(board, 5 - n) }));
+  }
+  return (
+    <ul className="mt-2 space-y-1 text-sm">
+      {lines.map((l) => (
+        <li key={l} className="flex gap-2">
+          <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-500" />
+          {l}
+        </li>
+      ))}
+    </ul>
   );
 }
 

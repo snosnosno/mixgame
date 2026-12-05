@@ -1,9 +1,12 @@
 import { deckFor, shuffle } from "@/poker/core/cards";
 import type { Rng } from "@/poker/core/rng";
+import { compareScore } from "@/poker/eval/score";
 import { describeRuleHand, type Lang } from "@/poker/eval/describe";
 import { APT_HOUSE_RULES, type HouseRules } from "@/poker/rules/houseRules";
-import { showdown, type EvalRule, type ShowdownResult, type Side } from "@/poker/showdown";
+import { bestHandFor, showdown, type EvalRule, type ShowdownResult, type Side } from "@/poker/showdown";
+import { hasFocus, highNotes, type HighNotes, type HoldemFocus } from "@/poker/showdownNotes";
 import type { VariantSpec } from "@/poker/variants/spec";
+import { getVariant } from "@/poker/variants/registry";
 import type { DrillDefinition, DrillOptions } from "../types";
 
 /**
@@ -15,6 +18,8 @@ export interface ShowdownQuestion {
   variant: string;
   hands: string[][];
   board: string[];
+  /** House rules the question was judged by, when not APT (short-deck options). */
+  rules?: HouseRules;
   result: ShowdownResult;
 }
 
@@ -32,23 +37,96 @@ export interface ShowdownAttempt {
   answers: SideAnswer[];
 }
 
-/** Board games only for now: stud and draw tables arrive with their packs (Phase 5–6). */
+/**
+ * Players at the table: two-card games seat a full nine-handed table; games with 4–6 hole cards
+ * stay at six so every hand stays readable on a phone. Stud and draw arrive in Phase 5–6.
+ */
 export const MAX_TABLE_PLAYERS = 6;
+export const MAX_HOLDEM_PLAYERS = 9;
+
+export const maxTablePlayers = (spec: VariantSpec) => Math.min(spec.maxPlayers, spec.holeCards <= 2 ? MAX_HOLDEM_PLAYERS : MAX_TABLE_PLAYERS);
+
+/**
+ * Share of hold'em questions dealt so a dealer meets the situations that trip them up: the board
+ * plays (everyone chops) and a kicker decides. The rest are ordinary random deals.
+ */
+export type HoldemMix = Record<HoldemFocus, number>;
+export const HOLDEM_MIX: HoldemMix = { boardPlays: 0.15, kicker: 0.3 };
+/** Deals tried before giving up on a focus and keeping the last deal (board plays is rare). */
+export const FOCUS_TRIES = 400;
+
+/** Hold'em-style games (any five of seven) get the mix; Omaha cannot play the board. */
+export const defaultMix = (spec: VariantSpec): HoldemMix | null => (spec.use === "any" && spec.family === "board" && spec.high ? HOLDEM_MIX : null);
 
 export const showdownDrill: DrillDefinition<ShowdownQuestion> = {
   id: "showdown",
   supports: (spec) => spec.family === "board" && spec.drills.includes("showdown"),
-  playerRange: (spec) => [2, Math.min(spec.maxPlayers, MAX_TABLE_PLAYERS)],
-  generate: (spec, rng, opts) => generateShowdown(spec, rng, opts, opts.rules),
+  playerRange: (spec) => [2, maxTablePlayers(spec)],
+  generate: (spec, rng, opts) => generateShowdown(spec, rng, opts, opts.rules, defaultMix(spec)),
 };
 
-export function generateShowdown(spec: VariantSpec, rng: Rng, { players }: Pick<DrillOptions, "players">, rules: HouseRules = APT_HOUSE_RULES): ShowdownQuestion {
+/** Picks a focus with the mix's odds (or none), then deals until the showdown shows it. */
+export function generateShowdown(
+  spec: VariantSpec,
+  rng: Rng,
+  opts: Pick<DrillOptions, "players">,
+  rules: HouseRules = APT_HOUSE_RULES,
+  mix: HoldemMix | null = null,
+): ShowdownQuestion {
+  const r = mix ? rng() : 1;
+  const focus: HoldemFocus | null = !mix ? null : r < mix.boardPlays ? "boardPlays" : r < mix.boardPlays + mix.kicker ? "kicker" : null;
+  if (focus === "boardPlays") {
+    for (let i = 0; i < FOCUS_TRIES; i++) {
+      const q = dealBoardPlays(spec, rng, opts, rules);
+      if (q) return q;
+    }
+  }
+  let q = dealShowdown(spec, rng, opts, rules);
+  for (let i = 1; focus === "kicker" && i < FOCUS_TRIES && !hasFocus(highNotes(spec, q, q.result, rules), focus); i++) q = dealShowdown(spec, rng, opts, rules);
+  return q;
+}
+
+/** Hands per board before trying another board. */
+const HAND_TRIES = 30;
+
+/**
+ * A deal where the board plays: deal the board, then give each player hole cards that do not beat
+ * it (redrawing a few times). Null when this board is too weak for that.
+ */
+export function dealBoardPlays(spec: VariantSpec, rng: Rng, { players }: Pick<DrillOptions, "players">, rules: HouseRules = APT_HOUSE_RULES): ShowdownQuestion | null {
+  if (!spec.high || spec.use !== "any") return null;
+  const deck = shuffle(deckFor(spec.deck), rng);
+  const board = deck.slice(0, 5);
+  const boardHand = bestHandFor(spec.high, spec, [], board, rules)!;
+  const pool = deck.slice(5);
+  const hands: string[][] = [];
+  for (let p = 0; p < players; p++) {
+    let hand: string[] | null = null;
+    for (let i = 0; i < HAND_TRIES && !hand; i++) {
+      if (pool.length < spec.holeCards) return null;
+      const picks = shuffle(pool, rng).slice(0, spec.holeCards);
+      const h = bestHandFor(spec.high, spec, picks, board, rules)!;
+      if (compareScore(h.score, boardHand.score) === 0) hand = picks;
+    }
+    if (!hand) return null;
+    for (const c of hand) pool.splice(pool.indexOf(c), 1);
+    hands.push(hand);
+  }
+  return question(spec, hands, board, rules);
+}
+
+/** One random deal and its judgement. */
+export function dealShowdown(spec: VariantSpec, rng: Rng, { players }: Pick<DrillOptions, "players">, rules: HouseRules = APT_HOUSE_RULES): ShowdownQuestion {
   const boardCount = (spec.board ?? []).reduce((a, b) => a + b, 0);
   const deck = shuffle(deckFor(spec.deck), rng);
   if (players * spec.holeCards + boardCount > deck.length) throw new Error(`Not enough cards for ${players} players`);
   const board = deck.slice(0, boardCount);
   const hands = Array.from({ length: players }, (_, i) => deck.slice(boardCount + i * spec.holeCards, boardCount + (i + 1) * spec.holeCards));
-  return { variant: spec.id, hands, board, result: showdown(spec, { hands, board }, rules) };
+  return question(spec, hands, board, rules);
+}
+
+function question(spec: VariantSpec, hands: string[][], board: string[], rules: HouseRules): ShowdownQuestion {
+  return { variant: spec.id, hands, board, rules: rules.id === APT_HOUSE_RULES.id ? undefined : rules, result: showdown(spec, { hands, board }, rules) };
 }
 
 /** Only a qualifier rule can leave a half unawarded. */
@@ -100,10 +178,13 @@ export interface SideExplanation {
   /** Each player's best hand for this half, or null if it does not qualify. */
   perPlayer: (string | null)[];
   perPlayerCards: (string[] | null)[];
+  /** Hold'em notes for the high side: board plays, kicker, split, hole cards used. */
+  notes: HighNotes | null;
 }
 
 /** Explanation data for the review sheet (the UI decides how to show it). */
-export function explainShowdown(q: ShowdownQuestion, lang: Lang): SideExplanation[] {
+export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSpec = getVariant(q.variant)): SideExplanation[] {
+  const notes = highNotes(spec, q, q.result, q.rules);
   return q.result.sides.map((s) => ({
     half: s.half,
     rule: s.rule,
@@ -112,5 +193,6 @@ export function explainShowdown(q: ShowdownQuestion, lang: Lang): SideExplanatio
     bestCards: s.best ? [...s.best.cards] : [],
     perPlayer: s.perPlayer.map((h) => (h ? describeRuleHand(s.rule, h, lang) : null)),
     perPlayerCards: s.perPlayer.map((h) => (h ? [...h.cards] : null)),
+    notes: s.half === "high" ? notes : null,
   }));
 }

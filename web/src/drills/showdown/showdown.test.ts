@@ -58,6 +58,9 @@ describe("showdownDrill", () => {
     expect(showdownDrill.supports(getVariant("stud"))).toBe(false);
     expect(showdownDrill.supports(getVariant("badugi"))).toBe(false);
     expect(showdownDrill.playerRange(plo)).toEqual([2, 6]);
+    // Two-card games seat nine (hold'em table layout).
+    expect(showdownDrill.playerRange(getVariant("nlhe"))).toEqual([2, 9]);
+    expect(showdownDrill.playerRange(getVariant("shortdeck"))).toEqual([2, 9]);
   });
 });
 

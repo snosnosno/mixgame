@@ -179,6 +179,20 @@ export const ko = {
   nlWhyReopenNo: "{player}의 액션 뒤 베팅이 {faced}만 올랐습니다. 풀 레이즈({full})보다 적으므로 콜 또는 폴드만 할 수 있습니다.",
   nlWhyShort: "풀 레이즈보다 적은 올인은 최소 레이즈 크기를 바꾸지 않습니다. 여러 올인이 합쳐서 풀 레이즈 이상이 되면 이미 액션한 사람에게도 다시 열립니다.",
   nlRuleSource: "근거: APT 노리밋 최소 레이즈, TDA 규칙 45(레이즈 금액)·49-A(베팅 재개)",
+  sdRankingHead: "하이: 숏덱 랭킹",
+  customRules: "변경됨",
+  houseRuleOptions: "하우스 룰 옵션",
+  resetToApt: "APT 기본값으로",
+  shortDeckRuleNote: "기본값은 APT 숏덱 규칙 본문(플러시 > 풀하우스, 트리플 > 스트레이트)입니다. 누르면 홀덤 순서로 바뀌고, 쇼다운·베스트 핸드·핸드 이름 판정에 바로 적용됩니다.",
+  sdFlushOverFull: "플러시 > 풀하우스",
+  sdFullOverFlush: "풀하우스 > 플러시",
+  sdTripsOverStraight: "트리플 > 스트레이트",
+  sdStraightOverTrips: "스트레이트 > 트리플",
+  sdLowStraight: "A-6-7-8-9 최저 스트레이트",
+  noteBoardPlays: "보드 플레이: 보드 5장이 그대로 가장 좋은 핸드입니다. 남은 플레이어 모두가 팟을 나눕니다.",
+  noteKicker: "키커 승부: {winner}의 {w} 키커가 {loser}의 {l} 키커를 이깁니다.",
+  noteSplit: "스플릿: 쓰는 5장의 숫자가 같으면 무늬와 관계없이 팟을 나눕니다.",
+  noteHoleUsed: "{player}: 홀카드 {n}장 + 보드 {m}장",
 };
 
 export type MessageKey = keyof typeof ko;
@@ -359,6 +373,20 @@ export const en: Record<MessageKey, string> = {
   nlWhyReopenNo: "The bet went up only {faced} since {player} acted, less than a full raise ({full}), so they may only call or fold.",
   nlWhyShort: "An all-in short of a full raise does not change the minimum raise size. When several all-ins add up to a full raise, the betting reopens for players who already acted.",
   nlRuleSource: "Source: APT no-limit minimum raise; TDA Rules 45 (Raise Amounts) and 49-A (Re-Opening the Bet)",
+  sdRankingHead: "High: short-deck ranking",
+  customRules: "changed",
+  houseRuleOptions: "House rule options",
+  resetToApt: "Back to APT",
+  shortDeckRuleNote: "The default follows APT's short-deck rule text (flush > full house, trips > straight). Tap to switch a pair back to the hold'em order; showdown, best hand and hand name drills use it at once.",
+  sdFlushOverFull: "flush > full house",
+  sdFullOverFlush: "full house > flush",
+  sdTripsOverStraight: "trips > straight",
+  sdStraightOverTrips: "straight > trips",
+  sdLowStraight: "A-6-7-8-9 lowest straight",
+  noteBoardPlays: "The board plays: the five board cards are the best hand, so everyone still in splits the pot.",
+  noteKicker: "Kicker: {winner}'s {w} kicker beats {loser}'s {l} kicker.",
+  noteSplit: "Split: the same five ranks split the pot; suits never break a tie.",
+  noteHoleUsed: "{player}: {n} hole card(s) + {m} from the board",
 };
 
 export interface GuideSection {
