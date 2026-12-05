@@ -91,3 +91,114 @@ export function describeRuleHand(rule: HighRule | LowRule, hand: HighHand | LowH
       return describeBadugi(hand as BadugiHand, lang);
   }
 }
+
+// ── Hand titles: the name a dealer announces ("K 풀 오브 7", "Queens and Eights", "7-5 로우") ──
+
+/** What a title is made of, so drills can build near-miss names by changing a rank. */
+export type TitleParts =
+  /** High hands (and 2-7 made hands): category + the ranks that name it (rank index 0 = 2 … 12 = A). */
+  | { kind: "high"; category: HandCategory; ranks: number[] }
+  /** Unpaired lows: the two top values (A-5: A = 1; 2-7: A = 14), e.g. [7, 5] = "7-5 low". */
+  | { kind: "low"; values: [number, number] }
+  /** Razz hands with pairs: shape + low values of the groups, e.g. pair of nines. */
+  | { kind: "pairedLow"; category: HandCategory; values: number[] }
+  | { kind: "badugi"; cards: number; top: number };
+
+const EN_RANK = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace"];
+const EN_RANKS = ["Twos", "Threes", "Fours", "Fives", "Sixes", "Sevens", "Eights", "Nines", "Tens", "Jacks", "Queens", "Kings", "Aces"];
+
+/** Ranks in tie-break order: groups first (bigger, then higher), then single cards. */
+function groupedRanks(cards: readonly string[]): number[] {
+  const counts = new Map<number, number>();
+  for (const c of cards) {
+    const r = parseCard(c).rank;
+    counts.set(r, (counts.get(r) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]).map(([r]) => r);
+}
+
+/** The ranks that name a high hand of this category. */
+export function highTitleParts(hand: HighHand): TitleParts {
+  const g = groupedRanks(hand.cards);
+  const c = hand.category;
+  const ranks =
+    c === HandCategory.Straight || c === HandCategory.StraightFlush
+      ? [hand.straightHigh]
+      : c === HandCategory.TwoPair || c === HandCategory.FullHouse
+        ? [g[0], g[1]]
+        : c === HandCategory.RoyalFlush
+          ? []
+          : [g[0]];
+  return { kind: "high", category: c, ranks };
+}
+
+/** Title parts of a hand evaluated under any showdown rule. */
+export function titleParts(rule: HighRule | LowRule, hand: HighHand | LowHand | Low27Hand | BadugiHand): TitleParts {
+  switch (rule) {
+    case "standard":
+    case "shortDeck":
+      return highTitleParts(hand as HighHand);
+    case "a5-8":
+    case "a5": {
+      const low = hand as LowHand;
+      if (low.category === HandCategory.HighCard) return { kind: "low", values: [low.ranks[0], low.ranks[1]] };
+      const counts = new Map<number, number>();
+      for (const v of low.ranks) counts.set(v, (counts.get(v) ?? 0) + 1);
+      const groups = [...counts.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+      return { kind: "pairedLow", category: low.category, values: groups.map(([v]) => v) };
+    }
+    case "27": {
+      const low = hand as Low27Hand;
+      if (low.high.category !== HandCategory.HighCard) return highTitleParts(low.high);
+      const values = low.cards.map((c) => parseCard(c).rank + 2).sort((a, b) => b - a);
+      return { kind: "low", values: [values[0], values[1]] };
+    }
+    case "badugi":
+    case "badugiAceHigh": {
+      const b = hand as BadugiHand;
+      return { kind: "badugi", cards: b.cards.length, top: b.values[0] };
+    }
+  }
+}
+
+/** Formats title parts: "K 풀 오브 7" / "Kings full of Sevens". */
+export function formatTitle(p: TitleParts, lang: Lang): string {
+  const ko = lang === "ko";
+  switch (p.kind) {
+    case "low":
+      return `${lowLabel(p.values[0])}-${lowLabel(p.values[1])} ${ko ? "로우" : "low"}`;
+    case "pairedLow":
+      return `${p.values.map(lowLabel).join("·")} ${HAND_NAMES[lang][p.category]}`;
+    case "badugi":
+      return ko ? `${p.cards}장 배두기 (${lowLabel(p.top)} 하이)` : `${p.cards}-card badugi, ${lowLabel(p.top)} high`;
+    case "high": {
+      const [a, b] = p.ranks;
+      const L = (r: number) => RANK_LABELS[r];
+      switch (p.category) {
+        case HandCategory.HighCard:
+          return ko ? `${L(a)} 하이` : `${EN_RANK[a]} high`;
+        case HandCategory.OnePair:
+          return ko ? `${L(a)} 원페어` : `Pair of ${EN_RANKS[a]}`;
+        case HandCategory.TwoPair:
+          return ko ? `${L(a)}·${L(b)} 투페어` : `${EN_RANKS[a]} and ${EN_RANKS[b]}`;
+        case HandCategory.ThreeOfAKind:
+          return ko ? `${L(a)} 트리플` : `Three ${EN_RANKS[a]}`;
+        case HandCategory.Straight:
+          return ko ? `${L(a)} 하이 스트레이트` : `${EN_RANK[a]}-high Straight`;
+        case HandCategory.Flush:
+          return ko ? `${L(a)} 하이 플러시` : `${EN_RANK[a]}-high Flush`;
+        case HandCategory.FullHouse:
+          return ko ? `${L(a)} 풀 오브 ${L(b)}` : `${EN_RANKS[a]} full of ${EN_RANKS[b]}`;
+        case HandCategory.FourOfAKind:
+          return ko ? `${L(a)} 포카드` : `Four ${EN_RANKS[a]}`;
+        case HandCategory.StraightFlush:
+          return ko ? `${L(a)} 하이 스트레이트 플러시` : `${EN_RANK[a]}-high Straight Flush`;
+        case HandCategory.RoyalFlush:
+          return HAND_NAMES[lang][HandCategory.RoyalFlush];
+      }
+    }
+  }
+}
+
+/** The announced name of a hand under a rule. */
+export const handTitle = (rule: HighRule | LowRule, hand: HighHand | LowHand | Low27Hand | BadugiHand, lang: Lang) => formatTitle(titleParts(rule, hand), lang);
