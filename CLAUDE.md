@@ -1,9 +1,10 @@
 # mixgame — 작업 안내
 
-포커 딜러·플레이어 연습 앱입니다. 현재 PLO 중심이고, 홀덤·오마하·스터드·드로우 전 종목으로 확장하는 중입니다.
+**딜러 마스터 (Dealer Master)** — 포커 딜러 우선 연습 앱입니다. 현재 PLO 중심이고, 홀덤·오마하·스터드·드로우 전 종목으로 확장하는 중입니다.
 
 ## 먼저 읽을 것
 - `plan/README.md`: 확장 기획과 로드맵. 다음 작업은 `plan/04-roadmap.md`의 체크되지 않은 첫 항목입니다.
+- `plan/06-house-rules.md`: 판정·분배·베팅 규칙의 단일 기준(APT 룰 + TDA/Robert's Rules, 리밋 캡 5벳). 규칙 관련 코드는 이 문서와 원문을 대조한 뒤 작성합니다.
 - `web/AGENTS.md`: Next.js 16은 학습 데이터와 다릅니다. Next 관련 코드를 쓰기 전에 `web/node_modules/next/dist/docs/`를 확인합니다.
 
 ## 구조

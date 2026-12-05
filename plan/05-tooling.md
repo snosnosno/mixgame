@@ -27,6 +27,17 @@ Claude Code에서 쓸 수 있는 스킬입니다. 세션에서 `/스킬이름`�
 | 출시 | `engineering:deploy-checklist` | 배포 체크리스트 |
 | | `marketing:seo-audit` (선택) | 규칙 페이지 SEO |
 
+## 1-1. 에이전트·플러그인
+
+| 도구 | 언제 |
+|---|---|
+| Explore 에이전트 | 여러 파일을 훑어 위치만 찾을 때 (예: 기존 게임에서 엔진 호출부 찾기) |
+| Plan 에이전트 | Phase 시작 전에 구현 계획과 트레이드오프 검토 |
+| general-purpose 에이전트 (병렬, 필요 시 worktree 격리) | 서로 독립적인 평가기·드릴을 동시에 구현. 결과는 메인 세션이 직접 리뷰하고 테스트로 확인한 뒤 합침 |
+| web-fetch 에이전트 | APT·TDA 룰 원문 확인 (네트워크 허용 필요: theasianpokertour.com 허용됨, pokertda.com은 미허용) |
+| 플러그인 `anthropics/skills` | `frontend-design`(시안), `webapp-testing`(Playwright 테스트). CLI에서 `/plugin marketplace add anthropics/skills`로 추가 |
+| 예약 작업 / PR 구독 | PR CI·리뷰 대응은 PR 구독으로, 장기 점검은 예약 작업으로 |
+
 ## 2. GitHub 워크플로우
 
 - **이슈·마일스톤**: `gh api`로 생성합니다(04-roadmap의 표 기준). 세션마다 이슈 하나 이상을 닫는 것이 목표입니다.
