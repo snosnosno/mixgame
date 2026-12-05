@@ -59,6 +59,7 @@ export function PlayerTile({
   deal,
   overlap = 0.3,
   breaks,
+  hand,
 }: {
   index: number;
   cards: string[];
@@ -72,6 +73,8 @@ export function PlayerTile({
   deal?: boolean;
   overlap?: number;
   breaks?: readonly number[];
+  /** Replaces the face-up card row (e.g. a stud hand with cards face down). */
+  hand?: ReactNode;
 }) {
   const { t } = useI18n();
   return (
@@ -87,7 +90,7 @@ export function PlayerTile({
         {t("player")} {index + 1}
         {badge}
       </span>
-      <CardRow cards={cards} width={width} overlap={overlap} breaks={breaks} highlightCards={highlightCards} dimOthers={!!highlightCards} deal={deal} />
+      {hand ?? <CardRow cards={cards} width={width} overlap={overlap} breaks={breaks} highlightCards={highlightCards} dimOthers={!!highlightCards} deal={deal} />}
       {caption && <span className="w-full text-[11.5px] font-medium leading-snug text-white/80">{caption}</span>}
     </button>
   );

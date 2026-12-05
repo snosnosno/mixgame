@@ -202,3 +202,29 @@ export function formatTitle(p: TitleParts, lang: Lang): string {
 
 /** The announced name of a hand under a rule. */
 export const handTitle = (rule: HighRule | LowRule, hand: HighHand | LowHand | Low27Hand | BadugiHand, lang: Lang) => formatTitle(titleParts(rule, hand), lang);
+
+/** A stud rank as read off the face-up cards (razz keeps A low as -1). */
+const showRank = (r: number) => (r === -1 ? "A" : RANK_LABELS[r]);
+
+/**
+ * The face-up hand in stud, as a dealer calls it: "9 원페어" / "Pair of 9s", "K·9 투페어", "7 트리플",
+ * or the high cards "K-7 하이" / "K-7 high" (razz: "7-4 로우" / "7-4 low").
+ */
+export function describeShowing(s: { kind: number; ranks: readonly number[] }, low: boolean, lang: Lang): string {
+  const r = s.ranks.map(showRank);
+  const ko = lang === "ko";
+  switch (s.kind) {
+    case 4:
+      return ko ? `${r[0]} 포카드` : `Four ${r[0]}s`;
+    case 3:
+      return ko ? `${r[0]} 트리플` : `Three ${r[0]}s`;
+    case 2:
+      return ko ? `${r[0]}·${r[1]} 투페어` : `Two pair, ${r[0]}s and ${r[1]}s`;
+    case 1:
+      return ko ? `${r[0]} 원페어` : `Pair of ${r[0]}s`;
+    default: {
+      const word = low ? (ko ? "로우" : "low") : ko ? "하이" : "high";
+      return `${r.join("-")} ${word}`;
+    }
+  }
+}

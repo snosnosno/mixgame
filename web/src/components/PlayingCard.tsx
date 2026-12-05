@@ -113,3 +113,21 @@ export function CardRow({
     </div>
   );
 }
+
+/**
+ * A stud hand on a street: two cards down, the face-up cards, and on 7th street one more down.
+ * Groups are set apart like the showdown view (down · up · down).
+ */
+export function StudCards({ up, down7, width, overlap = 0.5 }: { up: string[]; down7: boolean; width: number; overlap?: number }) {
+  const pieces = [{ back: true }, { back: true }, ...up.map((code) => ({ back: false, code })), ...(down7 ? [{ back: true }] : [])];
+  const breaks = [2, ...(down7 ? [2 + up.length] : [])];
+  return (
+    <div className="flex justify-center">
+      {pieces.map((p, i) => (
+        <div key={i} style={{ marginLeft: i === 0 ? 0 : breaks.includes(i) ? width * BREAK_GAP : -width * overlap, zIndex: i }}>
+          {"code" in p && p.code ? <PlayingCard code={p.code} width={width} /> : <CardBack width={width} />}
+        </div>
+      ))}
+    </div>
+  );
+}

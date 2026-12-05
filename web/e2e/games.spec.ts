@@ -121,3 +121,20 @@ test("razz showdown: seven cards a hand, no board, low only", async ({ page }) =
   await playerTile(page, 4).click();
   await expect(page.getByRole("status")).toContainText("LOW");
 });
+
+test("bring-in drill: pick the seat, the review explains the rule and the hands showing", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/stud/bringIn/?seed=b1&players=8");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(page.getByText("4구 (포스 스트리트)")).toBeVisible();
+  await expect(page.getByText("누가 먼저 액션하나요?")).toBeVisible();
+  // Player 5 folded earlier: its seat cannot be picked.
+  await expect(playerTile(page, 5)).toBeDisabled();
+  await playerTile(page, 1).click();
+  await expect(page.getByRole("status")).toContainText("정답: Player");
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  await expect(page.getByRole("region", { name: "보이는 패" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toContainText("♣ < ♦ < ♥ < ♠");
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { evaluateBadugi } from "./badugi";
-import { describeBadugi, describeHigh, describeLow27, describeLowA5, highName } from "./describe";
+import { describeBadugi, describeHigh, describeLow27, describeLowA5, describeShowing, highName } from "./describe";
+import { showing } from "../stud";
 import { categoryStrength, compareHigh, evaluateHigh, HandCategory } from "./high";
 import { evaluateLow27 } from "./low27";
 import { compareLow, evaluateLowA5 } from "./lowA5";
@@ -155,5 +156,16 @@ describe("describe (ko / en)", () => {
   it("names badugi hands by card count", () => {
     expect(describeBadugi(evaluateBadugi(h("KS KH 2S 3D")), "ko")).toBe("3장 배두기 · K-3-2");
     expect(describeBadugi(evaluateBadugi(h("AS 2D 3C 4H")), "en")).toBe("4-card badugi · 4-3-2-A");
+  });
+});
+
+describe("describeShowing (stud face-up hands)", () => {
+  it("names pairs, two pair, trips and high cards in both languages", () => {
+    expect(describeShowing(showing(["9C", "9D", "4S"]), false, "ko")).toBe("9 원페어");
+    expect(describeShowing(showing(["9C", "9D", "4S"]), false, "en")).toBe("Pair of 9s");
+    expect(describeShowing(showing(["KC", "9D", "KS", "9H"]), false, "ko")).toBe("K·9 투페어");
+    expect(describeShowing(showing(["7C", "7D", "7S"]), false, "en")).toBe("Three 7s");
+    expect(describeShowing(showing(["KC", "7D"]), false, "ko")).toBe("K-7 하이");
+    expect(describeShowing(showing(["7C", "AD", "4H"], true), true, "en")).toBe("7-4-A low");
   });
 });

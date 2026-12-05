@@ -1,0 +1,165 @@
+"use client";
+
+import { useState } from "react";
+import { useI18n } from "@/i18n/useI18n";
+import type { MessageKey } from "@/i18n/messages";
+import { useCardWidths } from "@/lib/useCardWidth";
+import type { VariantSpec } from "@/poker/variants/spec";
+import { prettyCard } from "@/poker/core/cards";
+import { describeShowing } from "@/poker/eval/describe";
+import { compareShowing, showing } from "@/poker/stud";
+import { bringInPoints, startBringIn, type BringInAnswer, type BringInQuestion } from "@/drills/bringIn/bringIn";
+import { Feedback, PlayerTile, type TileState } from "../Table";
+import { rowUnits, StudCards } from "../PlayingCard";
+import { ExplainSheet } from "../ExplainSheet";
+import { IconInfo } from "../Icons";
+import type { DrillUI } from "./types";
+
+const STREET_KEYS: Record<BringInQuestion["street"], MessageKey> = { 3: "street3", 4: "street4", 5: "street5", 6: "street6", 7: "street7" };
+const OVERLAP = 0.5;
+
+const fillText = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+
+function useName() {
+  const { t } = useI18n();
+  return (seat: number) => `${t("player")} ${seat + 1}`;
+}
+
+function tileState(q: BringInQuestion, a: BringInAnswer, seat: number): TileState {
+  if (a.pick === null) return "idle";
+  if (seat === a.pick) return seat === q.result.seat ? "correct" : "wrong";
+  return seat === q.result.seat ? "answer" : "idle";
+}
+
+/** The street's face-up cards round the table, folded seats greyed out. */
+function Seats({ q, a, onPick }: { q: BringInQuestion; a: BringInAnswer; onPick?: (seat: number) => void }) {
+  const { t } = useI18n();
+  const shown = 2 + (q.up.find((c) => c)?.length ?? 0) + (q.street === 7 ? 1 : 0);
+  const widths = useCardWidths(shown, 2, rowUnits(shown, OVERLAP, q.street === 7 ? 2 : 1));
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {q.up.map((up, seat) => (
+        <PlayerTile
+          key={seat}
+          index={seat}
+          cards={[]}
+          width={widths.hand}
+          state={tileState(q, a, seat)}
+          disabled={!up}
+          hand={up ? <StudCards up={up} down7={q.street === 7} width={widths.hand} overlap={OVERLAP} /> : <span className="flex items-center text-sm font-bold text-white/40" style={{ height: widths.hand * 1.4 }}>{t("biFolded")}</span>}
+          onClick={onPick && up ? () => onPick(seat) : undefined}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Ask({ q }: { q: BringInQuestion }) {
+  const { t } = useI18n();
+  return (
+    <div className="mb-3 text-center">
+      <p className="eyebrow">{t(STREET_KEYS[q.street])}</p>
+      <p className="text-[17px] font-bold text-gold-200">{t(q.street === 3 ? "biAskBringIn" : "biAskFirst")}</p>
+    </div>
+  );
+}
+
+function Verdict({ q, a }: { q: BringInQuestion; a: BringInAnswer }) {
+  const { t } = useI18n();
+  const name = useName();
+  const ok = bringInPoints(q, a) === 1;
+  return (
+    <Feedback tone={ok ? "win" : "lose"} title={ok ? t("correctTitle") : t("wrongTitle")}>
+      {t("answer")}: <b>{name(q.result.seat)}</b> ({prettyCard(q.result.card)})
+    </Feedback>
+  );
+}
+
+/** Why that seat: the rule for the street, each live seat's face-up hand in order, and the suit tie-break. */
+export function BringInExplain({ q }: { q: BringInQuestion }) {
+  const { t, lang } = useI18n();
+  const name = useName();
+  const low = q.dir === "low";
+  const bring = q.street === 3;
+  const rule: MessageKey = bring ? (low ? "biRuleRazz3" : "biRuleStud3") : low ? "biRuleRazzUp" : "biRuleStudUp";
+  const live = q.up.flatMap((c, seat) => (c ? [{ seat, c, s: showing(c, low) }] : []));
+  // First to act at the top, then the rest in the same order (by hand, then the deciding card).
+  const order = [...live].sort((x, y) => (x.seat === q.result.seat ? -1 : y.seat === q.result.seat ? 1 : bring ? 0 : compareShowing(y.s, x.s, q.dir)));
+  const tied = q.result.tied.length > 1;
+  const tieKey: MessageKey = bring ? (low ? "biTieRazz3" : "biTieStud3") : low ? "biTieRazz" : "biTieHigh";
+  return (
+    <div className="space-y-3">
+      <p className="font-semibold">{t(rule)}</p>
+      {q.street === 7 && <p className="text-sm">{t("biRule7")}</p>}
+      <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("biShowingTitle")}>
+        <h3 className="mb-1.5 font-bold text-felt-800">{t("biShowingTitle")}</h3>
+        <ol className="space-y-1 text-[15px]">
+          {order.map((x) => (
+            <li key={x.seat} className={`flex justify-between gap-3 ${x.seat === q.result.seat ? "font-bold text-felt-800" : ""}`}>
+              <span>
+                {name(x.seat)} {x.seat === q.result.seat && "←"}
+              </span>
+              <span className="tabular">
+                {x.c.map(prettyCard).join(" ")}
+                {!bring && <span className="ml-2 text-felt-950/60">{describeShowing(x.s, low, lang)}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      {tied && (
+        <p className="rounded-xl bg-gold-200/30 p-2.5 text-sm">
+          {fillText(t(tieKey), { players: q.result.tied.map(name).join(", "), card: prettyCard(q.result.card) })}
+        </p>
+      )}
+      <p className="text-sm text-felt-950/70">{t("suitOrderNote")}</p>
+      <p className="text-sm text-felt-950/70">{t("biRuleSource")}</p>
+    </div>
+  );
+}
+
+function Play({ q, a, onChange }: { spec: VariantSpec; q: BringInQuestion; a: BringInAnswer; onChange: (a: BringInAnswer) => void }) {
+  const done = a.pick !== null;
+  return (
+    <>
+      <Ask q={q} />
+      <Seats q={q} a={a} onPick={done ? undefined : (seat) => onChange({ pick: seat })} />
+      {done && (
+        <div className="mt-3">
+          <Verdict q={q} a={a} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Review({ q, a }: { spec: VariantSpec; q: BringInQuestion; a: BringInAnswer }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Ask q={q} />
+      <Seats q={q} a={a} />
+      <div className="mt-3 space-y-2">
+        <Verdict q={q} a={a} />
+        <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
+          <IconInfo className="h-4 w-4" /> {t("explanation")}
+        </button>
+      </div>
+      <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
+        <BringInExplain q={q} />
+      </ExplainSheet>
+    </>
+  );
+}
+
+export const bringInUI: DrillUI<BringInQuestion, BringInAnswer> = {
+  description: "bringInDrillDescription",
+  pointRule: "onePointEach",
+  begin: startBringIn,
+  isDone: (_q, a) => a.pick !== null,
+  points: bringInPoints,
+  possible: () => 1,
+  Play,
+  Review,
+};
