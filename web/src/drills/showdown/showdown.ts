@@ -8,6 +8,7 @@ import { hasFocus, highNotes, type HighNotes, type HoldemFocus } from "@/poker/s
 import type { VariantSpec } from "@/poker/variants/spec";
 import { getVariant } from "@/poker/variants/registry";
 import { splitPot } from "@/poker/betting/payout";
+import { studOddChipOrder } from "@/poker/stud";
 import type { DrillDefinition, DrillOptions } from "../types";
 
 /**
@@ -40,12 +41,16 @@ export interface ShowdownAttempt {
 
 /**
  * Players at the table: two-card games seat a full nine-handed table; games with 4–6 hole cards
- * stay at six so every hand stays readable on a phone. Stud and draw arrive in Phase 5–6.
+ * stay at six so every hand stays readable on a phone. Stud deals seven cards each, and eight
+ * players would need 56 cards: the drill stops at seven so every hand is dealt from the deck
+ * (the community-card rule for a short deck is its own quiz). Draw arrives in Phase 6.
  */
 export const MAX_TABLE_PLAYERS = 6;
 export const MAX_HOLDEM_PLAYERS = 9;
+export const MAX_STUD_PLAYERS = 7;
 
-export const maxTablePlayers = (spec: VariantSpec) => Math.min(spec.maxPlayers, spec.holeCards <= 2 ? MAX_HOLDEM_PLAYERS : MAX_TABLE_PLAYERS);
+export const maxTablePlayers = (spec: VariantSpec) =>
+  Math.min(spec.maxPlayers, spec.family === "stud" ? MAX_STUD_PLAYERS : spec.holeCards <= 2 ? MAX_HOLDEM_PLAYERS : MAX_TABLE_PLAYERS);
 
 /**
  * Share of hold'em questions dealt so a dealer meets the situations that trip them up: the board
@@ -61,7 +66,7 @@ export const defaultMix = (spec: VariantSpec): HoldemMix | null => (spec.use ===
 
 export const showdownDrill: DrillDefinition<ShowdownQuestion> = {
   id: "showdown",
-  supports: (spec) => spec.family === "board" && spec.drills.includes("showdown"),
+  supports: (spec) => (spec.family === "board" || spec.family === "stud") && spec.drills.includes("showdown"),
   playerRange: (spec) => [2, maxTablePlayers(spec)],
   generate: (spec, rng, opts) => generateShowdown(spec, rng, opts, opts.rules, defaultMix(spec)),
 };
@@ -185,7 +190,8 @@ export interface SideExplanation {
 
 /** Explanation data for the review sheet (the UI decides how to show it). */
 export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSpec = getVariant(q.variant)): SideExplanation[] {
-  const notes = highNotes(spec, q, q.result, q.rules);
+  // Board plays / hole cards used only mean something with community cards.
+  const notes = spec.family === "board" ? highNotes(spec, q, q.result, q.rules) : null;
   return q.result.sides.map((s) => ({
     half: s.half,
     rule: s.rule,
@@ -205,10 +211,12 @@ export const EXAMPLE_POT = 1010;
 export const EXAMPLE_UNIT = 10;
 
 /**
- * Who gets what from this showdown. The button is taken to be in front of the last player,
- * so Player 1 is first to its left and gets an odd chip first.
+ * Who gets what from this showdown. Board games: the button is taken to be in front of the last
+ * player, so Player 1 is first to its left and gets an odd chip first. Stud: the winner whose
+ * winning five holds the highest card (suit included) gets it.
  */
-export const showdownPayout = (q: ShowdownQuestion) => splitPot(q.result, q.hands.length, EXAMPLE_POT, EXAMPLE_UNIT);
+export const showdownPayout = (q: ShowdownQuestion, spec: VariantSpec = getVariant(q.variant)) =>
+  splitPot(q.result, q.hands.length, EXAMPLE_POT, EXAMPLE_UNIT, spec.family === "stud" ? studOddChipOrder : undefined);
 
 /** Per half, how a seat's pick went: right, a wrong pick, a missed winner, or nothing to show. */
 export type HalfMark = "hit" | "wrong" | "missed" | null;

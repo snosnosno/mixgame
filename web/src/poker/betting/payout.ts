@@ -46,16 +46,19 @@ const add = (a: Fraction, b: Fraction): Fraction => reduce({ num: a.num * b.den 
  * @param players how many players were dealt in
  * @param pot chips in the pot (a multiple of unit)
  * @param unit the smallest chip in play
- * @param order seats from the button's left (first = gets an odd chip first); default 0, 1, 2 …
+ * @param order who gets an odd chip first: board and draw games, seats from the button's left
+ *   (default 0, 1, 2 …); stud passes a function, since its order depends on each half's winning hands.
  */
-export function splitPot(result: ShowdownResult, players: number, pot: number, unit = 1, order?: readonly number[]): PotSplit {
+export function splitPot(
+  result: ShowdownResult,
+  players: number,
+  pot: number,
+  unit = 1,
+  order?: readonly number[] | ((side: Side) => readonly number[]),
+): PotSplit {
   if (!(unit > 0) || pot < 0 || pot % unit !== 0) throw new Error(`Pot ${pot} is not a whole number of ${unit} chips`);
-  const seatOrder = order ?? Array.from({ length: players }, (_, i) => i);
-  const rank = (p: number) => {
-    const i = seatOrder.indexOf(p);
-    if (i < 0) throw new Error(`Player ${p} has no seat in the odd-chip order`);
-    return i;
-  };
+  const seats = Array.from({ length: players }, (_, i) => i);
+  const orderFor = (s: Side) => (typeof order === "function" ? order(s) : (order ?? seats));
   const paying = result.sides.filter((s) => s.winners.length > 0);
   if (paying.length === 0) throw new Error("Nobody wins the pot");
   const units = pot / unit;
@@ -64,6 +67,12 @@ export function splitPot(result: ShowdownResult, players: number, pot: number, u
   const amounts = Array(players).fill(0);
   const shares: Fraction[] = Array.from({ length: players }, () => ({ num: 0, den: 1 }));
   const sides = paying.map((s, k): SidePayout => {
+    const seatOrder = orderFor(s);
+    const rank = (p: number) => {
+      const i = seatOrder.indexOf(p);
+      if (i < 0) throw new Error(`Player ${p} has no place in the odd-chip order`);
+      return i;
+    };
     const winners = [...s.winners].sort((a, b) => rank(a) - rank(b));
     const base = Math.floor(halves[k] / winners.length);
     const left = halves[k] - base * winners.length;

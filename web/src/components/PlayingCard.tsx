@@ -74,6 +74,12 @@ export function CardBack({ width = 56, className = "", style }: { width?: number
   );
 }
 
+/** Gap between card groups, in card widths. */
+export const BREAK_GAP = 0.12;
+
+/** Widths a row of n cards takes, in card widths. */
+export const rowUnits = (n: number, overlap = 0.3, breaks = 0) => 1 + (n - 1 - breaks) * (1 - overlap) + breaks * (1 + BREAK_GAP);
+
 /** A player's hand, slightly overlapped. */
 export function CardRow({
   cards,
@@ -82,10 +88,13 @@ export function CardRow({
   highlightCards,
   dimOthers,
   deal,
+  breaks,
 }: {
   cards: string[];
   width?: number;
   overlap?: number;
+  /** Indices that start a new group, set apart by a small gap (stud: down · up · down). */
+  breaks?: readonly number[];
   highlightCards?: string[];
   /** Dim cards that are not highlighted (shows which 2 hole cards play). */
   dimOthers?: boolean;
@@ -96,7 +105,7 @@ export function CardRow({
       {cards.map((c, i) => {
         const hi = highlightCards?.includes(c);
         return (
-          <div key={c} style={{ marginLeft: i === 0 ? 0 : -width * overlap, zIndex: i }}>
+          <div key={c} style={{ marginLeft: i === 0 ? 0 : breaks?.includes(i) ? width * BREAK_GAP : -width * overlap, zIndex: i }}>
             <PlayingCard code={c} width={width} highlight={hi} dim={dimOthers && highlightCards && !hi} dealIndex={deal ? i : undefined} />
           </div>
         );

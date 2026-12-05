@@ -3,6 +3,8 @@ import { createRng } from "@/poker/core/rng";
 import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import { showdown } from "@/poker/showdown";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
+import { splitPot } from "@/poker/betting/payout";
+import { studOddChipOrder } from "@/poker/stud";
 import {
   declareNoWinner,
   EXAMPLE_POT,
@@ -40,13 +42,13 @@ describe("generateShowdown", () => {
     for (const spec of VARIANTS.filter((v) => showdownDrill.supports(v))) {
       const [, max] = showdownDrill.playerRange(spec);
       const q = generateShowdown(spec, createRng(spec.id), { players: max });
-      expect(q.board).toHaveLength(5);
+      expect(q.board).toHaveLength(spec.family === "stud" ? 0 : 5);
       expect(q.hands).toHaveLength(max);
       q.hands.forEach((h) => expect(h).toHaveLength(spec.holeCards));
       const all = [...q.board, ...q.hands.flat()];
       expect(new Set(all).size).toBe(all.length);
       if (spec.deck === "short") all.forEach((c) => expect(c).not.toMatch(/^[2-5]/));
-      expect(q.result.sides).toHaveLength(spec.low ? 2 : 1);
+      expect(q.result.sides).toHaveLength(spec.low && spec.high ? 2 : 1);
     }
   });
 
@@ -56,10 +58,14 @@ describe("generateShowdown", () => {
 });
 
 describe("showdownDrill", () => {
-  it("supports board games now; stud and draw wait for their tables", () => {
+  it("supports board and stud games; draw waits for its table", () => {
     expect(showdownDrill.supports(plo)).toBe(true);
     expect(showdownDrill.supports(o8)).toBe(true);
-    expect(showdownDrill.supports(getVariant("stud"))).toBe(false);
+    for (const id of ["stud", "stud8", "razz"]) {
+      expect(showdownDrill.supports(getVariant(id))).toBe(true);
+      // Seven cards each: seven players use 49 of the 52 cards.
+      expect(showdownDrill.playerRange(getVariant(id))).toEqual([2, 7]);
+    }
     expect(showdownDrill.supports(getVariant("badugi"))).toBe(false);
     expect(showdownDrill.playerRange(plo)).toEqual([2, 6]);
     // Two-card games seat nine (hold'em table layout).
@@ -174,5 +180,34 @@ describe("payout and per-half marks", () => {
     expect(halfMark(q, a, hi, 0)).toBe("hit");
     expect(halfMark(q, a, hi, 1)).toBe("wrong");
     expect(halfMark(q, a, loWinner, 1)).toBe("missed");
+  });
+});
+
+describe("stud showdown", () => {
+  it("razz is one low half everyone qualifies for; stud8 splits with an 8-or-better low", () => {
+    for (let i = 0; i < 100; i++) {
+      const razz = generateShowdown(getVariant("razz"), createRng(`razz:${i}`), { players: 7 });
+      expect(razz.result.sides).toHaveLength(1);
+      expect(razz.result.sides[0].half).toBe("low");
+      expect(razz.result.sides[0].winners.length).toBeGreaterThan(0);
+      const s8 = generateShowdown(getVariant("stud8"), createRng(`s8:${i}`), { players: 5 });
+      expect(s8.result.sides.map((x) => x.half)).toEqual(["high", "low"]);
+    }
+  });
+
+  it("odd chips go to the winner with the highest card of their winning five, suit included", () => {
+    // Two identical wheels for the low split: A-2-3-4-5; player 1's 5 is a spade, player 0's a club.
+    const q = question("stud8", [
+      ["AC", "2C", "3D", "4D", "5C", "KS", "QH"],
+      ["AD", "2H", "3S", "4H", "5S", "KD", "JC"],
+      ["KH", "KC", "9S", "9D", "9H", "7C", "6D"],
+    ], []);
+    expect(q.result.low!.winners.sort()).toEqual([0, 1]);
+    expect(studOddChipOrder(q.result.low!)).toEqual([1, 0]);
+    // 103 chips of 10: high 52 (520) to player 2, low 51 split 26 / 25: the odd chip to player 1 (5♠ beats 5♣).
+    const pay = splitPot(q.result, 3, 1030, 10, studOddChipOrder);
+    expect(pay.amounts).toEqual([250, 260, 520]);
+    // The drill's own example pot uses the same order.
+    expect(showdownPayout(q).amounts.reduce((a, b) => a + b, 0)).toBe(EXAMPLE_POT);
   });
 });

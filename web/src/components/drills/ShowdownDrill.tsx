@@ -24,13 +24,14 @@ import {
   type SideExplanation,
 } from "@/drills/showdown/showdown";
 import { Badge, Board, PlayerTile, type TileState } from "../Table";
-import { PlayingCard } from "../PlayingCard";
+import { PlayingCard, rowUnits } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
 import { useRuleText } from "../useRuleText";
 import { RANK_LABELS } from "@/poker/core/cards";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
+import { getVariant } from "@/poker/variants/registry";
 import type { HighNotes } from "@/poker/showdownNotes";
 import type { Fraction } from "@/poker/betting/payout";
 import { formatAmount } from "../NumPad";
@@ -60,17 +61,26 @@ function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal
 /** Two-card hands fit three across, so a nine-handed hold'em table stays on one phone screen. */
 export const tableColumns = (holeCards: number, players: number) => (holeCards <= 2 && players >= 5 ? 3 : 2);
 
+/** Stud hands: cards 3–6 are face up, 1–2 and 7 face down. */
+const STUD_BREAKS = [2, 6] as const;
+const STUD_OVERLAP = 0.5;
+
 function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const columns = tableColumns(spec.holeCards, q.hands.length);
-  const widths = useCardWidths(spec.holeCards, columns);
+  // Stud: down 2 · up 4 · down 1, set apart, overlapped more so seven cards fit two across.
+  const stud = spec.family === "stud";
+  const breaks = stud ? STUD_BREAKS : undefined;
+  const overlap = stud ? STUD_OVERLAP : 0.3;
+  const widths = useCardWidths(spec.holeCards, columns, stud ? rowUnits(spec.holeCards, overlap, STUD_BREAKS.length) : undefined);
   // Deal-in only when the question first appears (not again after a pick is taken back).
   const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
   const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
   return (
     <>
-      <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />
+      {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />}
+      {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
       <div className={`grid gap-3 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {q.hands.map((hand, seat) => (
           <PlayerTile
@@ -78,6 +88,8 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
             index={seat}
             cards={hand}
             width={widths.hand}
+            overlap={overlap}
+            breaks={breaks}
             state={tileState(q, a, seat, reveal)}
             badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s.half, lowOnly)}</span>)}
             caption={
@@ -193,6 +205,7 @@ const fractionText = (f: Fraction, whole: string) => (f.num === f.den ? whole : 
 /** Who gets what: each winner's part of the pot, an example in chips, and where odd chips go. */
 function Payout({ q }: { q: ShowdownQuestion }) {
   const { t } = useI18n();
+  const stud = getVariant(q.variant).family === "stud";
   const names = useNames();
   const p = showdownPayout(q);
   const winners = p.amounts.map((_, seat) => seat).filter((seat) => p.amounts[seat] > 0);
@@ -222,9 +235,9 @@ function Payout({ q }: { q: ShowdownQuestion }) {
           {odd
             .filter((o) => p.sides.find((s) => s.half === o.half)!.winners.length > 1)
             .map((o) => (
-              <li key={`${o.half}-${o.seat}`}>{fill("payoutOddSeat", { half: t(o.half === "high" ? "halfHigh" : "halfLow"), player: names([o.seat]) })}</li>
+              <li key={`${o.half}-${o.seat}`}>{fill(stud ? "payoutOddStud" : "payoutOddSeat", { half: t(o.half === "high" ? "halfHigh" : "halfLow"), player: names([o.seat]) })}</li>
             ))}
-          <li>{fill("payoutButton", { player: names([q.hands.length - 1]) })}</li>
+          {!stud && <li>{fill("payoutButton", { player: names([q.hands.length - 1]) })}</li>}
         </ul>
       )}
     </section>

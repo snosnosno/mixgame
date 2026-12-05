@@ -57,6 +57,8 @@ export function PlayerTile({
   onClick,
   disabled,
   deal,
+  overlap = 0.3,
+  breaks,
 }: {
   index: number;
   cards: string[];
@@ -68,6 +70,8 @@ export function PlayerTile({
   onClick?: () => void;
   disabled?: boolean;
   deal?: boolean;
+  overlap?: number;
+  breaks?: readonly number[];
 }) {
   const { t } = useI18n();
   return (
@@ -83,7 +87,7 @@ export function PlayerTile({
         {t("player")} {index + 1}
         {badge}
       </span>
-      <CardRow cards={cards} width={width} overlap={0.3} highlightCards={highlightCards} dimOthers={!!highlightCards} deal={deal} />
+      <CardRow cards={cards} width={width} overlap={overlap} breaks={breaks} highlightCards={highlightCards} dimOthers={!!highlightCards} deal={deal} />
       {caption && <span className="w-full text-[11.5px] font-medium leading-snug text-white/80">{caption}</span>}
     </button>
   );

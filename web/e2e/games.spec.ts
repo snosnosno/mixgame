@@ -109,3 +109,15 @@ test("O8 review: each half marked on its own, payout with quartering in the expl
   await expect(payout).toContainText("3/4");
   await expect(payout).toContainText("750");
 });
+
+test("razz showdown: seven cards a hand, no board, low only", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/razz/showdown/?seed=s1&players=7");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(page.getByText("다운 2장 · 업 4장 · 7구 다운")).toBeVisible();
+  await expect(page.getByRole("region", { name: "커뮤니티 카드" })).toHaveCount(0);
+  await expect(playerTile(page, 7).getByRole("img")).toHaveCount(7);
+  await expect(page.getByText(/팟 승자를 고르세요/)).toBeVisible();
+  await playerTile(page, 4).click();
+  await expect(page.getByRole("status")).toContainText("LOW");
+});
