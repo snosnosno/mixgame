@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { APT_HOUSE_RULES, decodeShortDeck, encodeShortDeck, isDefaultRules, resolveHouseRules } from "../rules/houseRules";
 import { betsLeft, capAmount, isCapped, limitBetSize } from "./fixedLimit";
 import { afterRaise, minRaiseTo, preflopRound } from "./noLimit";
-import { postflopPotLimit, preflopPotLimit } from "./potLimit";
+import { postflopPotLimit, potRaiseTo, preflopPotLimit } from "./potLimit";
+import { act, startTable } from "./noLimit";
 
 const labels = { sb: "SB", bb: "BB", bet: "bet", basePot: "pot" };
 
@@ -54,5 +55,54 @@ describe("house rule choices", () => {
     expect(decodeShortDeck(encodeShortDeck(r.shortDeck))).toEqual(r.shortDeck);
     expect(decodeShortDeck("2x")).toBeNull();
     expect(decodeShortDeck(null)).toBeNull();
+  });
+});
+
+describe("potRaiseTo (pot-limit table)", () => {
+  it("06 example: 100/200, first POT 700, the next POT 2,400", () => {
+    let t = startTable(6, { small: 100, big: 200 }, "preflop");
+    expect(potRaiseTo(t, 2)).toBe(700);
+    t = act(t, { seat: 2, kind: "raise", to: 700 });
+    expect(potRaiseTo(t, 3)).toBe(2400);
+  });
+  it("re-raise: the raiser's own bet is not counted twice", () => {
+    // UTG raises to 700, the next raise is 2,400, folds round to UTG.
+    // Table 100 + 200 + 700 + 2,400 = 3,400; UTG calls 1,700 → pot 5,100 → raise to 2,400 + 5,100 = 7,500.
+    // Counting UTG's 700 twice would give 8,200.
+    let t = startTable(6, { small: 100, big: 200 }, "preflop");
+    t = act(t, { seat: 2, kind: "raise", to: 700 });
+    t = act(t, { seat: 3, kind: "fold" });
+    t = act(t, { seat: 4, kind: "raise", to: 2400 });
+    for (const seat of [5, 0, 1]) t = act(t, { seat, kind: "fold" });
+    expect(potRaiseTo(t, 2)).toBe(7500);
+  });
+  it("the big blind's own blind is part of its call", () => {
+    let t = startTable(3, { small: 100, big: 200 }, "preflop");
+    t = act(t, { seat: 2, kind: "raise", to: 700 });
+    t = act(t, { seat: 0, kind: "fold" });
+    // 100 + 700 + call 500 = 1,500 pot (with own 200) → 700 + 1,500 = 2,200.
+    expect(potRaiseTo(t, 1)).toBe(2200);
+  });
+  it("postflop: a pot bet is the pot; facing a bet the calculator agrees", () => {
+    let t = startTable(3, { small: 100, big: 200 }, "postflop");
+    expect(potRaiseTo(t, 0, 5000)).toBe(5000);
+    t = act(t, { seat: 0, kind: "bet", to: 2500 });
+    expect(potRaiseTo(t, 1, 5000)).toBe(postflopPotLimit(5000, [2500], labels).potLimit);
+  });
+});
+
+describe("calculator re-raise (own chips excluded)", () => {
+  it("agrees with the table: UTG 700, then 2,400, UTG re-pots to 7,500", () => {
+    expect(preflopPotLimit(100, 200, [700, 2400], labels, 700).potLimit).toBe(7500);
+    // The big blind facing 700: its 200 is part of the call.
+    expect(preflopPotLimit(100, 200, [700], labels, 200).potLimit).toBe(2200);
+    // Without own, the old count stays.
+    expect(preflopPotLimit(100, 200, [700], labels).potLimit).toBe(2400);
+  });
+  it("postflop: bet 1,000 into 3,000, raise to 4,000, the bettor re-pots", () => {
+    // Pot 3,000 + 1,000 + 4,000 − own 1,000 = 7,000; + 4,000 × 2 = 15,000.
+    const r = postflopPotLimit(3000, [1000, 4000], { ...labels, own: "me" }, 1000);
+    expect(r.potLimit).toBe(15000);
+    expect(r.explanation).toContain("− 1,000(me)");
   });
 });

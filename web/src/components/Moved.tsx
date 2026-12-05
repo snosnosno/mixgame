@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/useI18n";
+import type { MessageKey } from "@/i18n/messages";
 import { PageShell } from "./Shell";
 
 /** Old URLs stay as static pages that forward to the new drill (no server redirects on a static host). */
-export function Moved({ to }: { to: string }) {
+export function Moved({ to, body = "movedBody" }: { to: string; body?: MessageKey }) {
   const { t } = useI18n();
   const router = useRouter();
   useEffect(() => {
@@ -17,7 +18,7 @@ export function Moved({ to }: { to: string }) {
   return (
     <PageShell title={t("movedTitle")}>
       <div className="panel mx-auto mt-6 flex w-full max-w-sm flex-col items-center gap-4 px-6 py-7 text-center">
-        <p className="text-[15px] leading-relaxed text-white/80">{t("movedBody")}</p>
+        <p className="text-[15px] leading-relaxed text-white/80">{t(body)}</p>
         <Link href={to} className="btn-primary min-w-40">
           {t("goNow")}
         </Link>

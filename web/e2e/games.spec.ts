@@ -40,17 +40,43 @@ test("O8 showdown: high first, then low or 'no low'", async ({ page }) => {
   await expect(page.getByRole("button", { name: "로우 핸드 없음" }).or(page.getByText(/함께 나눌 승자/))).toBeVisible();
 });
 
-test("pot limit game: submit an amount and get a verdict", async ({ page }) => {
+test("POT! drill: the betting replays, POT! is entered on the keypad, the review counts it out", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/pot-limit/");
+  await page.goto("/games/plo/potLimit/?seed=e2e&players=6");
   await page.getByRole("button", { name: "게임 시작" }).click();
-  // Random hands take a variable number of actions: advance the clock until the question appears.
-  const input = page.locator("#pot-guess");
-  for (let i = 0; i < 60 && !(await input.isVisible()); i++) await page.clock.runFor(2_000);
-  await expect(input).toBeVisible();
-  await input.fill("1");
+  const table = page.getByRole("region", { name: "베팅 진행" });
+  await expect(table.getByText("BTN", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "바로 보기" }).click();
+  await expect(table.getByText("POT!")).toBeVisible();
+  await expect(page.getByText(/POT! 레이즈 총액은\?/)).toBeVisible();
+  await page.keyboard.type("700");
+  await expect(page.getByRole("status", { name: "POT! 레이즈 총액" })).toHaveText("700");
   await page.getByRole("button", { name: "제출" }).click();
   await expect(page.getByText(/정답!|오답!/)).toBeVisible();
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  await expect(page.getByRole("dialog")).toContainText("POT! = 현재 베팅");
+});
+
+test("old pot-limit page forwards to the POT! drill", async ({ page }) => {
+  await page.goto("/pot-limit/");
+  await page.getByRole("link", { name: "바로 가기" }).click();
+  await expect(page).toHaveURL(/\/games\/plo\/potLimit\//);
+});
+
+test("calculator: a re-raise leaves your own chips out once", async ({ page }) => {
+  await page.goto("/calculator/");
+  // 100/200, UTG raises to 700, then 2,400; UTG re-pots: 7,500 (not 8,200).
+  for (const bet of ["700", "2400"]) {
+    await page.locator("#bet").fill(bet);
+    await page.getByRole("button", { name: /추가/ }).click();
+  }
+  await page.locator("#sb").fill("100");
+  await page.locator("#bb").fill("200");
+  await page.locator("#own").fill("700");
+  await page.getByRole("button", { name: /계산/ }).click();
+  await expect(page.getByRole("status")).toContainText("7,500");
 });
 
 test("calculator: postflop pot 5,000 facing 2,500 → pot raise to 12,500", async ({ page }) => {

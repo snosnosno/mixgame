@@ -43,7 +43,10 @@ export function seatPositions(players: number): string[] {
   return names;
 }
 
-export function tableView(q: NLQuestion, shown = q.actions.length): TableView {
+/** Any betting scenario: who sits, the blinds, the street and the actions in order. */
+export type BettingScene = Pick<NLQuestion, "players" | "blinds" | "street" | "actions" | "target">;
+
+export function tableView(q: BettingScene, shown = q.actions.length): TableView {
   const n = Math.max(0, Math.min(shown, q.actions.length));
   const positions = seatPositions(q.players);
   let table = startTable(q.players, q.blinds, q.street);

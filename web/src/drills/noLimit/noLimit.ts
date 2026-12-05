@@ -54,7 +54,7 @@ export interface NLAnswer {
   value: number | boolean | null;
 }
 
-const BLIND_LEVELS: readonly Blinds[] = [
+export const BLIND_LEVELS: readonly Blinds[] = [
   { small: 50, big: 100 },
   { small: 100, big: 200 },
   { small: 200, big: 400 },
@@ -65,11 +65,14 @@ const BLIND_LEVELS: readonly Blinds[] = [
 
 const pick = <T>(rng: Rng, items: readonly T[]): T => items[randomInt(rng, items.length)];
 
-/** Order of action: preflop the player after the big blind first (heads-up: the small blind); postflop seat 0. */
+/**
+ * Order of action. Preflop: the player after the big blind first; heads-up the small blind (the button).
+ * Postflop: the first live seat left of the button, so seat 0 (SB); heads-up the big blind, the button acts last.
+ */
 export function actionOrder(players: number, street: NLQuestion["street"]): number[] {
   const seats = Array.from({ length: players }, (_, i) => i);
-  if (street === "postflop" || players === 2) return seats;
-  return [...seats.slice(2), 0, 1];
+  if (players === 2) return street === "preflop" ? [0, 1] : [1, 0];
+  return street === "postflop" ? seats : [...seats.slice(2), 0, 1];
 }
 
 /** A full raise: the last full raise plus 0–4 small-blind units, sometimes double the bet. */

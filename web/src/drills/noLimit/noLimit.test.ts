@@ -98,3 +98,14 @@ describe("noLimit drill answers", () => {
     expect(noLimitDrill.generate(getVariant("nlhe"), createRng(1), { players: 3, rules: APT_HOUSE_RULES }).players).toBe(3);
   });
 });
+
+describe("actionOrder", () => {
+  it("preflop starts left of the big blind, postflop with the small blind", () => {
+    expect(actionOrder(6, "preflop")).toEqual([2, 3, 4, 5, 0, 1]);
+    expect(actionOrder(6, "postflop")).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+  it("heads-up: the button (small blind) acts first preflop and last after the flop", () => {
+    expect(actionOrder(2, "preflop")).toEqual([0, 1]);
+    expect(actionOrder(2, "postflop")).toEqual([1, 0]);
+  });
+});

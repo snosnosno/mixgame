@@ -6,7 +6,6 @@ import { compareLow, describeLow, evaluateLow } from "./eval/lowA5";
 import { bestHandFor, showdown } from "./showdown";
 import { getVariant } from "./variants/registry";
 import { postflopPotLimit, preflopPotLimit, parseAmount, formatAmount } from "./betting/potLimit";
-import { isGuessCorrect, newHand, potQuestionFor, step } from "./betting/potGame";
 
 // The original PLO tests, now asked through the generic showdown (the old plo.ts wrapper is gone).
 const PLO = getVariant("plo");
@@ -152,40 +151,5 @@ describe("pot limit math", () => {
     expect(parseAmount("-5")).toBeNull();
     expect(parseAmount("abc")).toBeNull();
     expect(formatAmount(1234567)).toBe("1,234,567");
-  });
-});
-
-describe("pot game simulation", () => {
-  it("UTG's first POT! is 3.5 big blinds", () => {
-    const state = newHand(100, 200, 6, () => 0.99);
-    const q = potQuestionFor(state, state.toAct);
-    expect(state.seats[state.toAct].position).toBe("UTG");
-    expect(q.potLimit).toBe(700);
-  });
-
-  it("always ends in a valid POT! question or a stalled hand", () => {
-    const rng = mulberry32(42);
-    for (let game = 0; game < 2000; game++) {
-      const state = newHand(400, 800, 6, rng);
-      let guard = 0;
-      while (!state.question && !state.stalled && guard++ < 50) step(state, rng);
-      expect(guard).toBeLessThan(50);
-      for (const seat of state.seats) {
-        expect(seat.bet).toBeGreaterThanOrEqual(0);
-        expect(seat.bet).toBeLessThanOrEqual(seat.stack);
-      }
-      if (state.question) {
-        const q = state.question;
-        expect(q.potLimit).toBe(q.currentPot + q.callAmount * 2);
-        expect(q.answer).toBe(Math.min(q.potLimit, state.seats[q.actor].stack));
-        expect(q.answer).toBeGreaterThanOrEqual(q.callAmount > state.seats[q.actor].stack ? 0 : q.callAmount);
-      }
-    }
-  });
-
-  it("accepts guesses within 5%", () => {
-    expect(isGuessCorrect(2100, 2100)).toBe(true);
-    expect(isGuessCorrect(2000, 2100)).toBe(true);
-    expect(isGuessCorrect(1900, 2100)).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import type { DrillId } from "@/poker/variants/spec";
 import { handNameUI } from "./HandDrills";
 import { noLimitUI } from "./NoLimitDrill";
+import { potLimitUI } from "./PotLimitDrill";
 import { showdownUI } from "./ShowdownDrill";
 import type { DrillUI } from "./types";
 
@@ -10,4 +11,5 @@ export const DRILL_UI: Partial<Record<DrillId, DrillUI<any, any>>> = {
   showdown: showdownUI,
   handName: handNameUI,
   noLimit: noLimitUI,
+  potLimit: potLimitUI,
 };

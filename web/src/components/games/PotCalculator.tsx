@@ -46,11 +46,12 @@ export function PotCalculator() {
   const [bb, setBb] = useState("800");
   const [basePot, setBasePot] = useState("");
   const [betInput, setBetInput] = useState("");
+  const [ownInput, setOwnInput] = useState("");
   const [bets, setBets] = useState<Record<Tab, number[]>>({ preflop: [], postflop: [] });
   const [result, setResult] = useState<CalcResult | null>(null);
   const [error, setError] = useState("");
 
-  const labels = { sb: "SB", bb: "BB", bet: t("bet"), basePot: t("basePot") };
+  const labels = { sb: "SB", bb: "BB", bet: t("bet"), basePot: t("basePot"), own: t("calcOwnShort") };
   const currentBets = bets[tab];
 
   const switchTab = (next: Tab) => {
@@ -58,6 +59,7 @@ export function PotCalculator() {
     setResult(null);
     setError("");
     setBetInput("");
+    setOwnInput("");
   };
 
   const addBet = () => {
@@ -81,22 +83,29 @@ export function PotCalculator() {
     // A bet still typed in the box counts too, as in the Flutter app.
     const pending = parseAmount(betInput);
     const allBets = pending && pending > 0 ? [...currentBets, pending] : currentBets;
+    const own = ownInput.trim() === "" ? 0 : parseAmount(ownInput);
+    if (own === null) return setError(t("invalidNumberError"));
+    let r: CalcResult;
     if (tab === "preflop") {
       const s = parseAmount(sb);
       const b = parseAmount(bb);
       if (s === null || b === null || b === 0) return setError(t("invalidNumberError"));
-      setResult(preflopPotLimit(s, b, allBets, labels));
+      r = preflopPotLimit(s, b, allBets, labels, own);
     } else {
       const p = parseAmount(basePot);
       if (p === null) return setError(t("invalidNumberError"));
-      setResult(postflopPotLimit(p, allBets, labels));
+      r = postflopPotLimit(p, allBets, labels, own);
     }
+    // What you already put in is part of the bet you face, never more.
+    if (own > r.callAmount) return setError(t("calcOwnTooBig"));
+    setResult(r);
     setError("");
   };
 
   const reset = () => {
     setBets((b) => ({ ...b, [tab]: [] }));
     setBetInput("");
+    setOwnInput("");
     setBasePot("");
     setResult(null);
     setError("");
@@ -160,6 +169,11 @@ export function PotCalculator() {
               </ol>
             </div>
           )}
+
+          <div>
+            <NumberField id="own" label={t("calcOwn")} value={ownInput} onChange={setOwnInput} placeholder="0" />
+            <p className="mt-1.5 text-xs text-white/55">{t("calcOwnHint")}</p>
+          </div>
 
           {error && <p className="text-sm text-lose">{error}</p>}
 
