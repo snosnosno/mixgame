@@ -96,6 +96,8 @@ interface DrillDefinition<Q, A> {
 
 > **구현 (Phase 2):** 순수 부분(`supports`, `playerRange`, `generate` + 드릴별 답 처리·해설 함수)은 `web/src/drills/`에, React 부분(`DrillUI`: `begin`·`isDone`·`points`·`possible`·`Play`·`Review`)은 `web/src/components/drills/`에 나눴습니다. 순수 로직을 DOM 없이 테스트하기 위해서입니다. 문제 n번은 `createRng("<seed>:<n>")`로 만들고, 시드와 인원은 URL(`?seed=&players=`)에 남아 같은 게임을 다시 열 수 있습니다.
 
+> **구현 (Phase 3):** 드릴 생성기는 `DrillOptions { players, rules? }`를 받습니다. 하우스 룰(현재는 숏덱 순위 프리셋)은 문제 객체에 `rules`로 함께 저장해, 판정·해설·리뷰가 같은 규칙을 씁니다. 기본값(APT)이 아닌 프리셋은 다시 하기 링크에 `&sd=`로 남습니다. 인원이 하나뿐인 드릴(`playerRange` = `[1, 1]`)은 인원 선택을 숨깁니다. 2장 홀카드 게임은 9명까지 3열로 앉히고, 나머지 보드 게임은 6명까지입니다.
+
 ## 5. 규칙 메모 (구현 시 주의)
 
 - **오마하**: 홀카드 정확히 2장 + 보드 정확히 3장. 로우도 같은 규칙입니다(보드에 8 이하 서로 다른 랭크 3장이 있어야 로우 가능).

@@ -2,12 +2,12 @@
 
 새 세션을 같은 저장소(`snosnosno/mixgame`)로 열고 아래 "붙여 넣을 프롬프트"를 그대로 붙여 넣으세요.
 
-- **작업 기준:** Phase 2 PR을 머지했다면 `main`이 기준입니다.
-- **머지 전이라면:** 직전 세션 브랜치 `claude/charming-allen-ihiz6l`을 기준으로 삼습니다. 이 브랜치에는 Phase 0~2가 들어 있습니다.
+- **작업 기준:** Phase 3 PR을 머지했다면 `main`이 기준입니다.
+- **머지 전이라면:** 직전 세션 브랜치 `claude/charming-allen-ihiz6l`을 기준으로 삼습니다. 이 브랜치에는 Phase 0~3이 들어 있습니다.
 
 ## (선택) 붙여 넣기 전에 해 둘 것
 
-- **Phase 2 PR 머지:** main 브랜치 보호 규칙도 켜 두는 것을 권장합니다. 필수 체크는 `check`와 `e2e`입니다.
+- **Phase 3 PR 머지:** main 브랜치 보호 규칙도 켜 두는 것을 권장합니다. 필수 체크는 `check`와 `e2e`입니다.
 - **Cloudflare Pages 연결 (이슈 #4):**
   1. 대시보드 → Workers & Pages → Create → Pages → Connect to Git에서 `snosnosno/mixgame`을 선택합니다.
   2. 프로덕션 브랜치는 `main`입니다.
@@ -28,23 +28,22 @@
 
 ## 시작
 1. 저장소 루트 CLAUDE.md → plan/README.md → plan/01~07, plan/glossary.md, plan/adr/ 를 읽어. 규칙의 단일 기준은 plan/06-house-rules.md, 엔진 API는 plan/07-engine-spec.md, 드릴 구조는 plan/02-architecture.md §4(구현 메모)야.
-2. 브랜치: Phase 2 PR이 머지됐으면 main, 아니면 claude/charming-allen-ihiz6l 위에서 작업해(세션이 다른 브랜치를 주면 그 기준으로 맞춰). main에는 직접 push하지 마.
+2. 브랜치: Phase 3 PR이 머지됐으면 main, 아니면 claude/charming-allen-ihiz6l 위에서 작업해(세션이 다른 브랜치를 주면 그 기준으로 맞춰). main에는 직접 push하지 마.
 3. 작업 목록(Task)을 먼저 만들고 진행 상황을 계속 갱신해.
 
-## 이번 세션 목표: Phase 3 (홀덤 팩)
-plan/04-roadmap.md의 Phase 3 체크리스트와 GitHub 이슈 #13, #14를 끝내.
-- NLHE 쇼다운 해설 보강: 보드 플레이(보드가 그대로 이기는 경우), 키커, 스플릿을 해설 시트에 명확히. 쇼다운 드릴은 이미 플랍 게임 전체에서 동작하니(src/drills/showdown) 홀덤 특화 문제 비율(보드 플레이·키커 승부)을 조절하는 생성 옵션을 순수 함수 + 테스트로.
-- 베스트 핸드 드릴(bestHand): 7장 중 사용하는 5장을 고르기(CardPicker 컴포넌트, plan/03-design.md §4). 오마하는 2+3 제약 표시.
-- 핸드 이름 드릴(handName): describe.ts의 이름으로 보기 4지선다.
-- NL 최소 레이즈 / 불완전 올인 리오픈 드릴(noLimit): poker/betting/noLimit.ts를 확장하고 06-house-rules의 예시(800)와 TDA 규칙을 테스트로. 숫자 입력은 하단 키패드(NumPad, S7).
-- 숏덱 쇼다운: 하우스 룰 옵션(설정 화면 또는 종목 페이지 칩)으로 순위를 바꿀 수 있게. 기본값은 APT 본문(사용자 확정).
-- 홀덤 테이블 레이아웃: 2장 홀카드, 최대 9명(현재 드릴은 6명 상한, MAX_TABLE_PLAYERS).
-- 리뷰 지적 이월: 하이로 리뷰에서 한 타일 색이 두 반쪽 결과를 합쳐 보이는 문제(하프별 표시)는 Phase 4에서.
+## 이번 세션 목표: Phase 4 (오마하 팩)
+plan/04-roadmap.md의 Phase 4 체크리스트와 GitHub 이슈 #15, #16을 끝내.
+- PLO5/PLO6/빅O 쇼다운: 레지스트리 종목과 평가기는 이미 있으니(src/poker/variants) 쇼다운 드릴의 지원 범위·테이블 레이아웃(5~6장 홀카드는 카드 겹침, MAX_TABLE_PLAYERS=6)을 확인하고, 오라클 교차검증에 5·6장 케이스가 있는지 점검.
+- O8·빅O 하이로 분배 + 쿼터링: 하이/로우 각 반쪽의 승자, 로우 자격(8 이하), 쿼터링, 홀수 칩 규칙(06-house-rules)을 순수 함수 + 테스트로. 분배 드릴은 금액 입력에 NumPad(src/components/NumPad.tsx)를 재사용.
+- 팟 리밋 POT! 드릴을 드릴 프레임워크(src/drills, DrillRunner)로 옮기고, 리레이즈(자기 베팅 제외) 시나리오 추가. 06-house-rules의 700 / 2,400 예시를 테스트로.
+- 계산기를 도구 메뉴로 옮기고 리레이즈 계산 지원.
+- 이월 1: 하이로 리뷰에서 한 타일 색이 두 반쪽 결과를 합쳐 보이는 문제 → 하프별(하이/로우) 표시.
+- 이월 2: 숏덱 기록이 순위 프리셋(apt/flushOnly/holdem)과 섞여 저장됨. 프리셋별로 나눌지 내 결정이 필요하니, 기본값(나누지 않음)으로 두고 마지막에 물어봐.
 
 ## 활용할 도구
 - 서브에이전트 허용(Explore, Plan, general-purpose 병렬·worktree). 결과는 직접 검토하고 테스트로 확인한 뒤 합쳐.
 - 스킬: product-management:write-spec(필요 시), design:*(design-critique, accessibility-review), simplify, code-review(커밋 전), security-review(PR 전).
-- UI를 바꾸니 Playwright로 390px / 1280px 스크린샷을 찍어 확인하고(reducedMotion: "reduce"로 찍으면 애니메이션 중간 프레임이 안 잡혀), e2e(web/e2e)에 새 드릴 시나리오를 추가해.
+- UI를 바꾸면 Playwright로 390px / 1280px 스크린샷을 찍어 확인하고(reducedMotion: "reduce"로 찍으면 애니메이션 중간 프레임이 안 잡혀), e2e(web/e2e)에 새 드릴 시나리오를 추가해.
 
 ## 규칙
 - 판정·계산 로직은 React와 분리된 순수 TS + 테스트. 판정 오류는 가장 치명적인 버그야. 엔진(web/src/poker) 변경 시 ORACLE_SCALE=5 npm test 로 교차검증도 돌려.
@@ -59,5 +58,5 @@ plan/04-roadmap.md의 Phase 3 체크리스트와 GitHub 이슈 #13, #14를 끝�
 1. 완료한 체크리스트와 PR·이슈 링크
 2. 테스트 결과(단위·속성·오라클·e2e)와 스크린샷 확인 내역
 3. 내가 해야 할 일
-4. 다음 세션 프롬프트 (plan/NEXT_SESSION_PROMPT.md 갱신본, Phase 4부터)
+4. 다음 세션 프롬프트 (plan/NEXT_SESSION_PROMPT.md 갱신본, Phase 5부터)
 ```
