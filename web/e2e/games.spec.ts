@@ -59,14 +59,17 @@ test("POT! drill: the betting replays, POT! is entered on the keypad, the review
   await expect(page.getByRole("dialog")).toContainText("POT! = 현재 베팅");
 });
 
-test("old pot-limit page forwards to the POT! drill", async ({ page }) => {
+test("old pot-limit and calculator pages forward to their new homes", async ({ page }) => {
   await page.goto("/pot-limit/");
   await page.getByRole("link", { name: "바로 가기" }).click();
   await expect(page).toHaveURL(/\/games\/plo\/potLimit\//);
+  await page.goto("/calculator/");
+  await page.getByRole("link", { name: "바로 가기" }).click();
+  await expect(page).toHaveURL(/\/tools\/pot-calculator\//);
 });
 
 test("calculator: a re-raise leaves your own chips out once", async ({ page }) => {
-  await page.goto("/calculator/");
+  await page.goto("/tools/pot-calculator/");
   // 100/200, UTG raises to 700, then 2,400; UTG re-pots: 7,500 (not 8,200).
   for (const bet of ["700", "2400"]) {
     await page.locator("#bet").fill(bet);
@@ -80,11 +83,29 @@ test("calculator: a re-raise leaves your own chips out once", async ({ page }) =
 });
 
 test("calculator: postflop pot 5,000 facing 2,500 → pot raise to 12,500", async ({ page }) => {
-  await page.goto("/calculator/");
+  await page.goto("/tools/pot-calculator/");
   await page.getByRole("tab", { name: /플랍 이후|포스트플랍|Postflop/i }).click();
   await page.locator("#pot").fill("5000");
   await page.locator("#bet").fill("2500");
   await page.getByRole("button", { name: /추가/ }).click();
   await page.getByRole("button", { name: /계산/ }).click();
   await expect(page.getByText("12,500").first()).toBeVisible();
+});
+
+test("O8 review: each half marked on its own, payout with quartering in the explanation", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/o8/showdown/?seed=q19&players=4");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  for (let k = 1; k <= 4 && !(await page.getByRole("status").isVisible()); k++) {
+    const tile = playerTile(page, k);
+    if (await tile.isEnabled()) await tile.click();
+  }
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await expect(page.getByText("이 반쪽을 맞게 고름").first()).toBeAttached();
+  await page.getByRole("button", { name: "해설" }).click();
+  const payout = page.getByRole("dialog").getByRole("region", { name: "분배" });
+  await expect(payout).toContainText("쿼터링");
+  await expect(payout).toContainText("3/4");
+  await expect(payout).toContainText("750");
 });

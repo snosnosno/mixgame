@@ -8,12 +8,17 @@ import type { VariantSpec } from "@/poker/variants/spec";
 import {
   canHaveNoWinner,
   declareNoWinner,
+  EXAMPLE_POT,
+  EXAMPLE_UNIT,
   explainShowdown,
+  halfMark,
   isDone,
   pickSeat,
   points,
   possiblePoints,
+  showdownPayout,
   startAttempt,
+  type HalfMark,
   type ShowdownAttempt,
   type ShowdownQuestion,
   type SideExplanation,
@@ -27,6 +32,8 @@ import { useRuleText } from "../useRuleText";
 import { RANK_LABELS } from "@/poker/core/cards";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import type { HighNotes } from "@/poker/showdownNotes";
+import type { Fraction } from "@/poker/betting/payout";
+import { formatAmount } from "../NumPad";
 
 const halfBadge = (half: SideExplanation["half"], lowOnly: boolean) =>
   half === "high" ? <Badge tone="gold">HI</Badge> : <Badge tone="sky">{lowOnly ? "LOW" : "LO"}</Badge>;
@@ -75,10 +82,11 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
             badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s.half, lowOnly)}</span>)}
             caption={
               explain &&
-              explain.map((s) => (
+              explain.map((s, half) => (
                 <span key={s.half} className="block">
                   {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{s.half === "high" ? "HI" : "LO"}</b>}
                   {s.perPlayer[seat] ?? "-"}
+                  {explain.length > 1 && <Mark mark={halfMark(q, a, seat, half)} />}
                 </span>
               ))
             }
@@ -87,6 +95,20 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
         ))}
       </div>
     </>
+  );
+}
+
+/** In hi-lo games the tile colour sums up both halves, so each half line gets its own mark. */
+function Mark({ mark }: { mark: HalfMark }) {
+  const { t } = useI18n();
+  if (!mark) return null;
+  const [sign, tone, label]: [string, string, MessageKey] =
+    mark === "hit" ? ["✓", "text-win", "markHit"] : mark === "wrong" ? ["✗", "text-lose", "markWrong"] : ["●", "text-gold-300", "markMissed"];
+  return (
+    <b className={`ml-1 ${tone}`} title={t(label)}>
+      <span aria-hidden>{sign}</span>
+      <span className="sr-only">{t(label)}</span>
+    </b>
   );
 }
 
@@ -161,7 +183,51 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
           {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
         </section>
       ))}
+      <Payout q={q} />
     </div>
+  );
+}
+
+const fractionText = (f: Fraction, whole: string) => (f.num === f.den ? whole : `${f.num}/${f.den}`);
+
+/** Who gets what: each winner's part of the pot, an example in chips, and where odd chips go. */
+function Payout({ q }: { q: ShowdownQuestion }) {
+  const { t } = useI18n();
+  const names = useNames();
+  const p = showdownPayout(q);
+  const winners = p.amounts.map((_, seat) => seat).filter((seat) => p.amounts[seat] > 0);
+  const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
+  const odd = p.sides.flatMap((s) => s.oddChips.map((seat) => ({ seat, half: s.half })));
+  const twoHalves = p.sides.length === 2;
+  return (
+    <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("payoutTitle")}>
+      <h3 className="mb-1.5 flex items-center gap-2 font-bold text-felt-800">
+        {t("payoutTitle")}
+        {p.quartered && twoHalves && <span className="rounded-md bg-felt-800 px-1.5 text-xs text-ivory">{t("quartered")}</span>}
+      </h3>
+      <ul className="tabular space-y-1 text-[15px]">
+        {winners.map((seat) => (
+          <li key={seat} className="flex justify-between gap-3">
+            <span>{names([seat])}</span>
+            <span className="font-semibold">
+              {fractionText(p.shares[seat], t("payoutWhole"))} <span className="text-felt-950/55">· {formatAmount(p.amounts[seat])}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm text-felt-950/70">{fill("payoutExample", { pot: formatAmount(EXAMPLE_POT), unit: EXAMPLE_UNIT })}</p>
+      {winners.length > 1 && (
+        <ul className="mt-1 space-y-0.5 text-sm text-felt-950/70">
+          {twoHalves && <li>{t("payoutOddHigh")}</li>}
+          {odd
+            .filter((o) => p.sides.find((s) => s.half === o.half)!.winners.length > 1)
+            .map((o) => (
+              <li key={`${o.half}-${o.seat}`}>{fill("payoutOddSeat", { half: t(o.half === "high" ? "halfHigh" : "halfLow"), player: names([o.seat]) })}</li>
+            ))}
+          <li>{fill("payoutButton", { player: names([q.hands.length - 1]) })}</li>
+        </ul>
+      )}
+    </section>
   );
 }
 

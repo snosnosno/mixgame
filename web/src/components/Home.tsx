@@ -18,7 +18,7 @@ const FAMILIES: { id: Family; label: MessageKey }[] = [
 ];
 
 const tools: { href: string; title: MessageKey; description: MessageKey; Icon: ComponentType<{ className?: string }>; tag: string }[] = [
-  { href: "/calculator/", title: "potLimitCalculator", description: "potLimitCalculatorDescription", Icon: IconCalculator, tag: "TOOL" },
+  { href: "/tools/pot-calculator/", title: "potLimitCalculator", description: "potLimitCalculatorDescription", Icon: IconCalculator, tag: "TOOL" },
 ];
 
 /** S1: pick a family, then a game; tools below. */

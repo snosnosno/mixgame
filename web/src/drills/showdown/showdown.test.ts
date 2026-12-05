@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import { showdown } from "@/poker/showdown";
+import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import {
   declareNoWinner,
+  EXAMPLE_POT,
   explainShowdown,
+  halfMark,
+  showdownPayout,
   generateShowdown,
   isDone,
   pickSeat,
@@ -144,5 +148,31 @@ describe("explainShowdown", () => {
     const low = explainShowdown(q, "en")[1];
     expect(low.best).toBeNull();
     expect(low.perPlayer).toEqual([null, null]);
+  });
+});
+
+describe("payout and per-half marks", () => {
+  const qs = Array.from({ length: 300 }, (_, i) => showdownDrill.generate(o8, createRng(`pay:${i}`), { players: 4, rules: APT_HOUSE_RULES }) as ShowdownQuestion);
+
+  it("every chip of the example pot goes to a winner; hi-lo quarters show up", () => {
+    let quartered = 0;
+    for (const q of qs) {
+      const p = showdownPayout(q);
+      expect(p.amounts.reduce((a, b) => a + b, 0)).toBe(EXAMPLE_POT);
+      if (p.quartered) quartered++;
+    }
+    expect(quartered).toBeGreaterThan(0);
+  });
+
+  it("marks each half separately: a right high pick and a wrong low pick on the same seat", () => {
+    const q = qs.find((x) => x.result.sides.length === 2 && x.result.sides[1].winners.length > 0 && !x.result.sides[1].winners.includes(x.result.sides[0].winners[0]))!;
+    const hi = q.result.sides[0].winners[0];
+    const loWinner = q.result.sides[1].winners[0];
+    let a = startAttempt(q);
+    for (const w of q.result.sides[0].winners) a = pickSeat(q, a, w);
+    a = pickSeat(q, a, hi); // the high winner, wrongly, for the low
+    expect(halfMark(q, a, hi, 0)).toBe("hit");
+    expect(halfMark(q, a, hi, 1)).toBe("wrong");
+    expect(halfMark(q, a, loWinner, 1)).toBe("missed");
   });
 });

@@ -7,6 +7,7 @@ import { bestHandFor, showdown, type EvalRule, type ShowdownResult, type Side } 
 import { hasFocus, highNotes, type HighNotes, type HoldemFocus } from "@/poker/showdownNotes";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { getVariant } from "@/poker/variants/registry";
+import { splitPot } from "@/poker/betting/payout";
 import type { DrillDefinition, DrillOptions } from "../types";
 
 /**
@@ -195,4 +196,28 @@ export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSp
     perPlayerCards: s.perPlayer.map((h) => (h ? [...h.cards] : null)),
     notes: s.half === "high" ? notes : null,
   }));
+}
+
+// ── Payout (06-house-rules §2) ──
+
+/** Example pot for the explanation: 101 chips of 10, so odd chips show when the pot is cut. */
+export const EXAMPLE_POT = 1010;
+export const EXAMPLE_UNIT = 10;
+
+/**
+ * Who gets what from this showdown. The button is taken to be in front of the last player,
+ * so Player 1 is first to its left and gets an odd chip first.
+ */
+export const showdownPayout = (q: ShowdownQuestion) => splitPot(q.result, q.hands.length, EXAMPLE_POT, EXAMPLE_UNIT);
+
+/** Per half, how a seat's pick went: right, a wrong pick, a missed winner, or nothing to show. */
+export type HalfMark = "hit" | "wrong" | "missed" | null;
+
+export function halfMark(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, half: number): HalfMark {
+  const side = q.result.sides[half];
+  const ans = a.answers[half];
+  if (!side || !ans || ans.status === "open") return null;
+  const picked = ans.picks.includes(seat);
+  const won = side.winners.includes(seat);
+  return picked ? (won ? "hit" : "wrong") : won ? "missed" : null;
 }
