@@ -34,6 +34,8 @@ describe("06-house-rules examples", () => {
   });
   it("limit: small bet for the first two rounds, big bet after", () => {
     const stakes = { small: 100, big: 200 };
-    expect([0, 1, 2, 3, 4].map((r) => limitBetSize(r, stakes))).toEqual([100, 100, 200, 200, 200]);
+    expect([0, 1, 2, 3].map((r) => limitBetSize(r, stakes))).toEqual([100, 100, 200, 200]);
+    // Single draw: two rounds, big bet after the draw.
+    expect([0, 1].map((r) => limitBetSize(r, stakes, 2))).toEqual([100, 200]);
   });
 });

@@ -12,11 +12,13 @@ export interface Stakes {
 }
 
 /**
- * Bet unit for a betting round (0 = first round). The big bet starts on round 2 in every
- * family: the turn (board), 5th street (stud), the round after the second draw (triple draw).
+ * Bet unit for a betting round (0 = first round). With four or more rounds (board games, stud,
+ * triple draw) the big bet starts on round 2: the turn, 5th street, after the second draw.
+ * A two-round game (single draw) bets small before the draw and big after it.
  */
-export function limitBetSize(round: number, stakes: Stakes): number {
-  return round >= 2 ? stakes.big : stakes.small;
+export function limitBetSize(round: number, stakes: Stakes, rounds = 4): number {
+  const bigFrom = rounds <= 2 ? 1 : 2;
+  return round >= bigFrom ? stakes.big : stakes.small;
 }
 
 /** Bets/raises still allowed this round after `betsMade` (the opening bet counts as one). */
