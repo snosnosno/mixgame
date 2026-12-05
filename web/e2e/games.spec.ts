@@ -30,8 +30,9 @@ test("pot limit game: submit an amount and get a verdict", async ({ page }) => {
   await page.clock.install();
   await page.goto("/pot-limit/");
   await page.getByRole("button", { name: "게임 시작" }).click();
-  await page.clock.runFor(15_000); // dealing / action animation
+  // Random hands take a variable number of actions: advance the clock until the question appears.
   const input = page.locator("#pot-guess");
+  for (let i = 0; i < 60 && !(await input.isVisible()); i++) await page.clock.runFor(2_000);
   await expect(input).toBeVisible();
   await input.fill("1");
   await page.getByRole("button", { name: "제출" }).click();
