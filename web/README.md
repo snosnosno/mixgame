@@ -76,7 +76,7 @@ Cloudflare 대시보드 → Workers & Pages → Create → Pages → Connect to 
 
 - **테마**: "카드룸" — 짙은 에메랄드 펠트(노이즈 그레인) + 브라스/골드 포인트 + 아이보리 카드. 토큰은 `src/app/globals.css`의 `@theme`.
 - **폰트**: Pretendard Variable(OFL) 다이내믹 서브셋을 `public/fonts/pretendard/`에 셀프호스팅.
-- **카드**: `PlayingCard`는 SVG 문양 + 4색 덱(♠ 검정 · ♥ 빨강 · ♦ 파랑 · ♣ 초록). J/Q/K는 프레임 페이스, 딜 애니메이션·하이라이트·딤 지원.
+- **카드**: Adrian Kennard의 4색·큰 인덱스 SVG 덱(CC0)을 `public/cards/`에 사용(♠ 검정 · ♥ 빨강 · ♦ 파랑 · ♣ 초록). `PlayingCard`가 겹침·하이라이트·딤·딜 애니메이션을 처리하고, 게임 진입 시 52장을 미리 로드합니다.
 - **아이콘**: 이모지 대신 `src/components/Icons.tsx`의 SVG 스트로크 아이콘.
 - **버튼**: `btn-primary`(브라스 CTA) · `btn-gold`(골드 아웃라인) · `btn-ghost`.
 - **에셋**: `public/logo.svg`, `public/icons/*`(PWA·애플 터치), `public/favicon.png`, `public/og.jpg`(공유 미리보기 1200×630).

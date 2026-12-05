@@ -1,19 +1,25 @@
-import type { Suit } from "@/lib/game/cards";
-import { SuitIcon } from "./SuitIcon";
+import { useEffect } from "react";
+import { FULL_DECK } from "@/lib/game/cards";
 
-/** Four-colour deck: suits are easy to tell apart when reading flushes. */
-const suitColor: Record<Suit, string> = {
-  S: "text-suit-spade",
-  H: "text-suit-heart",
-  D: "text-suit-diamond",
-  C: "text-suit-club",
-};
+/**
+ * Card faces are Adrian Kennard's four-colour, large-index SVG deck (CC0), served from /cards.
+ * Four colours (♠ black · ♥ red · ♦ blue · ♣ green) make flushes easy to read.
+ */
+const SUIT_NAMES = { S: "♠", H: "♥", D: "♦", C: "♣" } as const;
 
-const FACES = new Set(["J", "Q", "K"]);
+let preloaded = false;
+/** Warm the browser cache with all 52 faces so the first deal doesn't pop in. */
+export function usePreloadDeck() {
+  useEffect(() => {
+    if (preloaded) return;
+    preloaded = true;
+    for (const c of FULL_DECK) new Image().src = `/cards/${c}.svg`;
+  }, []);
+}
 
 interface Props {
   code: string;
-  /** Card width in px (height is 1.4x). Everything inside scales with it. */
+  /** Card width in px (height is 1.4x). */
   width?: number;
   highlight?: boolean;
   dim?: boolean;
@@ -23,54 +29,26 @@ interface Props {
 }
 
 export function PlayingCard({ code, width = 56, highlight, dim, dealIndex, className = "" }: Props) {
-  const suit = code.slice(-1) as Suit;
+  const suit = code.slice(-1) as keyof typeof SUIT_NAMES;
   const rank = code.slice(0, -1);
-  const isFace = FACES.has(rank);
-  const isTen = rank === "10";
   return (
     <div
       role="img"
-      aria-label={`${rank}${suit}`}
+      aria-label={`${rank}${SUIT_NAMES[suit] ?? suit}`}
       style={{
         width,
         height: width * 1.4,
         fontSize: width,
         animationDelay: dealIndex !== undefined ? `${dealIndex * 45}ms` : undefined,
         boxShadow: highlight
-          ? "0 0 0 0.05em var(--color-gold-300), 0 0 0.35em 0.06em rgb(233 185 73 / 0.75), var(--shadow-card)"
+          ? "0 0 0 0.04em var(--color-gold-300), 0 0 0.35em 0.06em rgb(233 185 73 / 0.75), var(--shadow-card)"
           : "var(--shadow-card)",
       }}
-      className={`relative shrink-0 select-none overflow-hidden rounded-[0.09em] bg-ivory transition-[box-shadow,opacity,transform] duration-200
-        ${highlight ? "-translate-y-[0.06em]" : ""} 
-        ${dealIndex !== undefined ? "animate-deal" : ""} ${suitColor[suit]} ${className}`}
+      className={`relative shrink-0 select-none overflow-hidden rounded-[0.05em] bg-[#fffefa] transition-[box-shadow,transform] duration-200
+        ${highlight ? "-translate-y-[0.06em]" : ""} ${dealIndex !== undefined ? "animate-deal" : ""} ${className}`}
     >
-      {/* subtle card-stock gradient + inner edge */}
-      <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-br from-white via-ivory to-ivory-edge/60 ring-1 ring-inset ring-black/10" />
-
-      {/* top-left index: the part that stays visible when cards overlap */}
-      <div className="absolute left-[0.07em] top-[0.06em] flex w-[0.3em] flex-col items-center leading-none">
-        <span className={`font-extrabold ${isTen ? "-tracking-[0.08em] text-[0.27em]" : "text-[0.32em]"}`}>{rank}</span>
-        <SuitIcon suit={suit} className="mt-[0.03em] h-[0.2em] w-[0.2em]" />
-      </div>
-
-      {/* centre art */}
-      {isFace ? (
-        <div className="absolute inset-[0.2em_0.12em_0.16em_0.33em] flex flex-col items-center justify-center rounded-[0.05em] border-[0.018em] border-current/40 bg-current/[0.06]">
-          <span className="font-serif text-[0.42em] font-black leading-none">{rank}</span>
-          <SuitIcon suit={suit} className="mt-[0.04em] h-[0.26em] w-[0.26em]" />
-        </div>
-      ) : (
-        <SuitIcon
-          suit={suit}
-          className={`absolute ${rank === "A" ? "bottom-[0.24em] right-[0.1em] h-[0.6em] w-[0.6em]" : "bottom-[0.18em] right-[0.1em] h-[0.5em] w-[0.5em]"}`}
-        />
-      )}
-
-      {/* bottom-right index, upside down */}
-      <div className="absolute bottom-[0.06em] right-[0.07em] flex rotate-180 flex-col items-center leading-none opacity-80">
-        <span className={`font-extrabold ${isTen ? "-tracking-[0.08em] text-[0.16em]" : "text-[0.18em]"}`}>{rank}</span>
-      </div>
-
+      {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, no optimisation needed */}
+      <img src={`/cards/${code}.svg`} alt="" draggable={false} decoding="async" className="block h-full w-full" />
       {/* dimmed cards stay opaque so overlapping cards never show through */}
       {dim && <div className="absolute inset-0 bg-felt-950/50" />}
     </div>
@@ -82,10 +60,10 @@ export function CardBack({ width = 56, className = "", style }: { width?: number
     <div
       aria-hidden
       style={{ width, height: width * 1.4, fontSize: width, boxShadow: "var(--shadow-card)", ...style }}
-      className={`relative shrink-0 overflow-hidden rounded-[0.09em] bg-ivory p-[0.05em] ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-[0.05em] bg-ivory p-[0.05em] ${className}`}
     >
       <div
-        className="h-full w-full rounded-[0.06em] border-[0.02em] border-gold-400/70"
+        className="h-full w-full rounded-[0.03em] border-[0.02em] border-gold-400/70"
         style={{
           backgroundColor: "var(--color-felt-700)",
           backgroundImage:

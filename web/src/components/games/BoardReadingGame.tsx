@@ -12,6 +12,7 @@ import { PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../Shell";
 import { Board, Feedback, PlayerTile, type TileState } from "../Table";
 import { IconBoardReading, IconCrown, IconInfo, IconPlay } from "../Icons";
 import { GameOverPanel } from "../GameOver";
+import { usePreloadDeck } from "../PlayingCard";
 import { BoardReadingGuide } from "../BoardReadingGuide";
 import { ReviewNav } from "../ReviewNav";
 
@@ -32,6 +33,7 @@ function newRound(players: number): Round {
 export function BoardReadingGame() {
   const { t, describeHigh } = useI18n();
   const widths = useCardWidths();
+  usePreloadDeck();
   const highScores = useSettings((s) => s.highScores.board);
   const submitScore = useSettings((s) => s.submitScore);
 

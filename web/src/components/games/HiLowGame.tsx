@@ -13,6 +13,7 @@ import { Modal, PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../
 import { Badge, Board, PlayerTile, type TileState } from "../Table";
 import { IconHiLow, IconInfo, IconPlay } from "../Icons";
 import { GameOverPanel } from "../GameOver";
+import { usePreloadDeck } from "../PlayingCard";
 import { ReviewNav } from "../ReviewNav";
 
 type Stage = "high" | "low" | "done";
@@ -49,6 +50,7 @@ const sameSet = (a: number[], b: number[]) => a.length === b.length && a.every((
 export function HiLowGame() {
   const { t, describeHigh } = useI18n();
   const widths = useCardWidths();
+  usePreloadDeck();
   const highScores = useSettings((s) => s.highScores.hilo);
   const submitScore = useSettings((s) => s.submitScore);
 
