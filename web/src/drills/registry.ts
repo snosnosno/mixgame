@@ -1,6 +1,7 @@
 import { VARIANTS } from "@/poker/variants/registry";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 import { bringInDrill } from "./bringIn/bringIn";
+import { cardShortageDrill } from "./cardShortage/cardShortage";
 import { fixedLimitDrill } from "./fixedLimit/fixedLimit";
 import { handNameDrill } from "./handName/handName";
 import { noLimitDrill } from "./noLimit/noLimit";
@@ -16,6 +17,7 @@ export const DRILLS: Partial<Record<DrillId, DrillDefinition<unknown>>> = {
   potLimit: potLimitDrill as DrillDefinition<unknown>,
   bringIn: bringInDrill as DrillDefinition<unknown>,
   fixedLimit: fixedLimitDrill as DrillDefinition<unknown>,
+  cardShortage: cardShortageDrill as DrillDefinition<unknown>,
 };
 
 export function drillFor(spec: VariantSpec, id: DrillId): DrillDefinition<unknown> | null {

@@ -2,8 +2,8 @@
 
 새 세션을 같은 저장소(`snosnosno/mixgame`)로 열고 아래 "붙여 넣을 프롬프트"를 그대로 붙여 넣으세요.
 
-- **작업 기준:** PR #28(Phase 3 + Phase 4)을 머지했다면 `main`이 기준입니다.
-- **머지 전이라면:** 직전 세션 브랜치 `claude/kind-brahmagupta-t1ltdm`을 기준으로 삼습니다. 이 브랜치에는 Phase 0~4가 들어 있습니다.
+- **작업 기준:** PR #28(Phase 3 + 4 + 5)을 머지했다면 `main`이 기준입니다.
+- **머지 전이라면:** 직전 세션 브랜치 `claude/kind-brahmagupta-t1ltdm`을 기준으로 삼습니다. 이 브랜치에는 Phase 0~5가 들어 있습니다.
 
 ## (선택) 붙여 넣기 전에 해 둘 것
 
@@ -31,23 +31,23 @@
 2. 브랜치: PR #28이 머지됐으면 main, 아니면 claude/kind-brahmagupta-t1ltdm 위에서 작업해(세션이 다른 브랜치를 주면 그 기준으로 맞춰). main에는 직접 push하지 마.
 3. 작업 목록(Task)을 먼저 만들고 진행 상황을 계속 갱신해.
 
-## 이번 세션 목표: Phase 5 (스터드 팩)
-plan/04-roadmap.md의 Phase 5 체크리스트와 GitHub 이슈 #17, #18, #19를 끝내.
-- 스터드 테이블(S5, plan/03-design.md): 업/다운 카드, 스트리트(3rd~7th) 진행. 최대 8명이라 390px에서 7장 핸드가 읽히는지 확인해.
-- 세븐 스터드 / Stud8 / 라즈 쇼다운: 엔진(poker/showdown)은 이미 스터드를 평가해(7장 중 아무 5장). showdownDrill.supports는 지금 family "board"만 받으니 스터드 딜(STUD_DEAL)로 문제를 만드는 경로를 추가해. Stud8 분배는 poker/betting/payout.ts(splitPot)에 order로 "승리한 5장 중 가장 높은 카드(무늬 순서)" 규칙을 넘겨(06-house-rules §2).
-- 브링인 & 액션 순서 드릴: 3구는 가장 낮은 업카드가 브링인(무늬 순서 ♣<♦<♥<♠), 라즈는 가장 높은 카드, 4구부터는 가장 좋은 업카드가 먼저(라즈는 가장 낮은). 동점 처리는 06 원문과 대조해.
-- 리밋 베팅 크기 드릴: 브링인·컴플리트·스몰/빅 벳·캡 5벳(poker/betting/fixedLimit.ts가 있음). 4구 오픈 페어 규칙은 APT 원문을 다시 확인해.
-- (선택) 스터드 카드 부족 처리 퀴즈.
+## 이번 세션 목표: Phase 6 (드로우 팩)
+plan/04-roadmap.md의 Phase 6 체크리스트와 GitHub 이슈 #20, #21을 끝내.
+- 드로우 테이블(S6, plan/03-design.md): 5장(배두기 4장) 핸드, 드로우 횟수·버린 장수 표시.
+- 2-7 트리플/싱글 드로우, 배두기 쇼다운: 엔진 평가기(low27, badugi)는 있어. showdownDrill.supports에 family "draw"를 넣고, 드로우는 보드가 없으니 스터드처럼 빈 보드를 숨겨(ShowdownDrill은 이미 board.length 0이면 숨김). 홀수 칩은 버튼 왼쪽 규칙(showdownPayout 기본값), 배드듀시·배드에이시 분배는 06 §2(배드에이시 원문 오기 주의).
+- 로우 비교 스피드 드릴(A-5 / 2-7 / 배두기): 두 핸드 중 더 좋은 로우 고르기, 시간 압박. lowCompare 드릴 id는 이미 종목 목록에 있어.
+- 트리플 드로우 리밋 베팅 크기는 Phase 5 리밋 드릴(src/drills/fixedLimit)이 이미 드로우를 지원해(체크 완료). 드로우 화면에 맞는지만 확인해.
 - 베스트 핸드 드릴은 사용자 결정으로 뺐어. 다시 넣지 마.
 
-## 참고 (Phase 3·4 결과)
-- 프레임워크 드릴: showdown, handName, noLimit, potLimit. 단일 핸드 딜은 src/drills/handName/oneHand.ts.
-- 베팅 장면은 공용 컴포넌트로 그려: components/BetTable.tsx(딜러 시점 타원 테이블, 좌석 앞 칩), components/drills/SceneTable.tsx(액션 한 수씩 재생 + "바로 보기", ActionLog). 좌석 상태는 순수 함수 drills/noLimit/table.ts(tableView, seatPositions)에서 계산해. 스터드 액션 순서 드릴도 이 테이블을 재사용하는 게 좋아(좌석 이름 대신 업카드를 보여 주는 식으로 확장).
-- 엔진: potRaiseTo(팟 리밋 최대), splitPot(하이로·쿼터·홀수 칩), actionOrder(헤즈업 포스트플랍은 BB 먼저).
+## 참고 (Phase 3~5 결과)
+- 프레임워크 드릴: showdown, handName, noLimit, potLimit, bringIn, fixedLimit, cardShortage. 단일 핸드 딜은 src/drills/handName/oneHand.ts.
+- 베팅 장면은 공용 컴포넌트로 그려: components/BetTable.tsx(딜러 시점 타원 테이블, 좌석 앞 칩, button 없으면 D 숨김), components/drills/SceneTable.tsx(useReplay·SkipReplay·ActionLog). 리밋 드릴(FixedLimitDrill.tsx)은 BetTable을 직접 써서 좌석 상태를 계산하는 예시야.
+- 스터드: poker/stud.ts(업/다운 인덱스, cardValue·highestCard·lowestCard, showing·compareShowing·firstToAct, studOddChipOrder). PlayingCard.tsx의 CardRow(breaks)·StudCards·rowUnits로 카드 묶음을 그려.
+- 엔진: potRaiseTo(팟 리밋 최대), splitPot(하이로·쿼터·홀수 칩, order는 배열 또는 함수), actionOrder(헤즈업 포스트플랍은 BB 먼저), fixedLimit(limitBetSize, 캡).
 - DrillOptions에 rules(HouseRules). 하우스 룰은 settings.houseRules → resolveHouseRules, 공유 링크 ?sd=XY.
 - NumPad(S7), CardRow(읽기 전용 카드 줄)는 components/에 있어. DrillUI.points(q, a)는 문제를 함께 받아.
 - 계산기는 /tools/pot-calculator/, 옛 /calculator/·/pot-limit/는 안내 페이지.
-- TDA 원문(pokertda.com)도 읽을 수 있어. 규칙을 새로 쓰면 원문과 대조하고 ADR-0003 "원문 대조 기록"에 남겨.
+- APT 원문(theasianpokertour.com)과 TDA 원문(pokertda.com)을 읽을 수 있어. 규칙을 새로 쓰면 원문과 대조하고 ADR-0003 "원문 대조 기록"에 남겨.
 
 ## 활용할 도구
 - 서브에이전트 허용(Explore, Plan, general-purpose 병렬·worktree). 결과는 직접 검토하고 테스트로 확인한 뒤 합쳐.
@@ -67,5 +67,5 @@ plan/04-roadmap.md의 Phase 5 체크리스트와 GitHub 이슈 #17, #18, #19를 
 1. 완료한 체크리스트와 PR·이슈 링크
 2. 테스트 결과(단위·속성·오라클·e2e)와 스크린샷 확인 내역
 3. 내가 해야 할 일
-4. 다음 세션 프롬프트 (plan/NEXT_SESSION_PROMPT.md 갱신본, Phase 6부터)
+4. 다음 세션 프롬프트 (plan/NEXT_SESSION_PROMPT.md 갱신본, Phase 7부터)
 ```

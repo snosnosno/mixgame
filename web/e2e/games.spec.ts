@@ -155,3 +155,13 @@ test("limit drill: the round replays, the total is entered, the review counts th
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("region", { name: "벳 세기" })).toBeVisible();
 });
+
+test("card shortage quiz: eight-handed stud, 3 cards in the stub → one community card", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/stud/cardShortage/?seed=c1&players=8");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(page.getByRole("region", { name: "이번 핸드" })).toContainText("7명 남음");
+  await page.getByRole("button", { name: /커뮤니티 카드 1장/ }).click();
+  await expect(page.getByRole("status")).toContainText("정답!");
+  await expect(page.getByRole("status")).toContainText("스텁 3장");
+});

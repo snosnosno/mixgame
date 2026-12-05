@@ -18,7 +18,8 @@ export type DrillId =
   | "sidePot"
   | "payout"
   | "showdownOrder"
-  | "bringIn";
+  | "bringIn"
+  | "cardShortage";
 
 export interface VariantSpec {
   id: string;
