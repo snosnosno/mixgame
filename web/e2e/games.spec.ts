@@ -138,3 +138,20 @@ test("bring-in drill: pick the seat, the review explains the rule and the hands 
   await expect(page.getByRole("region", { name: "보이는 패" })).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText("♣ < ♦ < ♥ < ♠");
 });
+
+test("limit drill: the round replays, the total is entered, the review counts the bets", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/lhe/fixedLimit/?seed=f2&players=9");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  // River at 1,000/2,000, nobody has bet: the SB opens for one big bet.
+  await expect(page.getByText("SB 차례: 벳 총액은?")).toBeVisible();
+  await page.keyboard.type("2000");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("정답!");
+  await page.clock.runFor(1500);
+  await page.getByRole("button", { name: "캡 — 콜만 가능" }).click();
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  await expect(page.getByRole("region", { name: "벳 세기" })).toBeVisible();
+});
