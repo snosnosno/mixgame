@@ -1,0 +1,107 @@
+# 04. 로드맵
+
+각 Phase는 **1~2 세션, PR 1개**를 목표로 합니다. 체크박스는 진행하면서 갱신합니다.
+공통 완료 기준(DoD): 린트·타입체크·단위 테스트·e2e 통과, 모바일/데스크톱 스크린샷 확인, 한/영 문구, README·로드맵 갱신, PR 머지.
+
+## Phase 0 — 작업 환경 정비 (1 세션)
+- [x] 결정 필요 항목(D1~D7) 사용자 확인 → `01-product.md` 갱신 (2026-12-05)
+- [x] 브랜치 전략 확정: Phase별 브랜치 → PR → 사용자 머지 (`main` 보호 규칙 설정은 사용자 몫, 보고 참고)
+- [x] 현재 작업 브랜치 PR 생성 — [#1](https://github.com/snosnosno/mixgame/pull/1) (`claude/charming-allen-ihiz6l` = confident-goodall 기준). 머지는 사용자
+- [x] GitHub: 라벨 20개, 마일스톤 Phase 0~8, 아래 이슈 #2~#25 등록 (`gh api`)
+- [x] PR 템플릿(`.github/pull_request_template.md`)과 이슈 템플릿(판정 오류 신고 / 기능 요청)
+- [x] e2e를 저장소로 옮기기: `web/e2e/*.spec.ts` (@playwright/test 1.63.0, 6개 × 390/1280px), CI `e2e` 잡
+- [ ] Cloudflare Pages 연결 → PR마다 프리뷰 URL (사용자 계정 필요 — 이슈 #4, 단계 안내는 `NEXT_SESSION_PROMPT.md`)
+- [x] `plan/adr/0001-evaluators.md`, `0002-routing.md`, `0003-house-rules.md`, `0004-testing-strategy.md` 작성
+
+## Phase 1 — 포커 코어 엔진 (2 세션)
+- [x] `src/poker/` 구조로 이동 (`core`, `eval`, `variants`, `rules`, `betting`), 기존 21개 테스트 유지
+- [x] 시드 RNG, 숏덱, any-5-of-7, n장 오마하 조합
+- [x] 평가기: high(+숏덱 옵션), lowA5(8-or-better / 라즈), low27, badugi(+A 하이), describe(한/영)
+- [x] `VariantSpec` + 레지스트리 (P0 9종 + P1 6종, HORSE·8-Game), `HouseRules`(limitCap 5)
+- [x] `showdown.ts` 일반화 (sides[], 사용 카드, 스플릿, wholePot)
+- [x] 오라클 교차검증(`handranker` + 독립 브루트포스, 약 14만 판, 불일치 0 / 의도된 차이 1건) + `fast-check` 속성 18개
+- [x] 기존 4개 게임이 새 엔진으로 동작 (e2e 12개 통과, UI 변경 없음)
+
+## Phase 2 — 드릴 프레임워크 + 새 내비게이션 (2 세션)
+- [ ] `DrillDefinition`, `DrillRunner` 셸 (타이머·점수·리뷰·사운드 통합)
+- [ ] 라우트: `/games/[variant]/[drill]/` + `generateStaticParams`, 기존 URL 안내 페이지
+- [ ] 홈(S1)·종목 페이지(S2)·해설 시트(S10)
+- [ ] 기록 저장소 `mixgame-v2` + 기존 점수 이전
+- [ ] 쇼다운 판정 드릴을 프레임워크로 옮김 (PLO, O8) → 기존 게임 대체
+- [ ] 브랜딩 반영 (D1): 이름·manifest·OG·로고 문구
+
+## Phase 3 — 홀덤 팩 (1~2 세션)
+- [ ] NLHE: 쇼다운(보드 플레이·키커·스플릿), 베스트 핸드, 핸드 이름
+- [ ] NL 최소 레이즈 / 불완전 올인 리오픈 드릴
+- [ ] 숏덱: 쇼다운 (하우스 룰 옵션)
+- [ ] 홀덤 테이블 레이아웃 (2장 홀카드, 최대 9명)
+
+## Phase 4 — 오마하 팩 (1~2 세션)
+- [ ] PLO5/PLO6/빅O 쇼다운
+- [ ] O8·빅O 하이로 분배 + 쿼터링
+- [ ] 팟 리밋 POT! 드릴을 프레임워크로 이전, 리레이즈(자기 베팅 제외) 시나리오 추가
+- [ ] 계산기를 도구 메뉴로 이동하고 리레이즈 계산 지원
+
+## Phase 5 — 스터드 팩 (2 세션)
+- [ ] 스터드 테이블(S5): 업/다운 카드, 스트리트 진행
+- [ ] 세븐 스터드 / Stud8 / 라즈 쇼다운, 베스트 핸드
+- [ ] 브링인 & 액션 순서 드릴 (무늬 순서, 라즈 반대, 동점 처리)
+- [ ] 리밋 베팅 크기 드릴 (브링인·컴플리트·스몰/빅 벳·캡 5벳)
+- [ ] 스터드 카드 부족 처리 상황 퀴즈 (스텁+번 카드 / 커뮤니티 카드)
+
+## Phase 6 — 드로우 팩 (1~2 세션)
+- [ ] 드로우 테이블(S6)
+- [ ] 2-7 트리플/싱글, 배두기 쇼다운
+- [ ] 로우 비교 스피드 드릴 (A-5 / 2-7 / 배두기)
+- [ ] 트리플 드로우 리밋 베팅 크기
+
+## Phase 7 — 딜러 툴킷 + 믹스 (2 세션)
+- [ ] 사이드팟 드릴 + 사이드팟 계산기(S8)
+- [ ] 팟 분배 드릴: 스플릿, 쿼터, 홀수 칩 (06-house-rules 기준)
+- [ ] 쇼다운 공개 순서 드릴
+- [ ] 오늘의 믹스 (날짜 시드, HORSE / 8-Game 로테이션)
+- [ ] 기록 화면(S12), 약점 분석
+
+## Phase 8 — 품질·출시 (1 세션)
+- [ ] PWA 오프라인(서비스 워커), 성능 점검
+- [ ] 접근성 리뷰, 디자인 크리틱, 보안 리뷰
+- [ ] 종목별 규칙 페이지 SEO(메타·OG), 분석 이벤트(GoatCounter)
+- [ ] 출시 노트, 버전 3.0.0
+- [ ] (이후) 로그인·결제 재검토, Flutter 코드 정리(D7)
+
+## GitHub 이슈 목록 (Phase 0에서 일괄 등록)
+
+| 마일스톤 | 이슈 제목 | 라벨 |
+|---|---|---|
+| Phase 0 | PR 템플릿·이슈 템플릿 추가 | docs |
+| Phase 0 | e2e를 Playwright Test로 저장소에 추가하고 CI에서 실행 | test |
+| Phase 0 | Cloudflare Pages 프리뷰 배포 연결 | infra |
+| Phase 1 | poker/core 구조 이전 + 시드 RNG | feat |
+| Phase 1 | A-5 / 2-7 / 배두기 / 숏덱 평가기 | feat, variant:* |
+| Phase 1 | VariantSpec 레지스트리 (P0 9종) | feat |
+| Phase 1 | 평가기 오라클 교차검증 + 속성 테스트 | test |
+| Phase 2 | DrillRunner 셸 + 드릴 인터페이스 | feat |
+| Phase 2 | games/[variant]/[drill] 라우팅 + 기존 URL 안내 | feat |
+| Phase 2 | 홈·종목 페이지·해설 시트 디자인/구현 | design |
+| Phase 2 | 기록 저장소 v2 + 마이그레이션 | feat |
+| Phase 3 | NLHE·숏덱 쇼다운/베스트 핸드/핸드 이름 | variant:holdem |
+| Phase 3 | NL 최소 레이즈 드릴 | feat |
+| Phase 4 | PLO5/6·빅O·쿼터링 | variant:omaha |
+| Phase 4 | POT! 리레이즈 시나리오 + 계산기 개선 | feat |
+| Phase 5 | 스터드 테이블 + 쇼다운 3종 | variant:stud |
+| Phase 5 | 브링인·액션 순서 드릴 | variant:stud |
+| Phase 5 | 리밋 베팅 크기 드릴 | feat |
+| Phase 6 | 드로우 테이블 + 2-7/배두기 쇼다운 | variant:draw |
+| Phase 6 | 로우 비교 스피드 드릴 | feat |
+| Phase 7 | 사이드팟 드릴 + 계산기 | feat |
+| Phase 7 | 팟 분배·홀수 칩 드릴 | feat |
+| Phase 7 | 오늘의 믹스 + 기록 화면 | feat |
+| Phase 8 | PWA 오프라인 / 접근성 / 출시 | quality |
+
+## 진행 기록
+
+| 날짜 | 세션 내용 | 결과 |
+|---|---|---|
+| 2026-12-05 | 기획 문서 작성 (이 폴더) | `plan/` 커밋 |
+| 2026-12-05 | 결정 D1~D7 확정, APT 룰 반영(06-house-rules), 다음 세션 프롬프트 작성 | `plan/` 커밋 |
+| 2026-12-05 | Phase 0(PR #1, 라벨·마일스톤·이슈 #2~#25, 템플릿, e2e+CI, ADR 0001~0004) + Phase 1 엔진(`src/poker`, 평가기 5종, 레지스트리, showdown, 오라클·속성 테스트) | 테스트 Vitest 141개 + e2e 12개 통과. 남은 것: Cloudflare 연결(사용자), PR 머지(사용자) |

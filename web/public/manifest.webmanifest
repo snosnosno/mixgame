@@ -1,0 +1,16 @@
+{
+  "name": "PL OMAHA 연습 · PLO Practice",
+  "short_name": "PLO 연습",
+  "description": "팟 리밋 오마하 보드 리딩 · Hi/Low · 팟 리밋 계산 훈련",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#082515",
+  "theme_color": "#082515",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

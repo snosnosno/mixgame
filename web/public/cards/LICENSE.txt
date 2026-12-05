@@ -1,0 +1,3 @@
+Card faces: "SVG playing cards" by Adrian Kennard (https://www.me.uk/cards/),
+four-colour large-index variant, dedicated to the public domain under CC0 1.0.
+Obtained via the react-playing-card-set package (MIT); lightly edited (card stock colour, border opacity, whitespace).

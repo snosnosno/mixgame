@@ -1,0 +1,27 @@
+name: 기능 요청
+description: 새 종목·드릴·화면·하우스 룰 옵션 제안
+title: "[기능] "
+labels: ["type:feat"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 어떤 상황에서 필요한가요?
+      description: 딜러/플레이어로서 겪는 문제를 적어 주세요.
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 제안
+    validations: { required: true }
+  - type: dropdown
+    id: area
+    attributes:
+      label: 영역
+      multiple: true
+      options: [홀덤, 오마하, 스터드, 드로우, 믹스, 드릴 공통, 하우스 룰, 디자인·접근성, 기타]
+  - type: textarea
+    id: reference
+    attributes:
+      label: 참고 자료
+      description: 규칙 원문, 다른 앱, 스크린샷 등

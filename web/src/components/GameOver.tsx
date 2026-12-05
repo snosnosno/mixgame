@@ -1,0 +1,55 @@
+"use client";
+
+import { useI18n } from "@/i18n/useI18n";
+import { IconHistory, IconPlay } from "./Icons";
+
+export function GameOverPanel({
+  score,
+  attempts,
+  highScore,
+  isNewHigh,
+  onPlayAgain,
+  onReview,
+}: {
+  score: number;
+  attempts: number;
+  highScore: number;
+  isNewHigh: boolean;
+  onPlayAgain: () => void;
+  onReview?: () => void;
+}) {
+  const { t } = useI18n();
+  const accuracy = attempts > 0 ? Math.round((score / attempts) * 100) : 0;
+  return (
+    <div className="panel mx-auto mt-6 flex w-full max-w-sm animate-pop flex-col items-center gap-4 px-6 pb-6 pt-7 text-center">
+      <p className="eyebrow">{t("gameOver")}</p>
+      <div>
+        <div className="tabular text-6xl font-black leading-none tracking-tight text-gold-300 drop-shadow">{score}</div>
+        <div className="mt-1 text-sm text-white/60">{t("finalScore")}</div>
+      </div>
+      {isNewHigh && (
+        <p className="rounded-full border border-gold-400/50 bg-gold-400/15 px-4 py-1 text-sm font-bold text-gold-200">{t("newHighScore")}</p>
+      )}
+      <dl className="grid w-full grid-cols-2 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3">
+        <div>
+          <dt className="eyebrow">{t("accuracy")}</dt>
+          <dd className="tabular mt-1 text-2xl font-extrabold">{accuracy}%</dd>
+        </div>
+        <div>
+          <dt className="eyebrow">{t("highScore")}</dt>
+          <dd className="tabular mt-1 text-2xl font-extrabold">{highScore}</dd>
+        </div>
+      </dl>
+      <div className="flex w-full gap-2">
+        {onReview && attempts > 0 && (
+          <button type="button" className="btn-ghost flex-1" onClick={onReview}>
+            <IconHistory /> {t("review")}
+          </button>
+        )}
+        <button type="button" className="btn-primary flex-1" onClick={onPlayAgain}>
+          <IconPlay className="h-4 w-4" /> {t("playAgain")}
+        </button>
+      </div>
+    </div>
+  );
+}

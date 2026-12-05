@@ -24,6 +24,10 @@ PL OMAHA 학습을 위한 두 가지 게임을 제공하는 Flutter 웹 애플�
 - 정확도 추적
 - 하이스코어 기록
 
+## Next.js 웹 버전
+
+`web/` 폴더에 Next.js로 다시 만든 웹 버전이 있습니다. 실행·배포 방법은 [web/README.md](web/README.md)를 참고하세요.
+
 ## 기술 스택
 - Flutter
 - Dart

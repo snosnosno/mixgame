@@ -1,0 +1,47 @@
+"use client";
+
+import { useSettings } from "@/stores/settings";
+
+/** Short synthesized sound effects (no audio files to download). */
+export type SoundName = "correct" | "wrong" | "pot" | "tick";
+
+let ctx: AudioContext | null = null;
+
+const patterns: Record<SoundName, [freq: number, start: number, dur: number][]> = {
+  correct: [
+    [660, 0, 0.09],
+    [880, 0.09, 0.14],
+  ],
+  wrong: [
+    [220, 0, 0.12],
+    [165, 0.12, 0.18],
+  ],
+  pot: [
+    [523, 0, 0.07],
+    [659, 0.07, 0.07],
+    [784, 0.14, 0.12],
+  ],
+  tick: [[1000, 0, 0.03]],
+};
+
+export function playSound(name: SoundName) {
+  if (typeof window === "undefined" || !useSettings.getState().sound) return;
+  try {
+    ctx ??= new AudioContext();
+    const now = ctx.currentTime;
+    for (const [freq, start, dur] of patterns[name]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, now + start);
+      gain.gain.exponentialRampToValueAtTime(0.15, now + start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur + 0.02);
+    }
+  } catch {
+    // Audio is optional; ignore browsers that block it.
+  }
+}
