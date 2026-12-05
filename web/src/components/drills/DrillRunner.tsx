@@ -41,7 +41,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const record = useRecord(variant, drill);
   const submitResult = useSettings((s) => s.submitResult);
 
-  const [players, setPlayers] = useState(Math.min(4, maxPlayers));
+  const [players, setPlayers] = useState(Math.max(minPlayers, Math.min(4, maxPlayers)));
   const [phase, setPhase] = useState<Phase>("start");
   const [seed, setSeed] = useState<string | null>(null);
   const [current, setCurrent] = useState<Played | null>(null);
@@ -130,7 +130,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             </button>
           }
         >
-          <PlayerCountPicker value={players} onChange={setPlayers} min={minPlayers} max={maxPlayers} />
+          {minPlayers < maxPlayers && <PlayerCountPicker value={players} onChange={setPlayers} min={minPlayers} max={maxPlayers} />}
         </StartScreen>
       )}
 
@@ -159,7 +159,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")}>
           <ui.Review key={reviewed.n} spec={spec} q={reviewed.q} a={reviewed.a} />
           <p className="text-center text-xs text-white/45">
-            {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n} · {t("playersN").replace("{n}", String(players))}
+            {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}
+            {minPlayers < maxPlayers && ` · ${t("playersN").replace("{n}", String(players))}`}
           </p>
         </ReviewNav>
       )}

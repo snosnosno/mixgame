@@ -181,7 +181,7 @@ function Review({ q, a }: { q: NoLimitQuestion; a: NoLimitAttempt }) {
 
 export const noLimitUI: DrillUI<NoLimitQuestion, NoLimitAttempt> = {
   description: "noLimitDrillDescription",
-  pointRule: "noLimitPointRule",
+  pointRule: "pointPerQuestion",
   begin: startAttempt,
   isDone,
   points,
