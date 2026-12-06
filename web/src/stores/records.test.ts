@@ -177,3 +177,25 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
     expect(({} as Record<string, unknown>).plays).toBeUndefined();
   });
 });
+
+describe("side pots become one drill (3.1)", () => {
+  it("adds the old per-game side-pot records into the shared one", () => {
+    const rec = (over: Partial<DrillRecord>): DrillRecord => ({ best: {}, plays: 0, correct: 0, total: 0, lastPlayed: null, ...over });
+    const out = sanitizePersisted({
+      records: {
+        "nlhe/sidePot": rec({ best: { 4: 5 }, plays: 1, correct: 5, total: 6, lastPlayed: "2026-12-01T00:00:00.000Z" }),
+        "plo/sidePot": rec({ best: { 4: 7, 5: 3 }, plays: 2, correct: 10, total: 12, lastPlayed: "2026-12-03T00:00:00.000Z", tags: { layers: { seen: 2, wrong: 1 } } }),
+        "razz/showdown": rec({ plays: 1, correct: 1, total: 1 }),
+      },
+    });
+    expect(Object.keys(out.records!).sort()).toEqual(["nlhe/sidePot", "razz/showdown"]);
+    expect(out.records!["nlhe/sidePot"]).toEqual({
+      best: { 4: 7, 5: 3 },
+      plays: 3,
+      correct: 15,
+      total: 18,
+      lastPlayed: "2026-12-03T00:00:00.000Z",
+      tags: { layers: { seen: 2, wrong: 1 } },
+    });
+  });
+});
