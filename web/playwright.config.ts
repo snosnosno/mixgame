@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: "off",
     locale: "ko-KR",
+    // The production build registers a service worker; only e2e/offline.spec.ts lets it run.
+    serviceWorkers: "block",
     launchOptions: executablePath ? { executablePath } : {},
   },
   projects: [

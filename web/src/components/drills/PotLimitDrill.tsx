@@ -31,7 +31,7 @@ function PLTable({ q, shown, reveal }: { q: PLQuestion; shown: number; reveal: b
       }
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">{t(q.street === "preflop" ? "preflop" : "postflop")}</span>
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t(q.street === "preflop" ? "preflop" : "postflop")}</span>
           {q.deadPot > 0 && (
             <span className="tabular text-base font-black text-ivory">
               {t("plPot")} {formatAmount(q.deadPot)}

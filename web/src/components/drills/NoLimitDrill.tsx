@@ -20,7 +20,7 @@ function NLTable({ q, shown, reveal }: { q: NLQuestion; shown: number; reveal: b
       reveal={reveal}
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">{t(q.street === "preflop" ? "preflop" : "postflop")}</span>
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t(q.street === "preflop" ? "preflop" : "postflop")}</span>
           <span className="tabular text-sm font-extrabold text-gold-200">
             {formatAmount(q.blinds.small)}/{formatAmount(q.blinds.big)}
           </span>

@@ -1,15 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
+import { Analytics } from "@/components/Analytics";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import { SettingsHydrator } from "@/components/SettingsHydrator";
+import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
-// Set NEXT_PUBLIC_SITE_URL (e.g. https://dealer-master.pages.dev) at build time so share previews get absolute URLs.
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-
 export const metadata: Metadata = {
-  metadataBase: siteUrl ? new URL(siteUrl) : undefined,
+  // NEXT_PUBLIC_SITE_URL at build time (src/lib/seo.ts): canonical links, share previews, sitemap.
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: {
-    default: "딜러 마스터 · Dealer Master",
+    default: SITE_NAME,
     template: "%s · 딜러 마스터",
   },
   description:
@@ -24,8 +25,9 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "딜러 마스터 · Dealer Master",
-    title: "딜러 마스터 · Dealer Master",
+    siteName: SITE_NAME,
+    locale: "ko_KR",
+    title: SITE_NAME,
     description: "쇼다운 판정 · 팟 계산 · 전 종목 규칙. 포커 딜러를 위한 무료 훈련.",
     images: [{ url: "/og.jpg", width: 1200, height: 630 }],
   },
@@ -43,8 +45,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="ko">
       <body className="antialiased">
         <SettingsHydrator />
+        <ServiceWorker />
         {children}
-        <Script data-goatcounter="https://mixgame.goatcounter.com/count" src="https://gc.zgo.at/count.js" strategy="afterInteractive" />
+        <Analytics />
       </body>
     </html>
   );

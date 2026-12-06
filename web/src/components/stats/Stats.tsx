@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { useSettings } from "@/stores/settings";
@@ -106,8 +107,11 @@ export function Stats() {
                 <tr>
                   <th scope="col" className="sticky left-0 z-10 bg-felt-900/95 px-2 text-left text-[11px] text-white/50" />
                   {grid.drills.map((d) => (
-                    <th key={d} scope="col" className="h-24 min-w-11 align-bottom font-bold text-white/75">
-                      <span className="inline-block max-h-24 whitespace-nowrap [writing-mode:vertical-rl]">{drillName(d)}</span>
+                    <th key={d} scope="col" className="min-w-11 px-0.5 pb-1 align-bottom text-[11px] font-bold leading-tight text-white/75">
+                      {/* Short labels keep the header one line high; the full name is in the title and read out. */}
+                      <abbr title={drillName(d)} aria-label={drillName(d)} className="no-underline">
+                        {t(`drillShort_${d}` as MessageKey)}
+                      </abbr>
                     </th>
                   ))}
                 </tr>
@@ -144,6 +148,17 @@ export function Stats() {
               </tbody>
             </table>
           </div>
+          {/* Key to the short column labels (touch screens have no hover title). */}
+          <p className="mt-2 px-1 text-[11px] leading-relaxed text-white/55" aria-hidden>
+            {grid.drills.map((d, i) => (
+              <Fragment key={d}>
+                {i > 0 && " · "}
+                <span className="whitespace-nowrap">
+                  <b className="text-white/75">{t(`drillShort_${d}` as MessageKey)}</b> {drillName(d)}
+                </span>
+              </Fragment>
+            ))}
+          </p>
         </section>
 
         {recent.length > 0 && (
@@ -173,7 +188,7 @@ export function Stats() {
             <h2 id="daily-title" className="text-lg font-extrabold">
               {t("statsDaily")}
             </h2>
-            <Link href="/daily/" className="btn-gold h-9 px-3 py-0 text-sm">
+            <Link href="/daily/" className="btn-gold h-11 px-3 py-0 text-sm">
               {t("dailyPlay")}
             </Link>
           </div>

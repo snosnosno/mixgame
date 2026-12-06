@@ -8,12 +8,25 @@ import { FULL_DECK } from "@/poker/core/cards";
 const SUIT_NAMES = { S: "♠", H: "♥", D: "♦", C: "♣" } as const;
 
 let preloaded = false;
-/** Warm the browser cache with all 52 faces so the first deal doesn't pop in. */
+/**
+ * Warm the browser cache with all 52 faces (~210 KB gzip) so the first deal doesn't pop in.
+ * Low priority, after the page is idle, so the start screen's own requests go first; once the
+ * service worker has precached /cards these come from the cache.
+ */
 export function usePreloadDeck() {
   useEffect(() => {
     if (preloaded) return;
     preloaded = true;
-    for (const c of FULL_DECK) new Image().src = `/cards/${c}.svg`;
+    const load = () => {
+      for (const c of FULL_DECK) {
+        const img = new Image();
+        img.fetchPriority = "low";
+        img.decoding = "async";
+        img.src = `/cards/${c}.svg`;
+      }
+    };
+    if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 1500 });
+    else setTimeout(load, 200);
   }, []);
 }
 

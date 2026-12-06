@@ -37,7 +37,7 @@ export function Home({ version }: { version: string }) {
           href="https://qr.kakaopay.com/Ej7oKLuOO"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-[#fee500]/40 bg-[#fee500]/10 pl-2 pr-3.5 text-sm font-bold text-[#fee500] transition hover:bg-[#fee500]/20"
+          className="inline-flex h-11 items-center gap-2 rounded-full border border-[#fee500]/40 bg-[#fee500]/10 pl-2 pr-3.5 text-sm font-bold text-[#fee500] transition hover:bg-[#fee500]/20"
         >
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#fee500] text-black">
             <IconHeart className="h-3.5 w-3.5" />
@@ -47,7 +47,7 @@ export function Home({ version }: { version: string }) {
         <div className="flex gap-1.5">
           <Link
             href="/stats/"
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95"
           >
             <IconStats className="h-[18px] w-[18px]" />
             <span className="text-xs font-bold">{t("statsTitle")}</span>
@@ -101,7 +101,7 @@ export function Home({ version }: { version: string }) {
                       <span className="truncate text-[17px] font-extrabold tracking-tight">{v.name[lang]}</span>
                       <VariantBadges spec={v} />
                     </span>
-                    <span className={`shrink-0 text-xs font-bold ${ready ? "text-gold-300" : "text-white/40"}`}>
+                    <span className={`shrink-0 text-xs font-bold ${ready ? "text-gold-300" : "text-white/60"}`}>
                       {ready ? `${t("drills")} ${ready}` : t("comingSoon")}
                     </span>
                     <IconChevron className="h-5 w-5 shrink-0 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
@@ -144,7 +144,7 @@ export function Home({ version }: { version: string }) {
         </section>
       </main>
 
-      <footer className="flex items-center justify-center gap-2 text-xs font-medium tracking-wide text-white/45">
+      <footer className="flex items-center justify-center gap-2 text-xs font-medium tracking-wide text-white/60">
         <span>{t("madeBy")}</span>
         <span aria-hidden>·</span>
         <span className="tabular">v{version}</span>

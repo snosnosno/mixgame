@@ -46,7 +46,7 @@ function Seats({ q, a, onPick }: { q: BringInQuestion; a: BringInAnswer; onPick?
           width={widths.hand}
           state={tileState(q, a, seat)}
           disabled={!up}
-          hand={up ? <StudCards up={up} down7={q.street === 7} width={widths.hand} overlap={OVERLAP} /> : <span className="flex items-center text-sm font-bold text-white/40" style={{ height: widths.hand * 1.4 }}>{t("biFolded")}</span>}
+          hand={up ? <StudCards up={up} down7={q.street === 7} width={widths.hand} overlap={OVERLAP} /> : <span className="flex items-center text-sm font-bold text-white/60" style={{ height: widths.hand * 1.4 }}>{t("biFolded")}</span>}
           onClick={onPick && up ? () => onPick(seat) : undefined}
         />
       ))}

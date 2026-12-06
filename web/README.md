@@ -1,53 +1,73 @@
-# PL OMAHA 연습 — Next.js 웹 버전
+# 딜러 마스터 — 웹 앱
 
-Flutter 앱(`../lib`)을 Next.js + TypeScript로 옮긴 웹 버전입니다. 서버 없이 정적 파일(`out/`)로 빌드되어 어디서든 호스팅할 수 있습니다.
+Next.js 16 정적 export 앱입니다. 서버 없이 `out/` 폴더를 어디서든 호스팅할 수 있습니다. 제품·규칙 문서는 [../plan/](../plan/README.md)에 있습니다.
 
-## 게임
+## 화면과 경로
 
 | 경로 | 내용 |
 |---|---|
-| `/board-reading/` | 보드 리딩: 60초 동안 PLO 승자 맞히기 (2~6명) |
-| `/hi-low/` | Hi/Low 보드 리딩: 하이·로우 승자 맞히기 |
-| `/pot-limit/` | 팟 리밋 계산: 6명이 액션하다 누군가 POT!을 외치면 금액 맞히기 |
-| `/calculator/` | 팟 리밋 계산기 (프리플랍/포스트플랍) |
+| `/` | 홈: 계열 탭(플랍·스터드·드로우), 종목 목록, 오늘의 믹스 카드, 도구 |
+| `/games/[variant]/` | 종목 페이지: 규칙 요약, 하우스 룰, 드릴 목록과 내 기록 (15개) |
+| `/games/[variant]/[drill]/` | 드릴 (60초, 리뷰·해설). `?seed=abc&players=4`로 같은 문제 재현, 숏덱은 `&sd=10` |
+| `/daily/` | 오늘의 믹스 (`?mix=horse`) |
+| `/stats/` | 기록: 종목 × 드릴 히트맵, 약점, 최근 플레이 |
+| `/tools/pot-calculator/`, `/tools/side-pot-calculator/` | 계산기 |
+| `/board-reading/`, `/hi-low/`, `/pot-limit/`, `/calculator/` | 이전 주소 → 새 페이지 안내 |
 
-## 기술 구성
-
-- Next.js 16 (App Router, `output: "export"` 정적 빌드), React 19, TypeScript
-- Tailwind CSS 4
-- Zustand: 언어·소리 설정과 최고 점수를 `localStorage`에 저장
-- Vitest: 게임 로직 테스트
+## 구조
 
 ```
 src/
-  app/                 페이지 (라우트별 page.tsx)
-  components/          UI (카드, 테이블, 모달 등)
-  components/games/    게임 화면 4개
-  lib/game/            순수 게임 로직 (UI와 무관, 테스트 대상)
-    cards.ts           카드, 덱, 셔플, PLO 조합(홀 2장 + 보드 3장)
-    handRank.ts        하이 핸드 판정
-    lowHand.ts         8-or-better 로우 판정
-    plo.ts             플레이어별 최고 핸드, 승자(스플릿 포함)
-    potLimit.ts        팟 리밋 계산식
-    potGame.ts         팟 리밋 연습 게임 시뮬레이션
-  i18n/                한국어/영어 문구
-  stores/settings.ts   설정·최고 점수 저장
+  app/            라우트(page.tsx), sitemap.ts, robots.ts
+  poker/          순수 TS 포커 엔진: core, eval(하이·A-5·2-7·배두기·숏덱), variants, rules, betting, showdown
+  drills/         드릴 로직(문제 생성·채점·해설, 시드 RNG) + registry
+  components/     DrillRunner 셸, 드릴별 화면(drills/), 테이블·카드·키패드
+  stats/          기록 화면 계산
+  stores/         zustand 설정·기록(mixgame-v2), 이전 키 마이그레이션, 저장 데이터 검증
+  i18n/           한/영 문구
+  lib/            seo(사이트 URL·메타데이터), analytics(GoatCounter), pwa/precache, ruleLines
+public/           카드 SVG, 글꼴, 아이콘, manifest, sw.js(서비스 워커 템플릿), _headers
+scripts/          build-sw.mjs: 빌드 후 out/sw.js에 오프라인 목록과 캐시 버전을 기록
+e2e/              Playwright 테스트 (out/을 서빙)
 ```
 
 ## 개발
 
-Node.js 20 이상이 필요합니다.
+Node.js 22 이상이 필요합니다(빌드 스크립트가 TypeScript 파일을 Node로 바로 실행합니다).
 
 ```bash
-cd web
-npm install
-npm run dev        # http://localhost:3000
-npm test           # 게임 로직 테스트
-npm run lint
-npm run build      # out/ 폴더에 정적 사이트 생성
+npm ci
+npm run dev        # http://localhost:3000 (서비스 워커는 등록하지 않음)
+npm run lint && npm run typecheck && npm test
+npm run build      # next build + scripts/build-sw.mjs → out/
+npm run e2e        # Playwright, build 뒤에 실행
+ORACLE_SCALE=10 npm test   # 평가기 오라클 교차검증 판 수 10배
 ```
 
-## 배포 (Cloudflare Pages 추천)
+## 빌드 환경 변수
+
+| 변수 | 기본값 | 용도 |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | `https://dealer-master.pages.dev` | canonical 링크, 공유 미리보기(OG), `sitemap.xml`, `robots.txt`의 절대 주소. 실제 도메인으로 바꾸세요 |
+| `NEXT_PUBLIC_GOATCOUNTER` | (없음) | GoatCounter 사이트 코드(예: `mixgame` → `https://mixgame.goatcounter.com`). 없으면 분석 스크립트를 넣지 않습니다 |
+
+### 분석 (GoatCounter, 선택)
+
+쿠키와 개인 정보를 쓰지 않는 [GoatCounter](https://www.goatcounter.com/)를 씁니다. `NEXT_PUBLIC_GOATCOUNTER`를 설정하고 빌드하면:
+
+- 페이지 조회: 첫 로드는 `count.js`가, 이후 화면 이동은 `components/Analytics.tsx`가 셉니다.
+- 이벤트: `drill-start/<종목>/<드릴>`, `drill-finish/<종목>/<드릴>`, `daily-start/<로테이션>`, `daily-finish/<로테이션>` (`src/lib/analytics.ts`의 `track()`).
+
+CSP(`public/_headers`)는 `gc.zgo.at`와 `*.goatcounter.com`만 허용합니다.
+
+## 오프라인 (PWA)
+
+- `npm run build`가 끝나면 `scripts/build-sw.mjs`가 `out/`의 파일 목록과 내용 해시로 `out/sw.js`의 `PRECACHE` 줄을 채웁니다. 캐시 이름은 `dm-<해시 12자>`라서 배포마다 바뀌고, 새 서비스 워커가 활성화되면 이전 캐시를 지웁니다.
+- 필수(core): 모든 HTML, RSC 페이로드(`*.txt`), JS·CSS, 카드 SVG, 아이콘·manifest. 선택(extra, 실패해도 설치 계속): Pretendard 글꼴 조각, 512px 아이콘.
+- 페이지는 stale-while-revalidate(캐시로 즉시 열고 백그라운드 갱신), 나머지는 cache-first.
+- 서비스 워커는 프로덕션 빌드에서만 등록합니다. e2e는 기본으로 막고(`serviceWorkers: "block"`), `e2e/offline.spec.ts`만 허용합니다.
+
+## 배포 (Cloudflare Pages)
 
 Cloudflare 대시보드 → Workers & Pages → Create → Pages → Connect to Git에서 이 저장소를 선택하고:
 
@@ -56,28 +76,14 @@ Cloudflare 대시보드 → Workers & Pages → Create → Pages → Connect to 
 | Root directory | `web` |
 | Build command | `npm run build` |
 | Build output directory | `out` |
-| 환경 변수 | `NODE_VERSION` = `22` |
+| 환경 변수 | `NODE_VERSION=22`, `NEXT_PUBLIC_SITE_URL=https://<프로젝트>.pages.dev`, (선택) `NEXT_PUBLIC_GOATCOUNTER` |
 
-이후 브랜치에 push하면 자동으로 배포됩니다. 상업적 사용(결제)도 무료 플랜에서 허용됩니다.
-
-다른 정적 호스팅(Netlify, GitHub Pages 등)에도 `out/` 폴더를 그대로 올리면 됩니다. 단, 사이트가 도메인 루트(`/`)에서 서비스된다고 가정하고 만들었습니다.
-
-## Flutter 버전과 달라진 점
-
-- **판정 버그 수정**
-  - A-2-3-4-5 같은 무늬(5 하이 스트레이트 플러시)를 로열 스트레이트 플러시로 판정하던 문제
-  - 동점(스플릿)일 때 첫 번째 플레이어만 정답으로 인정하던 문제 → 공동 승자 모두 정답
-  - 보드 리딩 가이드의 "쿼드 보드면 모두 쿼드" 설명 수정 (PLO는 보드 3장만 쓸 수 있음)
-- **팟 리밋 게임**: 레이즈가 거부되면 같은 플레이어가 다시 액션하던 문제, 올인 금액 처리 정리
-- **추가 기능**: 최고 점수 저장(새로고침해도 유지), 정답률, 라운드 리뷰에서 모든 플레이어의 최고 핸드와 이긴 카드 하이라이트, 4색 덱(무늬 구분), 효과음
-- 카드 이미지를 외부 API(deckofcardsapi.com)에서 받지 않고 직접 그림 → 오프라인/느린 네트워크에서도 표시
+`public/_headers`(CSP, `sw.js` no-cache, `_next/static` 장기 캐시)는 Cloudflare Pages와 Netlify가 그대로 읽습니다. 다른 정적 호스팅에 올릴 때는 같은 헤더를 직접 설정하세요. 사이트가 도메인 루트(`/`)에서 서비스된다고 가정합니다.
 
 ## 디자인 시스템
 
-- **테마**: "카드룸" — 짙은 에메랄드 펠트(노이즈 그레인) + 브라스/골드 포인트 + 아이보리 카드. 토큰은 `src/app/globals.css`의 `@theme`.
+- **테마**: "카드룸" — 짙은 에메랄드 펠트 + 브라스/골드 포인트 + 아이보리 카드. 토큰은 `src/app/globals.css`의 `@theme`, 재사용 클래스는 `@utility`.
+- **접근성**: 대비 WCAG AA, 터치 대상 44px, 골드 `:focus-visible` 테두리, 카드 `aria-label`, `prefers-reduced-motion` 존중(plan/03-design.md §6).
 - **폰트**: Pretendard Variable(OFL) 다이내믹 서브셋을 `public/fonts/pretendard/`에 셀프호스팅.
-- **카드**: Adrian Kennard의 4색·큰 인덱스 SVG 덱(CC0)을 `public/cards/`에 사용(♠ 검정 · ♥ 빨강 · ♦ 파랑 · ♣ 초록). `PlayingCard`가 겹침·하이라이트·딤·딜 애니메이션을 처리하고, 게임 진입 시 52장을 미리 로드합니다.
-- **아이콘**: 이모지 대신 `src/components/Icons.tsx`의 SVG 스트로크 아이콘.
-- **버튼**: `btn-primary`(브라스 CTA) · `btn-gold`(골드 아웃라인) · `btn-ghost`.
+- **카드**: Adrian Kennard의 4색·큰 인덱스 SVG 덱(CC0), `PlayingCard`로만 렌더. 드릴 진입 후 유휴 시간에 52장을 낮은 우선순위로 미리 받습니다.
 - **에셋**: `public/logo.svg`, `public/icons/*`(PWA·애플 터치), `public/favicon.png`, `public/og.jpg`(공유 미리보기 1200×630).
-- 공유 미리보기 절대 URL을 위해 빌드 시 `NEXT_PUBLIC_SITE_URL=https://your.domain` 을 설정하세요.
