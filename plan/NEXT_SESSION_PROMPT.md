@@ -18,7 +18,7 @@ Phase 0~8이 끝났고 웹 앱은 **3.0.0**입니다(출시 노트: [RELEASE_NOT
 
 ## 다음에 할 만한 일 (우선순위 제안)
 
-- **P2 종목**: 배드듀시·배드에이시(엔진에 분배 규칙 `splitSides`·`oddChipSideFor`는 있음: 종목 스펙·딜·쇼다운·분배 드릴 연결), A-5 트리플 드로우, 5카드 드로우, 스터드 하이로 레귤러.
+- **P2 종목**: ~~배드듀시·배드에이시~~(2026-12-06 완료), A-5 트리플 드로우, 5카드 드로우(하이), 스터드 하이로 레귤러(자격 조건 없는 하이로).
 - **배포 후 점검**: 실제 호스트에서 `_headers`(CSP) 적용 확인, Lighthouse PWA·성능·접근성 점수, 설치·오프라인 동작(안드로이드 크롬, iOS 사파리).
 - **유지보수 아이디어**
   - 서비스 워커 업데이트 알림("새 버전이 있습니다 · 새로고침") — 지금은 다음 방문 때 조용히 바뀝니다.
@@ -41,11 +41,13 @@ Phase 0~8이 끝났고 웹 앱은 **3.0.0**입니다(출시 노트: [RELEASE_NOT
 3. 작업 목록(Task)을 먼저 만들고 진행 상황을 계속 갱신해.
 
 ## 이번 세션 목표: (내가 고른 항목을 여기에 적어)
-예) P2 종목 배드듀시·배드에이시 추가
-- poker/variants/registry.ts에 종목 스펙(배두기 + 2-7 / A-5 스플릿, FL, 드로우 3회), 쇼다운 판정(반쪽별 승자), 팟 분배 드릴(splitSides, oddChipSideFor), 로우 비교·핸드 이름 연결.
-- APT 원문 badeucey / badacey 페이지와 대조하고 ADR-0003 "원문 대조 기록"에 남겨.
+예) P2 종목 A-5 트리플 드로우 · 5카드 드로우 추가
+- poker/variants/registry.ts에 종목 스펙(A-5: low "a5", 5장, 드로우 3회, FL / 5카드 드로우: high "standard", 5장, 드로우 1회). 쇼다운 딜은 drills/showdown/drawDeal.ts에 종목별 버리기 전략 추가(하이 게임은 지금 없음).
+- 하이 드로우 게임이 처음이라 쇼다운 해설(showdownNotes는 보드 게임용)과 드로우 테이블 배지를 확인해.
+- APT 원문 acetofive / 5carddrawhigh 페이지와 대조하고 ADR-0003 "원문 대조 기록"에 남겨.
 
 ## 참고
+- 스플릿 종목(배드듀시·배드에이시)은 `VariantSpec.badugi`로 두 번째 반쪽을 정의하고, 쇼다운 쪽은 `half: "low" | "badugi"`야. 화면의 반쪽 이름은 `components/drills/halves.ts`(halfTag / halfName).
 - 드릴 추가 = src/drills/<id>/ 순수 로직 + 테스트, src/drills/registry.ts의 DRILLS, src/components/drills/index.ts의 DRILL_UI. 경로·사이트맵·메타데이터(src/lib/seo.ts)는 레지스트리에서 자동 생성돼.
 - 오프라인: npm run build가 scripts/build-sw.mjs로 out/sw.js에 파일 목록을 넣어. 새 정적 파일 종류를 추가하면 src/lib/pwa/precache.ts 분류를 확인해.
 - 저장 데이터는 stores/records.ts의 sanitizePersisted가 검증해. 저장 구조를 바꾸면 여기와 테스트를 함께 고쳐.

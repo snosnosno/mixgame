@@ -95,6 +95,11 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 - 드로우 순서·드로우 후 베팅: 버튼 왼쪽부터("clockwise from the button"). 스탠드 팻 허용, 말한 장수는 바꿀 수 없음. 카드가 모자라면 "the cards are reshuffled" — 앱 쇼다운 딜은 그 전까지 버린 카드(지금 버리는 사람 것 제외)를 섞어 스텁 뒤에 붙임.
 - 동점 홀수 칩: 두 페이지 모두 "odd chip awarded to player(s) in the worst position" → 버튼 게임 규칙(버튼 왼쪽에 가장 가까운 승자, 06 §2). 쇼다운 드릴은 Player 1이 버튼 바로 왼쪽.
 - 배드듀시·배드에이시는 아직 종목 목록에 없어 이번에는 분배를 구현하지 않음(06 §2 해석 유지).
+### P2 배드듀시·배드에이시 대조 (2026-12-06, badeucey · badacey)
+- 배드듀시: "the best 2-7 hand and the best 2-5 Badugi hand splits the pot", "Aces are considered high-cards", 최고 배두기 "5,4,3,2 of different suits". 2-7은 "five-card", 배두기는 "four-card" → 5장 중 2-7은 5장 전부, 배두기는 가장 좋은 4장 이하. 홀수 칩 문장은 Phase 7 대조와 같음.
+- 배드에이시: "the best A-5 hand and the best Badugi hands split the pot", "both Single and Triple draw structures". 홀수 칩 문장은 여전히 "2-7 portion" / "either the 2-7 or the Badugi side" → A-5 쪽 해석 유지(사용자 확인 대기). 앱은 트리플 드로우.
+- 두 페이지 모두 자격 조건(8 or better 등)이 없음 → 두 쪽 모두 항상 승자가 있고, "로우 없음" 선택지를 두지 않음. A-5 쪽은 라즈와 같은 `a5`(페어 허용·불리, 스트레이트·플러시 무시).
+- 구현: `VariantSpec.badugi`(배두기 반의 규칙), 쇼다운 쪽 `half: "badugi"`, 분배는 `oddChipSideFor`. 오라클: 각 반쪽 8,000판(`bruteForce.test.ts`).
 ### Phase 7 쇼다운 공개 순서 대조 (2026-12-06, texasholdem · sevencardstud · razz · deucetoseven)
 - 홀덤: "the player who made the last bet or raise in the final round … show their cards first"; 벳이 없으면 "the player closest to the button (clockwise)". 드로우 페이지에는 쇼다운 순서 문장이 없어 홀덤과 같게 봅니다(버튼 게임 공통). 헤즈업은 버튼이 SB이므로 BB가 먼저입니다.
 - 세븐 스터드: "the player with the last aggressive action on 7th Street shows their cards first. If there was no bet on the final round, the player who is showing the highest ranking 4-card hand shows their cards first." 보이는 패가 같을 때는 원문에 없어 4구 이후 액션 순서와 같은 동점 규칙(무늬 포함 가장 높은 카드)을 씁니다.
