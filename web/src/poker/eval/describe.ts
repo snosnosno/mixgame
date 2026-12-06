@@ -228,3 +228,10 @@ export function describeShowing(s: { kind: number; ranks: readonly number[] }, l
     }
   }
 }
+
+/** What is compared before any card in a low: "노페어" / "No pair", "스트레이트", "3장 배두기" / "3-card badugi". */
+export function lowShapeName(shape: { kind: "category"; category: HandCategory } | { kind: "badugi"; cards: number }, lang: Lang): string {
+  if (shape.kind === "badugi") return lang === "ko" ? `${shape.cards}장 배두기` : `${shape.cards}-card badugi`;
+  if (shape.category === HandCategory.HighCard) return lang === "ko" ? "노페어" : "No pair";
+  return HAND_NAMES[lang][shape.category];
+}

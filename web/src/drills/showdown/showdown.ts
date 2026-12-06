@@ -5,10 +5,12 @@ import { describeRuleHand, type Lang } from "@/poker/eval/describe";
 import { APT_HOUSE_RULES, type HouseRules } from "@/poker/rules/houseRules";
 import { bestHandFor, showdown, type EvalRule, type ShowdownResult, type Side } from "@/poker/showdown";
 import { hasFocus, highNotes, type HighNotes, type HoldemFocus } from "@/poker/showdownNotes";
-import type { VariantSpec } from "@/poker/variants/spec";
+import type { LowRule, VariantSpec } from "@/poker/variants/spec";
 import { getVariant } from "@/poker/variants/registry";
 import { splitPot } from "@/poker/betting/payout";
 import { studOddChipOrder } from "@/poker/stud";
+import { lowDecider, lowHandNotes, type LowAnyHand, type LowDecider, type LowHandNote } from "@/poker/lowNotes";
+import { dealDraw } from "./drawDeal";
 import type { DrillDefinition, DrillOptions } from "../types";
 
 /**
@@ -22,6 +24,8 @@ export interface ShowdownQuestion {
   board: string[];
   /** House rules the question was judged by, when not APT (short-deck options). */
   rules?: HouseRules;
+  /** Draw games: cards each player drew on each draw (0 = stood pat), `draws[player][draw]`. */
+  draws?: number[][];
   result: ShowdownResult;
 }
 
@@ -43,7 +47,7 @@ export interface ShowdownAttempt {
  * Players at the table: two-card games seat a full nine-handed table; games with 4–6 hole cards
  * stay at six so every hand stays readable on a phone. Stud deals seven cards each, and eight
  * players would need 56 cards: the drill stops at seven so every hand is dealt from the deck
- * (the community-card rule for a short deck is its own quiz). Draw arrives in Phase 6.
+ * (the community-card rule for a short deck is its own quiz). Draw games (5 cards, badugi 4) seat six.
  */
 export const MAX_TABLE_PLAYERS = 6;
 export const MAX_HOLDEM_PLAYERS = 9;
@@ -66,7 +70,7 @@ export const defaultMix = (spec: VariantSpec): HoldemMix | null => (spec.use ===
 
 export const showdownDrill: DrillDefinition<ShowdownQuestion> = {
   id: "showdown",
-  supports: (spec) => (spec.family === "board" || spec.family === "stud") && spec.drills.includes("showdown"),
+  supports: (spec) => spec.drills.includes("showdown"),
   playerRange: (spec) => [2, maxTablePlayers(spec)],
   generate: (spec, rng, opts) => generateShowdown(spec, rng, opts, opts.rules, defaultMix(spec)),
 };
@@ -123,6 +127,11 @@ export function dealBoardPlays(spec: VariantSpec, rng: Rng, { players }: Pick<Dr
 
 /** One random deal and its judgement. */
 export function dealShowdown(spec: VariantSpec, rng: Rng, { players }: Pick<DrillOptions, "players">, rules: HouseRules = APT_HOUSE_RULES): ShowdownQuestion {
+  if (spec.family === "draw") {
+    // Draw games: the hand is played through its draws, so the final hands look like real lows.
+    const { hands, draws } = dealDraw(spec, rng, players);
+    return { ...question(spec, hands, [], rules), draws };
+  }
   const boardCount = (spec.board ?? []).reduce((a, b) => a + b, 0);
   const deck = shuffle(deckFor(spec.deck), rng);
   if (players * spec.holeCards + boardCount > deck.length) throw new Error(`Not enough cards for ${players} players`);
@@ -186,13 +195,23 @@ export interface SideExplanation {
   perPlayerCards: (string[] | null)[];
   /** Hold'em notes for the high side: board plays, kicker, split, hole cards used. */
   notes: HighNotes | null;
+  /** Lowball-only games (razz, 2-7, badugi): why the winner beat the best losing hand, when there is one. */
+  decider: { loser: number; why: LowDecider } | null;
+  /** Lowball-only games: hands a dealer misreads easily (2-7 straights and aces, badugi duplicates). */
+  lowNotes: { seat: number; note: LowHandNote }[];
 }
 
 /** Explanation data for the review sheet (the UI decides how to show it). */
 export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSpec = getVariant(q.variant)): SideExplanation[] {
   // Board plays / hole cards used only mean something with community cards.
   const notes = spec.family === "board" ? highNotes(spec, q, q.result, q.rules) : null;
-  return q.result.sides.map((s) => ({
+  // Only lowball-only games get low notes: in hi-lo games the low half is about qualifying.
+  const lowball = !spec.high && !!spec.low;
+  return q.result.sides.map((s): SideExplanation => {
+    const decider = lowball ? sideDecider(s) : null;
+    // Notes only for the hands that matter: the winners and the best losing hand.
+    const shown = (seat: number) => s.winners.includes(seat) || decider?.loser === seat;
+    return {
     half: s.half,
     rule: s.rule,
     winners: s.winners,
@@ -201,7 +220,28 @@ export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSp
     perPlayer: s.perPlayer.map((h) => (h ? describeRuleHand(s.rule, h, lang) : null)),
     perPlayerCards: s.perPlayer.map((h) => (h ? [...h.cards] : null)),
     notes: s.half === "high" ? notes : null,
-  }));
+      decider,
+      lowNotes: lowball && spec.low ? s.perPlayer.flatMap((h, seat) => (shown(seat) ? lowHandNotes(spec.low!, q.hands[seat], h as LowAnyHand | null).map((note) => ({ seat, note })) : [])) : [],
+    };
+  });
+}
+
+/** The best hand that lost, and why the winning hand beats it (null if everyone won). */
+function sideDecider(s: Side): { loser: number; why: LowDecider } | null {
+  const loser = runnerUp(s);
+  if (loser < 0 || !s.best) return null;
+  return { loser, why: lowDecider(s.rule as LowRule, s.best as LowAnyHand, s.perPlayer[loser] as LowAnyHand) };
+}
+
+/** Seat of the best losing hand of a side (for the explanation), or -1. */
+export function runnerUp(s: Side): number {
+  let seat = -1;
+  s.perPlayer.forEach((h, i) => {
+    if (!h || s.winners.includes(i)) return;
+    const cur = seat >= 0 ? s.perPlayer[seat]! : null;
+    if (!cur || compareScore(h.score, cur.score) > 0) seat = i;
+  });
+  return seat;
 }
 
 // ── Payout (06-house-rules §2) ──
