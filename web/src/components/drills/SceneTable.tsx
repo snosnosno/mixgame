@@ -34,6 +34,9 @@ export function actionText(t: T, s: NLStep) {
   }
 }
 
+/** Raises are marked full or short; an opening bet is not a raise, so it gets no mark. */
+const raiseBadge = (s: NLStep) => !!s.effect && s.effect !== "call" && !(s.kind === "bet" || s.increase === s.to);
+
 /** Time between actions when the betting is replayed on the table. */
 const REPLAY_MS = 700;
 
@@ -96,7 +99,7 @@ export function SceneTable({
     const last = s.actions[s.actions.length - 1];
     const isTarget = i === q.target && done;
     const badge =
-      reveal && last?.effect && last.effect !== "call" ? (
+      reveal && last && raiseBadge(last) ? (
         <span className={`block ${last.effect === "full" ? "text-win" : "text-orange-300"}`}>{last.effect === "full" ? t("nlFullShort") : t("nlShortShort")}</span>
       ) : null;
     return {
@@ -143,7 +146,7 @@ export function ActionLog({ q }: { q: BettingScene }) {
               </span>
               <span className="tabular text-right font-semibold">
                 {actionText(t, s)}
-                {s.effect && s.effect !== "call" && (
+                {raiseBadge(s) && (
                   <span className={`ml-2 rounded-md px-1.5 py-px text-[11px] font-bold ${s.effect === "full" ? "bg-felt-700/15 text-felt-700" : "bg-lose/15 text-lose"}`}>
                     {s.effect === "full" ? t("nlFullRaise") : t("nlShortRaise")} +{formatAmount(s.increase)}
                   </span>

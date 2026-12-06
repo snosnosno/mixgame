@@ -1,7 +1,7 @@
 import { deckFor, shuffle } from "@/poker/core/cards";
 import type { Rng } from "@/poker/core/rng";
 import { compareScore } from "@/poker/eval/score";
-import { describeRuleHand, type Lang } from "@/poker/eval/describe";
+import { cardsInOrder, describeRuleHand, type Lang } from "@/poker/eval/describe";
 import { APT_HOUSE_RULES, type HouseRules } from "@/poker/rules/houseRules";
 import { bestHandFor, showdown, type EvalRule, type ShowdownResult, type Side } from "@/poker/showdown";
 import { hasFocus, highNotes, type HighNotes, type HoldemFocus } from "@/poker/showdownNotes";
@@ -224,9 +224,9 @@ export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSp
     rule: s.rule,
     winners: s.winners,
     best: s.best ? describeRuleHand(s.rule, s.best, lang) : null,
-    bestCards: s.best ? [...s.best.cards] : [],
+    bestCards: s.best ? cardsInOrder(s.rule, s.best) : [],
     perPlayer: s.perPlayer.map((h) => (h ? describeRuleHand(s.rule, h, lang) : null)),
-    perPlayerCards: s.perPlayer.map((h) => (h ? [...h.cards] : null)),
+    perPlayerCards: s.perPlayer.map((h) => (h ? cardsInOrder(s.rule, h) : null)),
     notes: s.half === "high" ? notes : null,
       decider,
       lowNotes: lowball && spec.low ? s.perPlayer.flatMap((h, seat) => (shown(seat) ? lowHandNotes(spec.low!, q.hands[seat], h as LowAnyHand | null).map((note) => ({ seat, note })) : [])) : [],

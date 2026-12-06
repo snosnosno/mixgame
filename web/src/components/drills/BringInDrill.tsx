@@ -65,12 +65,17 @@ function Ask({ q }: { q: BringInQuestion }) {
 }
 
 function Verdict({ q, a }: { q: BringInQuestion; a: BringInAnswer }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const name = useName();
   const ok = bringInPoints(q, a) === 1;
+  // 3rd street is decided by one card; later streets by the hand showing (the card only breaks a tie).
+  const low = q.dir === "low";
+  const up = q.up[q.result.seat]!;
+  const why =
+    q.street === 3 ? prettyCard(q.result.card) : `${describeShowing(showing(up, low), low, lang)}${q.result.tied.length > 1 ? ` · ${prettyCard(q.result.card)}` : ""}`;
   return (
     <Feedback tone={ok ? "win" : "lose"} title={ok ? t("correctTitle") : t("wrongTitle")}>
-      {t("answer")}: <b>{name(q.result.seat)}</b> ({prettyCard(q.result.card)})
+      {t("answer")}: <b>{name(q.result.seat)}</b> ({why})
     </Feedback>
   );
 }

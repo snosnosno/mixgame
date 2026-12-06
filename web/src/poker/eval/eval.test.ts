@@ -169,3 +169,28 @@ describe("describeShowing (stud face-up hands)", () => {
     expect(describeShowing(showing(["7C", "AD", "4H"], true), true, "en")).toBe("7-4-A low");
   });
 });
+
+describe("2-7 ace-high naming", () => {
+  it("calls an unpaired hand with an ace 'A high', not a low", async () => {
+    const { describeLow27, titleParts, formatTitle } = await import("./describe");
+    const { evaluateLow27 } = await import("./low27");
+    const hand = evaluateLow27(["AS", "7D", "5C", "4H", "3S"]);
+    expect(describeLow27(hand, "ko")).toBe("A 하이 · A-7-5-4-3");
+    expect(formatTitle(titleParts("27", hand), "en")).toBe("Ace high");
+    expect(describeLow27(evaluateLow27(["7S", "5D", "4C", "3H", "2S"]), "ko")).toMatch(/^7-5 로우/);
+  });
+});
+
+describe("reading order", () => {
+  it("puts the made part first, a wheel ace last, a low from the top", async () => {
+    const { readingOrder, cardsInOrder } = await import("./describe");
+    const { evaluateHigh } = await import("./high");
+    const pair = readingOrder(evaluateHigh(["QS", "9H", "8S", "3C", "3S"])).map((c) => c[0]);
+    expect(pair).toEqual(["3", "3", "Q", "9", "8"]);
+    expect(readingOrder(evaluateHigh(["AS", "2H", "3S", "4C", "5D"])).map((c) => c[0])).toEqual(["5", "4", "3", "2", "A"]);
+    expect(readingOrder(evaluateHigh(["7S", "7H", "KS", "KC", "KD"])).map((c) => c[0])).toEqual(["K", "K", "K", "7", "7"]);
+    const { evaluateLowA5 } = await import("./lowA5");
+    const low = evaluateLowA5(["AS", "7H", "3S", "5C", "2D"], { qualifier: 8 })!;
+    expect(cardsInOrder("a5-8", low).map((c) => c[0])).toEqual(["7", "5", "3", "2", "A"]);
+  });
+});
