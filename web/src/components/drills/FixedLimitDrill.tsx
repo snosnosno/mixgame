@@ -220,6 +220,7 @@ export const fixedLimitUI: DrillUI<FLQuestion, FLAnswer> = {
   isDone: (_q, a) => a.value !== null,
   points: fixedLimitPoints,
   possible: () => 1,
+  tag: (q) => (q.answer === "cap" ? "cap" : q.ask),
   Play,
   Review,
 };

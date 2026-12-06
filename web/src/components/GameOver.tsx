@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { IconHistory, IconPlay } from "./Icons";
 
@@ -10,6 +11,7 @@ export function GameOverPanel({
   isNewHigh,
   onPlayAgain,
   onReview,
+  children,
 }: {
   score: number;
   attempts: number;
@@ -17,6 +19,8 @@ export function GameOverPanel({
   isNewHigh: boolean;
   onPlayAgain: () => void;
   onReview?: () => void;
+  /** More under the score (e.g. the weakness summary, S9). */
+  children?: ReactNode;
 }) {
   const { t } = useI18n();
   const accuracy = attempts > 0 ? Math.round((score / attempts) * 100) : 0;
@@ -40,6 +44,7 @@ export function GameOverPanel({
           <dd className="tabular mt-1 text-2xl font-extrabold">{highScore}</dd>
         </div>
       </dl>
+      {children}
       <div className="flex w-full gap-2">
         {onReview && attempts > 0 && (
           <button type="button" className="btn-ghost flex-1" onClick={onReview}>
