@@ -1,0 +1,83 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// A fixed day: the rotation and every question are set by the date (local time).
+const DAY = new Date("2026-12-06T10:00:00");
+
+/** Answers whatever drill is on screen: a keypad gets "1", otherwise the k-th enabled button (cycling). */
+async function answerSomething(page: Page, k: number) {
+  const submit = page.getByRole("button", { name: "제출" });
+  if (await submit.count()) {
+    await page.keyboard.type("1");
+    await submit.click();
+    return;
+  }
+  const buttons = page.locator("main button:enabled").filter({ hasNotText: "바로 보기" });
+  const n = await buttons.count();
+  if (n > 0) await buttons.nth(k % n).click();
+}
+
+test("home: today's mix card shows the date, today's order and a link", async ({ page }) => {
+  await page.clock.install({ time: DAY });
+  await page.goto("/");
+  const card = page.getByRole("link", { name: /오늘의 믹스/ });
+  await expect(card).toContainText("2026-12-06");
+  await expect(card).toContainText("아직 안 했어요");
+  await card.click();
+  await expect(page).toHaveURL(/\/daily\/$/);
+  await expect(page.getByText("2026-12-06")).toBeVisible();
+});
+
+test("daily mix: the rotation, the game-change card, a full run, today's record and the records page", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.clock.install({ time: DAY });
+  await page.goto("/daily/");
+  const order = page.locator("ol li");
+  await expect(order).toHaveCount(8);
+  const first = await order.first().locator(".truncate").first().innerText();
+  await page.getByRole("button", { name: "HORSE" }).click();
+  await expect(order).toHaveCount(5);
+  await page.getByRole("button", { name: "8-Game" }).click();
+  await expect(order).toHaveCount(8);
+
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  // S11: the game-change card first, then the first question.
+  await expect(page.getByRole("status")).toContainText("1 / 8 종목");
+  await expect(page.getByRole("status")).toContainText(first);
+  await page.clock.runFor(900);
+  await expect(page.getByText(/1 \/ 3 문제/)).toBeVisible();
+
+  for (let k = 0; k < 300; k++) {
+    if (await page.getByText("오늘의 믹스 결과").count()) break;
+    await answerSomething(page, k);
+    await page.clock.runFor(700);
+  }
+  await expect(page.getByText("오늘의 믹스 결과")).toBeVisible();
+  await expect(page.getByText("오늘 최고 기록!")).toBeVisible();
+  const byGame = page.getByRole("region", { name: "종목별 소계" }).locator("li");
+  await expect(byGame).toHaveCount(8);
+
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await expect(page.getByText(/2026-12-06 · 8-Game/)).toBeVisible();
+  await page.getByRole("button", { name: "닫기" }).click();
+
+  // The record shows on the home card and on the records page (S12).
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /오늘의 믹스/ })).not.toContainText("아직 안 했어요");
+  await page.getByRole("link", { name: "기록", exact: true }).click();
+  await expect(page).toHaveURL(/\/stats\/$/);
+  await expect(page.getByRole("region", { name: "오늘의 믹스 기록" })).toContainText("2026-12-06 · 8-Game");
+});
+
+test("daily mix: everyone gets the same first question on the same day", async ({ page }) => {
+  await page.clock.install({ time: DAY });
+  const firstQuestion = async () => {
+    await page.goto("/daily/?mix=horse");
+    await expect(page.getByRole("button", { name: "HORSE" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "게임 시작" }).click();
+    await page.clock.runFor(900);
+    return page.locator("main").getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  };
+  const a = await firstQuestion();
+  expect(a.length).toBeGreaterThan(0);
+  expect(await firstQuestion()).toEqual(a);
+});
