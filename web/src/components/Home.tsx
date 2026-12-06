@@ -9,7 +9,8 @@ import type { Family } from "@/poker/variants/spec";
 import { playableDrills } from "@/drills/registry";
 import { Modal, SettingsButtons } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
-import { IconCalculator, IconChevron, IconHeart, IconInfo } from "./Icons";
+import { IconCalculator, IconChevron, IconHeart, IconInfo, IconStats } from "./Icons";
+import { DailyCard } from "./daily/DailyCard";
 
 const FAMILIES: { id: Family; label: MessageKey }[] = [
   { id: "board", label: "familyBoard" },
@@ -42,7 +43,16 @@ export function Home({ version }: { version: string }) {
           </span>
           {t("donate")}
         </a>
-        <SettingsButtons />
+        <div className="flex gap-1.5">
+          <Link
+            href="/stats/"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95"
+          >
+            <IconStats className="h-[18px] w-[18px]" />
+            <span className="text-xs font-bold">{t("statsTitle")}</span>
+          </Link>
+          <SettingsButtons />
+        </div>
       </header>
 
       <main className="flex flex-1 flex-col gap-7 py-7">
@@ -55,6 +65,10 @@ export function Home({ version }: { version: string }) {
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-white/65">{t("appSubtitle")}</p>
           </div>
         </div>
+
+        <section aria-label={t("dailyTitle")} className="animate-fade-up">
+          <DailyCard />
+        </section>
 
         <section>
           <div role="tablist" aria-label={t("drills")} className="mb-3 flex gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">

@@ -93,6 +93,19 @@ export const IconCrown = ({ className = "h-4 w-4" }: P) => (
   </svg>
 );
 
+export const IconStats = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M4 20h16M7 16.5V11M12 16.5V6.5M17 16.5v-8" />
+  </svg>
+);
+
+export const IconCalendar = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9.5 14.5l1.8 1.8 3.6-3.6" />
+  </svg>
+);
+
 /* ---- Game tiles (36px, duotone) ---- */
 
 export const IconBoardReading = ({ className = "h-9 w-9" }: P) => (
