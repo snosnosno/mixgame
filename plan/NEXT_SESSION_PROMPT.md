@@ -1,19 +1,21 @@
-# 다음 세션 프롬프트 (3.0.0 출시 이후)
+# 다음 세션 프롬프트 (3.0.0 + P2 바듀시·바데시 이후)
 
-Phase 0~8이 끝났고 웹 앱은 **3.0.0**입니다(출시 노트: [RELEASE_NOTES_3.0.0.md](RELEASE_NOTES_3.0.0.md)). 다음 세션은 아래 "사용자 결정"을 먼저 확인한 뒤, "붙여 넣을 프롬프트"를 새 세션에 붙여 넣어 시작합니다.
+Phase 0~8이 끝났고 웹 앱은 **3.0.0**입니다(출시 노트: [RELEASE_NOTES_3.0.0.md](RELEASE_NOTES_3.0.0.md)). 그 뒤 P2 종목 **바듀시·바데시**를 [PR #32](https://github.com/snosnosno/mixgame/pull/32)로 추가했습니다(2026-12-06). 다음 세션은 아래 "사용자 결정"을 먼저 확인한 뒤, "붙여 넣을 프롬프트"를 새 세션에 붙여 넣어 시작합니다.
 
-- **작업 기준:** 3.0.0 PR이 머지됐다면 `main`, 아니면 그 PR 브랜치(`claude/upbeat-cerf-hr5ppx` 계열)입니다.
+- **작업 기준:** PR #32가 머지됐다면 `main`, 아니면 그 PR 브랜치(`claude/eloquent-bell-zvnrg5`)입니다.
+- **한국어 표기:** 바두기 · 바듀시 · 바데시(용어집 `plan/glossary.md`). "배두기"로 쓰지 않습니다.
 
 ## 붙여 넣기 전에 사용자가 할 일 / 결정할 것
 
-1. **PR 머지**: 3.0.0 PR(Phase 6~8)을 머지합니다. main 보호 규칙의 필수 체크는 `check`, `e2e`입니다.
+1. **PR 머지**: PR #32(바듀시·바데시). main 보호 규칙의 필수 체크는 `check`, `e2e`입니다.
 2. **Cloudflare Pages 연결 (이슈 #4)**: Workers & Pages → Pages → Connect to Git → `snosnosno/mixgame`, 프로덕션 브랜치 `main`, Root `web`, Build `npm run build`, Output `out`, 환경 변수 `NODE_VERSION=22`. 첫 배포 주소(`*.pages.dev`)를 알려 주세요.
 3. **사이트 주소**: Pages 주소나 도메인이 정해지면 Pages 환경 변수 `NEXT_PUBLIC_SITE_URL`에 넣습니다. 비워 두면 canonical·OG·사이트맵이 기본값 `https://dealer-master.pages.dev`를 가리킵니다.
 4. **분석 사용 여부**: GoatCounter는 예전처럼 `mixgame` 코드로 기본 동작합니다. 다른 코드는 `NEXT_PUBLIC_GOATCOUNTER`로 바꾸고, 끄려면 `off`로 둡니다.
 5. **프로덕션 전환**: Netlify 프로덕션은 아직 예전 Flutter 빌드(`docs/`)입니다. Cloudflare로 옮길지, Netlify 프로덕션도 `web/`으로 바꿀지 정해 주세요.
 6. **남은 규칙 결정**
-   - 바데시 홀수 칩: APT 원문은 "2-7 쪽"인데 바데시에는 2-7이 없습니다. 지금은 A-5 쪽으로 해석합니다(06-house-rules §2). 확인해 주세요.
+   - ~~바데시 홀수 칩~~: A-5 쪽으로 확정(2026-12-06).
    - 숏덱 하우스 룰을 바꿔서 푼 기록을 APT 기록과 따로 저장할지(지금은 합쳐짐).
+   - 바데시 싱글 드로우: APT는 싱글·트리플을 모두 운영합니다. 앱은 트리플만 있습니다. 싱글 드로우 종목을 따로 둘지 정해 주세요.
 7. **이후 항목(D6, D7)**: 로그인·결제 재검토 시점, Flutter 코드(`lib/`, `docs/`)를 별도 브랜치로 보관하고 main에서 지울 시점.
 
 ## 다음에 할 만한 일 (우선순위 제안)
@@ -33,11 +35,11 @@ Phase 0~8이 끝났고 웹 앱은 **3.0.0**입니다(출시 노트: [RELEASE_NOT
 ## 붙여 넣을 프롬프트
 
 ```
-딜러 마스터(Dealer Master) 3.0.0 이후 작업을 이어서 진행해줘. 한국어로 대화하고, 내가 자리에 없어도 끝까지 진행해.
+딜러 마스터(Dealer Master) 3.0.0 + P2 바듀시·바데시 이후 작업을 이어서 진행해줘. 한국어로 대화하고, 내가 자리에 없어도 끝까지 진행해.
 
 ## 시작
 1. 저장소 루트 CLAUDE.md → plan/README.md → plan/04-roadmap.md(진행 기록 마지막 줄) → plan/NEXT_SESSION_PROMPT.md(사용자 결정 목록) → plan/RELEASE_NOTES_3.0.0.md 를 읽어. 규칙의 단일 기준은 plan/06-house-rules.md, 엔진 API는 plan/07-engine-spec.md, 드릴 구조는 plan/02-architecture.md §4야.
-2. 브랜치: 3.0.0 PR이 머지됐으면 main에서 새 브랜치를 만들어. main에는 직접 push하지 마.
+2. 브랜치: PR #32가 머지됐으면 main에서 새 브랜치를 만들어. main에는 직접 push하지 마.
 3. 작업 목록(Task)을 먼저 만들고 진행 상황을 계속 갱신해.
 
 ## 이번 세션 목표: (내가 고른 항목을 여기에 적어)
