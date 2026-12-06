@@ -20,7 +20,7 @@ test("offline: after the first visit, other games and drills still open", async 
   await context.setOffline(true);
   // A full page load of a drill never visited (from the precache).
   await page.goto("/games/stud/showdown/?seed=offline&players=3");
-  await page.getByRole("button", { name: "게임 시작" }).click();
+  await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByRole("img", { name: /.+/ }).first()).toBeVisible();
   // Client-side navigation (RSC payloads from the cache).
   await page.goto("/");
@@ -28,7 +28,7 @@ test("offline: after the first visit, other games and drills still open", async 
   await expect(page).toHaveURL(/\/games\/plo\/$/);
   await page.getByRole("link", { name: /팟 분배/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/payout\/$/);
-  await expect(page.getByRole("button", { name: "게임 시작" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "시작", exact: true })).toBeVisible();
   // Card images come from the cache too.
   const broken = await page.evaluate(() => [...document.images].filter((img) => img.complete && img.naturalWidth === 0).map((img) => img.src));
   expect(broken).toEqual([]);

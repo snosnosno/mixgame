@@ -10,6 +10,7 @@ import { describeShowing } from "@/poker/eval/describe";
 import { compareShowing, showing } from "@/poker/stud";
 import { bringInPoints, startBringIn, type BringInAnswer, type BringInQuestion } from "@/drills/bringIn/bringIn";
 import { Feedback, PlayerTile, type TileState } from "../Table";
+import { seatLabel } from "../PotBreakdown";
 import { rowUnits, StudCards } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
@@ -22,7 +23,7 @@ const fillText = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)
 
 function useName() {
   const { t } = useI18n();
-  return (seat: number) => `${t("player")} ${seat + 1}`;
+  return (seat: number) => seatLabel(t, seat);
 }
 
 function tileState(q: BringInQuestion, a: BringInAnswer, seat: number): TileState {

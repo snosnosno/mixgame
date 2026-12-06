@@ -29,7 +29,7 @@ export function ReviewNav({
         <div className="flex flex-col items-center">
           <span className="eyebrow">{t("review")}</span>
           <span className="tabular text-sm font-bold">
-            {t("round")} {index + 1} <span className="text-white/60">/ {total}</span>
+            {t("question")} {index + 1} <span className="text-white/60">/ {total}</span>
           </span>
         </div>
         <button type="button" className={nav} disabled={index >= total - 1} onClick={() => onChange(index + 1)}>

@@ -16,6 +16,7 @@ import {
   type LowCompareQuestion,
 } from "@/drills/lowCompare/lowCompare";
 import { Badge, PlayerTile, type TileState } from "../Table";
+import { seatLabel } from "../PotBreakdown";
 import { PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
@@ -110,7 +111,7 @@ export function LowCompareExplain({ q }: { q: LowCompareQuestion }) {
   const { lang, t } = useI18n();
   const ruleText = useRuleText();
   const ex = explainLowCompare(q);
-  const name = (i: number) => `${t("player")} ${i + 1}`;
+  const name = (i: number) => seatLabel(t, i);
   const winner = q.answer === 1 ? 1 : 0;
   return (
     <div className="space-y-3">

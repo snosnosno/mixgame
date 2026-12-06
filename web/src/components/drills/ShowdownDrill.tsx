@@ -25,6 +25,7 @@ import {
   type SideExplanation,
 } from "@/drills/showdown/showdown";
 import { Badge, Board, PlayerTile, type TileState } from "../Table";
+import { seatLabel } from "../PotBreakdown";
 import { PlayingCard, rowUnits } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
@@ -42,7 +43,7 @@ const halfBadge = (half: SideExplanation["half"], lowOnly: boolean) =>
 
 function useNames() {
   const { t } = useI18n();
-  return (seats: number[]) => seats.map((s) => `${t("player")} ${s + 1}`).join(", ");
+  return (seats: number[]) => seats.map((s) => seatLabel(t, s)).join(", ");
 }
 
 function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal: boolean): TileState {
@@ -285,7 +286,7 @@ function Payout({ q }: { q: ShowdownQuestion }) {
 /** Board plays, kicker and split, worded for the dealer (hold'em-style games only). */
 function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
   const { t } = useI18n();
-  const name = (seat: number) => `${t("player")} ${seat + 1}`;
+  const name = (seat: number) => seatLabel(t, seat);
   const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
   const lines: string[] = [];
   if (notes.boardPlays) lines.push(t("noteBoardPlays"));
