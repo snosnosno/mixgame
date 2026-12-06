@@ -3,7 +3,6 @@ export const ko = {
   appTitle: "딜러 마스터",
   potLimitCalculator: "팟 리밋 계산기",
   donate: "후원하기",
-  gameDescription: "게임 설명",
   confirm: "확인",
   close: "닫기",
   back: "뒤로",
@@ -17,8 +16,6 @@ export const ko = {
   on: "켜짐",
   off: "꺼짐",
 
-  potLimitCalculatorDescription:
-    "실제 게임에서 확인용으로 쓰는 계산기입니다. 블라인드와 베팅을 넣으면 POT! 금액과 계산식을 바로 보여줍니다. 연습은 각 팟 리밋 종목의 POT! 드릴에서 하세요.",
 
   startGame: "게임 시작",
   playAgain: "다시 하기",
@@ -68,13 +65,7 @@ export const ko = {
   calcOwnTooBig: "이미 낸 금액은 마지막 베팅(콜 금액)보다 클 수 없습니다.",
   calcHintPreflop: "레이즈한 금액(총액)을 순서대로 추가하세요. 마지막 베팅이 콜 금액이 됩니다.",
   calcHintPostflop: "이번 스트리트의 베팅/레이즈를 순서대로 추가하세요. 마지막 베팅이 콜 금액이 됩니다.",
-  maxBet: "최대 베팅",
   // ── Phase 2: drills, variants, navigation ──
-  appTagline: "포커 딜러 훈련",
-  appSubtitle: "쇼다운 판정 · 팟 계산 · 전 종목 규칙을 손에 익히는 딜러 연습",
-  familyBoard: "플랍 게임",
-  familyStud: "스터드",
-  familyDraw: "드로우",
   tools: "도구",
   comingSoon: "준비 중",
   homeGames: "게임",
@@ -143,7 +134,6 @@ export const ko = {
   deck_short: "36장 숏덱 (2~5 제외)",
   oddChipHigh: "홀수 칩은 하이 쪽으로 (APT)",
   noLowScoops: "로우 자격자가 없으면 하이가 팟 전체",
-  legacyGames: "기존 게임",
   playersN: "{n}명",
   halfHigh: "하이",
   halfLow: "로우",
@@ -450,7 +440,6 @@ export const ko = {
   poTotal: "합계 {total}",
 
   sidePotCalculator: "사이드팟 계산기",
-  sidePotCalculatorDescription: "실제 게임에서 확인용으로 쓰는 계산기입니다. 플레이어마다 이번 핸드에 낸 총액을 넣고 폴드한 사람을 표시하면 메인 팟·사이드팟, 자격자, 돌려줄 금액을 바로 보여줍니다. 연습은 각 종목의 사이드팟 드릴에서 하세요.",
   calcContribution: "낸 칩",
   calcFolded: "폴드",
   calcAddPlayer: "플레이어 추가",
@@ -466,7 +455,6 @@ export const en: Record<MessageKey, string> = {
   appTitle: "Dealer Master",
   potLimitCalculator: "Pot Limit Calculator",
   donate: "Donate",
-  gameDescription: "Info",
   confirm: "OK",
   close: "Close",
   back: "Back",
@@ -480,8 +468,6 @@ export const en: Record<MessageKey, string> = {
   on: "On",
   off: "Off",
 
-  potLimitCalculatorDescription:
-    "A calculator for checking at a real table: enter the blinds and bets to see the POT! amount and the working at once. To practise, use the POT! drill in each pot-limit game.",
 
   startGame: "Start Game",
   playAgain: "Play Again",
@@ -527,13 +513,7 @@ export const en: Record<MessageKey, string> = {
   calcOwnTooBig: "What you already put in cannot be more than the last bet (the call).",
   calcHintPreflop: "Add each raise (total amount) in order. The last bet is the amount to call.",
   calcHintPostflop: "Add each bet/raise on this street in order. The last bet is the amount to call.",
-  maxBet: "Max bet",
   // ── Phase 2: drills, variants, navigation ──
-  appTagline: "Poker dealer trainer",
-  appSubtitle: "Practice showdowns, pot math and the rules of every game, dealer first.",
-  familyBoard: "Flop games",
-  familyStud: "Stud",
-  familyDraw: "Draw",
   tools: "Tools",
   comingSoon: "Coming soon",
   homeGames: "Games",
@@ -602,7 +582,6 @@ export const en: Record<MessageKey, string> = {
   deck_short: "36-card short deck (2–5 removed)",
   oddChipHigh: "Odd chip goes to the high half (APT)",
   noLowScoops: "If nobody qualifies for low, the high hand scoops",
-  legacyGames: "Classic games",
   playersN: "{n} players",
   halfHigh: "High",
   halfLow: "Low",
@@ -909,7 +888,6 @@ export const en: Record<MessageKey, string> = {
   poTotal: "Total {total}",
 
   sidePotCalculator: "Side Pot Calculator",
-  sidePotCalculatorDescription: "A calculator for checking at a real table: enter what each player put in this hand and mark who folded to see the main and side pots, who can win each, and any chips to give back. To practise, use the side-pot drill in any game.",
   calcContribution: "Put in",
   calcFolded: "Fold",
   calcAddPlayer: "Add player",
