@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ShortDeckRanking } from "@/poker/eval/high";
 import { resolveHouseRules, type HouseRuleChoices, type HouseRules } from "@/poker/rules/houseRules";
-import { applyDaily, applyResult, dailyKey, pruneDaily, recordKey, STORAGE_KEY, type DailyRecord, type DrillRecord, type Lang, type PersistedV2, type TaggedAnswer } from "./records";
+import { applyDaily, applyResult, dailyKey, pruneDaily, recordKey, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord, type Lang, type PersistedV2, type TaggedAnswer } from "./records";
 
 export type { Lang } from "./records";
 export const STORAGE_VERSION = 2;
@@ -49,6 +49,8 @@ export const useSettings = create<SettingsState>()(
       name: STORAGE_KEY,
       version: STORAGE_VERSION,
       skipHydration: true,
+      // Saved data is untrusted input (hand edits, old bugs): keep only well-formed fields.
+      merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
       partialize: ({ lang, sound, records, daily, houseRules }) => ({ lang, sound, records, daily, houseRules }),
     },
   ),

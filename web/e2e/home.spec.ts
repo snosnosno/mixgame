@@ -40,3 +40,23 @@ test("old high scores carry over to the new records", async ({ page }) => {
   await page.goto("/games/plo/showdown/?players=3");
   await expect(page.getByText("최고 점수").locator("..")).toContainText("12");
 });
+
+test("damaged saved data does not break the app", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) {
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("mixgame-v2", JSON.stringify({ state: { lang: "ko", records: null, daily: "x", houseRules: { shortDeck: 7 } }, version: 2 }));
+    }
+  });
+  await page.goto("/stats/");
+  await expect(page.getByRole("heading", { name: "종목 × 드릴 정확도" })).toBeVisible();
+  await page.goto("/games/shortdeck/showdown/");
+  await expect(page.getByRole("button", { name: /게임 시작/ })).toBeVisible();
+  // Not even valid JSON.
+  await page.evaluate(() => localStorage.setItem("mixgame-v2", "{not json"));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(errors).toEqual([]);
+});
