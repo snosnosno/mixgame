@@ -88,3 +88,8 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 - 4구 오픈 페어 더블 벳: **원문에 없음.** 적용하지 않음(4구는 스몰 벳).
 - 카드 부족: "stub and the burns … scramble, burn a card, deal"; 부족하면 "burn a card and turn a single community card". 폴드 카드는 쓰지 않음.
 - 스터드 하이로 홀수 칩: 하이 쪽, 같은 쪽 안에서는 "highest high card in their winning five-card hand".
+
+### Phase 7 쇼다운 공개 순서 대조 (2026-12-06, texasholdem · sevencardstud · razz · deucetoseven)
+- 홀덤: "the player who made the last bet or raise in the final round … show their cards first"; 벳이 없으면 "the player closest to the button (clockwise)". 드로우 페이지에는 쇼다운 순서 문장이 없어 홀덤과 같게 봅니다(버튼 게임 공통). 헤즈업은 버튼이 SB이므로 BB가 먼저입니다.
+- 세븐 스터드: "the player with the last aggressive action on 7th Street shows their cards first. If there was no bet on the final round, the player who is showing the highest ranking 4-card hand shows their cards first." 보이는 패가 같을 때는 원문에 없어 4구 이후 액션 순서와 같은 동점 규칙(무늬 포함 가장 높은 카드)을 씁니다.
+- 라즈: **원문에 쇼다운 순서 문장이 없음.** 7구에 먼저 액션하는 사람(보이는 패가 가장 낮은 사람, 동점이면 무늬 포함 가장 낮은 카드)이 먼저 보여 준다고 해석합니다. 해설에 표시. `drills/showdownOrder` + 독립 오라클 테스트.
