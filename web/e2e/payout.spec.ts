@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { endGame } from "./helpers";
 
 async function pay(page: Page, amounts: string[]) {
   for (const a of amounts) {
@@ -17,7 +18,7 @@ test("payout drill (O8): the odd chip between halves goes to the high, review ex
   await pay(page, ["60000", "65000"]);
   await expect(page.getByText("정답!")).toBeVisible();
 
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   const sheet = page.getByRole("dialog");
@@ -34,7 +35,7 @@ test("payout drill (Stud8): highest-card note, a wrong amount is marked with the
   await pay(page, ["11400", "11300"]);
   await expect(page.getByText("오답", { exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("2번 11,300 · 6번 11,400");
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("dialog")).toContainText("최고 카드(무늬 포함");

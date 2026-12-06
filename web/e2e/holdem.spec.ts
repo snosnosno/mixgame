@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { endGame } from "./helpers";
 
 // Phase 3 (hold'em pack): hand name, NL minimum raise, short-deck house rules, 9-handed table.
 
@@ -32,7 +33,7 @@ test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page
   }
   await expect(page.getByText(/정답!|오답/)).toBeVisible();
   // Review shows whether each raise was full or short.
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("dialog")).toContainText("TDA");

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { confirmPick, endGame, playerTile } from "./helpers";
 
-const playerTile = (page: Page, n: number) => page.getByRole("button", { name: new RegExp(`^${n}번`) });
 
 const boardOf = (page: Page) => page.getByRole("region", { name: "커뮤니티 카드" }).getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
 
@@ -10,9 +10,9 @@ test("showdown drill: answer, time runs out, review and explanation", async ({ p
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
   await playerTile(page, 1).click();
-  // Either player 1 alone wins (done) or a wrong pick ends it; a split asks for more winners.
-  await expect(page.getByRole("status").or(page.getByText(/승자가 더 있습니다/))).toBeVisible();
-  await page.clock.runFor(61_000);
+  await confirmPick(page);
+  await expect(page.getByRole("status")).toBeVisible();
+  await endGame(page);
   await expect(page.getByText("시간 종료")).toBeVisible();
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await expect(page.getByText(/시드 e2e · 문제 1/)).toBeVisible();
@@ -35,9 +35,11 @@ test("O8 showdown: high first, then low or 'no low'", async ({ page }) => {
   await page.goto("/games/o8/showdown/?seed=lo&players=2");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByText(/하이 승자는\?/)).toBeVisible();
+  // Picking alone judges nothing; confirming the high moves on to the low.
   await playerTile(page, 1).click();
-  // Unless player 1 was half of a split, the low half is asked next.
-  await expect(page.getByRole("button", { name: "로우 없음", exact: true }).or(page.getByText(/승자가 더 있습니다/))).toBeVisible();
+  await expect(page.getByText(/하이 승자는\?/)).toBeVisible();
+  await confirmPick(page);
+  await expect(page.getByRole("button", { name: "로우 없음", exact: true })).toBeVisible();
 });
 
 test("POT! drill: the betting replays, POT! is entered on the keypad, the review counts it out", async ({ page }) => {
@@ -53,7 +55,7 @@ test("POT! drill: the betting replays, POT! is entered on the keypad, the review
   await expect(page.getByRole("status", { name: "POT! 총액" })).toHaveText("700");
   await page.getByRole("button", { name: "제출" }).click();
   await expect(page.getByText(/정답!|오답/)).toBeVisible();
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("dialog")).toContainText("POT! = 현재 베팅");
@@ -96,11 +98,13 @@ test("O8 review: each half marked on its own, payout with quartering in the expl
   await page.clock.install();
   await page.goto("/games/o8/showdown/?seed=q19&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
-  for (let k = 1; k <= 4 && !(await page.getByRole("status").isVisible()); k++) {
-    const tile = playerTile(page, k);
-    if (await tile.isEnabled()) await tile.click();
-  }
-  await page.clock.runFor(61_000);
+  // High split between 1번 and 3번 (right); low to 1번 (wrong: 3번 alone).
+  await playerTile(page, 1).click();
+  await playerTile(page, 3).click();
+  await confirmPick(page);
+  await playerTile(page, 1).click();
+  await confirmPick(page);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await expect(page.getByText("이 반쪽을 맞게 고름").first()).toBeAttached();
   await page.getByRole("button", { name: "해설" }).click();
@@ -119,6 +123,7 @@ test("razz showdown: seven cards a hand, no board, low only", async ({ page }) =
   await expect(playerTile(page, 7).getByRole("img")).toHaveCount(7);
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
   await playerTile(page, 4).click();
+  await confirmPick(page);
   await expect(page.getByRole("status")).toContainText("LOW");
 });
 
@@ -132,7 +137,7 @@ test("bring-in drill: pick the seat, the review explains the rule and the hands 
   await expect(playerTile(page, 5)).toBeDisabled();
   await playerTile(page, 1).click();
   await expect(page.getByRole("status")).toContainText(/정답: \d번/);
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("region", { name: "업카드" })).toBeVisible();
@@ -150,7 +155,7 @@ test("limit drill: the round replays, the total is entered, the review counts th
   await expect(page.getByRole("status")).toContainText("정답!");
   await page.clock.runFor(1500);
   await page.getByRole("button", { name: "캡 (콜만)" }).click();
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("region", { name: "벳 세기" })).toBeVisible();
@@ -164,4 +169,32 @@ test("card shortage quiz: eight-handed stud, 3 cards in the stub → one communi
   await page.getByRole("button", { name: /커뮤니티 카드 1장/ }).click();
   await expect(page.getByRole("status")).toContainText("정답!");
   await expect(page.getByRole("status")).toContainText("스텁 3장");
+});
+
+test("a miss stops the clock until 'next question', with the explanation one tap away; results list each question", async ({ page }) => {
+  await page.clock.install();
+  // O8 seed q19: the high is split between 1번 and 3번, so 1번 alone is a miss.
+  await page.goto("/games/o8/showdown/?seed=q19&players=4");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await playerTile(page, 1).click();
+  await confirmPick(page);
+  await playerTile(page, 3).click();
+  await confirmPick(page);
+  const next = page.getByRole("button", { name: /다음 문제/ });
+  await expect(next).toBeVisible();
+  await page.clock.runFor(5_000);
+  await expect(page.getByText("60", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "해설", exact: true }).click();
+  await expect(page.getByText("이 반쪽을 맞게 고름").first()).toBeAttached();
+  await endGame(page);
+  await expect(page.getByText("시간 종료")).toBeVisible();
+  // The first question is the miss: its chip opens the review there.
+  await page.getByRole("button", { name: /^문제 1:/ }).click();
+  await expect(page.getByText(/문제 1 \//)).toBeVisible();
+});
+
+test("drills start inside their player range (card shortage needs 7–8 players)", async ({ page }) => {
+  await page.goto("/games/stud/cardShortage/");
+  const picked = page.getByRole("button", { pressed: true }).filter({ hasText: /^\d$/ });
+  await expect(picked).toHaveText(/^[78]$/);
 });

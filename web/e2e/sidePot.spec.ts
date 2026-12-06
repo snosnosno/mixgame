@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { endGame } from "./helpers";
 
 /** Types an amount on the on-screen keypad (keyboard input skips focused buttons outside the pad). */
 async function pad(page: Page, amount: string) {
@@ -29,7 +30,7 @@ test("side-pot drill: three pots built right, review lists them, explanation cou
   await expect(page.getByText("정답!")).toBeVisible();
   await expect(page.getByText("팟 3/3개 맞음")).toBeVisible();
 
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await expect(page.getByRole("region", { name: "정답", exact: true })).toContainText("반환 2,600");
   await page.getByRole("button", { name: "해설" }).click();

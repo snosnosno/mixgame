@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { confirmPick, endGame, playerTile } from "./helpers";
 
 // Phase 6 (draw pack): draw table showdown (2-7, badugi), low-compare speed drill, limit sizes on a draw game.
 
-const playerTile = (page: Page, n: number) => page.getByRole("button", { name: new RegExp(`^${n}번`) });
 
 test("2-7 triple draw showdown: draw table, no board, explanation of the low", async ({ page }) => {
   await page.clock.install();
@@ -15,8 +15,9 @@ test("2-7 triple draw showdown: draw table, no board, explanation of the low", a
   await expect(playerTile(page, 1)).toContainText(/드로우 1: (\d장|팻)/);
   await expect(playerTile(page, 1)).toContainText(/드로우 3: (\d장|팻)/);
   await playerTile(page, 1).click();
-  await expect(page.getByRole("status").or(page.getByText(/승자가 더 있습니다/))).toBeVisible();
-  await page.clock.runFor(61_000);
+  await confirmPick(page);
+  await expect(page.getByRole("status")).toBeVisible();
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   const sheet = page.getByRole("dialog");
@@ -28,7 +29,8 @@ test("badugi showdown: four cards a seat, n-card badugi names", async ({ page })
   await page.goto("/games/badugi/showdown/?seed=draw&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(playerTile(page, 1).getByRole("img")).toHaveCount(4);
-  for (const n of [1, 2, 3, 4]) await playerTile(page, n).click().catch(() => {});
+  await playerTile(page, 1).click();
+  await confirmPick(page);
   await expect(page.getByText(/장 배두기/).first()).toBeVisible();
 });
 
@@ -42,7 +44,7 @@ test("low compare (2-7): pick the better low, the review says why", async ({ pag
   await expect(page.getByRole("button", { name: "로우 없음", exact: true })).toHaveCount(0);
   await playerTile(page, 1).click();
   await expect(playerTile(page, 1)).toBeDisabled();
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("dialog")).toContainText("이유");

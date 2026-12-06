@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { endGame } from "./helpers";
 
 test("showdown order: the final round replays, a seat is tapped, review explains, records show it", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-06T10:00:00") });
@@ -13,7 +14,7 @@ test("showdown order: the final round replays, a seat is tapped, review explains
   await expect(seats).toHaveCount(6);
   await table.getByRole("button", { disabled: false }).first().click();
   await expect(page.getByRole("status").filter({ hasText: /정답!|오답/ })).toBeVisible();
-  await page.clock.runFor(61_000);
+  await endGame(page);
   await expect(page.getByText("시간 종료")).toBeVisible();
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();

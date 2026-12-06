@@ -100,7 +100,7 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
     <div className="space-y-1.5">
       <ol className="grid grid-cols-2 gap-1.5">
         {q.winners.map((w, k) => (
-          <li key={w} data-po-row={k} className="scroll-mb-72 md:scroll-mb-0">
+          <li key={w} data-po-row={k} className="scroll-mb-76">
             <button
               type="button"
               disabled={!onSelect}
