@@ -45,7 +45,7 @@ function stepText(t: T, s: SOStep) {
 
 const toneOf = (s: SOStep) => (s.kind === "fold" ? "text-white/50" : s.kind === "call" || s.kind === "check" ? "text-win" : "text-lose");
 
-const SUIT_TONE: Record<string, string> = { S: "text-felt-950", H: "text-red-600", D: "text-blue-700", C: "text-green-700" };
+const SUIT_TONE: Record<string, string> = { S: "text-suit-spade", H: "text-suit-heart", D: "text-suit-diamond", C: "text-suit-club" };
 
 /** Face-up stud cards as small ivory chips (the seat boxes are too small for card art). */
 function MiniCards({ cards }: { cards: string[] }) {
