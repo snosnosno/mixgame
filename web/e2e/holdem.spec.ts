@@ -31,7 +31,7 @@ test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page
   } else {
     await page.getByRole("button", { name: "레이즈 가능" }).click();
   }
-  await expect(page.getByText(/정답!|오답/)).toBeVisible();
+  await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
   // Review shows whether each raise was full or short.
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
@@ -65,7 +65,7 @@ test("NL drill: the keyboard types amounts", async ({ page }) => {
   await page.keyboard.type("2500");
   await expect(page.getByRole("status", { name: "최소 레이즈 총액" })).toHaveText("2,500");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/정답!|오답/)).toBeVisible();
+  await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
 });
 
 test("short deck: house-rule chips change the ranking and the share link", async ({ page }) => {

@@ -75,6 +75,7 @@ export function DailyRunner() {
   const [finalMs, setFinalMs] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
   const [reviewIndex, setReviewIndex] = useState(0);
+  const [announce, setAnnounce] = useState("");
   const phaseRef = useRef<Phase>("start");
   const logRef = useRef<Played[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -114,6 +115,7 @@ export function DailyRunner() {
     setPlan(p);
     logRef.current = [];
     setLog([]);
+    setAnnounce("");
     setIsNewBest(false);
     setStartedAt(Date.now());
     track("daily-start", p.mix);
@@ -141,6 +143,7 @@ export function DailyRunner() {
     setLog(entries);
     const right = ui.points(next.q, a) === ui.possible(next.q);
     playSound(right ? "correct" : "wrong");
+    setAnnounce(`${entries.length}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     const since = startedAt;
     timerRef.current = setTimeout(() => {
       if (phaseRef.current !== "playing") return;
@@ -172,6 +175,9 @@ export function DailyRunner() {
 
       {(phase === "intro" || phase === "playing") && plan && (
         <>
+          <p aria-live="polite" className="sr-only">
+            {announce}
+          </p>
           <DailyStatus plan={plan} segment={segment} n={current?.n ?? 0} score={score} elapsed={elapsed} />
           {phase === "intro" && <Interstitial plan={plan} segment={segment} />}
           {phase === "playing" &&

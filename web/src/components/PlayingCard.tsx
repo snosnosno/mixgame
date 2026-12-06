@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { FULL_DECK } from "@/poker/core/cards";
+import { useI18n } from "@/i18n/useI18n";
 
 /**
  * Card faces are Adrian Kennard's four-colour, large-index SVG deck (CC0), served from /cards.
@@ -16,6 +17,8 @@ let preloaded = false;
 export function usePreloadDeck() {
   useEffect(() => {
     if (preloaded) return;
+    // Phones on a data saver: cards load as they are dealt instead.
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
     preloaded = true;
     const load = () => {
       for (const c of FULL_DECK) {
@@ -44,10 +47,12 @@ interface Props {
 export function PlayingCard({ code, width = 56, highlight, dim, dealIndex, className = "" }: Props) {
   const suit = code.slice(-1) as keyof typeof SUIT_NAMES;
   const rank = code.slice(0, -1);
+  const { t } = useI18n();
+  const name = SUIT_NAMES[suit] ? t("cardName").replace("{rank}", rank).replace("{suit}", t(`suit${suit}`)) : code;
   return (
     <div
       role="img"
-      aria-label={`${rank}${SUIT_NAMES[suit] ?? suit}`}
+      aria-label={name}
       style={{
         width,
         height: width * 1.4,

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { chipBreakdown, isChipAmount, MIN_CHIP, type ChipDenomination } from "@/poker/core/chips";
 import { formatAmount } from "./NumPad";
+import { useI18n } from "@/i18n/useI18n";
 
 /** Chip colours by denomination (poker/core/chips.ts), so a stack shows what it is made of. */
 const CHIP_COLORS: Record<ChipDenomination, string> = {
@@ -90,6 +91,8 @@ export function BetTable({
   onSeatClick?: (seat: number) => void;
 }) {
   const n = seats.length;
+  const { t } = useI18n();
+  const chipsLabel = t("seatChipsSr");
   return (
     <section
       aria-label={label}
@@ -113,6 +116,7 @@ export function BetTable({
         s.bet > 0 ? (
           <div
             key={`bet-${i}`}
+            aria-hidden
             className="absolute z-[21] -translate-x-1/2 -translate-y-1/2"
             style={seatPoint(i, n, 0.52)}
           >
@@ -169,6 +173,7 @@ export function BetTable({
                 {s.status}
               </div>
             )}
+            {s.bet > 0 && <span className="sr-only">{chipsLabel.replace("{n}", formatAmount(s.bet))}</span>}
           </Seat>
         );
       })}

@@ -11,7 +11,7 @@ test("showdown drill: answer, time runs out, review and explanation", async ({ p
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
   await playerTile(page, 1).click();
   await confirmPick(page);
-  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.locator("[data-verdict]")).toBeVisible();
   await endGame(page);
   await expect(page.getByText("시간 종료")).toBeVisible();
   await page.getByRole("button", { name: /다시 보기/ }).click();
@@ -54,7 +54,7 @@ test("POT! drill: the betting replays, POT! is entered on the keypad, the review
   await page.keyboard.type("700");
   await expect(page.getByRole("status", { name: "POT! 총액" })).toHaveText("700");
   await page.getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText(/정답!|오답/)).toBeVisible();
+  await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
@@ -124,7 +124,7 @@ test("razz showdown: seven cards a hand, no board, low only", async ({ page }) =
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
   await playerTile(page, 4).click();
   await confirmPick(page);
-  await expect(page.getByRole("status")).toContainText("LOW");
+  await expect(page.locator("[data-verdict]")).toContainText("LOW");
 });
 
 test("bring-in drill: pick the seat, the review explains the rule and the hands showing", async ({ page }) => {
@@ -136,7 +136,7 @@ test("bring-in drill: pick the seat, the review explains the rule and the hands 
   // Player 5 folded earlier: its seat cannot be picked.
   await expect(playerTile(page, 5)).toBeDisabled();
   await playerTile(page, 1).click();
-  await expect(page.getByRole("status")).toContainText(/정답: \d번/);
+  await expect(page.locator("[data-verdict]")).toContainText(/정답: \d번/);
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
@@ -152,7 +152,7 @@ test("limit drill: the round replays, the total is entered, the review counts th
   await expect(page.getByText("SB 벳 총액은?")).toBeVisible();
   await page.keyboard.type("2000");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("정답!");
+  await expect(page.locator("[data-verdict]")).toContainText("정답!");
   await page.clock.runFor(1500);
   await page.getByRole("button", { name: "캡 (콜만)" }).click();
   await endGame(page);
@@ -167,8 +167,8 @@ test("card shortage quiz: eight-handed stud, 3 cards in the stub → one communi
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByRole("region", { name: "이번 핸드" })).toContainText("7명 남음");
   await page.getByRole("button", { name: /커뮤니티 카드 1장/ }).click();
-  await expect(page.getByRole("status")).toContainText("정답!");
-  await expect(page.getByRole("status")).toContainText("스텁 3장");
+  await expect(page.locator("[data-verdict]")).toContainText("정답!");
+  await expect(page.locator("[data-verdict]")).toContainText("스텁 3장");
 });
 
 test("a miss stops the clock until 'next question', with the explanation one tap away; results list each question", async ({ page }) => {

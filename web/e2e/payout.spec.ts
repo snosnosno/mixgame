@@ -16,7 +16,7 @@ test("payout drill (O8): the odd chip between halves goes to the high, review ex
   await expect(page.getByText("팟 125,000, 누가 얼마?")).toBeVisible();
   await expect(page.getByRole("region", { name: "쇼다운 결과" }).getByText("최소 칩 5,000")).toBeVisible();
   await pay(page, ["60000", "65000"]);
-  await expect(page.getByText("정답!")).toBeVisible();
+  await expect(page.locator("[data-verdict]").getByText("정답!")).toBeVisible();
 
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
@@ -34,7 +34,7 @@ test("payout drill (Stud8): highest-card note, a wrong amount is marked with the
   await expect(page.getByText("카드: 이긴 5장 중 최고 카드")).toBeVisible();
   await pay(page, ["11400", "11300"]);
   await expect(page.getByText("오답", { exact: true })).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("2번 11,300 · 6번 11,400");
+  await expect(page.locator("[data-verdict]")).toContainText("2번 11,300 · 6번 11,400");
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();

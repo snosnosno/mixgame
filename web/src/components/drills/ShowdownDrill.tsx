@@ -159,7 +159,7 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const names = useNames();
   const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
   return (
-    <div role="status" className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
+    <div data-verdict className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
       {explainShowdown(q, lang).map((s, i) => {
         const ok = a.answers[i].status === "correct";
         return (

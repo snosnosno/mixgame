@@ -83,6 +83,7 @@ export function PlayerTile({
       type="button"
       onClick={onClick}
       disabled={disabled || !onClick}
+      aria-pressed={onClick ? state === "picked" : undefined}
       className={`group relative flex flex-col items-center gap-2 rounded-2xl border-[1.5px] px-2 pb-2.5 pt-2 transition duration-200
         enabled:active:scale-[0.97] disabled:cursor-default ${tileStyles[state]}`}
     >
@@ -112,7 +113,7 @@ export function Badge({ children, tone }: { children: ReactNode; tone: "gold" | 
 export function Feedback({ tone, title, children }: { tone: "win" | "lose" | "info"; title?: ReactNode; children?: ReactNode }) {
   const color = tone === "win" ? "border-win/40 text-win" : tone === "lose" ? "border-lose/40 text-lose" : "border-white/10 text-white/85";
   return (
-    <div role="status" className={`panel animate-fade-up border px-4 py-3 text-center ${color}`}>
+    <div data-verdict className={`panel animate-fade-up border px-4 py-3 text-center ${color}`}>
       {title && <p className="text-lg font-extrabold tracking-tight">{title}</p>}
       {children && <div className="mt-0.5 text-[13px] leading-relaxed text-white/85">{children}</div>}
     </div>

@@ -116,7 +116,7 @@ export function SettingsButtons() {
       >
         {sound ? <IconSoundOn /> : <IconSoundOff className="h-5 w-5 text-white/50" />}
       </button>
-      <button type="button" className={iconBtn} onClick={() => setLang(lang === "ko" ? "en" : "ko")} aria-label={`${t("language")}: ${lang === "ko" ? "English" : "한국어"}`}>
+      <button type="button" className={iconBtn} onClick={() => setLang(lang === "ko" ? "en" : "ko")} aria-label={`${lang === "ko" ? "EN" : "한국어"} · ${t("language")}`}>
         <IconGlobe className="h-[18px] w-[18px]" />
         <span className="pr-0.5 text-xs font-bold tracking-wide">{lang === "ko" ? "EN" : "한국어"}</span>
       </button>

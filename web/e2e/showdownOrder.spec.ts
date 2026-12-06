@@ -13,7 +13,7 @@ test("showdown order: the final round replays, a seat is tapped, review explains
   const seats = table.getByRole("button");
   await expect(seats).toHaveCount(6);
   await table.getByRole("button", { disabled: false }).first().click();
-  await expect(page.getByRole("status").filter({ hasText: /정답!|오답/ })).toBeVisible();
+  await expect(page.locator("[data-verdict]").filter({ hasText: /정답!|오답/ })).toBeVisible();
   await endGame(page);
   await expect(page.getByText("시간 종료")).toBeVisible();
   await page.getByRole("button", { name: /다시 보기/ }).click();
@@ -36,7 +36,7 @@ test("showdown order in stud: face-up cards on the seats, no button", async ({ p
   await expect(table.getByText("D", { exact: true })).toHaveCount(0);
   await expect(table.getByText("1번")).toBeVisible();
   await table.getByRole("button", { disabled: false }).first().click();
-  await expect(page.getByRole("status").filter({ hasText: /정답!|오답/ })).toBeVisible();
+  await expect(page.locator("[data-verdict]").filter({ hasText: /정답!|오답/ })).toBeVisible();
 });
 
 test("records page with nothing saved, then a weak drill from saved records", async ({ page }) => {
@@ -72,7 +72,7 @@ test("showdown order: an all-in means everyone shows at once; an earlier round's
   await page.getByRole("button", { name: "건너뛰기" }).click();
   await expect(page.getByText("올인", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "모두 공개" }).click();
-  await expect(page.getByRole("status")).toContainText("정답!");
+  await expect(page.locator("[data-verdict]")).toContainText("정답!");
 
   await page.goto("/games/nlhe/showdownOrder/?seed=s1&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();

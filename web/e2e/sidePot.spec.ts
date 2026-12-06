@@ -27,7 +27,7 @@ test("side-pot drill: three pots built right, review lists them, explanation cou
   await potGroup(page, 2).getByRole("button", { name: "3번", exact: true }).click();
   await expect(potGroup(page, 2).getByRole("button", { pressed: true })).toHaveCount(2);
   await page.getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("정답!")).toBeVisible();
+  await expect(page.locator("[data-verdict]").getByText("정답!")).toBeVisible();
   await expect(page.getByText("팟 3/3개 맞음")).toBeVisible();
 
   await endGame(page);

@@ -51,6 +51,10 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [waiting, setWaiting] = useState(false);
   const [explain, setExplain] = useState(false);
   const [replaying, setReplaying] = useState(false);
+  // Read out every verdict through one live region that is always on the page (screen readers skip
+  // regions inserted with their text already in them).
+  const [announce, setAnnounce] = useState("");
+  const questionRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("start");
   const [seed, setSeed] = useState<string | null>(null);
   const [current, setCurrent] = useState<Played | null>(null);
@@ -110,6 +114,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const sd = spec.high === "shortDeck" && !isDefaultRules(rulesRef.current) ? `&sd=${encodeShortDeck(rulesRef.current.shortDeck)}` : "";
     window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}`);
     setLog([]);
+    setAnnounce("");
     setWaiting(false);
     setExplain(false);
     setIsNewBest(false);
@@ -127,6 +132,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setLog((l) => [...l, next]);
     const right = ui.points(next.q, a) === ui.possible(next.q);
     playSound(right ? "correct" : "wrong");
+    setAnnounce(`${next.n}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     if (!right) {
       setWaiting(true);
       return;
@@ -142,6 +148,14 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setExplain(false);
     setCurrent(question(seed, current.n + 1));
   };
+
+  // Keyboard and screen reader users stay in the question: when the focused control goes away (a new
+  // question, the next half of a split pot), focus moves to the question instead of the page top.
+  useEffect(() => {
+    if (phase !== "playing") return;
+    const el = document.activeElement;
+    if (!el || el === document.body) questionRef.current?.focus({ preventScroll: true });
+  }, [phase, current, explain]);
 
   const results = log.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
   const streaks = results.reduce<number[]>((acc, ok) => [...acc, ok ? (acc.at(-1) ?? 0) + 1 : 0], []);
@@ -184,13 +198,18 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       {phase === "playing" && current && (
         <DrillPause.Provider value={setReplaying}>
           <StatusBar score={score} remaining={timer.remaining} streak={streak} />
+          <p aria-live="polite" className="sr-only">
+            {announce}
+          </p>
+          <div ref={questionRef} tabIndex={-1} className="outline-none">
           {explain ? (
             <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
           ) : (
             <ui.Play key={current.n} spec={spec} q={current.q} a={current.a} onChange={answer} />
           )}
+          </div>
           {waiting && (
-            <div className="sticky bottom-0 z-20 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
+            <div className="sticky bottom-0 z-30 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
               <button type="button" className="btn-ghost flex-1" onClick={() => setExplain((e) => !e)}>
                 {t(explain ? "backToTable" : "showExplain")}
               </button>
@@ -224,7 +243,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
                       type="button"
                       onClick={() => openReview(i)}
                       aria-label={`${t("question")} ${i + 1}: ${t(ok ? "correctTitle" : "wrongTitle")}`}
-                      className={`tabular flex h-9 w-9 items-center justify-center rounded-lg text-sm font-extrabold transition active:scale-95 ${
+                      className={`tabular flex h-11 w-11 items-center justify-center rounded-lg text-sm font-extrabold transition active:scale-95 ${
                         ok ? "bg-win/20 text-win ring-1 ring-win/40" : "bg-lose/25 text-red-200 ring-1 ring-lose/50"
                       }`}
                     >

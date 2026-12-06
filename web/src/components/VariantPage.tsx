@@ -127,7 +127,7 @@ export function VariantPage({ id }: { id: string }) {
               >
                 <span className="flex-1">
                   <span className="block text-lg font-extrabold tracking-tight">{name}</span>
-                  <span className="block text-xs text-white/60">{t(`drillHint_${d}` as MessageKey)}</span>
+                  <span className="block text-xs text-white/75">{t(`drillHint_${d}` as MessageKey)}</span>
                 </span>
                 {rec && rec.plays > 0 && (
                   <span className="tabular flex shrink-0 flex-col items-end text-xs text-white/60">
