@@ -1,9 +1,12 @@
 import type { Rng } from "@/poker/core/rng";
+import type { HouseRules } from "@/poker/rules/houseRules";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 
 /** Options chosen on the drill's start screen. */
 export interface DrillOptions {
   players: number;
+  /** House rules the answers are judged by (APT unless the player changed an option). */
+  rules: HouseRules;
 }
 
 /**

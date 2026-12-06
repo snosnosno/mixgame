@@ -40,25 +40,128 @@ test("O8 showdown: high first, then low or 'no low'", async ({ page }) => {
   await expect(page.getByRole("button", { name: "로우 핸드 없음" }).or(page.getByText(/함께 나눌 승자/))).toBeVisible();
 });
 
-test("pot limit game: submit an amount and get a verdict", async ({ page }) => {
+test("POT! drill: the betting replays, POT! is entered on the keypad, the review counts it out", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/pot-limit/");
+  await page.goto("/games/plo/potLimit/?seed=e2e&players=6");
   await page.getByRole("button", { name: "게임 시작" }).click();
-  // Random hands take a variable number of actions: advance the clock until the question appears.
-  const input = page.locator("#pot-guess");
-  for (let i = 0; i < 60 && !(await input.isVisible()); i++) await page.clock.runFor(2_000);
-  await expect(input).toBeVisible();
-  await input.fill("1");
+  const table = page.getByRole("region", { name: "베팅 진행" });
+  await expect(table.getByText("BTN", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "바로 보기" }).click();
+  await expect(table.getByText("POT!")).toBeVisible();
+  await expect(page.getByText(/POT! 레이즈 총액은\?/)).toBeVisible();
+  await page.keyboard.type("700");
+  await expect(page.getByRole("status", { name: "POT! 레이즈 총액" })).toHaveText("700");
   await page.getByRole("button", { name: "제출" }).click();
   await expect(page.getByText(/정답!|오답!/)).toBeVisible();
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  await expect(page.getByRole("dialog")).toContainText("POT! = 현재 베팅");
+});
+
+test("old pot-limit and calculator pages forward to their new homes", async ({ page }) => {
+  await page.goto("/pot-limit/");
+  await page.getByRole("link", { name: "바로 가기" }).click();
+  await expect(page).toHaveURL(/\/games\/plo\/potLimit\//);
+  await page.goto("/calculator/");
+  await page.getByRole("link", { name: "바로 가기" }).click();
+  await expect(page).toHaveURL(/\/tools\/pot-calculator\//);
+});
+
+test("calculator: a re-raise leaves your own chips out once", async ({ page }) => {
+  await page.goto("/tools/pot-calculator/");
+  // 100/200, UTG raises to 700, then 2,400; UTG re-pots: 7,500 (not 8,200).
+  for (const bet of ["700", "2400"]) {
+    await page.locator("#bet").fill(bet);
+    await page.getByRole("button", { name: /추가/ }).click();
+  }
+  await page.locator("#sb").fill("100");
+  await page.locator("#bb").fill("200");
+  await page.locator("#own").fill("700");
+  await page.getByRole("button", { name: /계산/ }).click();
+  await expect(page.getByRole("status")).toContainText("7,500");
 });
 
 test("calculator: postflop pot 5,000 facing 2,500 → pot raise to 12,500", async ({ page }) => {
-  await page.goto("/calculator/");
+  await page.goto("/tools/pot-calculator/");
   await page.getByRole("tab", { name: /플랍 이후|포스트플랍|Postflop/i }).click();
   await page.locator("#pot").fill("5000");
   await page.locator("#bet").fill("2500");
   await page.getByRole("button", { name: /추가/ }).click();
   await page.getByRole("button", { name: /계산/ }).click();
   await expect(page.getByText("12,500").first()).toBeVisible();
+});
+
+test("O8 review: each half marked on its own, payout with quartering in the explanation", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/o8/showdown/?seed=q19&players=4");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  for (let k = 1; k <= 4 && !(await page.getByRole("status").isVisible()); k++) {
+    const tile = playerTile(page, k);
+    if (await tile.isEnabled()) await tile.click();
+  }
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await expect(page.getByText("이 반쪽을 맞게 고름").first()).toBeAttached();
+  await page.getByRole("button", { name: "해설" }).click();
+  const payout = page.getByRole("dialog").getByRole("region", { name: "분배" });
+  await expect(payout).toContainText("쿼터링");
+  await expect(payout).toContainText("3/4");
+  await expect(payout).toContainText("750");
+});
+
+test("razz showdown: seven cards a hand, no board, low only", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/razz/showdown/?seed=s1&players=7");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(page.getByText("다운 2장 · 업 4장 · 7구 다운")).toBeVisible();
+  await expect(page.getByRole("region", { name: "커뮤니티 카드" })).toHaveCount(0);
+  await expect(playerTile(page, 7).getByRole("img")).toHaveCount(7);
+  await expect(page.getByText(/팟 승자를 고르세요/)).toBeVisible();
+  await playerTile(page, 4).click();
+  await expect(page.getByRole("status")).toContainText("LOW");
+});
+
+test("bring-in drill: pick the seat, the review explains the rule and the hands showing", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/stud/bringIn/?seed=b1&players=8");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(page.getByText("4구 (포스 스트리트)")).toBeVisible();
+  await expect(page.getByText("누가 먼저 액션하나요?")).toBeVisible();
+  // Player 5 folded earlier: its seat cannot be picked.
+  await expect(playerTile(page, 5)).toBeDisabled();
+  await playerTile(page, 1).click();
+  await expect(page.getByRole("status")).toContainText("정답: Player");
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  await expect(page.getByRole("region", { name: "보이는 패" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toContainText("♣ < ♦ < ♥ < ♠");
+});
+
+test("limit drill: the round replays, the total is entered, the review counts the bets", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/lhe/fixedLimit/?seed=f2&players=9");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  // River at 1,000/2,000, nobody has bet: the SB opens for one big bet.
+  await expect(page.getByText("SB 차례: 벳 총액은?")).toBeVisible();
+  await page.keyboard.type("2000");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("정답!");
+  await page.clock.runFor(1500);
+  await page.getByRole("button", { name: "캡 — 콜만 가능" }).click();
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  await expect(page.getByRole("region", { name: "벳 세기" })).toBeVisible();
+});
+
+test("card shortage quiz: eight-handed stud, 3 cards in the stub → one community card", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/stud/cardShortage/?seed=c1&players=8");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(page.getByRole("region", { name: "이번 핸드" })).toContainText("7명 남음");
+  await page.getByRole("button", { name: /커뮤니티 카드 1장/ }).click();
+  await expect(page.getByRole("status")).toContainText("정답!");
+  await expect(page.getByRole("status")).toContainText("스텁 3장");
 });

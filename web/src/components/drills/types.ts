@@ -8,7 +8,7 @@ export interface DrillUI<Q, A> {
   pointRule: MessageKey;
   begin(q: Q): A;
   isDone(q: Q, a: A): boolean;
-  points(a: A): number;
+  points(q: Q, a: A): number;
   possible(q: Q): number;
   Play: ComponentType<{ spec: VariantSpec; q: Q; a: A; onChange: (a: A) => void }>;
   /** Finished question with answers and the explanation. */

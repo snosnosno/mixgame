@@ -10,7 +10,6 @@ export type Priority = "P0" | "P1" | "P2";
 
 export type DrillId =
   | "showdown"
-  | "bestHand"
   | "lowCompare"
   | "handName"
   | "potLimit"
@@ -19,7 +18,8 @@ export type DrillId =
   | "sidePot"
   | "payout"
   | "showdownOrder"
-  | "bringIn";
+  | "bringIn"
+  | "cardShortage";
 
 export interface VariantSpec {
   id: string;

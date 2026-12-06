@@ -6,7 +6,9 @@ import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { getVariant } from "@/poker/variants/registry";
 import { playableDrills } from "@/drills/registry";
-import { useSettings } from "@/stores/settings";
+import { useHouseRules, useSettings } from "@/stores/settings";
+import { useRuleText } from "./useRuleText";
+import { isDefaultRules } from "@/poker/rules/houseRules";
 import { recordKey } from "@/stores/records";
 import { PageShell } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
@@ -16,6 +18,8 @@ import { IconChevron, IconInfo } from "./Icons";
 /** Rule summary lines built from the spec, so every game gets one without hand-written copy. */
 function useRuleLines(id: string): string[] {
   const { t } = useI18n();
+  const ruleText = useRuleText();
+  const rules = useHouseRules();
   const spec = getVariant(id);
   const n = (key: MessageKey, value: number) => t(key).replace("{n}", String(value));
   const boardCards = (spec.board ?? []).reduce((a, b) => a + b, 0);
@@ -23,11 +27,52 @@ function useRuleLines(id: string): string[] {
     `${t(`deck_${spec.deck}` as MessageKey)} · ${n("holeCardsN", spec.holeCards)}${boardCards ? ` · ${n("boardN", boardCards)}` : ""}`,
     spec.use === "omaha" ? t("useOmaha") : t("useAny"),
   ];
-  if (spec.high) lines.push(t(`rule_${spec.high}` as MessageKey));
-  if (spec.low) lines.push(t(`rule_${spec.low}` as MessageKey));
+  if (spec.high) lines.push(ruleText(spec.high, rules));
+  if (spec.low) lines.push(ruleText(spec.low, rules));
   if (spec.high && spec.low) lines.push(`${t("noLowScoops")} · ${t("oddChipHigh")}`);
   lines.push(t(`betting_${spec.betting}` as MessageKey));
   return lines;
+}
+
+/** Short-deck ranking options (ADR-0003): APT's text is the default; each chip swaps one pair back to the hold'em order. */
+function ShortDeckChips() {
+  const { t } = useI18n();
+  const ranking = useHouseRules().shortDeck;
+  const setShortDeck = useSettings((s) => s.setShortDeck);
+  const chips = [
+    { key: "flushBeatsFullHouse", on: "sdFlushOverFull", off: "sdFullOverFlush" },
+    { key: "tripsBeatStraight", on: "sdTripsOverStraight", off: "sdStraightOverTrips" },
+  ] as const;
+  const changed = !ranking.flushBeatsFullHouse || !ranking.tripsBeatStraight;
+  return (
+    <fieldset className="mt-4 rounded-2xl border border-white/10 bg-felt-950/30 px-3 pb-3 pt-2">
+      <legend className="eyebrow px-1">{t("houseRuleOptions")}</legend>
+      <div className="flex flex-wrap gap-2">
+        {chips.map((c) => {
+          const on = ranking[c.key];
+          return (
+            <button
+              key={c.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setShortDeck({ ...ranking, [c.key]: !on })}
+              className={`min-h-11 rounded-full border px-3.5 text-sm font-bold transition active:scale-95 ${
+                on ? "border-gold-400/60 bg-gold-400/15 text-gold-200" : "border-white/15 bg-white/[0.04] text-white/80"
+              }`}
+            >
+              {t(on ? c.on : c.off)}
+            </button>
+          );
+        })}
+        {changed && (
+          <button type="button" onClick={() => setShortDeck(null)} className="min-h-11 rounded-full px-3 text-sm font-semibold text-white/60 underline underline-offset-4 hover:text-white">
+            {t("resetToApt")}
+          </button>
+        )}
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-white/55">{t("shortDeckRuleNote")}</p>
+    </fieldset>
+  );
 }
 
 /** S2: one game — rules summary, house rules and its drills with my records. */
@@ -38,6 +83,7 @@ export function VariantPage({ id }: { id: string }) {
   const playable = playableDrills(spec);
   const records = useSettings((s) => s.records);
   const [guideOpen, setGuideOpen] = useState(false);
+  const rules = useHouseRules();
 
   return (
     <PageShell title={spec.name[lang]}>
@@ -45,7 +91,7 @@ export function VariantPage({ id }: { id: string }) {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <VariantBadges spec={spec} size="md" />
           <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs font-semibold text-white/70">
-            {t("houseRules")}: {t("aptRules")}
+            {t("houseRules")}: {spec.high !== "shortDeck" || isDefaultRules(rules) ? t("aptRules") : t("customRules")}
           </span>
         </div>
         <h2 className="eyebrow mb-2">{t("rulesSummary")}</h2>
@@ -57,6 +103,7 @@ export function VariantPage({ id }: { id: string }) {
             </li>
           ))}
         </ul>
+        {spec.high === "shortDeck" && <ShortDeckChips />}
         {spec.use === "omaha" && (
           <button type="button" className="btn-ghost mt-4 min-h-11 text-sm" onClick={() => setGuideOpen(true)}>
             <IconInfo className="h-4 w-4" /> {t("boardReadingGuide")}

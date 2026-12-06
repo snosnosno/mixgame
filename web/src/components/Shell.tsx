@@ -172,14 +172,14 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
   return (
     <fieldset className="flex flex-col items-center gap-2.5">
       <legend className="eyebrow mb-2.5 text-center">{t("playerCount")}</legend>
-      <div className="flex gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">
+      <div className={`flex rounded-2xl border border-white/10 bg-felt-950/50 p-1 ${options.length > 6 ? "gap-0.5" : "gap-1"}`}>
         {options.map((n) => (
           <button
             key={n}
             type="button"
             onClick={() => onChange(n)}
             aria-pressed={value === n}
-            className={`tabular h-11 w-12 rounded-xl text-lg font-bold transition ${
+            className={`tabular h-11 rounded-xl text-lg font-bold transition ${options.length > 6 ? "w-10" : "w-12"} ${
               value === n ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"
             }`}
           >

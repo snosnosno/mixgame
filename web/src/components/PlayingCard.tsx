@@ -74,6 +74,12 @@ export function CardBack({ width = 56, className = "", style }: { width?: number
   );
 }
 
+/** Gap between card groups, in card widths. */
+export const BREAK_GAP = 0.12;
+
+/** Widths a row of n cards takes, in card widths. */
+export const rowUnits = (n: number, overlap = 0.3, breaks = 0) => 1 + (n - 1 - breaks) * (1 - overlap) + breaks * (1 + BREAK_GAP);
+
 /** A player's hand, slightly overlapped. */
 export function CardRow({
   cards,
@@ -82,10 +88,13 @@ export function CardRow({
   highlightCards,
   dimOthers,
   deal,
+  breaks,
 }: {
   cards: string[];
   width?: number;
   overlap?: number;
+  /** Indices that start a new group, set apart by a small gap (stud: down · up · down). */
+  breaks?: readonly number[];
   highlightCards?: string[];
   /** Dim cards that are not highlighted (shows which 2 hole cards play). */
   dimOthers?: boolean;
@@ -96,11 +105,29 @@ export function CardRow({
       {cards.map((c, i) => {
         const hi = highlightCards?.includes(c);
         return (
-          <div key={c} style={{ marginLeft: i === 0 ? 0 : -width * overlap, zIndex: i }}>
+          <div key={c} style={{ marginLeft: i === 0 ? 0 : breaks?.includes(i) ? width * BREAK_GAP : -width * overlap, zIndex: i }}>
             <PlayingCard code={c} width={width} highlight={hi} dim={dimOthers && highlightCards && !hi} dealIndex={deal ? i : undefined} />
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * A stud hand on a street: two cards down, the face-up cards, and on 7th street one more down.
+ * Groups are set apart like the showdown view (down · up · down).
+ */
+export function StudCards({ up, down7, width, overlap = 0.5 }: { up: string[]; down7: boolean; width: number; overlap?: number }) {
+  const pieces = [{ back: true }, { back: true }, ...up.map((code) => ({ back: false, code })), ...(down7 ? [{ back: true }] : [])];
+  const breaks = [2, ...(down7 ? [2 + up.length] : [])];
+  return (
+    <div className="flex justify-center">
+      {pieces.map((p, i) => (
+        <div key={i} style={{ marginLeft: i === 0 ? 0 : breaks.includes(i) ? width * BREAK_GAP : -width * overlap, zIndex: i }}>
+          {"code" in p && p.code ? <PlayingCard code={p.code} width={width} /> : <CardBack width={width} />}
+        </div>
+      ))}
     </div>
   );
 }

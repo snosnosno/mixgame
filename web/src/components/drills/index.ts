@@ -1,4 +1,10 @@
 import type { DrillId } from "@/poker/variants/spec";
+import { bringInUI } from "./BringInDrill";
+import { cardShortageUI } from "./CardShortageDrill";
+import { fixedLimitUI } from "./FixedLimitDrill";
+import { handNameUI } from "./HandDrills";
+import { noLimitUI } from "./NoLimitDrill";
+import { potLimitUI } from "./PotLimitDrill";
 import { showdownUI } from "./ShowdownDrill";
 import type { DrillUI } from "./types";
 
@@ -6,4 +12,10 @@ import type { DrillUI } from "./types";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each drill pairs its own question/answer types
 export const DRILL_UI: Partial<Record<DrillId, DrillUI<any, any>>> = {
   showdown: showdownUI,
+  handName: handNameUI,
+  noLimit: noLimitUI,
+  potLimit: potLimitUI,
+  bringIn: bringInUI,
+  fixedLimit: fixedLimitUI,
+  cardShortage: cardShortageUI,
 };

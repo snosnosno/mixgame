@@ -8,21 +8,33 @@ import type { VariantSpec } from "@/poker/variants/spec";
 import {
   canHaveNoWinner,
   declareNoWinner,
+  EXAMPLE_POT,
+  EXAMPLE_UNIT,
   explainShowdown,
+  halfMark,
   isDone,
   pickSeat,
   points,
   possiblePoints,
+  showdownPayout,
   startAttempt,
+  type HalfMark,
   type ShowdownAttempt,
   type ShowdownQuestion,
   type SideExplanation,
 } from "@/drills/showdown/showdown";
 import { Badge, Board, PlayerTile, type TileState } from "../Table";
-import { PlayingCard } from "../PlayingCard";
+import { PlayingCard, rowUnits } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
+import { useRuleText } from "../useRuleText";
+import { RANK_LABELS } from "@/poker/core/cards";
+import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
+import { getVariant } from "@/poker/variants/registry";
+import type { HighNotes } from "@/poker/showdownNotes";
+import type { Fraction } from "@/poker/betting/payout";
+import { formatAmount } from "../NumPad";
 
 const halfBadge = (half: SideExplanation["half"], lowOnly: boolean) =>
   half === "high" ? <Badge tone="gold">HI</Badge> : <Badge tone="sky">{lowOnly ? "LOW" : "LO"}</Badge>;
@@ -46,31 +58,47 @@ function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal
   return state;
 }
 
+/** Two-card hands fit three across, so a nine-handed hold'em table stays on one phone screen. */
+export const tableColumns = (holeCards: number, players: number) => (holeCards <= 2 && players >= 5 ? 3 : 2);
+
+/** Stud hands: cards 3–6 are face up, 1–2 and 7 face down. */
+const STUD_BREAKS = [2, 6] as const;
+const STUD_OVERLAP = 0.5;
+
 function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
-  const { lang } = useI18n();
-  const widths = useCardWidths(spec.holeCards);
+  const { lang, t } = useI18n();
+  const columns = tableColumns(spec.holeCards, q.hands.length);
+  // Stud: down 2 · up 4 · down 1, set apart, overlapped more so seven cards fit two across.
+  const stud = spec.family === "stud";
+  const breaks = stud ? STUD_BREAKS : undefined;
+  const overlap = stud ? STUD_OVERLAP : 0.3;
+  const widths = useCardWidths(spec.holeCards, columns, stud ? rowUnits(spec.holeCards, overlap, STUD_BREAKS.length) : undefined);
   // Deal-in only when the question first appears (not again after a pick is taken back).
   const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
   const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
   return (
     <>
-      <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />
-      <div className="grid grid-cols-2 gap-3">
+      {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />}
+      {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
+      <div className={`grid gap-3 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {q.hands.map((hand, seat) => (
           <PlayerTile
             key={hand.join()}
             index={seat}
             cards={hand}
             width={widths.hand}
+            overlap={overlap}
+            breaks={breaks}
             state={tileState(q, a, seat, reveal)}
             badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s.half, lowOnly)}</span>)}
             caption={
               explain &&
-              explain.map((s) => (
+              explain.map((s, half) => (
                 <span key={s.half} className="block">
                   {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{s.half === "high" ? "HI" : "LO"}</b>}
                   {s.perPlayer[seat] ?? "-"}
+                  {explain.length > 1 && <Mark mark={halfMark(q, a, seat, half)} />}
                 </span>
               ))
             }
@@ -79,6 +107,20 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
         ))}
       </div>
     </>
+  );
+}
+
+/** In hi-lo games the tile colour sums up both halves, so each half line gets its own mark. */
+function Mark({ mark }: { mark: HalfMark }) {
+  const { t } = useI18n();
+  if (!mark) return null;
+  const [sign, tone, label]: [string, string, MessageKey] =
+    mark === "hit" ? ["✓", "text-win", "markHit"] : mark === "wrong" ? ["✗", "text-lose", "markWrong"] : ["●", "text-gold-300", "markMissed"];
+  return (
+    <b className={`ml-1 ${tone}`} title={t(label)}>
+      <span aria-hidden>{sign}</span>
+      <span className="sr-only">{t(label)}</span>
+    </b>
   );
 }
 
@@ -129,7 +171,9 @@ function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt;
 export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
   const { lang, t } = useI18n();
   const names = useNames();
+  const ruleText = useRuleText();
   const sides = explainShowdown(q, lang);
+  const rules = q.rules ?? APT_HOUSE_RULES;
   return (
     <div className="space-y-4">
       {sides.map((s) => (
@@ -146,11 +190,81 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
               ))}
             </div>
           )}
-          <p className="mt-2 text-sm text-felt-950/70">{t(`rule_${s.rule}` as MessageKey)}</p>
+          {s.notes && <HoldemNotes notes={s.notes} board={q.board.length} />}
+          <p className="mt-2 text-sm text-felt-950/70">{ruleText(s.rule, rules)}</p>
           {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
         </section>
       ))}
+      <Payout q={q} />
     </div>
+  );
+}
+
+const fractionText = (f: Fraction, whole: string) => (f.num === f.den ? whole : `${f.num}/${f.den}`);
+
+/** Who gets what: each winner's part of the pot, an example in chips, and where odd chips go. */
+function Payout({ q }: { q: ShowdownQuestion }) {
+  const { t } = useI18n();
+  const stud = getVariant(q.variant).family === "stud";
+  const names = useNames();
+  const p = showdownPayout(q);
+  const winners = p.amounts.map((_, seat) => seat).filter((seat) => p.amounts[seat] > 0);
+  const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
+  const odd = p.sides.flatMap((s) => s.oddChips.map((seat) => ({ seat, half: s.half })));
+  const twoHalves = p.sides.length === 2;
+  return (
+    <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("payoutTitle")}>
+      <h3 className="mb-1.5 flex items-center gap-2 font-bold text-felt-800">
+        {t("payoutTitle")}
+        {p.quartered && twoHalves && <span className="rounded-md bg-felt-800 px-1.5 text-xs text-ivory">{t("quartered")}</span>}
+      </h3>
+      <ul className="tabular space-y-1 text-[15px]">
+        {winners.map((seat) => (
+          <li key={seat} className="flex justify-between gap-3">
+            <span>{names([seat])}</span>
+            <span className="font-semibold">
+              {fractionText(p.shares[seat], t("payoutWhole"))} <span className="text-felt-950/55">· {formatAmount(p.amounts[seat])}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm text-felt-950/70">{fill("payoutExample", { pot: formatAmount(EXAMPLE_POT), unit: EXAMPLE_UNIT })}</p>
+      {winners.length > 1 && (
+        <ul className="mt-1 space-y-0.5 text-sm text-felt-950/70">
+          {twoHalves && <li>{t("payoutOddHigh")}</li>}
+          {odd
+            .filter((o) => p.sides.find((s) => s.half === o.half)!.winners.length > 1)
+            .map((o) => (
+              <li key={`${o.half}-${o.seat}`}>{fill(stud ? "payoutOddStud" : "payoutOddSeat", { half: t(o.half === "high" ? "halfHigh" : "halfLow"), player: names([o.seat]) })}</li>
+            ))}
+          {!stud && <li>{fill("payoutButton", { player: names([q.hands.length - 1]) })}</li>}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Board plays, kicker and split, worded for the dealer (hold'em-style games only). */
+function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
+  const { t } = useI18n();
+  const name = (seat: number) => `${t("player")} ${seat + 1}`;
+  const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
+  const lines: string[] = [];
+  if (notes.boardPlays) lines.push(t("noteBoardPlays"));
+  else {
+    if (notes.kicker) lines.push(fill("noteKicker", { winner: name(notes.kicker.winner), loser: name(notes.kicker.loser), w: RANK_LABELS[notes.kicker.winnerRank], l: RANK_LABELS[notes.kicker.loserRank] }));
+    if (notes.split) lines.push(t("noteSplit"));
+    for (const [seat, n] of Object.entries(notes.holeCardsUsed)) lines.push(fill("noteHoleUsed", { player: name(Number(seat)), n, m: Math.min(board, 5 - n) }));
+  }
+  return (
+    <ul className="mt-2 space-y-1 text-sm">
+      {lines.map((l) => (
+        <li key={l} className="flex gap-2">
+          <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-500" />
+          {l}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -188,7 +302,7 @@ export const showdownUI: DrillUI<ShowdownQuestion, ShowdownAttempt> = {
   pointRule: "showdownPointRule",
   begin: startAttempt,
   isDone,
-  points,
+  points: (_q, a) => points(a),
   possible: possiblePoints,
   Play,
   Review,

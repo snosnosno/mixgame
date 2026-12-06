@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { useSettings, useRecord } from "@/stores/settings";
+import { useSettings, useRecord, useHouseRules } from "@/stores/settings";
+import { decodeShortDeck, encodeShortDeck, isDefaultRules, resolveHouseRules, type HouseRules } from "@/poker/rules/houseRules";
 import { useCountdown } from "@/lib/useCountdown";
 import { playSound } from "@/lib/sound";
 import { createRng, randomSeed } from "@/poker/core/rng";
@@ -51,12 +52,18 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const phaseRef = useRef<Phase>("start");
   const nextRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const urlSeed = useRef<string | null>(null);
+  // House rules: the saved options, unless a shared link names its own (?sd=10).
+  const savedRules = useHouseRules();
+  const urlRules = useRef<HouseRules | null>(null);
+  const rulesRef = useRef<HouseRules>(savedRules);
   useEffect(() => () => clearTimeout(nextRef.current), []);
 
   // Static export: read the query on the client (no server, no Suspense boundary needed).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     urlSeed.current = parseSeed(params.get("seed"));
+    const sd = decodeShortDeck(params.get("sd"));
+    if (sd) urlRules.current = resolveHouseRules({ shortDeck: sd });
     const n = Number(params.get("players"));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
     if (Number.isInteger(n) && n >= minPlayers && n <= maxPlayers) setPlayers(n);
@@ -67,7 +74,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setPhase(p);
   };
 
-  const score = log.reduce((s, p) => s + ui.points(p.a), 0);
+  const score = log.reduce((s, p) => s + ui.points(p.q, p.a), 0);
   const total = log.reduce((s, p) => s + ui.possible(p.q), 0);
 
   // useCountdown keeps the latest callback, so this sees the final score.
@@ -77,7 +84,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   });
 
   const question = (s: string, n: number): Played => {
-    const q = def.generate(spec, createRng(`${s}:${n}`), { players });
+    const q = def.generate(spec, createRng(`${s}:${n}`), { players, rules: rulesRef.current });
     return { n, q, a: ui.begin(q) };
   };
 
@@ -85,9 +92,12 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     clearTimeout(nextRef.current);
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
+    rulesRef.current = urlRules.current ?? savedRules;
+    urlRules.current = null; // like the seed, a link's house rules apply to its own game only
     setSeed(s);
     // Keep the address bar on this game so a copied link replays exactly what was played.
-    window.history.replaceState(null, "", `?seed=${s}&players=${players}`);
+    const sd = spec.high === "shortDeck" && !isDefaultRules(rulesRef.current) ? `&sd=${encodeShortDeck(rulesRef.current.shortDeck)}` : "";
+    window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}`);
     setLog([]);
     setIsNewBest(false);
     setCurrent(question(s, 1));
@@ -101,7 +111,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setCurrent(next);
     if (!ui.isDone(next.q, a)) return;
     setLog((l) => [...l, next]);
-    playSound(ui.points(a) === ui.possible(next.q) ? "correct" : "wrong");
+    playSound(ui.points(next.q, a) === ui.possible(next.q) ? "correct" : "wrong");
     nextRef.current = setTimeout(() => {
       if (phaseRef.current === "playing") setCurrent(question(seed, next.n + 1));
     }, FEEDBACK_MS);
@@ -130,7 +140,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             </button>
           }
         >
-          <PlayerCountPicker value={players} onChange={setPlayers} min={minPlayers} max={maxPlayers} />
+          {maxPlayers > minPlayers && <PlayerCountPicker value={players} onChange={setPlayers} min={minPlayers} max={maxPlayers} />}
         </StartScreen>
       )}
 
@@ -159,7 +169,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")}>
           <ui.Review key={reviewed.n} spec={spec} q={reviewed.q} a={reviewed.a} />
           <p className="text-center text-xs text-white/45">
-            {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n} · {t("playersN").replace("{n}", String(players))}
+            {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}{maxPlayers > minPlayers ? ` · ${t("playersN").replace("{n}", String(players))}` : ""}
           </p>
         </ReviewNav>
       )}

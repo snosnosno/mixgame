@@ -44,7 +44,7 @@
 
 - `VariantCard`, `FamilyTabs`, `BettingBadge (NL/PL/FL)`, `HiLoBadge`
 - `StudSeat` (업/다운 카드), `DrawSeat`, `SeatRing` (현재 팟 테이블의 타원 배치를 일반화)
-- `CardPicker` (베스트 핸드 고르기: 카드 탭 선택·해제, 선택 수 제한)
+- `CardRow` (핸드 이름 드릴의 보드·내 카드 줄, 답한 뒤 베스트 5장 강조). 베스트 핸드 고르기 드릴은 2026-12-05 사용자 결정으로 뺌
 - `NumPad`, `ChipStack` (기존 것을 분리), `PotRow`
 - `ExplainSheet` (바텀 시트), `RuleTable` (핸드 랭킹·로우 순서 표)
 - `DrillRunner` 셸 (StatusBar·피드백·리뷰 통합)

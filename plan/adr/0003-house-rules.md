@@ -78,3 +78,13 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 | 배드듀시 | 배두기 쪽은 **A 하이**(최고 5-4-3-2). 반반 사이 홀수 칩은 2-7 쪽, 각 쪽 안에서는 버튼 시계 방향 첫 활성 플레이어 | `badugi(aceHigh)` |
 | 배드에이시 | 홀수 칩을 "2-7 쪽"이라고 씀 — 배드에이시에는 2-7이 없으므로 **복사 오기**로 판단 | A-5 쪽으로 해석(06 §2), 확인 필요 |
 | 스터드 카드 부족 | 스텁 + 번 카드를 섞어 딜, 그래도 부족하면 번 1장 후 커뮤니티 카드 1장 | Phase 5 퀴즈 |
+| NL 불완전 올인 (TDA, pokertda.com 2026-12-05 확인) | 45-A: 레이즈는 이번 라운드의 가장 큰 풀 벳·레이즈 이상. 49-A: 풀 벳·레이즈보다 적은 올인(여러 개 합산 포함)은 이미 액션한 사람에게 다시 열지 않음, 재개돼도 최소 레이즈는 마지막 풀 벳·레이즈 | `noLimit.ts` + 독립 오라클 테스트. 오프닝 올인이 빅 블라인드보다 적은 경우는 드릴에서 출제하지 않음 |
+| 숏덱 순위 옵션 (Phase 3) | — | 종목 페이지 칩으로 두 쌍(플러시/풀하우스, 트리플/스트레이트)을 각각 홀덤 순서로 바꿀 수 있음. `resolveHouseRules`, id `apt+sdXY`, 공유 링크 `?sd=XY` |
+
+### Phase 5 스터드 재대조 (2026-12-05, sevencardstud · razz · sevencardstudhilo)
+- 3구 브링인 동점: 원문 예시(3♣·3♥ → 3♣) 그대로. 테스트 `poker/stud.test.ts`.
+- 4구 이후 동점: "the player with the highest high card by suit"(스터드), "the lowest low-card by suit"(라즈). 같은 랭크 묶음 중 무늬 포함 가장 높은(라즈: 낮은) 카드로 구현.
+- 라즈 3구 브링인 동점: **원문에 없음.** 스터드의 반대로 무늬가 높은 쪽이 브링인(해설에 "원문에 없어 스터드와 반대로 적용" 표시).
+- 4구 오픈 페어 더블 벳: **원문에 없음.** 적용하지 않음(4구는 스몰 벳).
+- 카드 부족: "stub and the burns … scramble, burn a card, deal"; 부족하면 "burn a card and turn a single community card". 폴드 카드는 쓰지 않음.
+- 스터드 하이로 홀수 칩: 하이 쪽, 같은 쪽 안에서는 "highest high card in their winning five-card hand".
