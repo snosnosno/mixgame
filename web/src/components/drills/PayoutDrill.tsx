@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { isRed, prettyCard } from "@/poker/core/cards";
@@ -100,7 +100,7 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
     <div className="space-y-1.5">
       <ol className="grid grid-cols-2 gap-1.5">
         {q.winners.map((w, k) => (
-          <li key={w}>
+          <li key={w} data-po-row={k} className="scroll-mb-72 md:scroll-mb-0">
             <button
               type="button"
               disabled={!onSelect}
@@ -133,6 +133,13 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
 function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswer; onChange: (a: PayoutAnswer) => void }) {
   const { t } = useI18n();
   const [active, setActive] = useState(0);
+  const shown = useRef(active);
+  // Keep the winner being paid above the sticky keypad on phones (not on the first render).
+  useEffect(() => {
+    if (shown.current === active) return;
+    shown.current = active;
+    document.querySelector(`[data-po-row="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active]);
   if (a.submitted)
     return (
       <>

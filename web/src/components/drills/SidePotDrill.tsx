@@ -198,7 +198,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
         <p className="mb-2 text-center text-xs text-white/55">{t("spHint")}</p>
       </div>
       <div>
-        <ol ref={listRef} className="space-y-2">
+        <ol ref={listRef} className="space-y-2 [&>li]:scroll-mb-72 md:[&>li]:scroll-mb-0">
           {rows.map((row, k) => (
             <PotRow key={k} q={q} index={k} row={row} active={k === cur} onSelect={() => setActive(k)} onToggle={(s) => toggle(k, s)} onRemove={rows.length > 1 ? () => remove(k) : undefined} />
           ))}
