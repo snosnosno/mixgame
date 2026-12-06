@@ -50,6 +50,32 @@ function keepBadugi(hand: string[], aim: number, last: boolean): string[] {
   return kept.length === 4 ? kept.slice(1) : kept;
 }
 
+/**
+ * Split games (badeucey 2-7 / badacey A-5 + badugi): play for the low half, as most players do, but
+ * between cards of the same rank keep the one of a new suit so a badugi can come too. Stand pat on
+ * an unpaired low no higher than `aim` (2-7: no straight or flush either).
+ */
+function keepSplit(lowValue: (code: string) => number, isLow: (hand: string[]) => boolean) {
+  return (hand: string[], aim: number, last: boolean): string[] => {
+    const top = Math.max(...hand.map(lowValue));
+    if (isLow(hand) && top <= aim + (last ? 1 : 0)) return hand;
+    const kept: string[] = [];
+    const sorted = [...hand].sort((a, b) => lowValue(a) - lowValue(b));
+    for (const c of sorted) {
+      const v = lowValue(c);
+      if (v > aim || kept.some((k) => lowValue(k) === v)) continue;
+      // Same rank later with a suit not kept yet: wait for it.
+      const suitTaken = kept.some((k) => parseCard(k).suit === parseCard(c).suit);
+      const better = sorted.find((o) => o !== c && lowValue(o) === v && !kept.some((k) => parseCard(k).suit === parseCard(o).suit));
+      kept.push(suitTaken && better ? better : c);
+    }
+    return kept.slice(0, 4);
+  };
+}
+
+const keepBadeucey = keepSplit(value27, (h) => evaluateLow27(h).high.category === HandCategory.HighCard);
+const keepBadacey = keepSplit(valueLow, (h) => new Set(h.map(valueLow)).size === h.length);
+
 export function dealDraw(spec: VariantSpec, rng: Rng, players: number): DrawDeal {
   if (spec.family !== "draw") throw new Error(`${spec.id} is not a draw game`);
   const size = spec.holeCards;
@@ -60,7 +86,7 @@ export function dealDraw(spec: VariantSpec, rng: Rng, players: number): DrawDeal
   const draws: number[][] = hands.map(() => []);
   // Each player aims for a different low (7 … 10), so hands end up close but not alike.
   const aims = hands.map(() => 7 + randomInt(rng, 4));
-  const keep = spec.low === "27" ? keep27 : keepBadugi;
+  const keep = spec.badugi ? (spec.low === "27" ? keepBadeucey : keepBadacey) : spec.low === "27" ? keep27 : keepBadugi;
   const rounds = spec.draws ?? 1;
   for (let d = 0; d < rounds; d++) {
     const last = d === rounds - 1;

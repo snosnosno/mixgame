@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
+import { HandCategory } from "@/poker/eval/high";
 import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import { showdown } from "@/poker/showdown";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
@@ -48,7 +49,7 @@ describe("generateShowdown", () => {
       const all = [...q.board, ...q.hands.flat()];
       expect(new Set(all).size).toBe(all.length);
       if (spec.deck === "short") all.forEach((c) => expect(c).not.toMatch(/^[2-5]/));
-      expect(q.result.sides).toHaveLength(spec.low && spec.high ? 2 : 1);
+      expect(q.result.sides).toHaveLength((spec.low && spec.high) || spec.badugi ? 2 : 1);
     }
   });
 
@@ -272,5 +273,50 @@ describe("draw showdown", () => {
     const pay = showdownPayout(q);
     expect(pay.amounts).toEqual([0, 510, 500]);
     expect(pay.sides[0].oddChips).toEqual([1]);
+  });
+});
+
+describe("split draw games (badeucey, badacey)", () => {
+  it("badeucey: the odd chip between halves goes to the 2-7 half (APT)", () => {
+    const q = question("badeucey", [["KS", "QH", "JD", "9C", "8S"], ["AS", "6S", "4C", "3D", "2H"]], []);
+    expect(q.result.sides.map((s) => s.winners)).toEqual([[0], [1]]);
+    const pay = showdownPayout(q);
+    expect(pay.amounts).toEqual([510, 500]);
+    expect(pay.sides.map((s) => s.rule)).toEqual(["27", "badugiAceHigh"]);
+  });
+
+  it("badacey: the odd chip between halves goes to the A-5 half (our reading, 06 §2); flushes do not count in A-5", () => {
+    const q = question("badacey", [["6S", "5S", "4S", "3S", "2S"], ["9H", "4D", "3C", "2H", "AS"]], []);
+    // Player 1: 6-5-4-3-2 low (the straight flush is ignored) but a one-card badugi. Player 2: a 9 low, but A-2-3-4 of four suits.
+    expect(q.result.sides.map((s) => s.winners)).toEqual([[0], [1]]);
+    const pay = showdownPayout(q);
+    expect(pay.amounts).toEqual([510, 500]);
+    const [low, bad] = explainShowdown(q, "en");
+    expect(low.lowNotes).toContainEqual({ seat: 0, note: { kind: "straightIgnored", category: HandCategory.StraightFlush } });
+    expect(bad.half).toBe("badugi");
+    expect(bad.perPlayer[1]).toBe("4-card badugi · 4-3-2-A");
+    // The fifth card never plays in a four-card badugi.
+    expect(bad.lowNotes).toContainEqual({ seat: 1, note: { kind: "ignored", cards: ["9H"] } });
+  });
+
+  it("generated deals look like real split hands: four-card badugis, split pots and scoops all appear", () => {
+    for (const id of ["badeucey", "badacey"]) {
+      const spec = getVariant(id);
+      let four = 0;
+      let split = 0;
+      let scoop = 0;
+      for (let i = 0; i < 200; i++) {
+        const q = generateShowdown(spec, createRng(`${id}:${i}`), { players: 4 });
+        expect(q.draws!.every((d) => d.length === 3)).toBe(true);
+        if (q.result.sides[1].best!.cards.length === 4) four++;
+        if (q.result.wholePot) scoop++;
+        else split++;
+        const pay = showdownPayout(q);
+        expect(pay.amounts.reduce((a, b) => a + b, 0)).toBe(EXAMPLE_POT);
+      }
+      expect(four, id).toBeGreaterThan(40);
+      expect(split, id).toBeGreaterThan(40);
+      expect(scoop, id).toBeGreaterThan(10);
+    }
   });
 });
