@@ -2,7 +2,7 @@
   "id": "/",
   "name": "딜러 마스터 · Dealer Master",
   "short_name": "딜러 마스터",
-  "description": "포커 딜러 훈련: 쇼다운 판정 · 팟 계산 · 전 종목 규칙",
+  "description": "전 종목 포커 딜러 연습: 쇼다운 판정, 팟 계산",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "/",

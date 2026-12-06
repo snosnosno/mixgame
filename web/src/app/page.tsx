@@ -7,7 +7,7 @@ import pkg from "../../package.json";
 export const metadata: Metadata = {
   ...pageMetadata({
     title: SITE_NAME,
-    description: "포커 딜러를 위한 무료 훈련: 홀덤·오마하·스터드·드로우 쇼다운 판정, 팟·사이드팟 계산, 분배, 오늘의 믹스. Free dealer training for every poker game.",
+    description: "홀덤·오마하·스터드·드로우 딜러 연습. 쇼다운 판정, 팟·사이드팟 계산, 분배, 오늘의 믹스. 무료. Free dealer practice for every poker game.",
     path: "/",
   }),
   // The home page shows the bare site name, not the "· 딜러 마스터" template.
