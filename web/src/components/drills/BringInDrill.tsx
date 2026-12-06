@@ -160,6 +160,7 @@ export const bringInUI: DrillUI<BringInQuestion, BringInAnswer> = {
   isDone: (_q, a) => a.pick !== null,
   points: bringInPoints,
   possible: () => 1,
+  tag: (q) => q.result.reason,
   Play,
   Review,
 };

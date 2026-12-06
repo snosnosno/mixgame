@@ -95,3 +95,7 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 - 드로우 순서·드로우 후 베팅: 버튼 왼쪽부터("clockwise from the button"). 스탠드 팻 허용, 말한 장수는 바꿀 수 없음. 카드가 모자라면 "the cards are reshuffled" — 앱 쇼다운 딜은 그 전까지 버린 카드(지금 버리는 사람 것 제외)를 섞어 스텁 뒤에 붙임.
 - 동점 홀수 칩: 두 페이지 모두 "odd chip awarded to player(s) in the worst position" → 버튼 게임 규칙(버튼 왼쪽에 가장 가까운 승자, 06 §2). 쇼다운 드릴은 Player 1이 버튼 바로 왼쪽.
 - 배드듀시·배드에이시는 아직 종목 목록에 없어 이번에는 분배를 구현하지 않음(06 §2 해석 유지).
+### Phase 7 쇼다운 공개 순서 대조 (2026-12-06, texasholdem · sevencardstud · razz · deucetoseven)
+- 홀덤: "the player who made the last bet or raise in the final round … show their cards first"; 벳이 없으면 "the player closest to the button (clockwise)". 드로우 페이지에는 쇼다운 순서 문장이 없어 홀덤과 같게 봅니다(버튼 게임 공통). 헤즈업은 버튼이 SB이므로 BB가 먼저입니다.
+- 세븐 스터드: "the player with the last aggressive action on 7th Street shows their cards first. If there was no bet on the final round, the player who is showing the highest ranking 4-card hand shows their cards first." 보이는 패가 같을 때는 원문에 없어 4구 이후 액션 순서와 같은 동점 규칙(무늬 포함 가장 높은 카드)을 씁니다.
+- 라즈: **원문에 쇼다운 순서 문장이 없음.** 7구에 먼저 액션하는 사람(보이는 패가 가장 낮은 사람, 동점이면 무늬 포함 가장 낮은 카드)이 먼저 보여 준다고 해석합니다. 해설에 표시. `drills/showdownOrder` + 독립 오라클 테스트.
