@@ -105,7 +105,43 @@ export function VariantPage({ id }: { id: string }) {
   return (
     <PageShell title={spec.name[lang]}>
       <GroupSwitch id={id} />
-      <section className="panel mb-5 animate-fade-up px-4 py-4">
+      <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
+      <ul className="flex flex-col gap-2">
+        {spec.drills.filter((d) => !isCommonDrill(d)).map((d) => {
+          const name = t(`drill_${d}` as MessageKey);
+          if (!playable.includes(d))
+            return (
+              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/60">
+                <span className="font-semibold">{name}</span>
+                <span className="text-xs font-bold">{t("comingSoon")}</span>
+              </li>
+            );
+          const rec = records[recordKey(id, d)];
+          const best = rec ? Math.max(0, ...Object.values(rec.best)) : 0;
+          const accuracy = rec && rec.total > 0 ? Math.round((rec.correct / rec.total) * 100) : null;
+          return (
+            <li key={d}>
+              <Link
+                href={`/games/${id}/${d}/`}
+                className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] px-4 py-3 shadow-lift transition hover:border-gold-400/40 active:scale-[0.99]"
+              >
+                <span className="flex-1">
+                  <span className="block text-lg font-extrabold tracking-tight">{name}</span>
+                  <span className="block text-xs text-white/60">{t(`drillHint_${d}` as MessageKey)}</span>
+                </span>
+                {rec && rec.plays > 0 && (
+                  <span className="tabular flex shrink-0 flex-col items-end text-xs text-white/60">
+                    <b className="text-base font-black text-gold-300">{best}</b>
+                    {accuracy !== null ? `${accuracy}%` : t("statsPlays").replace("{n}", String(rec.plays))}
+                  </span>
+                )}
+                <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <section className="panel mt-5 animate-fade-up px-4 py-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <VariantBadges spec={spec} size="md" />
           <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs font-semibold text-white/70">
@@ -129,40 +165,6 @@ export function VariantPage({ id }: { id: string }) {
         )}
       </section>
 
-      <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
-      <ul className="flex flex-col gap-2">
-        {spec.drills.filter((d) => !isCommonDrill(d)).map((d) => {
-          const name = t(`drill_${d}` as MessageKey);
-          if (!playable.includes(d))
-            return (
-              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/60">
-                <span className="font-semibold">{name}</span>
-                <span className="text-xs font-bold">{t("comingSoon")}</span>
-              </li>
-            );
-          const rec = records[recordKey(id, d)];
-          const best = rec ? Math.max(0, ...Object.values(rec.best)) : 0;
-          const accuracy = rec && rec.total > 0 ? Math.round((rec.correct / rec.total) * 100) : null;
-          return (
-            <li key={d}>
-              <Link
-                href={`/games/${id}/${d}/`}
-                className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] px-4 py-3 shadow-lift transition hover:border-gold-400/40 active:scale-[0.99]"
-              >
-                <span className="flex-1">
-                  <span className="block text-lg font-extrabold tracking-tight">{name}</span>
-                  <span className="tabular text-xs text-white/55">
-                    {t("highScore")} {best}
-                    {accuracy !== null && ` · ${t("accuracy")} ${accuracy}%`}
-                    {rec && rec.plays > 0 && ` · ${t("statsPlays").replace("{n}", String(rec.plays))}`}
-                  </span>
-                </span>
-                <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
       <BoardReadingGuide holeCards={spec.holeCards} open={guideOpen} onClose={() => setGuideOpen(false)} />
     </PageShell>
   );
