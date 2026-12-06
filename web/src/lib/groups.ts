@@ -1,0 +1,39 @@
+import { getVariant } from "@/poker/variants/registry";
+import type { DrillId, VariantSpec } from "@/poker/variants/spec";
+
+/**
+ * Games that differ only in deck size, hole cards or betting are one entry on the home page; the
+ * game page switches between them. Each variant keeps its own routes and records.
+ */
+export interface GameGroup {
+  id: string;
+  name: { ko: string; en: string };
+  variants: readonly string[];
+}
+
+export const GROUPS: readonly GameGroup[] = [
+  { id: "holdem", name: { ko: "홀덤", en: "Hold'em" }, variants: ["nlhe", "lhe", "shortdeck"] },
+  { id: "omaha", name: { ko: "오마하", en: "Omaha" }, variants: ["plo", "plo5", "plo6"] },
+  { id: "omaha8", name: { ko: "오마하 하이로", en: "Omaha Hi-Lo" }, variants: ["o8", "plo8", "bigo"] },
+  { id: "stud", name: { ko: "스터드", en: "Stud" }, variants: ["stud", "stud8", "razz"] },
+  { id: "27", name: { ko: "2-7 로우볼", en: "2-7 Lowball" }, variants: ["27td", "27sd"] },
+  { id: "badugi", name: { ko: "배두기", en: "Badugi" }, variants: ["badugi"] },
+];
+
+const groupOf = new Map(GROUPS.flatMap((g) => g.variants.map((v) => [v, g] as const)));
+
+export function groupFor(variant: string): GameGroup {
+  const g = groupOf.get(variant);
+  if (!g) throw new Error(`No group for variant ${variant}`);
+  return g;
+}
+
+export const groupVariants = (g: GameGroup): VariantSpec[] => g.variants.map(getVariant);
+
+/**
+ * Drills that do not depend on the game (the side-pot split is the same everywhere) live once, on
+ * the home page, under one host variant.
+ */
+export const COMMON_DRILLS: readonly { drill: DrillId; variant: string }[] = [{ drill: "sidePot", variant: "nlhe" }];
+
+export const isCommonDrill = (drill: DrillId) => COMMON_DRILLS.some((c) => c.drill === drill);

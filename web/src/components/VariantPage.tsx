@@ -14,6 +14,36 @@ import { PageShell } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
 import { BoardReadingGuide } from "./BoardReadingGuide";
 import { IconChevron, IconInfo } from "./Icons";
+import { groupFor, groupVariants, isCommonDrill } from "@/lib/groups";
+
+/** Sibling games of the same group (NLHE · LHE · 6+): one tap switches the whole page. */
+function GroupSwitch({ id }: { id: string }) {
+  const { lang, t } = useI18n();
+  const siblings = groupVariants(groupFor(id));
+  if (siblings.length < 2) return null;
+  return (
+    <nav aria-label={t("variantSwitch")} className="mb-3 flex gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">
+      {siblings.map((v) => {
+        const on = v.id === id;
+        return (
+          <Link
+            key={v.id}
+            href={`/games/${v.id}/`}
+            replace
+            scroll={false}
+            aria-current={on ? "page" : undefined}
+            title={v.name[lang]}
+            className={`flex min-h-11 flex-1 items-center justify-center rounded-xl px-2 text-[15px] font-bold transition ${
+              on ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            {v.short}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 /** Rule summary lines for the chosen language and the player's house rules. */
 function useRuleLines(id: string): string[] {
@@ -74,6 +104,7 @@ export function VariantPage({ id }: { id: string }) {
 
   return (
     <PageShell title={spec.name[lang]}>
+      <GroupSwitch id={id} />
       <section className="panel mb-5 animate-fade-up px-4 py-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <VariantBadges spec={spec} size="md" />
@@ -100,7 +131,7 @@ export function VariantPage({ id }: { id: string }) {
 
       <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
       <ul className="flex flex-col gap-2">
-        {spec.drills.map((d) => {
+        {spec.drills.filter((d) => !isCommonDrill(d)).map((d) => {
           const name = t(`drill_${d}` as MessageKey);
           if (!playable.includes(d))
             return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { isCommonDrill } from "@/lib/groups";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -123,7 +124,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     }, FEEDBACK_MS);
   };
 
-  const title = `${spec.short} · ${t(`drill_${drill}` as MessageKey)}`;
+  const common = isCommonDrill(drill);
+  const drillName = t(`drill_${drill}` as MessageKey);
+  const title = common ? drillName : `${spec.short} · ${drillName}`;
   const best = record?.best[players] ?? 0;
   const reviewed = log[reviewIndex];
 
@@ -132,12 +135,12 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       title={title}
       icon={<IconHiLow className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
-      backHref={`/games/${variant}/`}
+      backHref={common ? "/" : `/games/${variant}/`}
     >
       {phase === "start" && (
         <StartScreen
           icon={<IconHiLow className="h-9 w-9" />}
-          title={`${spec.name[lang]} · ${t(`drill_${drill}` as MessageKey)}`}
+          title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
           description={`${t(ui.description)} ${t(ui.pointRule)}`}
           highScore={best}
           actions={
