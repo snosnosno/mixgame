@@ -7,7 +7,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { getVariant } from "@/poker/variants/registry";
 import { playableDrills } from "@/drills/registry";
 import { useHouseRules, useSettings } from "@/stores/settings";
-import { useRuleText } from "./useRuleText";
+import { ruleLines } from "@/lib/ruleLines";
 import { isDefaultRules } from "@/poker/rules/houseRules";
 import { recordKey } from "@/stores/records";
 import { PageShell } from "./Shell";
@@ -15,23 +15,10 @@ import { VariantBadges } from "./VariantBadges";
 import { BoardReadingGuide } from "./BoardReadingGuide";
 import { IconChevron, IconInfo } from "./Icons";
 
-/** Rule summary lines built from the spec, so every game gets one without hand-written copy. */
+/** Rule summary lines for the chosen language and the player's house rules. */
 function useRuleLines(id: string): string[] {
   const { t } = useI18n();
-  const ruleText = useRuleText();
-  const rules = useHouseRules();
-  const spec = getVariant(id);
-  const n = (key: MessageKey, value: number) => t(key).replace("{n}", String(value));
-  const boardCards = (spec.board ?? []).reduce((a, b) => a + b, 0);
-  const lines = [
-    `${t(`deck_${spec.deck}` as MessageKey)} · ${n("holeCardsN", spec.holeCards)}${boardCards ? ` · ${n("boardN", boardCards)}` : ""}`,
-    spec.use === "omaha" ? t("useOmaha") : t("useAny"),
-  ];
-  if (spec.high) lines.push(ruleText(spec.high, rules));
-  if (spec.low) lines.push(ruleText(spec.low, rules));
-  if (spec.high && spec.low) lines.push(`${t("noLowScoops")} · ${t("oddChipHigh")}`);
-  lines.push(t(`betting_${spec.betting}` as MessageKey));
-  return lines;
+  return ruleLines(t, getVariant(id), useHouseRules());
 }
 
 /** Short-deck ranking options (ADR-0003): APT's text is the default; each chip swaps one pair back to the hold'em order. */
@@ -117,7 +104,7 @@ export function VariantPage({ id }: { id: string }) {
           const name = t(`drill_${d}` as MessageKey);
           if (!playable.includes(d))
             return (
-              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/45">
+              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/60">
                 <span className="font-semibold">{name}</span>
                 <span className="text-xs font-bold">{t("comingSoon")}</span>
               </li>

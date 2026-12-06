@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { DrillRunner } from "@/components/drills/DrillRunner";
 import { drillRoutes } from "@/drills/registry";
-import { ko, en, type MessageKey } from "@/i18n/messages";
+import { pageMetadata } from "@/lib/metadata";
+import { drillMeta } from "@/lib/seo";
 import { getVariant } from "@/poker/variants/registry";
 import type { DrillId } from "@/poker/variants/spec";
 
@@ -16,8 +17,7 @@ type Props = { params: Promise<{ variant: string; drill: DrillId }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { variant, drill } = await params;
-  const key = `drill_${drill}` as MessageKey;
-  return { title: `${getVariant(variant).short} ${ko[key]} · ${en[key]}` };
+  return pageMetadata(drillMeta(getVariant(variant), drill));
 }
 
 export default async function Page({ params }: Props) {

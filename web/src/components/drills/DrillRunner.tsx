@@ -7,6 +7,7 @@ import { useSettings, useRecord, useHouseRules } from "@/stores/settings";
 import { decodeShortDeck, encodeShortDeck, isDefaultRules, resolveHouseRules, type HouseRules } from "@/poker/rules/houseRules";
 import { useCountdown } from "@/lib/useCountdown";
 import { playSound } from "@/lib/sound";
+import { track } from "@/lib/analytics";
 import { createRng, randomSeed } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
 import type { DrillId } from "@/poker/variants/spec";
@@ -84,6 +85,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const timer = useCountdown(phase === "playing", () => {
     go("over");
     setIsNewBest(submitResult(variant, drill, { players, score, total, tags }));
+    track("drill-finish", variant, drill);
   });
 
   const question = (s: string, n: number): Played => {
@@ -105,6 +107,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setIsNewBest(false);
     setCurrent(question(s, 1));
     timer.reset();
+    track("drill-start", variant, drill);
     go("playing");
   };
 
@@ -173,7 +176,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       {phase === "review" && reviewed && (
         <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")}>
           <ui.Review key={reviewed.n} spec={spec} q={reviewed.q} a={reviewed.a} />
-          <p className="text-center text-xs text-white/45">
+          <p className="text-center text-xs text-white/60">
             {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}{maxPlayers > minPlayers ? ` · ${t("playersN").replace("{n}", String(players))}` : ""}
           </p>
         </ReviewNav>

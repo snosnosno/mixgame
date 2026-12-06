@@ -103,7 +103,7 @@ function SOTable({ q, a, shown, onPick }: { q: ShowdownOrderQuestion; a: SOAnswe
       onSeatClick={onPick && done ? (seat) => live.has(seat) && onPick(seat) : undefined}
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">{finalRoundName(t, q)}</span>
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{finalRoundName(t, q)}</span>
           <span className="text-base font-black text-ivory">{t("soShowdown")}</span>
         </div>
       }

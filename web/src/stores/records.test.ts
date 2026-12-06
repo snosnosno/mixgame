@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTags, applyDaily, applyResult, dailyKey, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, STORAGE_KEY, type DailyRecord, type DrillRecord } from "./records";
+import { addTags, applyDaily, applyResult, dailyKey, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord } from "./records";
 
 const legacy = JSON.stringify({
   state: { lang: "en", sound: false, highScores: { board: { 3: 12, 4: 7 }, hilo: { 2: 9 }, pot: {} } },
@@ -110,5 +110,70 @@ describe("migrateStorage", () => {
     const s = memory({});
     expect(migrateStorage(s, 2)).toBe(false);
     expect(s.data).toEqual({});
+  });
+});
+
+describe("sanitizePersisted (damaged or hand-edited storage)", () => {
+  const good: DrillRecord = { best: { 4: 7 }, plays: 3, correct: 20, total: 30, lastPlayed: "2026-12-05T00:00:00.000Z", tags: { a: { seen: 2, wrong: 1 } } };
+  const day: DailyRecord = { date: "2026-12-06", mix: "horse", score: 9, total: 15, ms: 90_000, plays: 1, at: "2026-12-06T09:00:00.000Z" };
+
+  it("keeps a well-formed state as it is", () => {
+    const state = {
+      lang: "en",
+      sound: false,
+      records: { "plo/showdown": good },
+      daily: { [dailyKey(day.date, day.mix)]: day },
+      houseRules: { shortDeck: { flushBeatsFullHouse: false, tripsBeatStraight: true } },
+    };
+    expect(sanitizePersisted(state)).toEqual(state);
+  });
+
+  it("anything that is not an object gives nothing (the store keeps its defaults)", () => {
+    for (const raw of [null, undefined, "x", 3, [], true]) expect(sanitizePersisted(raw)).toEqual({});
+  });
+
+  it("drops fields of the wrong type instead of crashing the screens", () => {
+    expect(sanitizePersisted({ lang: "fr", sound: "yes", records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ records: {}, daily: {} });
+  });
+
+  it("drops malformed records and keeps the rest", () => {
+    const out = sanitizePersisted({
+      records: {
+        "plo/showdown": good,
+        "nlhe/showdown": { ...good, plays: "3" },
+        "o8/payout": { ...good, correct: Number.NaN },
+        "stud/sidePot": { ...good, lastPlayed: "not a date" },
+        "bad key with spaces": good,
+        razz: good,
+        "lhe/fixedLimit": { ...good, best: { 0: 4, 3: -1, 11: 2, x: 1, 5: 6 }, tags: { a: { seen: 1, wrong: 4 }, b: { seen: 3, wrong: 1 }, c: null } },
+      },
+    });
+    expect(Object.keys(out.records!)).toEqual(["plo/showdown", "lhe/fixedLimit"]);
+    expect(out.records!["lhe/fixedLimit"].best).toEqual({ 5: 6 });
+    expect(out.records!["lhe/fixedLimit"].tags).toEqual({ b: { seen: 3, wrong: 1 } });
+  });
+
+  it("a record carried over from the old app (no tags, lastPlayed null) loads unchanged", () => {
+    const old = { best: { 3: 12 }, plays: 0, correct: 0, total: 0, lastPlayed: null };
+    expect(sanitizePersisted({ records: { "plo/showdown": old } }).records).toEqual({ "plo/showdown": old });
+  });
+
+  it("daily runs must match their key and have sane values", () => {
+    const out = sanitizePersisted({
+      daily: {
+        "2026-12-06/horse": day,
+        "2026-12-07/horse": day,
+        "2026-12-06/eightGame": { ...day, mix: "eightGame", ms: -1 },
+        "x/horse": { ...day, date: "x" },
+      },
+    });
+    expect(out.daily).toEqual({ "2026-12-06/horse": day });
+  });
+
+  it("never copies __proto__ keys from parsed JSON", () => {
+    const raw = JSON.parse('{"records":{"__proto__":{"plays":1,"correct":1,"total":1,"best":{}}},"daily":{"__proto__":{}}}');
+    const out = sanitizePersisted(raw);
+    expect(Object.keys(out.records!)).toEqual([]);
+    expect(({} as Record<string, unknown>).plays).toBeUndefined();
   });
 });

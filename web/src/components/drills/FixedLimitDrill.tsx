@@ -88,7 +88,7 @@ function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: b
       dealerLabel={t("dealer")}
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">{roundName(t, q)}</span>
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{roundName(t, q)}</span>
           <span className="tabular text-base font-black text-ivory">
             {formatAmount(q.stakes.small)}/{formatAmount(q.stakes.big)}
           </span>

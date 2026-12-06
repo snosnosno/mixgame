@@ -40,3 +40,37 @@ test("old high scores carry over to the new records", async ({ page }) => {
   await page.goto("/games/plo/showdown/?players=3");
   await expect(page.getByText("최고 점수").locator("..")).toContainText("12");
 });
+
+test("damaged saved data does not break the app", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) {
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("mixgame-v2", JSON.stringify({ state: { lang: "ko", records: null, daily: "x", houseRules: { shortDeck: 7 } }, version: 2 }));
+    }
+  });
+  await page.goto("/stats/");
+  await expect(page.getByRole("heading", { name: "종목 × 드릴 정확도" })).toBeVisible();
+  await page.goto("/games/shortdeck/showdown/");
+  await expect(page.getByRole("button", { name: /게임 시작/ })).toBeVisible();
+  // Not even valid JSON.
+  await page.evaluate(() => localStorage.setItem("mixgame-v2", "{not json"));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("SEO: game pages carry their own title, description and canonical; sitemap and robots exist", async ({ page, request }) => {
+  await page.goto("/games/razz/");
+  await expect(page).toHaveTitle(/^라즈 규칙·딜러 연습 · Razz/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^라즈 규칙 요약: .*로우/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/games\/razz\/$/);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/games\/razz\/$/);
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/games/stud8/payout/</loc>");
+  expect(sitemap).not.toContain("/stats/");
+  expect(await (await request.get("/robots.txt")).text()).toMatch(/Sitemap: https?:\/\/.+\/sitemap\.xml/);
+  // GoatCounter is on by default (the app's "mixgame" counter); NEXT_PUBLIC_GOATCOUNTER=off removes it.
+  await expect(page.locator('script[src*="gc.zgo.at"]')).toHaveAttribute("data-goatcounter", "https://mixgame.goatcounter.com/count");
+});

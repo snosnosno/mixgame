@@ -164,3 +164,75 @@ export function migrateStorage(storage: Pick<Storage, "getItem" | "setItem">, ve
   storage.setItem(STORAGE_KEY, JSON.stringify({ state: migrated, version }));
   return true;
 }
+
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const isIso = (v: unknown): v is string => typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v));
+/** Own keys only, and none that could reach Object.prototype when copied. */
+const entries = (v: unknown): [string, unknown][] =>
+  isScoreMap(v) ? Object.entries(v).filter(([k]) => k !== "__proto__" && k !== "constructor" && k !== "prototype") : [];
+
+function sanitizeRecord(v: unknown): DrillRecord | null {
+  if (!isScoreMap(v) || !isCount(v.plays) || !isCount(v.correct) || !isCount(v.total)) return null;
+  const lastPlayed = v.lastPlayed ?? null;
+  if (lastPlayed !== null && !isIso(lastPlayed)) return null;
+  const best: Record<number, number> = {};
+  for (const [players, score] of entries(v.best)) {
+    const n = Number(players);
+    if (Number.isInteger(n) && n > 0 && n <= 10 && isCount(score)) best[n] = score;
+  }
+  const record: DrillRecord = { best, plays: v.plays, correct: v.correct, total: v.total, lastPlayed };
+  if (v.tags !== undefined) {
+    const tags: Record<string, TagCount> = {};
+    for (const [tag, c] of entries(v.tags)) if (isScoreMap(c) && isCount(c.seen) && isCount(c.wrong) && c.wrong <= c.seen) tags[tag] = { seen: c.seen, wrong: c.wrong };
+    record.tags = tags;
+  }
+  return record;
+}
+
+function sanitizeDaily(v: unknown): DailyRecord | null {
+  if (!isScoreMap(v)) return null;
+  const { date, mix, score, total, ms, plays, at } = v;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || typeof mix !== "string" || !/^[\w-]{1,32}$/.test(mix)) return null;
+  if (!isCount(score) || !isCount(total) || !isCount(ms) || !isCount(plays) || !isIso(at)) return null;
+  return { date, mix, score, total, ms, plays, at };
+}
+
+/** Saved settings and records as read back from storage, house rule options included. */
+export interface PersistedState extends PersistedV2 {
+  houseRules: { shortDeck?: { flushBeatsFullHouse: boolean; tripsBeatStraight: boolean } | null };
+}
+
+/**
+ * Keeps only the well-formed parts of a saved state, so a hand-edited or damaged `mixgame-v2` value
+ * (wrong types, null where a map belongs) cannot crash the screens that read it. Missing or
+ * malformed fields are left out, and the store keeps its defaults for them.
+ */
+export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
+  if (!isScoreMap(raw)) return {};
+  const out: Partial<PersistedState> = {};
+  if (raw.lang === "ko" || raw.lang === "en" || raw.lang === null) out.lang = raw.lang;
+  if (typeof raw.sound === "boolean") out.sound = raw.sound;
+  if (raw.records !== undefined) {
+    const records: Record<string, DrillRecord> = {};
+    for (const [key, r] of entries(raw.records)) {
+      const record = /^[\w-]{1,24}\/[\w-]{1,32}$/.test(key) ? sanitizeRecord(r) : null;
+      if (record) records[key] = record;
+    }
+    out.records = records;
+  }
+  if (raw.daily !== undefined) {
+    const daily: Record<string, DailyRecord> = {};
+    for (const [key, d] of entries(raw.daily)) {
+      const record = sanitizeDaily(d);
+      if (record && key === dailyKey(record.date, record.mix)) daily[key] = record;
+    }
+    out.daily = daily;
+  }
+  if (isScoreMap(raw.houseRules)) {
+    const sd = raw.houseRules.shortDeck;
+    if (sd === null || sd === undefined) out.houseRules = {};
+    else if (isScoreMap(sd) && typeof sd.flushBeatsFullHouse === "boolean" && typeof sd.tripsBeatStraight === "boolean")
+      out.houseRules = { shortDeck: { flushBeatsFullHouse: sd.flushBeatsFullHouse, tripsBeatStraight: sd.tripsBeatStraight } };
+  }
+  return out;
+}

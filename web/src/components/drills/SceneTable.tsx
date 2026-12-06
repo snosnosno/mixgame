@@ -55,7 +55,7 @@ export function SkipReplay({ replaying, onSkip }: { replaying: boolean; onSkip: 
   return (
     <div className="mb-1 flex h-7 items-center justify-center">
       {replaying && (
-        <button type="button" className="text-sm font-bold text-white/60 underline underline-offset-4 hover:text-white" onClick={onSkip}>
+        <button type="button" className="-my-2 min-h-11 px-2 text-sm font-bold text-white/70 underline underline-offset-4 hover:text-white" onClick={onSkip}>
           {t("nlSkipReplay")}
         </button>
       )}

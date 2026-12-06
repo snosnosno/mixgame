@@ -60,7 +60,7 @@ function POTable({ q }: { q: PayoutQuestion }) {
         dealerLabel={t("dealer")}
         center={
           <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">{t("poPot")}</span>
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t("poPot")}</span>
             <span className="tabular text-xl font-black text-ivory">{formatAmount(q.pot)}</span>
             <span className="tabular text-[10px] font-bold text-gold-200">{fillText(t("poUnit"), { unit: q.unit })}</span>
             {noLow && <span className="text-[10px] font-bold text-sky-200">{t("poNoLow")}</span>}

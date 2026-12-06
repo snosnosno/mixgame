@@ -39,6 +39,17 @@ test("side-pot drill: three pots built right, review lists them, explanation cou
   await expect(sheet).toContainText("아무도 콜하지 않았으니");
 });
 
+test("side-pot drill: the pot being edited stays above the keypad", async ({ page }) => {
+  await page.goto("/games/nlhe/sidePot/?seed=shot&players=5");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  const keypadTop = async () => (await page.getByRole("button", { name: "1", exact: true }).boundingBox())!.y - 72;
+  for (let k = 0; k < 3; k++) {
+    if (k > 0) await page.getByRole("button", { name: /팟 추가/ }).click();
+    const row = (await potGroup(page, k).boundingBox())!;
+    expect(row.y + row.height).toBeLessThanOrEqual(await keypadTop());
+  }
+});
+
 test("side-pot drill: a wrong pot scores nothing for it", async ({ page }) => {
   await page.clock.install();
   await page.goto("/games/razz/sidePot/?seed=shot&players=5");
