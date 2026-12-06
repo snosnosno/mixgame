@@ -38,6 +38,16 @@ describe("variant registry", () => {
       if (v.drills.includes("bringIn")) expect(v.family).toBe("stud");
     }
   });
+  it("split draw games pair a 2-7 or A-5 low with a badugi half (badeucey aces high)", () => {
+    for (const v of VARIANTS.filter((x) => x.badugi)) {
+      expect(v.family, v.id).toBe("draw");
+      expect(v.holeCards, v.id).toBe(5);
+      expect(v.high, v.id).toBeNull();
+      expect(v.badugi, v.id).toBe(v.low === "27" ? "badugiAceHigh" : "badugi");
+    }
+    expect(getVariant("badeucey")).toMatchObject({ low: "27", badugi: "badugiAceHigh", betting: "FL", draws: 3 });
+    expect(getVariant("badacey")).toMatchObject({ low: "a5", badugi: "badugi", betting: "FL", draws: 3 });
+  });
   it("mixed rotations only reference known variants (HORSE, 8-Game)", () => {
     for (const ids of Object.values(MIXES)) for (const id of ids) expect(() => getVariant(id)).not.toThrow();
     expect(MIXES.horse.map((id) => getVariant(id).short)).toEqual(["LHE", "O8", "Razz", "Stud", "Stud8"]);

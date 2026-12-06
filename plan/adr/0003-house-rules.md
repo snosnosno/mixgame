@@ -44,7 +44,7 @@
 **Cons:** APT 원문에 오기·모순이 있음(아래 기록) → 해석을 명시해야 함.
 
 ### Option B: Robert's Rules 단일 기준
-**Pros:** 가장 널리 인용됨. **Cons:** 숏덱·배드듀시 등 신종목 규칙 없음, 리밋 캡이 하우스 재량.
+**Pros:** 가장 널리 인용됨. **Cons:** 숏덱·바듀시 등 신종목 규칙 없음, 리밋 캡이 하우스 재량.
 
 ### Option C: 규칙을 코드 상수로 고정
 **Pros:** 단순. **Cons:** 사용자 설정 불가, 테스트에서 대안 룰을 검증 불가.
@@ -74,9 +74,9 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 | Stud8 홀수 칩 | 하이 쪽. 동점이면 승리한 5장 중 가장 높은 카드(무늬) | 06 §2와 같음 |
 | 라즈 브링인 | "가장 높은 도어 카드"가 브링인. A를 하이로 볼지 로우로 볼지 **명시 없음** | A는 로우(라즈는 A 로우 게임) → K가 가장 높음. `razzAceLowForBringIn: true`, Robert's Rules 관행과 같음 |
 | 스터드 4구 동점 | "highest high card by suit" | 무늬 포함 가장 높은 카드를 가진 사람 |
-| 배두기 | A 로우, 중복 랭크·무늬 무시, 높은 카드부터 비교, 최고 4-3-2-A, 4장 > 3장 > 2장 | `badugi` |
-| 배드듀시 | 배두기 쪽은 **A 하이**(최고 5-4-3-2). 반반 사이 홀수 칩은 2-7 쪽, 각 쪽 안에서는 버튼 시계 방향 첫 활성 플레이어 | `badugi(aceHigh)` |
-| 배드에이시 | 홀수 칩을 "2-7 쪽"이라고 씀 — 배드에이시에는 2-7이 없으므로 **복사 오기**로 판단 | A-5 쪽으로 해석(06 §2), 확인 필요 |
+| 바두기 | A 로우, 중복 랭크·무늬 무시, 높은 카드부터 비교, 최고 4-3-2-A, 4장 > 3장 > 2장 | `badugi` |
+| 바듀시 | 바두기 쪽은 **A 하이**(최고 5-4-3-2). 반반 사이 홀수 칩은 2-7 쪽, 각 쪽 안에서는 버튼 시계 방향 첫 활성 플레이어 | `badugi(aceHigh)` |
+| 바데시 | 홀수 칩을 "2-7 쪽"이라고 씀 — 바데시에는 2-7이 없으므로 **복사 오기**로 판단 | A-5 쪽 (06 §2, 2026-12-06 사용자 확정) |
 | 스터드 카드 부족 | 스텁 + 번 카드를 섞어 딜, 그래도 부족하면 번 1장 후 커뮤니티 카드 1장 | Phase 5 퀴즈 |
 | NL 불완전 올인 (TDA, pokertda.com 2026-12-05 확인) | 45-A: 레이즈는 이번 라운드의 가장 큰 풀 벳·레이즈 이상. 49-A: 풀 벳·레이즈보다 적은 올인(여러 개 합산 포함)은 이미 액션한 사람에게 다시 열지 않음, 재개돼도 최소 레이즈는 마지막 풀 벳·레이즈 | `noLimit.ts` + 독립 오라클 테스트. 오프닝 올인이 빅 블라인드보다 적은 경우는 드릴에서 출제하지 않음 |
 | 숏덱 순위 옵션 (Phase 3) | — | 종목 페이지 칩으로 두 쌍(플러시/풀하우스, 트리플/스트레이트)을 각각 홀덤 순서로 바꿀 수 있음. `resolveHouseRules`, id `apt+sdXY`, 공유 링크 `?sd=XY` |
@@ -91,10 +91,15 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 
 ### Phase 6 드로우 재대조 (2026-12-06, deucetoseven · badugi)
 - 2-7 순위 예시 12개(#1 7-5-4-3-2 … #12 J 하이 플러시)를 원문 순서 그대로 테스트(`drills/lowCompare/lowCompare.test.ts`). A-5-4-3-2는 "not a straight - ace-high", 7-6-5-4-3은 "a lower straight".
-- 배두기 순위 예시 18개를 원문 순서로 테스트. **원문 오기 2건**: #12 K♠ J♠ 8♣ 6♦의 설명이 "[J-T-6-x] (the Qs is ignored)"로 #11을 복사함(실제는 J-8-6, K♠ 제외). #18 "가장 좋은 배두기" 4♥ 3♣ 2♠ A♣는 클럽이 두 장이라 3장 핸드 → A♦의 오기로 보고 테스트에는 A♦로 둠(A♣ 그대로는 K-Q-J-10 배두기에 진다는 것도 테스트).
+- 바두기 순위 예시 18개를 원문 순서로 테스트. **원문 오기 2건**: #12 K♠ J♠ 8♣ 6♦의 설명이 "[J-T-6-x] (the Qs is ignored)"로 #11을 복사함(실제는 J-8-6, K♠ 제외). #18 "가장 좋은 바두기" 4♥ 3♣ 2♠ A♣는 클럽이 두 장이라 3장 핸드 → A♦의 오기로 보고 테스트에는 A♦로 둠(A♣ 그대로는 K-Q-J-10 바두기에 진다는 것도 테스트).
 - 드로우 순서·드로우 후 베팅: 버튼 왼쪽부터("clockwise from the button"). 스탠드 팻 허용, 말한 장수는 바꿀 수 없음. 카드가 모자라면 "the cards are reshuffled" — 앱 쇼다운 딜은 그 전까지 버린 카드(지금 버리는 사람 것 제외)를 섞어 스텁 뒤에 붙임.
 - 동점 홀수 칩: 두 페이지 모두 "odd chip awarded to player(s) in the worst position" → 버튼 게임 규칙(버튼 왼쪽에 가장 가까운 승자, 06 §2). 쇼다운 드릴은 Player 1이 버튼 바로 왼쪽.
-- 배드듀시·배드에이시는 아직 종목 목록에 없어 이번에는 분배를 구현하지 않음(06 §2 해석 유지).
+- 바듀시·바데시는 아직 종목 목록에 없어 이번에는 분배를 구현하지 않음(06 §2 해석 유지).
+### P2 바듀시·바데시 대조 (2026-12-06, badeucey · badacey)
+- 바듀시: "the best 2-7 hand and the best 2-5 Badugi hand splits the pot", "Aces are considered high-cards", 최고 바두기 "5,4,3,2 of different suits". 2-7은 "five-card", 바두기는 "four-card" → 5장 중 2-7은 5장 전부, 바두기는 가장 좋은 4장 이하. 홀수 칩 문장은 Phase 7 대조와 같음.
+- 바데시: "the best A-5 hand and the best Badugi hands split the pot", "both Single and Triple draw structures". 홀수 칩 문장은 여전히 "2-7 portion" / "either the 2-7 or the Badugi side" → A-5 쪽(2026-12-06 사용자 확정). 앱은 트리플 드로우.
+- 두 페이지 모두 자격 조건(8 or better 등)이 없음 → 두 쪽 모두 항상 승자가 있고, "로우 없음" 선택지를 두지 않음. A-5 쪽은 라즈와 같은 `a5`(페어 허용·불리, 스트레이트·플러시 무시).
+- 구현: `VariantSpec.badugi`(바두기 반의 규칙), 쇼다운 쪽 `half: "badugi"`, 분배는 `oddChipSideFor`. 오라클: 각 반쪽 8,000판(`bruteForce.test.ts`).
 ### Phase 7 쇼다운 공개 순서 대조 (2026-12-06, texasholdem · sevencardstud · razz · deucetoseven)
 - 홀덤: "the player who made the last bet or raise in the final round … show their cards first"; 벳이 없으면 "the player closest to the button (clockwise)". 드로우 페이지에는 쇼다운 순서 문장이 없어 홀덤과 같게 봅니다(버튼 게임 공통). 헤즈업은 버튼이 SB이므로 BB가 먼저입니다.
 - 세븐 스터드: "the player with the last aggressive action on 7th Street shows their cards first. If there was no bet on the final round, the player who is showing the highest ranking 4-card hand shows their cards first." 보이는 패가 같을 때는 원문에 없어 4구 이후 액션 순서와 같은 동점 규칙(무늬 포함 가장 높은 카드)을 씁니다.
@@ -103,6 +108,6 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 - 홀덤: "odd chip … to the player in the worst position (the player closest to the button clockwise)". 버튼 게임 기본 순서와 같음.
 - O8: 하이로 사이 홀수 칩은 하이, 같은 쪽 동점은 버튼 기준. 기존 해석 유지.
 - 스터드·라즈: "odd chip awarded to player with the highest high card in their five-card hand". 라즈는 A를 가장 낮은 카드로 봄(동점 승자는 숫자가 같아 실제로는 무늬가 정함).
-- 배드듀시: "awarded to the hand that wins the 2-7 portion", 각 쪽 안에서는 "first active player immediately clockwise from the button". `oddChipSideFor` → `"27"`.
-- 배드에이시: 원문이 아직도 "2-7 portion"과 "either the 2-7 or the Badugi side"라고 씀(배드듀시 문장 복사로 보임). **A-5 쪽으로 해석** 유지(`oddChipSideFor` → `"a5"`), 사용자 확인 대기.
+- 바듀시: "awarded to the hand that wins the 2-7 portion", 각 쪽 안에서는 "first active player immediately clockwise from the button". `oddChipSideFor` → `"27"`.
+- 바데시: 원문이 아직도 "2-7 portion"과 "either the 2-7 or the Badugi side"라고 씀(바듀시 문장 복사로 보임). **A-5 쪽으로 해석** 유지(`oddChipSideFor` → `"a5"`). 2026-12-06 사용자 확정.
 - 사이드팟·콜되지 않은 벳: APT 종목 페이지에는 계산 절차가 없음. 표준 절차(Robert's Rules: 콜되지 않은 금액은 돌려주고, 올인 금액마다 팟을 나눔)로 구현하고 06 §1에 앱 해석을 적음. TDA 원문 페이지는 이번 세션에서 본문을 읽지 못해(내장 문서) 대조하지 못함.

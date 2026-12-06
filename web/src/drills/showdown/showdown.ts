@@ -7,7 +7,7 @@ import { bestHandFor, showdown, type EvalRule, type ShowdownResult, type Side } 
 import { hasFocus, highNotes, type HighNotes, type HoldemFocus } from "@/poker/showdownNotes";
 import type { LowRule, VariantSpec } from "@/poker/variants/spec";
 import { getVariant } from "@/poker/variants/registry";
-import { splitPot } from "@/poker/betting/payout";
+import { oddChipSideFor, splitPot } from "@/poker/betting/payout";
 import { studOddChipOrder } from "@/poker/stud";
 import { lowDecider, lowHandNotes, type LowAnyHand, type LowDecider, type LowHandNote } from "@/poker/lowNotes";
 import { dealDraw } from "./drawDeal";
@@ -221,7 +221,7 @@ export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSp
     perPlayerCards: s.perPlayer.map((h) => (h ? [...h.cards] : null)),
     notes: s.half === "high" ? notes : null,
       decider,
-      lowNotes: lowball && spec.low ? s.perPlayer.flatMap((h, seat) => (shown(seat) ? lowHandNotes(spec.low!, q.hands[seat], h as LowAnyHand | null).map((note) => ({ seat, note })) : [])) : [],
+      lowNotes: lowball ? s.perPlayer.flatMap((h, seat) => (shown(seat) ? lowHandNotes(s.rule as LowRule, q.hands[seat], h as LowAnyHand | null).map((note) => ({ seat, note })) : [])) : [],
     };
   });
 }
@@ -253,10 +253,11 @@ export const EXAMPLE_UNIT = 10;
 /**
  * Who gets what from this showdown. Board games: the button is taken to be in front of the last
  * player, so Player 1 is first to its left and gets an odd chip first. Stud: the winner whose
- * winning five holds the highest card (suit included) gets it.
+ * winning five holds the highest card (suit included) gets it. Split draw games: the odd chip between
+ * halves goes to the 2-7 (badeucey) or A-5 (badacey) half (06 §2).
  */
 export const showdownPayout = (q: ShowdownQuestion, spec: VariantSpec = getVariant(q.variant)) =>
-  splitPot(q.result, q.hands.length, EXAMPLE_POT, EXAMPLE_UNIT, spec.family === "stud" ? studOddChipOrder : undefined);
+  splitPot(q.result, q.hands.length, EXAMPLE_POT, EXAMPLE_UNIT, spec.family === "stud" ? studOddChipOrder : undefined, { oddChipTo: oddChipSideFor(q.result.sides) });
 
 /** Per half, how a seat's pick went: right, a wrong pick, a missed winner, or nothing to show. */
 export type HalfMark = "hit" | "wrong" | "missed" | null;

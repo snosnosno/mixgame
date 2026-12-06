@@ -49,8 +49,11 @@ export interface Deal {
 /** One half of the pot (or the whole pot in a single-winner game). */
 export interface Side<H extends Ranked = AnyHand> {
   rule: EvalRule;
-  /** "high" or "low" half; lowball-only games (razz, 2-7, badugi) have one "low" side. */
-  half: "high" | "low";
+  /**
+   * "high" or "low" half; lowball-only games (razz, 2-7, badugi) have one "low" side.
+   * Split draw games (badeucey, badacey): a "low" half (2-7 / A-5) and a "badugi" half.
+   */
+  half: "high" | "low" | "badugi";
   /** Player indexes holding the best hand. Empty only when nobody qualifies (8-or-better). */
   winners: number[];
   best: H | null;
@@ -58,7 +61,7 @@ export interface Side<H extends Ranked = AnyHand> {
 }
 
 export interface ShowdownResult {
-  /** In pot order: high first, then low (APT: an odd chip between halves goes to the high side). */
+  /** In pot order: high first, then low, then badugi (06 §2 names the side that takes an odd chip between halves). */
   sides: Side[];
   high?: Side<HighHand>;
   low?: Side;
@@ -103,6 +106,7 @@ export function showdown(spec: VariantSpec, deal: Deal, rules: HouseRules = APT_
   if (high) sides.push(high);
   const low = spec.low ? side(spec.low, "low", spec, deal, rules) : undefined;
   if (low) sides.push(low);
+  if (spec.badugi) sides.push(side(spec.badugi, "badugi", spec, deal, rules));
 
   // A low side with no qualifier goes to the high hand (APT O8 / Stud8).
   const awarded = sides.filter((s) => s.winners.length > 0);

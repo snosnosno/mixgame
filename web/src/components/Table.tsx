@@ -85,7 +85,7 @@ export function PlayerTile({
       className={`group relative flex flex-col items-center gap-2 rounded-2xl border-[1.5px] px-2 pb-2.5 pt-2 transition duration-200
         enabled:active:scale-[0.97] disabled:cursor-default ${tileStyles[state]}`}
     >
-      <span className="flex h-5 items-center gap-1.5 text-[13px] font-bold text-white/85">
+      <span className="flex h-5 items-center gap-1.5 whitespace-nowrap text-[13px] font-bold text-white/85">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] tabular">{index + 1}</span>
         {t("player")} {index + 1}
         {badge}
@@ -99,7 +99,7 @@ export function PlayerTile({
 export function Badge({ children, tone }: { children: ReactNode; tone: "gold" | "sky" }) {
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-px text-[10px] font-extrabold tracking-wide ${
+      className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-px text-[10px] font-extrabold tracking-wide ${
         tone === "gold" ? "bg-gold-400 text-felt-950" : "bg-low text-felt-950"
       }`}
     >

@@ -6,6 +6,8 @@ export type Betting = "NL" | "PL" | "FL";
 export type HighRule = "standard" | "shortDeck";
 /** a5-8: A-5 low, 8-or-better. a5: A-5 low, no qualifier (razz). 27: deuce-to-seven. badugi / badugiAceHigh. */
 export type LowRule = "a5-8" | "a5" | "27" | "badugi" | "badugiAceHigh";
+/** The badugi half of a split draw game: badacey aces low, badeucey aces high (06-house-rules §3). */
+export type BadugiRule = "badugi" | "badugiAceHigh";
 export type Priority = "P0" | "P1" | "P2";
 
 export type DrillId =
@@ -41,6 +43,8 @@ export interface VariantSpec {
   use: "omaha" | "any";
   high: HighRule | null;
   low: LowRule | null;
+  /** Split draw games (badeucey, badacey): the pot's other half goes to the best badugi of the hand. */
+  badugi?: BadugiRule;
   betting: Betting;
   maxPlayers: number;
   drills: readonly DrillId[];

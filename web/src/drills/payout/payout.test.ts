@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { cardValue } from "@/poker/stud";
-import { splitSides } from "@/poker/betting/payout";
+import { splitSides, oddChipSideFor } from "@/poker/betting/payout";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
 import { buttonOrder, generatePayout, payoutDrill, payoutMarks, payoutPoints, payoutPossible, startPayout, studOrder, type PayoutQuestion } from "./payout";
@@ -47,9 +47,10 @@ describe("payout drill (06 §2)", () => {
         amounts.forEach((a) => expect(a % q.unit).toBe(0));
         expect(q.winners).toEqual(amounts.flatMap((a, k) => (a > 0 ? [k] : [])));
         expect(q.kind).toBe(spec.family === "stud" ? "stud" : "button");
-        // Two paying halves: the high half is never smaller.
+        // Two paying halves: the high half (split games: the 2-7 / A-5 half) is never smaller.
         if (q.split.sides.length === 2) {
-          expect(q.split.sides[0].half).toBe("high");
+          expect(q.split.sides[0].half).toBe(spec.badugi ? "low" : "high");
+          if (spec.badugi) expect(q.split.sides[1].half).toBe("badugi");
           expect(q.split.sides[0].amount - q.split.sides[1].amount).toBeGreaterThanOrEqual(0);
           expect(q.split.sides[0].amount - q.split.sides[1].amount).toBeLessThanOrEqual(q.unit);
         }
@@ -72,7 +73,7 @@ describe("payout drill (06 §2)", () => {
         expect(payoutPoints(q, right(q))).toBe(payoutPossible(q));
       }
       expect(odd).toBeGreaterThan(40);
-      if (spec.high && spec.low) expect(quartered).toBeGreaterThan(10);
+      if ((spec.high && spec.low) || spec.badugi) expect(quartered).toBeGreaterThan(10);
     });
   }
 
@@ -84,6 +85,23 @@ describe("payout drill (06 §2)", () => {
       { half: "low" as const, winners: [0] },
     ];
     expect(splitSides(sides, 5, 1005, 5, buttonOrder(5, 2)).amounts).toEqual([500, 250, 0, 0, 255]);
+  });
+
+  it("split draw games always pay both halves; the low half takes the odd chip between them", () => {
+    for (const id of ["badeucey", "badacey"]) {
+      for (let i = 0; i < 60; i++) {
+        const q = gen(id, `${id}:split:${i}`, 4);
+        expect(q.sides.map((s) => s.half)).toEqual(["low", "badugi"]);
+        expect(q.sides.every((s) => s.winners.length > 0)).toBe(true);
+        if ((q.pot / q.unit) % 2 === 1) expect(q.split.sides[0].amount - q.split.sides[1].amount).toBe(q.unit);
+      }
+    }
+    // Badeucey, pot 1,005 in 5-chips: 2-7 half 101 chips to seat 0, badugi 100 chips split by seats 1 and 2.
+    const sides = [
+      { half: "low" as const, rule: "27" as const, winners: [0] },
+      { half: "badugi" as const, rule: "badugiAceHigh" as const, winners: [1, 2] },
+    ];
+    expect(splitSides(sides, 3, 1005, 5, buttonOrder(3, 2), { oddChipTo: oddChipSideFor(sides) }).amounts).toEqual([505, 250, 250]);
   });
 
   it("scoring: one point per right winner", () => {

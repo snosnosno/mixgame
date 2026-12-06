@@ -10,7 +10,7 @@ body:
     id: variant
     attributes:
       label: 종목
-      options: [NL 홀덤, 숏덱 홀덤, PLO, PLO5/6, 오마하 하이로(O8), 빅 O, 세븐 스터드, 스터드 하이로, 라즈, 2-7 트리플 드로우, 2-7 싱글 드로우, 배두기, 기타]
+      options: [NL 홀덤, 숏덱 홀덤, PLO, PLO5/6, 오마하 하이로(O8), 빅 O, 세븐 스터드, 스터드 하이로, 라즈, 2-7 트리플 드로우, 2-7 싱글 드로우, 바두기, 기타]
     validations: { required: true }
   - type: dropdown
     id: drill

@@ -30,6 +30,6 @@ ORACLE_SCALE=10 npm test   # 오라클 교차검증 판 수 10배
 - 정적 export이므로 동적 라우트에는 `generateStaticParams()`를 쓰고 `dynamicParams = false`로 둡니다. 서버 기능(쿠키, 라우트 핸들러)은 쓰지 않습니다.
 - Tailwind 4에서 재사용 클래스는 `@utility`로 정의합니다(`globals.css`). CSS는 `next.config.ts`의 `@tailwindcss/turbopack` 로더로 처리됩니다.
 - 카드 그림은 `web/public/cards/*.svg`(Kennard 4색 덱, CC0)이고, `PlayingCard`로만 렌더합니다.
-- 사용자에게 보이는 문구는 `web/src/i18n/messages.ts`에 한/영을 함께 추가합니다. 예외: 핸드 이름(풀하우스, 7-5 로우, 3장 배두기 …)은 엔진이 만들므로 `web/src/poker/eval/describe.ts`에 한/영을 둡니다(엔진은 i18n에 의존하지 않음).
+- 사용자에게 보이는 문구는 `web/src/i18n/messages.ts`에 한/영을 함께 추가합니다. 예외: 핸드 이름(풀하우스, 7-5 로우, 3장 바두기 …)은 엔진이 만들므로 `web/src/poker/eval/describe.ts`에 한/영을 둡니다(엔진은 i18n에 의존하지 않음).
 - UI를 바꿨다면 Playwright로 모바일 390px와 데스크톱 1280px 스크린샷을 찍어 확인합니다(Chromium 사전 설치됨).
 - 사용자와는 한국어로 대화합니다.

@@ -29,7 +29,38 @@ test("badugi showdown: four cards a seat, n-card badugi names", async ({ page })
   await page.getByRole("button", { name: "게임 시작" }).click();
   await expect(playerTile(page, 1).getByRole("img")).toHaveCount(4);
   for (const n of [1, 2, 3, 4]) await playerTile(page, n).click().catch(() => {});
-  await expect(page.getByText(/장 배두기/).first()).toBeVisible();
+  await expect(page.getByText(/장 바두기/).first()).toBeVisible();
+});
+
+test("badacey showdown: the A-5 half, then the badugi half (split), odd chip to the A-5 half", async ({ page }) => {
+  await page.clock.install();
+  // seed e2e, question 1: A-5 → Player 3 (6-5-4-2-A); badugi → Players 2 and 3 tie with 5-4-2-A.
+  await page.goto("/games/badacey/showdown/?seed=e2e&players=4");
+  await page.getByRole("button", { name: "게임 시작" }).click();
+  await expect(playerTile(page, 1).getByRole("img")).toHaveCount(5);
+  await expect(page.getByText("A-5 승자를 고르세요 (스플릿이면 모두)")).toBeVisible();
+  // No qualifier in A-5: no "no low" button.
+  await expect(page.getByRole("button", { name: "로우 핸드 없음" })).toHaveCount(0);
+  await playerTile(page, 3).click();
+  await expect(page.getByText("바두기 승자를 고르세요 (스플릿이면 모두)")).toBeVisible();
+  await playerTile(page, 2).click();
+  await playerTile(page, 3).click();
+  const status = page.getByRole("status");
+  await expect(status).toContainText("A-5 ✓");
+  await expect(status).toContainText("BADUGI ✓");
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: /리뷰/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("4장 바두기");
+  await expect(sheet).toContainText("팟을 반으로 나눌 때 남는 칩은 A-5 쪽에 갑니다.");
+});
+
+test("badeucey game page: 2-7 / BADUGI halves, odd chip to the 2-7 half", async ({ page }) => {
+  await page.goto("/games/badeucey/");
+  await expect(page.getByText("2-7 / BADUGI").first()).toBeVisible();
+  await expect(page.getByText("2-7 반 + 바두기 반. 홀수 칩은 2-7 쪽으로 (APT)")).toBeVisible();
+  await expect(page.getByRole("link", { name: /팟 분배/ })).toBeVisible();
 });
 
 test("low compare (2-7): pick the better low, the review says why", async ({ page }) => {

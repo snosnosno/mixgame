@@ -37,7 +37,7 @@ const q = (rule: CompareRule, a: string[], b: string[]): LowCompareQuestion => (
 describe("lowCompareDrill", () => {
   it("is offered by every game that lists it, with that game's low rule", () => {
     const listed = VARIANTS.filter((v) => v.drills.includes("lowCompare"));
-    expect(listed.map((v) => v.id).sort()).toEqual(["27sd", "27td", "badugi", "bigo", "o8", "plo8", "razz", "stud8"]);
+    expect(listed.map((v) => v.id).sort()).toEqual(["27sd", "27td", "badacey", "badeucey", "badugi", "bigo", "o8", "plo8", "razz", "stud8"]);
     for (const spec of listed) {
       expect(drillFor(spec, "lowCompare")).toBe(lowCompareDrill);
       expect(generateLowCompare(spec, createRng(spec.id)).rule).toBe(spec.low);

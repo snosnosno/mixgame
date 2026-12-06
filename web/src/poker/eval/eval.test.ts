@@ -154,7 +154,7 @@ describe("describe (ko / en)", () => {
     expect(describeLow27(evaluateLow27(h("QS JD 4C 3H 2S")), "ko")).toBe("Q-J 로우 · Q-J-4-3-2");
   });
   it("names badugi hands by card count", () => {
-    expect(describeBadugi(evaluateBadugi(h("KS KH 2S 3D")), "ko")).toBe("3장 배두기 · K-3-2");
+    expect(describeBadugi(evaluateBadugi(h("KS KH 2S 3D")), "ko")).toBe("3장 바두기 · K-3-2");
     expect(describeBadugi(evaluateBadugi(h("AS 2D 3C 4H")), "en")).toBe("4-card badugi · 4-3-2-A");
   });
 });
