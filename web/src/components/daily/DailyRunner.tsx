@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/lib/analytics";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -113,6 +114,7 @@ export function DailyRunner() {
     setLog([]);
     setIsNewBest(false);
     setStartedAt(Date.now());
+    track("daily-start", p.mix);
     enter(p, 0);
   };
 
@@ -122,6 +124,7 @@ export function DailyRunner() {
     const score = entries.reduce((s, e) => s + scoreOf(p, e), 0);
     const total = entries.reduce((s, e) => s + possibleOf(p, e), 0);
     setIsNewBest(submitDaily({ date: p.date, mix: p.mix, score, total, ms }));
+    track("daily-finish", p.mix);
     go("over");
   };
 

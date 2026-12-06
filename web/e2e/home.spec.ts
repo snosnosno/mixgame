@@ -60,3 +60,17 @@ test("damaged saved data does not break the app", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("SEO: game pages carry their own title, description and canonical; sitemap and robots exist", async ({ page, request }) => {
+  await page.goto("/games/razz/");
+  await expect(page).toHaveTitle(/^라즈 규칙·딜러 연습 · Razz/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^라즈 규칙 요약: .*로우/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/games\/razz\/$/);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/games\/razz\/$/);
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/games/stud8/payout/</loc>");
+  expect(sitemap).not.toContain("/stats/");
+  expect(await (await request.get("/robots.txt")).text()).toMatch(/Sitemap: https?:\/\/.+\/sitemap\.xml/);
+  // No analytics script unless NEXT_PUBLIC_GOATCOUNTER is set at build time.
+  await expect(page.locator('script[src*="goatcounter"], script[src*="gc.zgo.at"]')).toHaveCount(0);
+});

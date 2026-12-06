@@ -7,6 +7,7 @@ import { useSettings, useRecord, useHouseRules } from "@/stores/settings";
 import { decodeShortDeck, encodeShortDeck, isDefaultRules, resolveHouseRules, type HouseRules } from "@/poker/rules/houseRules";
 import { useCountdown } from "@/lib/useCountdown";
 import { playSound } from "@/lib/sound";
+import { track } from "@/lib/analytics";
 import { createRng, randomSeed } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
 import type { DrillId } from "@/poker/variants/spec";
@@ -84,6 +85,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const timer = useCountdown(phase === "playing", () => {
     go("over");
     setIsNewBest(submitResult(variant, drill, { players, score, total, tags }));
+    track("drill-finish", variant, drill);
   });
 
   const question = (s: string, n: number): Played => {
@@ -105,6 +107,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setIsNewBest(false);
     setCurrent(question(s, 1));
     timer.reset();
+    track("drill-start", variant, drill);
     go("playing");
   };
 
