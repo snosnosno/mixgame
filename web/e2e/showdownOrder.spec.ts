@@ -65,3 +65,16 @@ test("records page with nothing saved, then a weak drill from saved records", as
   await expect(weak).toContainText("4구부터 첫 액션");
   await expect(page.getByRole("region", { name: "오늘의 믹스", exact: true })).toContainText("기록 없음");
 });
+
+test("showdown order: an all-in means everyone shows at once; an earlier round's bet is shown but does not count", async ({ page }) => {
+  await page.goto("/games/nlhe/showdownOrder/?seed=s0&players=6");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await page.getByRole("button", { name: "건너뛰기" }).click();
+  await expect(page.getByText("올인", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "모두 공개" }).click();
+  await expect(page.getByRole("status")).toContainText("정답!");
+
+  await page.goto("/games/nlhe/showdownOrder/?seed=s1&players=6");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page.getByText(/턴 마지막 공격: CO/)).toBeVisible();
+});

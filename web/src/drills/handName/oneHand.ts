@@ -27,8 +27,15 @@ const LOW_TRIES = 60;
 
 export const supportsOneHand = (spec: VariantSpec) => spec.family === "board" && !!(spec.high || spec.low);
 
-/** Deals a hand; in hi-lo games half the questions ask the low (redealing until the hand has one). */
-export function dealOneHand(spec: VariantSpec, rng: Rng, rules: HouseRules = APT_HOUSE_RULES): HandQuestion {
+/** Deals redrawn at most to hit a wanted category (quads come about once in 600 seven-card deals). */
+const CATEGORY_TRIES = 1500;
+
+/**
+ * Deals a hand; in hi-lo games half the questions ask the low (redealing until the hand has one).
+ * `category`: keep redealing until the high hand is that category (or the tries run out), so a
+ * drill can ask for full houses and flushes as often as for pairs.
+ */
+export function dealOneHand(spec: VariantSpec, rng: Rng, rules: HouseRules = APT_HOUSE_RULES, category?: number): HandQuestion {
   const wantLow = !!spec.low && (!spec.high || rng() < 0.5);
   const boardCount = (spec.board ?? []).reduce((a, b) => a + b, 0);
   const deal = () => {
@@ -46,7 +53,9 @@ export function dealOneHand(spec: VariantSpec, rng: Rng, rules: HouseRules = APT
     }
     if (!spec.high) throw new Error(`No qualifying low found for ${spec.id}`);
   }
-  return make(spec.high!, "high", deal())!;
+  let q = make(spec.high!, "high", deal())!;
+  for (let i = 1; category !== undefined && i < CATEGORY_TRIES && (q.best as { category?: number }).category !== category; i++) q = make(spec.high!, "high", deal())!;
+  return q;
 }
 
 /** Fewest hole cards that make the best hand (hold'em: 0 = the board plays). */

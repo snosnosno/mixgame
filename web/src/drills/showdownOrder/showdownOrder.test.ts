@@ -126,6 +126,7 @@ describe("playFinalRound", () => {
 
 /** An independent reading of the rule, from the actions alone. */
 function oracle(q: ShowdownOrderQuestion): number {
+  if (q.allIn !== null) return -1;
   let last: number | null = null;
   for (const s of q.actions) if (s.kind === "bet" || s.kind === "raise") last = s.seat;
   if (last !== null) return last;
@@ -170,12 +171,25 @@ describe("showdown order drill", () => {
     let ties = 0;
     let aggressor = 0;
     let skipped = 0;
+    let allIns = 0;
+    let earlier = 0;
+    let traps = 0;
     for (const spec of VARIANTS.filter((v) => showdownOrderDrill.supports(v))) {
       for (let i = 0; i < 60 * SCALE; i++) {
         const players = 2 + (i % (Math.min(spec.maxPlayers, 8) - 1));
         const q = generateShowdownOrder(spec, createRng(`so:${spec.id}:${i}`), { players });
         expect(q.result.seat).toBe(oracle(q));
-        expect(liveSeats(q)).toContain(q.result.seat);
+        if (q.allIn === null) expect(liveSeats(q)).toContain(q.result.seat);
+        else {
+          allIns++;
+          expect(liveSeats(q)).toContain(q.allIn);
+          expect(q.actions.some((s) => s.seat === q.allIn)).toBe(false);
+        }
+        if (q.earlier) {
+          earlier++;
+          expect(q.allIn).toBeNull();
+          if (q.result.reason !== "lastAggressor" && q.earlier.seat !== q.result.seat) traps++;
+        }
         expect(liveSeats(q).length).toBeGreaterThanOrEqual(2);
         expect(showdownOrderPoints(q, { pick: q.result.seat })).toBe(1);
         if (q.result.tied.length > 1) ties++;
@@ -187,6 +201,15 @@ describe("showdown order drill", () => {
     expect(ties).toBeGreaterThan(0);
     expect(aggressor).toBeGreaterThan(0);
     expect(skipped).toBeGreaterThan(0);
+    expect(allIns).toBeGreaterThan(0);
+    expect(earlier).toBeGreaterThan(0);
+    expect(traps).toBeGreaterThan(0);
+  });
+
+  it("an all-in means every hand goes face up, whatever the final round did", () => {
+    const t = { ...board(4, [check(1), { seat: 2, kind: "bet", to: 500 }, { seat: 1, kind: "call", to: 500 }] as SOStep[]), allIn: 0 };
+    expect(firstToShow(t)).toEqual({ seat: -1, reason: "allIn", tied: [] });
+    expect(firstToShow({ ...t, allIn: null }).seat).toBe(2);
   });
 
   it("stud deals four distinct face-up cards to each seat in, none to seats out", () => {

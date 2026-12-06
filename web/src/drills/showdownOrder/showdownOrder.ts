@@ -12,6 +12,10 @@ import type { DrillDefinition, DrillOptions } from "../types";
  *   stud, the player showing the best four face-up cards (a tie goes to the highest card by suit).
  *   APT does not say how razz reads "best" here: the seat that acts first on 7th street (the lowest
  *   hand showing) is taken, as in stud.
+ * - Someone is all-in and the betting is over: every hand is turned face up at once (TDA rule 16,
+ *   06-house-rules §1), so there is no order to call.
+ * The previous round's aggressor is shown on the table too: it never decides who shows first
+ * (only the final round counts), which is the slip this drill is after.
  */
 export type SOKind = "check" | "bet" | "raise" | "call" | "fold";
 
@@ -22,9 +26,13 @@ export interface SOStep {
   to?: number;
 }
 
-export type SOReason = "lastAggressor" | "leftOfButton" | "bestShowing";
+export type SOReason = "lastAggressor" | "leftOfButton" | "bestShowing" | "allIn";
+
+/** The answer for "everyone turns their hand face up" (an all-in): no seat. */
+export const ALL_FACE_UP = -1;
 
 export interface SOResult {
+  /** The seat that shows first, or ALL_FACE_UP. */
   seat: number;
   reason: SOReason;
   /** bestShowing: seats level before suits were looked at (one seat = no tie). */
@@ -48,6 +56,10 @@ export interface ShowdownOrderQuestion {
   draws: number | null;
   /** The final round in acting order. */
   actions: SOStep[];
+  /** A seat that went all-in on an earlier round (it does not act on the final round), or null. */
+  allIn: number | null;
+  /** The last bet or raise of the round before the final one, shown on the table; it does not count. */
+  earlier: { seat: number; kind: "bet" | "raise"; to: number } | null;
   result: SOResult;
 }
 
@@ -64,6 +76,10 @@ export const FOLD_BEFORE = 0.3;
 export const SKIP_FIRST_SHARE = 0.35;
 /** Stud, nobody bet: share of questions where two seats show the same ranks (suits decide). */
 export const TIE_SHARE = 0.4;
+/** Share of questions with a player all-in from an earlier round (every hand goes face up). */
+export const ALL_IN_SHARE = 0.18;
+/** Share of the other questions that show the previous round's aggressor (a distractor). */
+export const EARLIER_SHARE = 0.55;
 const TRIES = 200;
 export const MAX_SO_PLAYERS = 8;
 
@@ -88,7 +104,8 @@ const isAggressive = (s: SOStep) => s.kind === "bet" || s.kind === "raise";
  * Who shows first, from the table at the end of the final round.
  * `actions` is the final round; seats that folded in it or before (`foldedBefore`) do not show.
  */
-export function firstToShow(q: Pick<ShowdownOrderQuestion, "players" | "button" | "foldedBefore" | "up" | "dir" | "actions">): SOResult {
+export function firstToShow(q: Pick<ShowdownOrderQuestion, "players" | "button" | "foldedBefore" | "up" | "dir" | "actions"> & { allIn?: number | null }): SOResult {
+  if (q.allIn !== undefined && q.allIn !== null) return { seat: ALL_FACE_UP, reason: "allIn", tied: [] };
   const foldedNow = new Set(q.actions.filter((s) => s.kind === "fold").map((s) => s.seat));
   const live = (seat: number) => !q.foldedBefore[seat] && !foldedNow.has(seat);
   const aggressor = [...q.actions].reverse().find(isAggressive);
@@ -209,13 +226,26 @@ export function generateShowdownOrder(spec: VariantSpec, rng: Rng, { players }: 
   } else {
     order = leftOfButtonOrder(players, button!, (s) => inHand[s]);
   }
-  const actions = playFinalRound(order, mode, rng, spec.betting === "FL");
-  const q = { variant: spec.id, family: spec.family, players, button, foldedBefore, up, dir, draws: spec.draws ?? null, actions };
+  const limit = spec.betting === "FL";
+  // An all-in from an earlier round sits out the final round; the others still bet into a side pot.
+  const allIn = rng() < ALL_IN_SHARE ? order[randomInt(rng, order.length)] : null;
+  const actors = order.filter((s) => s !== allIn);
+  const actions = actors.length >= 2 ? playFinalRound(actors, mode, rng, limit) : [];
+  let earlier: ShowdownOrderQuestion["earlier"] = null;
+  if (allIn === null && rng() < EARLIER_SHARE) {
+    const seat = order[randomInt(rng, order.length)];
+    const unit = limit ? FL_UNITS[randomInt(rng, FL_UNITS.length)] / 2 : BIG_BETS[randomInt(rng, BIG_BETS.length)];
+    earlier = rng() < 0.6 ? { seat, kind: "bet", to: unit } : { seat, kind: "raise", to: limit ? unit * 2 : unit * 3 };
+  }
+  const q = { variant: spec.id, family: spec.family, players, button, foldedBefore, up, dir, draws: spec.draws ?? null, actions, allIn, earlier };
   return { ...q, result: firstToShow(q) };
 }
 
 export const startShowdownOrder = (): SOAnswer => ({ pick: null });
 export const showdownOrderPoints = (q: ShowdownOrderQuestion, a: SOAnswer) => (a.pick === q.result.seat ? 1 : 0);
+/** Question type for the weakness analysis: a no-bet final round after an earlier bet is its own trap. */
+export const showdownOrderTag = (q: ShowdownOrderQuestion) =>
+  q.earlier && (q.result.reason === "leftOfButton" || q.result.reason === "bestShowing") ? "earlierBet" : q.result.reason;
 /** Seats that can show (still in at the end of the final round). */
 export const liveSeats = (q: ShowdownOrderQuestion) => {
   const folded = new Set(q.actions.filter((s) => s.kind === "fold").map((s) => s.seat));
