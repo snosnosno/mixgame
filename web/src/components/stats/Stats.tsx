@@ -1,0 +1,200 @@
+"use client";
+
+import Link from "next/link";
+import { useI18n } from "@/i18n/useI18n";
+import type { MessageKey } from "@/i18n/messages";
+import { useSettings } from "@/stores/settings";
+import { VARIANTS, getVariant } from "@/poker/variants/registry";
+import { playableDrills } from "@/drills/registry";
+import { MIN_ATTEMPTS, heatLevel, recentPlays, statsGrid, summary, weakDrills, weakTags } from "@/stats/stats";
+import { formatDuration } from "@/lib/useToday";
+import { PageShell } from "../Shell";
+import { IconStats } from "../Icons";
+import { useTagLabel } from "../Weakness";
+
+const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
+const pct = (x: number) => `${Math.round(x * 100)}`;
+
+/** Heat colours from weak (red) to strong (gold); text labels carry the number, so colour is never the only cue. */
+const HEAT = ["bg-lose/35 text-white", "bg-orange-400/35 text-white", "bg-gold-400/30 text-white", "bg-gold-400/55 text-felt-950", "bg-gold-300 text-felt-950"];
+
+const dateText = (iso: string | null, lang: "ko" | "en") =>
+  iso ? new Date(iso).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { month: "short", day: "numeric" }) : "-";
+
+/** S12: game × drill heatmap, totals, weak spots and the recent daily mixes. */
+export function Stats() {
+  const { lang, t } = useI18n();
+  const records = useSettings((s) => s.records);
+  const daily = useSettings((s) => s.daily);
+  const tagLabel = useTagLabel();
+  const grid = statsGrid(records, VARIANTS, playableDrills);
+  const sum = summary(records);
+  const weak = weakDrills(records);
+  const tags = weakTags(records);
+  const recent = recentPlays(records);
+  const days = Object.values(daily ?? {})
+    .sort((a, b) => b.date.localeCompare(a.date) || a.mix.localeCompare(b.mix))
+    .slice(0, 7);
+  const drillName = (d: string) => t(`drill_${d}` as MessageKey);
+
+  return (
+    <PageShell title={t("statsTitle")} icon={<IconStats className="h-5 w-5" />}>
+      <div className="flex flex-col gap-5">
+        <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
+          <div>
+            <dt className="eyebrow">{t("statsOverall")}</dt>
+            <dd className="tabular mt-1 text-2xl font-extrabold">{sum.accuracy === null ? "-" : `${pct(sum.accuracy)}%`}</dd>
+          </div>
+          <div>
+            <dt className="eyebrow">{t("statsTotalPlays")}</dt>
+            <dd className="tabular mt-1 text-2xl font-extrabold">{sum.plays}</dd>
+          </div>
+          <div>
+            <dt className="eyebrow">{t("statsLastPlayed")}</dt>
+            <dd className="tabular mt-1 text-2xl font-extrabold">{dateText(sum.lastPlayed, lang)}</dd>
+          </div>
+        </dl>
+
+        {sum.plays === 0 && <p className="panel px-4 py-3 text-center text-sm text-white/75">{t("statsEmpty")}</p>}
+
+        <section aria-labelledby="weak-title" className="panel p-4">
+          <h2 id="weak-title" className="mb-2 text-lg font-extrabold">
+            {t("statsWeakTitle")}
+          </h2>
+          {weak.length === 0 ? (
+            <p className="text-sm text-white/65">{fill(t("statsWeakNone"), { n: MIN_ATTEMPTS })}</p>
+          ) : (
+            <ol className="space-y-1.5">
+              {weak.map((w) => (
+                <li key={`${w.variant}/${w.drill}`}>
+                  <Link href={`/games/${w.variant}/${w.drill}/`} className="flex items-center justify-between gap-3 rounded-xl bg-lose/10 px-3 py-2 ring-1 ring-lose/25 transition hover:bg-lose/20">
+                    <span className="min-w-0 truncate font-bold">
+                      {getVariant(w.variant).short} · {drillName(w.drill)}
+                    </span>
+                    <span className="tabular shrink-0 text-sm text-white/80">{fill(t("statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+          {tags.length > 0 && (
+            <>
+              <h3 className="eyebrow mb-1.5 mt-4">{t("statsTagTitle")}</h3>
+              <ul className="space-y-1 text-sm">
+                {tags.map((x) => (
+                  <li key={`${x.drill}/${x.tag}`} className="flex justify-between gap-3">
+                    <span>
+                      <span className="text-white/60">{drillName(x.drill)} · </span>
+                      <b>{tagLabel(x.drill, x.tag)}</b>
+                    </span>
+                    <span className="tabular text-white/75">{fill(t("statsTagLine"), { wrong: x.wrong, seen: x.seen })}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+
+        <section aria-labelledby="heat-title">
+          <h2 id="heat-title" className="mb-1 px-1 text-lg font-extrabold">
+            {t("statsHeatmap")}
+          </h2>
+          <p className="mb-2 px-1 text-xs text-white/60">{t("statsLegend")}</p>
+          <div className="overflow-x-auto rounded-2xl border border-white/10 bg-felt-950/40">
+            <table className="w-full border-separate border-spacing-1 text-center text-xs">
+              <thead>
+                <tr>
+                  <th scope="col" className="sticky left-0 z-10 bg-felt-900/95 px-2 text-left text-[11px] text-white/50" />
+                  {grid.drills.map((d) => (
+                    <th key={d} scope="col" className="h-24 min-w-11 align-bottom font-bold text-white/75">
+                      <span className="inline-block max-h-24 whitespace-nowrap [writing-mode:vertical-rl]">{drillName(d)}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {grid.rows.map((row) => {
+                  const spec = getVariant(row.variant);
+                  return (
+                    <tr key={row.variant}>
+                      <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-felt-900/95 px-2 text-left text-[13px] font-extrabold">
+                        {spec.short}
+                      </th>
+                      {row.cells.map((c, i) => {
+                        if (!c) return <td key={grid.drills[i]} aria-hidden />;
+                        const level = heatLevel(c.accuracy);
+                        const label = `${spec.name[lang]} · ${drillName(c.drill)}: ${c.accuracy === null ? t("statsNotPlayed") : `${pct(c.accuracy)}%`}`;
+                        return (
+                          <td key={c.drill} className="p-0">
+                            <Link
+                              href={`/games/${c.variant}/${c.drill}/`}
+                              aria-label={label}
+                              title={c.lastPlayed ? `${label} · ${t("statsLastPlayed")} ${dateText(c.lastPlayed, lang)}` : label}
+                              className={`flex h-11 min-w-11 flex-col items-center justify-center rounded-lg leading-tight transition hover:ring-2 hover:ring-gold-300 ${level === null ? "border border-dashed border-white/15 text-white/35" : HEAT[level]}`}
+                            >
+                              <span className="tabular text-[13px] font-extrabold">{c.accuracy === null ? "·" : pct(c.accuracy)}</span>
+                              {c.plays > 0 && <span className="tabular text-[9.5px] opacity-75">×{c.plays}</span>}
+                            </Link>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {recent.length > 0 && (
+          <section aria-labelledby="recent-title" className="panel p-4">
+            <h2 id="recent-title" className="mb-2 text-lg font-extrabold">
+              {t("statsRecent")}
+            </h2>
+            <ul className="space-y-1.5 text-sm">
+              {recent.map((r) => (
+                <li key={r.key}>
+                  <Link href={`/games/${r.variant}/${r.drill}/`} className="flex items-center justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-2 hover:bg-felt-950/55">
+                    <span className="min-w-0 truncate">
+                      <b>{getVariant(r.variant).short}</b> · {drillName(r.drill)}
+                    </span>
+                    <span className="tabular shrink-0 text-white/70">
+                      {r.accuracy === null ? "-" : `${pct(r.accuracy)}%`} · {fill(t("statsBest"), { n: r.best })} · {fill(t("statsPlays"), { n: r.plays })} · {dateText(r.lastPlayed, lang)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section aria-labelledby="daily-title" className="panel p-4">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h2 id="daily-title" className="text-lg font-extrabold">
+              {t("statsDaily")}
+            </h2>
+            <Link href="/daily/" className="btn-gold h-9 px-3 py-0 text-sm">
+              {t("dailyPlay")}
+            </Link>
+          </div>
+          {days.length === 0 ? (
+            <p className="text-sm text-white/65">{t("dailyNotPlayed")}</p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {days.map((d) => (
+                <li key={`${d.date}/${d.mix}`} className="flex justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-1.5">
+                  <span className="tabular">
+                    {d.date} · <b>{t(`mix_${d.mix}` as MessageKey)}</b>
+                  </span>
+                  <span className="tabular font-bold text-gold-300">
+                    {d.score} / {d.total} · {formatDuration(d.ms)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </PageShell>
+  );
+}

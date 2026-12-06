@@ -42,7 +42,7 @@ describe("generateShowdown", () => {
     for (const spec of VARIANTS.filter((v) => showdownDrill.supports(v))) {
       const [, max] = showdownDrill.playerRange(spec);
       const q = generateShowdown(spec, createRng(spec.id), { players: max });
-      expect(q.board).toHaveLength(spec.family === "stud" ? 0 : 5);
+      expect(q.board).toHaveLength(spec.board ? 5 : 0);
       expect(q.hands).toHaveLength(max);
       q.hands.forEach((h) => expect(h).toHaveLength(spec.holeCards));
       const all = [...q.board, ...q.hands.flat()];
@@ -58,7 +58,7 @@ describe("generateShowdown", () => {
 });
 
 describe("showdownDrill", () => {
-  it("supports board and stud games; draw waits for its table", () => {
+  it("supports board, stud and draw games", () => {
     expect(showdownDrill.supports(plo)).toBe(true);
     expect(showdownDrill.supports(o8)).toBe(true);
     for (const id of ["stud", "stud8", "razz"]) {
@@ -66,7 +66,10 @@ describe("showdownDrill", () => {
       // Seven cards each: seven players use 49 of the 52 cards.
       expect(showdownDrill.playerRange(getVariant(id))).toEqual([2, 7]);
     }
-    expect(showdownDrill.supports(getVariant("badugi"))).toBe(false);
+    for (const id of ["27td", "27sd", "badugi"]) {
+      expect(showdownDrill.supports(getVariant(id))).toBe(true);
+      expect(showdownDrill.playerRange(getVariant(id))).toEqual([2, 6]);
+    }
     expect(showdownDrill.playerRange(plo)).toEqual([2, 6]);
     // Two-card games seat nine (hold'em table layout).
     expect(showdownDrill.playerRange(getVariant("nlhe"))).toEqual([2, 9]);
@@ -209,5 +212,65 @@ describe("stud showdown", () => {
     expect(pay.amounts).toEqual([250, 260, 520]);
     // The drill's own example pot uses the same order.
     expect(showdownPayout(q).amounts.reduce((a, b) => a + b, 0)).toBe(EXAMPLE_POT);
+  });
+});
+
+describe("draw showdown", () => {
+  const td = getVariant("27td");
+  const badugi = getVariant("badugi");
+
+  it("plays every draw: one count per draw, cards from one deck, the final hands judged", () => {
+    for (const spec of [td, getVariant("27sd"), badugi]) {
+      for (let i = 0; i < 200; i++) {
+        const q = generateShowdown(spec, createRng(`${spec.id}:${i}`), { players: 2 + (i % 5) });
+        expect(q.board).toEqual([]);
+        expect(q.draws).toHaveLength(q.hands.length);
+        for (const d of q.draws!) {
+          expect(d).toHaveLength(spec.draws!);
+          d.forEach((n) => expect(n).toBeGreaterThanOrEqual(0));
+          d.forEach((n) => expect(n).toBeLessThanOrEqual(spec.holeCards));
+        }
+        const all = q.hands.flat();
+        expect(new Set(all).size).toBe(all.length);
+        q.hands.forEach((h) => expect(h).toHaveLength(spec.holeCards));
+        expect(q.result).toEqual(showdown(spec, { hands: q.hands, board: [] }));
+        expect(q.result.sides.map((s) => s.half)).toEqual(["low"]);
+      }
+    }
+  });
+
+  it("is reproducible from the seed", () => {
+    expect(generateShowdown(badugi, createRng("x"), { players: 6 })).toEqual(generateShowdown(badugi, createRng("x"), { players: 6 }));
+  });
+
+  it("2-7: a wheel is ace high, a straight counts against the hand (06 §3)", () => {
+    const q = question("27td", [["AS", "5H", "4D", "3C", "2S"], ["KD", "QH", "9C", "8S", "6D"], ["6S", "5S", "4H", "3H", "2D"]], []);
+    // K-Q high beats A-5-4-3-2 (ace high) and 6-5-4-3-2 (a straight).
+    expect(q.result.sides[0].winners).toEqual([1]);
+    const [side] = explainShowdown(q, "ko");
+    // Notes only for the winner and the best losing hand (player 3's straight is third).
+    expect(side.lowNotes).toEqual([{ seat: 0, note: { kind: "aceHigh", wheel: true } }]);
+    const [straight] = explainShowdown(question("27td", [["KD", "QH", "9C", "8S", "6D"], ["6S", "5S", "4H", "3H", "2D"]], []), "ko");
+    expect(straight.lowNotes).toEqual([{ seat: 1, note: { kind: "against", category: 5 } }]);
+    // The runner-up is the ace-high hand: K beats A on the first card.
+    expect(side.decider).toEqual({ loser: 0, why: { kind: "card", position: 1, winner: "K", loser: "A", paired: false } });
+  });
+
+  it("badugi: a four-card badugi beats any three-card hand; duplicates do not play", () => {
+    const q = question("badugi", [["KS", "QH", "JD", "10C"], ["AS", "2H", "3D", "3C"]], []);
+    expect(q.result.sides[0].winners).toEqual([0]);
+    const [side] = explainShowdown(q, "en");
+    expect(side.perPlayer[1]).toBe("3-card badugi · 3-2-A");
+    expect(side.decider!.why).toEqual({ kind: "shape", winner: { kind: "badugi", cards: 4 }, loser: { kind: "badugi", cards: 3 } });
+    expect(side.lowNotes).toEqual([{ seat: 1, note: { kind: "ignored", cards: ["3C"] } }]);
+  });
+
+  it("odd chips in a draw split go to the winner closest to the button's left", () => {
+    // Players 2 and 3 (indexes 1, 2) tie with 7-5-4-3-2; 101 chips of 10 → the odd one to player 2.
+    const q = question("27td", [["KS", "QH", "JD", "9C", "8S"], ["7S", "5H", "4D", "3C", "2S"], ["7H", "5D", "4C", "3S", "2H"]], []);
+    expect(q.result.sides[0].winners).toEqual([1, 2]);
+    const pay = showdownPayout(q);
+    expect(pay.amounts).toEqual([0, 510, 500]);
+    expect(pay.sides[0].oddChips).toEqual([1]);
   });
 });

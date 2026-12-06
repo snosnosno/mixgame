@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyResult, LEGACY_KEY, migrateLegacy, migrateStorage, STORAGE_KEY } from "./records";
+import { addTags, applyDaily, applyResult, dailyKey, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, STORAGE_KEY, type DailyRecord, type DrillRecord } from "./records";
 
 const legacy = JSON.stringify({
   state: { lang: "en", sound: false, highScores: { board: { 3: 12, 4: 7 }, hilo: { 2: 9 }, pot: {} } },
@@ -26,6 +26,42 @@ describe("applyResult", () => {
   });
 });
 
+describe("question types (Phase 7)", () => {
+  const at = new Date("2026-12-06T00:00:00Z");
+  it("a record saved before Phase 7 (no tags) takes a play with tags", () => {
+    const old: DrillRecord = { best: { 4: 7 }, plays: 3, correct: 20, total: 30, lastPlayed: "2026-12-05T00:00:00.000Z" };
+    const { record } = applyResult(old, { players: 4, score: 1, total: 3, at, tags: [{ tag: "a", correct: true }, { tag: "b", correct: false }, { tag: "b", correct: false }] });
+    expect(record.tags).toEqual({ a: { seen: 1, wrong: 0 }, b: { seen: 2, wrong: 2 } });
+    expect(record).toMatchObject({ plays: 4, correct: 21, total: 33 });
+  });
+
+  it("a play without tags leaves the record's shape as it was", () => {
+    expect("tags" in applyResult(undefined, { players: 2, score: 1, total: 1, at }).record).toBe(false);
+    expect(addTags({ a: { seen: 2, wrong: 1 } }, [{ tag: "a", correct: false }])).toEqual({ a: { seen: 3, wrong: 2 } });
+  });
+});
+
+describe("daily records", () => {
+  const run = (score: number, ms: number) => ({ date: "2026-12-06", mix: "eightGame", score, total: 24, ms, at: new Date("2026-12-06T10:00:00Z") });
+  it("keeps the best run of the day: more points, then less time", () => {
+    const first = applyDaily(undefined, run(10, 90_000));
+    expect(first.isNewBest).toBe(true);
+    const worse = applyDaily(first.record, run(9, 30_000));
+    expect(worse.isNewBest).toBe(false);
+    expect(worse.record).toMatchObject({ score: 10, ms: 90_000, plays: 2 });
+    const faster = applyDaily(worse.record, run(10, 60_000));
+    expect(faster.isNewBest).toBe(true);
+    expect(faster.record).toMatchObject({ score: 10, ms: 60_000, plays: 3 });
+    expect(dailyKey("2026-12-06", "horse")).toBe("2026-12-06/horse");
+  });
+
+  it("prunes to the latest dates", () => {
+    const rec = (date: string): DailyRecord => ({ date, mix: "horse", score: 1, total: 2, ms: 1, plays: 1, at: "" });
+    const daily = { [dailyKey("2026-12-01", "horse")]: rec("2026-12-01"), [dailyKey("2026-12-03", "horse")]: rec("2026-12-03"), [dailyKey("2026-12-02", "horse")]: rec("2026-12-02") };
+    expect(Object.keys(pruneDaily(daily, 2)).sort()).toEqual(["2026-12-02/horse", "2026-12-03/horse"]);
+  });
+});
+
 describe("migrateLegacy", () => {
   it("moves board reading to plo/showdown and Hi/Low to o8/showdown", () => {
     expect(migrateLegacy(legacy)).toEqual({
@@ -35,12 +71,13 @@ describe("migrateLegacy", () => {
         "plo/showdown": { best: { 3: 12, 4: 7 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
         "o8/showdown": { best: { 2: 9 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
       },
+      daily: {},
     });
   });
 
   it("skips malformed values instead of trusting them", () => {
     const bad = JSON.stringify({ state: { lang: "fr", sound: "yes", highScores: { board: { x: 3, 2: "9", 3: -1, 4: 6 }, hilo: [1, 2] } } });
-    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } } });
+    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } }, daily: {} });
     expect(migrateLegacy("{not json")).toBeNull();
     expect(migrateLegacy("null")).toBeNull();
     expect(migrateLegacy(null)).toBeNull();

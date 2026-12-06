@@ -30,7 +30,7 @@ export function PageShell({
   const { t } = useI18n();
   return (
     <div className="flex min-h-dvh w-full flex-col">
-      <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-felt-950/70 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-2 px-3">
           {onBack ? (
             <button type="button" onClick={onBack} className={iconBtn} aria-label={t("back")}>

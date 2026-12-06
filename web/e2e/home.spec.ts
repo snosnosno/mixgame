@@ -18,7 +18,6 @@ test("home → game page → drill → back to the game page", async ({ page }) 
   await page.getByRole("link", { name: /^팟 리밋 오마하 PLO/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/$/);
   await expect(page.getByText("홀카드 정확히 2장 + 보드 3장")).toBeVisible();
-  await expect(page.getByText("준비 중").first()).toBeVisible();
   await page.getByRole("link", { name: /쇼다운 판정/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/showdown\/$/);
   await page.getByRole("link", { name: "뒤로" }).click();

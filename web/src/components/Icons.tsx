@@ -93,6 +93,19 @@ export const IconCrown = ({ className = "h-4 w-4" }: P) => (
   </svg>
 );
 
+export const IconStats = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M4 20h16M7 16.5V11M12 16.5V6.5M17 16.5v-8" />
+  </svg>
+);
+
+export const IconCalendar = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9.5 14.5l1.8 1.8 3.6-3.6" />
+  </svg>
+);
+
 /* ---- Game tiles (36px, duotone) ---- */
 
 export const IconBoardReading = ({ className = "h-9 w-9" }: P) => (
@@ -125,5 +138,15 @@ export const IconCalculator = ({ className = "h-9 w-9" }: P) => (
     <rect x="5" y="3" width="14" height="18" rx="2.5" />
     <rect x="8" y="6" width="8" height="3.5" rx="0.8" fill="currentColor" fillOpacity="0.15" />
     <path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01" strokeWidth={2.4} />
+  </svg>
+);
+
+/** Side-pot calculator: chip stacks of three heights (one per all-in level). */
+export const IconSidePots = ({ className = "h-9 w-9" }: P) => (
+  <svg {...base} strokeWidth={1.6} className={className}>
+    <path d="M3 20h18" />
+    <rect x="4" y="15" width="4.5" height="5" rx="1" />
+    <rect x="9.75" y="10" width="4.5" height="10" rx="1" fill="currentColor" fillOpacity="0.15" />
+    <rect x="15.5" y="5" width="4.5" height="15" rx="1" />
   </svg>
 );

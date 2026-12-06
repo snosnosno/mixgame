@@ -38,8 +38,8 @@ export interface BetTableSeat {
   allIn?: boolean;
   /** Short text under the position, e.g. the seat's last action. */
   status?: ReactNode;
-  /** "turn": acts next; "target": the seat the question is about. */
-  mark?: "turn" | "target";
+  /** "turn": acts next; "target": the seat the question is about; correct / wrong / answer: a picked seat after answering. */
+  mark?: "turn" | "target" | "correct" | "wrong" | "answer";
 }
 
 /**
@@ -61,6 +61,7 @@ export function BetTable({
   label,
   dealerLabel,
   center,
+  onSeatClick,
 }: {
   seats: BetTableSeat[];
   /** Seat with the dealer button; none in stud. */
@@ -68,6 +69,8 @@ export function BetTable({
   label: string;
   dealerLabel: string;
   center?: ReactNode;
+  /** Makes the seats still in tappable (a seat-picking question). */
+  onSeatClick?: (seat: number) => void;
 }) {
   const n = seats.length;
   return (
@@ -111,39 +114,47 @@ export function BetTable({
         </div>
       )}
 
-      {seats.map((s, i) => (
-        <div
-          key={s.position}
-          style={seatPoint(i, n)}
-          aria-current={s.mark === "target" ? "true" : undefined}
-          className={`absolute z-20 w-[24%] max-w-28 -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] bg-felt-950/90 px-1 py-1 text-center shadow-lift backdrop-blur transition ${
-            s.mark === "target"
-              ? "border-gold-400 ring-2 ring-gold-400/40"
-              : s.mark === "turn"
-                ? "border-white/70"
-                : "border-white/10"
-          } ${s.folded ? "opacity-40" : ""}`}
-        >
-          <div className="flex items-center justify-center gap-1">
-            <span
-              className={`text-[11px] font-black tracking-wide ${s.mark === "target" ? "text-gold-300" : "text-gold-400/90"}`}
-            >
-              {s.position}
-            </span>
-            {s.mark === "turn" && (
+      {seats.map((s, i) => {
+        const Seat = onSeatClick ? "button" : "div";
+        return (
+          <Seat
+            key={s.position}
+            style={seatPoint(i, n)}
+            aria-current={s.mark === "target" ? "true" : undefined}
+            {...(onSeatClick ? { type: "button" as const, disabled: s.folded, onClick: () => onSeatClick(i) } : {})}
+            className={`absolute z-20 w-[24%] max-w-28 -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] bg-felt-950/90 px-1 py-1 text-center shadow-lift backdrop-blur transition ${
+              s.mark === "target" || s.mark === "answer"
+                ? "border-gold-400 ring-2 ring-gold-400/40"
+                : s.mark === "correct"
+                  ? "border-win bg-win/20 ring-2 ring-win/40"
+                  : s.mark === "wrong"
+                    ? "animate-shake border-lose bg-lose/20 ring-2 ring-lose/40"
+                    : s.mark === "turn"
+                      ? "border-white/70"
+                      : "border-white/10"
+            } ${s.folded ? "opacity-40" : ""} ${onSeatClick && !s.folded ? "cursor-pointer hover:border-gold-400/70 active:scale-95 disabled:cursor-default" : ""}`}
+          >
+            <div className="flex items-center justify-center gap-1">
               <span
-                className="h-1.5 w-1.5 animate-pulse rounded-full bg-white"
-                aria-hidden
-              />
-            )}
-          </div>
-          {s.status && (
-            <div className="tabular text-[10.5px] font-bold leading-tight">
-              {s.status}
+                className={`text-[11px] font-black tracking-wide ${s.mark === "target" ? "text-gold-300" : "text-gold-400/90"}`}
+              >
+                {s.position}
+              </span>
+              {s.mark === "turn" && (
+                <span
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-white"
+                  aria-hidden
+                />
+              )}
             </div>
-          )}
-        </div>
-      ))}
+            {s.status && (
+              <div className="tabular text-[10.5px] font-bold leading-tight">
+                {s.status}
+              </div>
+            )}
+          </Seat>
+        );
+      })}
     </section>
   );
 }

@@ -88,3 +88,21 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 - 4구 오픈 페어 더블 벳: **원문에 없음.** 적용하지 않음(4구는 스몰 벳).
 - 카드 부족: "stub and the burns … scramble, burn a card, deal"; 부족하면 "burn a card and turn a single community card". 폴드 카드는 쓰지 않음.
 - 스터드 하이로 홀수 칩: 하이 쪽, 같은 쪽 안에서는 "highest high card in their winning five-card hand".
+
+### Phase 6 드로우 재대조 (2026-12-06, deucetoseven · badugi)
+- 2-7 순위 예시 12개(#1 7-5-4-3-2 … #12 J 하이 플러시)를 원문 순서 그대로 테스트(`drills/lowCompare/lowCompare.test.ts`). A-5-4-3-2는 "not a straight - ace-high", 7-6-5-4-3은 "a lower straight".
+- 배두기 순위 예시 18개를 원문 순서로 테스트. **원문 오기 2건**: #12 K♠ J♠ 8♣ 6♦의 설명이 "[J-T-6-x] (the Qs is ignored)"로 #11을 복사함(실제는 J-8-6, K♠ 제외). #18 "가장 좋은 배두기" 4♥ 3♣ 2♠ A♣는 클럽이 두 장이라 3장 핸드 → A♦의 오기로 보고 테스트에는 A♦로 둠(A♣ 그대로는 K-Q-J-10 배두기에 진다는 것도 테스트).
+- 드로우 순서·드로우 후 베팅: 버튼 왼쪽부터("clockwise from the button"). 스탠드 팻 허용, 말한 장수는 바꿀 수 없음. 카드가 모자라면 "the cards are reshuffled" — 앱 쇼다운 딜은 그 전까지 버린 카드(지금 버리는 사람 것 제외)를 섞어 스텁 뒤에 붙임.
+- 동점 홀수 칩: 두 페이지 모두 "odd chip awarded to player(s) in the worst position" → 버튼 게임 규칙(버튼 왼쪽에 가장 가까운 승자, 06 §2). 쇼다운 드릴은 Player 1이 버튼 바로 왼쪽.
+- 배드듀시·배드에이시는 아직 종목 목록에 없어 이번에는 분배를 구현하지 않음(06 §2 해석 유지).
+### Phase 7 쇼다운 공개 순서 대조 (2026-12-06, texasholdem · sevencardstud · razz · deucetoseven)
+- 홀덤: "the player who made the last bet or raise in the final round … show their cards first"; 벳이 없으면 "the player closest to the button (clockwise)". 드로우 페이지에는 쇼다운 순서 문장이 없어 홀덤과 같게 봅니다(버튼 게임 공통). 헤즈업은 버튼이 SB이므로 BB가 먼저입니다.
+- 세븐 스터드: "the player with the last aggressive action on 7th Street shows their cards first. If there was no bet on the final round, the player who is showing the highest ranking 4-card hand shows their cards first." 보이는 패가 같을 때는 원문에 없어 4구 이후 액션 순서와 같은 동점 규칙(무늬 포함 가장 높은 카드)을 씁니다.
+- 라즈: **원문에 쇼다운 순서 문장이 없음.** 7구에 먼저 액션하는 사람(보이는 패가 가장 낮은 사람, 동점이면 무늬 포함 가장 낮은 카드)이 먼저 보여 준다고 해석합니다. 해설에 표시. `drills/showdownOrder` + 독립 오라클 테스트.
+### Phase 7 사이드팟·분배 재대조 (2026-12-06, texasholdem · omahahilo · sevencardstud · razz · badeucey · badacey)
+- 홀덤: "odd chip … to the player in the worst position (the player closest to the button clockwise)". 버튼 게임 기본 순서와 같음.
+- O8: 하이로 사이 홀수 칩은 하이, 같은 쪽 동점은 버튼 기준. 기존 해석 유지.
+- 스터드·라즈: "odd chip awarded to player with the highest high card in their five-card hand". 라즈는 A를 가장 낮은 카드로 봄(동점 승자는 숫자가 같아 실제로는 무늬가 정함).
+- 배드듀시: "awarded to the hand that wins the 2-7 portion", 각 쪽 안에서는 "first active player immediately clockwise from the button". `oddChipSideFor` → `"27"`.
+- 배드에이시: 원문이 아직도 "2-7 portion"과 "either the 2-7 or the Badugi side"라고 씀(배드듀시 문장 복사로 보임). **A-5 쪽으로 해석** 유지(`oddChipSideFor` → `"a5"`), 사용자 확인 대기.
+- 사이드팟·콜되지 않은 벳: APT 종목 페이지에는 계산 절차가 없음. 표준 절차(Robert's Rules: 콜되지 않은 금액은 돌려주고, 올인 금액마다 팟을 나눔)로 구현하고 06 §1에 앱 해석을 적음. TDA 원문 페이지는 이번 세션에서 본문을 읽지 못해(내장 문서) 대조하지 못함.

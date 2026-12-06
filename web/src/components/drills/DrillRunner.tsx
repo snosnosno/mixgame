@@ -16,6 +16,7 @@ import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconHiLow, IconPlay } from "../Icons";
+import { MissedTags } from "../Weakness";
 import { DRILL_UI } from "./index";
 
 type Phase = "start" | "playing" | "over" | "review";
@@ -76,11 +77,13 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
   const score = log.reduce((s, p) => s + ui.points(p.q, p.a), 0);
   const total = log.reduce((s, p) => s + ui.possible(p.q), 0);
+  // Question types for the weakness analysis (drills that tag their questions).
+  const tags = ui.tag ? log.map((p) => ({ tag: ui.tag!(p.q), correct: ui.points(p.q, p.a) === ui.possible(p.q) })) : [];
 
   // useCountdown keeps the latest callback, so this sees the final score.
   const timer = useCountdown(phase === "playing", () => {
     go("over");
-    setIsNewBest(submitResult(variant, drill, { players, score, total }));
+    setIsNewBest(submitResult(variant, drill, { players, score, total, tags }));
   });
 
   const question = (s: string, n: number): Played => {
@@ -162,7 +165,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             setReviewIndex(log.length - 1);
             go("review");
           }}
-        />
+        >
+          <MissedTags drill={drill} answers={tags} />
+        </GameOverPanel>
       )}
 
       {phase === "review" && reviewed && (
