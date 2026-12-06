@@ -188,6 +188,8 @@ describe("reading order", () => {
     const pair = readingOrder(evaluateHigh(["QS", "9H", "8S", "3C", "3S"])).map((c) => c[0]);
     expect(pair).toEqual(["3", "3", "Q", "9", "8"]);
     expect(readingOrder(evaluateHigh(["AS", "2H", "3S", "4C", "5D"])).map((c) => c[0])).toEqual(["5", "4", "3", "2", "A"]);
+    expect(readingOrder(evaluateHigh(["AS", "6H", "7S", "8C", "9D"], { shortDeck: true })).map((c) => c[0])).toEqual(["9", "8", "7", "6", "A"]);
+    expect(readingOrder(evaluateHigh(["AS", "KH", "QS", "JC", "10D"])).map((c) => c.slice(0, -1))).toEqual(["A", "K", "Q", "J", "10"]);
     expect(readingOrder(evaluateHigh(["7S", "7H", "KS", "KC", "KD"])).map((c) => c[0])).toEqual(["K", "K", "K", "7", "7"]);
     const { evaluateLowA5 } = await import("./lowA5");
     const low = evaluateLowA5(["AS", "7H", "3S", "5C", "2D"], { qualifier: 8 })!;

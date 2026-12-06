@@ -56,8 +56,8 @@ export function highName(hand: HighHand, lang: Lang): string {
 export function readingOrder(hand: HighHand): string[] {
   const rank = (c: string) => parseCard(c).rank;
   if (hand.category === HandCategory.Straight || hand.category === HandCategory.StraightFlush) {
-    // Ace low in a wheel (straightHigh is the 5's rank index 3).
-    const value = (c: string) => (rank(c) === 12 && hand.straightHigh === 3 ? -1 : rank(c));
+    // Ace low in a wheel: A-2-3-4-5, or A-6-7-8-9 in short deck (any straight not topped by the ace).
+    const value = (c: string) => (rank(c) === 12 && hand.straightHigh !== 12 ? -1 : rank(c));
     return [...hand.cards].sort((a, b) => value(b) - value(a));
   }
   const count = new Map<number, number>();
