@@ -24,10 +24,10 @@ test("offline: after the first visit, other games and drills still open", async 
   await expect(page.getByRole("img", { name: /.+/ }).first()).toBeVisible();
   // Client-side navigation (RSC payloads from the cache).
   await page.goto("/");
-  await page.getByRole("link", { name: /^팟 리밋 오마하 PLO/ }).click();
+  await page.getByRole("link", { name: /^오마하 PLO/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/$/);
-  await page.getByRole("link", { name: /사이드팟/ }).click();
-  await expect(page).toHaveURL(/\/games\/plo\/sidePot\/$/);
+  await page.getByRole("link", { name: /팟 분배/ }).click();
+  await expect(page).toHaveURL(/\/games\/plo\/payout\/$/);
   await expect(page.getByRole("button", { name: "게임 시작" })).toBeVisible();
   // Card images come from the cache too.
   const broken = await page.evaluate(() => [...document.images].filter((img) => img.complete && img.naturalWidth === 0).map((img) => img.src));

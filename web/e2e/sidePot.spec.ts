@@ -52,7 +52,7 @@ test("side-pot drill: the pot being edited stays above the keypad", async ({ pag
 
 test("side-pot drill: a wrong pot scores nothing for it", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/games/razz/sidePot/?seed=shot&players=5");
+  await page.goto("/games/nlhe/sidePot/?seed=shot&players=5");
   await page.getByRole("button", { name: "게임 시작" }).click();
   await pad(page, "100");
   await potGroup(page, 0).getByRole("button", { name: "1번", exact: true }).click();

@@ -1,11 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-test("home: brand, family tabs, language persists", async ({ page }) => {
+test("home: brand, game groups, language persists", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("딜러 마스터");
-  await expect(page.getByRole("link", { name: /팟 리밋 오마하/ }).first()).toBeVisible();
-  await page.getByRole("tab", { name: "스터드" }).click();
-  await expect(page.getByRole("link", { name: /세븐 카드 스터드/ })).toBeVisible();
+  for (const name of [/^홀덤/, /^오마하 PLO/, /^오마하 하이로/, /^스터드/, /^2-7 로우볼/, /^배두기/]) await expect(page.getByRole("link", { name })).toBeVisible();
+  await page.getByRole("link", { name: /^스터드/ }).click();
+  await expect(page).toHaveURL(/\/games\/stud\/$/);
+  // The switch moves between the games of the group.
+  await page.getByRole("link", { name: "Razz" }).click();
+  await expect(page).toHaveURL(/\/games\/razz\/$/);
+  await expect(page.getByRole("link", { name: "Razz" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/");
   await page.getByRole("button", { name: /Language/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dealer Master");
   // Language persists across reloads (zustand persist, key mixgame-v2).
@@ -15,13 +20,23 @@ test("home: brand, family tabs, language persists", async ({ page }) => {
 
 test("home → game page → drill → back to the game page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^팟 리밋 오마하 PLO/ }).click();
+  await page.getByRole("link", { name: /^오마하 PLO/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/$/);
   await expect(page.getByText("홀카드 정확히 2장 + 보드 3장")).toBeVisible();
   await page.getByRole("link", { name: /쇼다운 판정/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/showdown\/$/);
   await page.getByRole("link", { name: "뒤로" }).click();
   await expect(page).toHaveURL(/\/games\/plo\/$/);
+});
+
+test("side pots are one drill for every game, reached from home", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^사이드팟 올인/ }).click();
+  await expect(page).toHaveURL(/\/games\/nlhe\/sidePot\/$/);
+  await page.getByRole("link", { name: "뒤로" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/games/plo/");
+  await expect(page.getByRole("link", { name: /사이드팟/ })).toHaveCount(0);
 });
 
 test("old URLs forward to the new drills", async ({ page }) => {
@@ -69,6 +84,7 @@ test("SEO: game pages carry their own title, description and canonical; sitemap 
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/games\/razz\/$/);
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap).toContain("/games/stud8/payout/</loc>");
+  expect(sitemap).not.toContain("/games/plo/sidePot/");
   expect(sitemap).not.toContain("/stats/");
   expect(await (await request.get("/robots.txt")).text()).toMatch(/Sitemap: https?:\/\/.+\/sitemap\.xml/);
   // GoatCounter is on by default (the app's "mixgame" counter); NEXT_PUBLIC_GOATCOUNTER=off removes it.
