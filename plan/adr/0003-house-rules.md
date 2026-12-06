@@ -88,3 +88,10 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 - 4구 오픈 페어 더블 벳: **원문에 없음.** 적용하지 않음(4구는 스몰 벳).
 - 카드 부족: "stub and the burns … scramble, burn a card, deal"; 부족하면 "burn a card and turn a single community card". 폴드 카드는 쓰지 않음.
 - 스터드 하이로 홀수 칩: 하이 쪽, 같은 쪽 안에서는 "highest high card in their winning five-card hand".
+
+### Phase 6 드로우 재대조 (2026-12-06, deucetoseven · badugi)
+- 2-7 순위 예시 12개(#1 7-5-4-3-2 … #12 J 하이 플러시)를 원문 순서 그대로 테스트(`drills/lowCompare/lowCompare.test.ts`). A-5-4-3-2는 "not a straight - ace-high", 7-6-5-4-3은 "a lower straight".
+- 배두기 순위 예시 18개를 원문 순서로 테스트. **원문 오기 2건**: #12 K♠ J♠ 8♣ 6♦의 설명이 "[J-T-6-x] (the Qs is ignored)"로 #11을 복사함(실제는 J-8-6, K♠ 제외). #18 "가장 좋은 배두기" 4♥ 3♣ 2♠ A♣는 클럽이 두 장이라 3장 핸드 → A♦의 오기로 보고 테스트에는 A♦로 둠(A♣ 그대로는 K-Q-J-10 배두기에 진다는 것도 테스트).
+- 드로우 순서·드로우 후 베팅: 버튼 왼쪽부터("clockwise from the button"). 스탠드 팻 허용, 말한 장수는 바꿀 수 없음. 카드가 모자라면 "the cards are reshuffled" — 앱 쇼다운 딜은 그 전까지 버린 카드(지금 버리는 사람 것 제외)를 섞어 스텁 뒤에 붙임.
+- 동점 홀수 칩: 두 페이지 모두 "odd chip awarded to player(s) in the worst position" → 버튼 게임 규칙(버튼 왼쪽에 가장 가까운 승자, 06 §2). 쇼다운 드릴은 Player 1이 버튼 바로 왼쪽.
+- 배드듀시·배드에이시는 아직 종목 목록에 없어 이번에는 분배를 구현하지 않음(06 §2 해석 유지).
