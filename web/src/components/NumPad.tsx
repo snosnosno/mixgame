@@ -18,6 +18,7 @@ export function NumPad({
   onSubmit,
   label,
   disabled,
+  compact,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -25,6 +26,8 @@ export function NumPad({
   /** What is being entered, read out with the amount. */
   label: string;
   disabled?: boolean;
+  /** Phones: 44 px keys instead of 52 px, for screens that need more room above the pad. */
+  compact?: boolean;
 }) {
   const { t } = useI18n();
   const padRef = useRef<HTMLDivElement>(null);
@@ -53,13 +56,13 @@ export function NumPad({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const key = "tabular flex h-13 items-center justify-center rounded-xl text-xl font-bold transition active:scale-95 disabled:opacity-40";
+  const key = `tabular flex ${compact ? "h-11 sm:h-13" : "h-13"} items-center justify-center rounded-xl text-xl font-bold transition active:scale-95 disabled:opacity-40`;
   const digit = `${key} border border-white/10 bg-white/[0.07] hover:bg-white/[0.14]`;
   const amount = value === "" ? "" : formatAmount(Number(value));
 
   return (
     <div ref={padRef} className="sticky bottom-0 z-10 -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
-      <output aria-live="polite" aria-label={label} className="mb-2.5 flex h-12 items-center justify-end rounded-xl border border-gold-400/40 bg-felt-950/60 px-4">
+      <output aria-live="polite" aria-label={label} className={`mb-2.5 flex ${compact ? "h-10 sm:h-12" : "h-12"} items-center justify-end rounded-xl border border-gold-400/40 bg-felt-950/60 px-4`}>
         <span className={`tabular text-2xl font-extrabold ${amount ? "text-gold-200" : "text-white/30"}`}>{amount || "0"}</span>
       </output>
       <div className="grid grid-cols-4 gap-1.5">

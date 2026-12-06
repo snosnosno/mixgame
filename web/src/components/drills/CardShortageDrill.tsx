@@ -27,7 +27,7 @@ function HandSoFar({ q }: { q: ShortageQuestion }) {
           <li key={s} className={`flex items-center justify-between gap-3 text-[15px] ${s === 4 ? "font-bold text-gold-200" : "text-white/85"}`}>
             <span>{t(STREETS[s])}</span>
             <span className="flex items-center gap-2">
-              {s > 0 && s < 4 && <span className="text-[11px] font-semibold text-white/45">{t("csBurnFirst")}</span>}
+              {s > 0 && s < 4 && <span className="text-[11px] font-semibold text-white/60">{t("csBurnFirst")}</span>}
               <span className="tabular">{fill(t(s === 4 ? "csStillIn" : s === 0 ? "csDealtThree" : "csPlayers"), { n })}</span>
             </span>
           </li>

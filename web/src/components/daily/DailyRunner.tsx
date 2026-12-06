@@ -206,7 +206,7 @@ export function DailyRunner() {
                 <VariantBadges spec={spec} /> {drillName(t, s.drill)}
               </p>
               <ui.Review key={`${p.segment}:${p.n}`} spec={spec} q={p.q} a={p.a} />
-              <p className="text-center text-xs text-white/45">
+              <p className="text-center text-xs text-white/60">
                 {plan.date} · {t(`mix_${plan.mix}` as MessageKey)} · {spec.name[lang]} {t("question")} {p.n}
               </p>
             </ReviewNav>
@@ -247,7 +247,7 @@ export function MixPicker({ mix, onMix }: { mix: MixId; onMix: (m: MixId) => voi
           type="button"
           aria-pressed={mix === m}
           onClick={() => onMix(m)}
-          className={`h-10 flex-1 rounded-xl text-[15px] font-bold transition ${mix === m ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10"}`}
+          className={`h-11 flex-1 rounded-xl text-[15px] font-bold transition ${mix === m ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10"}`}
         >
           {t(`mix_${m}` as MessageKey)}
         </button>
@@ -368,7 +368,7 @@ function DailyResult({
       <div>
         <div className="tabular text-6xl font-black leading-none tracking-tight text-gold-300 drop-shadow">
           {score}
-          <span className="text-2xl text-white/45"> / {total}</span>
+          <span className="text-2xl text-white/60"> / {total}</span>
         </div>
         <div className="mt-1 text-sm text-white/60">{t("finalScore")}</div>
       </div>

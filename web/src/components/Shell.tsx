@@ -8,7 +8,7 @@ import { GAME_SECONDS } from "@/lib/useCountdown";
 import { IconBack, IconClose, IconGlobe, IconSoundOff, IconSoundOn } from "./Icons";
 
 const iconBtn =
-  "inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95 focus-visible:outline-2 focus-visible:outline-gold-300";
+  "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95 focus-visible:outline-2 focus-visible:outline-gold-300";
 
 export function PageShell({
   title,
@@ -85,7 +85,7 @@ export function Modal({
           type="button"
           onClick={onClose}
           aria-label={t("close")}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-felt-950/60 hover:bg-felt-950/5 hover:text-felt-950"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full text-felt-950/60 hover:bg-felt-950/5 hover:text-felt-950"
         >
           <IconClose />
         </button>

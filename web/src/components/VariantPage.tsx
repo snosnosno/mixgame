@@ -117,7 +117,7 @@ export function VariantPage({ id }: { id: string }) {
           const name = t(`drill_${d}` as MessageKey);
           if (!playable.includes(d))
             return (
-              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/45">
+              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/60">
                 <span className="font-semibold">{name}</span>
                 <span className="text-xs font-bold">{t("comingSoon")}</span>
               </li>

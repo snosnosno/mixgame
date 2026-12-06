@@ -19,7 +19,7 @@ export function ReviewNav({
   children: ReactNode;
 }) {
   const { t } = useI18n();
-  const nav = "inline-flex h-10 items-center gap-1 rounded-xl px-3 text-sm font-bold text-white/85 transition hover:bg-white/10 disabled:opacity-30";
+  const nav = "inline-flex h-11 items-center gap-1 rounded-xl px-3 text-sm font-bold text-white/85 transition hover:bg-white/10 disabled:opacity-30";
   return (
     <div className="flex flex-col gap-3">
       <div className="panel flex items-center justify-between gap-2 p-1.5">
@@ -29,7 +29,7 @@ export function ReviewNav({
         <div className="flex flex-col items-center">
           <span className="eyebrow">{t("review")}</span>
           <span className="tabular text-sm font-bold">
-            {t("round")} {index + 1} <span className="text-white/40">/ {total}</span>
+            {t("round")} {index + 1} <span className="text-white/60">/ {total}</span>
           </span>
         </div>
         <button type="button" className={nav} disabled={index >= total - 1} onClick={() => onChange(index + 1)}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { VariantSpec } from "@/poker/variants/spec";
@@ -43,14 +43,14 @@ function SPTable({ q }: { q: SidePotQuestion }) {
   }));
   // Shorter on phones so the answer rows show above the keypad.
   return (
-    <div className="max-sm:[&>section]:max-h-[32dvh]">
+    <div className="max-sm:[&>section]:max-h-[28dvh]">
       <BetTable
         seats={seats}
         label={t("spTableLabel")}
         dealerLabel={t("dealer")}
         center={
           <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">{t("spTableLabel")}</span>
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t("spTableLabel")}</span>
             <span className="tabular text-base font-black text-ivory">{fillText(t("spTotal"), { total })}</span>
           </div>
         }
@@ -72,7 +72,7 @@ function SeatToggles({ q, row, onToggle, disabled }: { q: SidePotQuestion; row: 
             aria-pressed={on}
             disabled={disabled}
             onClick={() => onToggle?.(seat)}
-            className={`tabular min-h-9 min-w-12 rounded-lg border px-2 text-sm font-bold transition ${
+            className={`tabular min-h-11 min-w-12 rounded-lg border px-2 text-sm font-bold transition ${
               on ? "border-gold-400 bg-gold-400 text-felt-950" : "border-white/15 bg-white/[0.04] text-white/70 hover:bg-white/10"
             } disabled:cursor-default`}
           >
@@ -105,9 +105,9 @@ function PotRow({
   const { t } = useI18n();
   const name = potName(t, index);
   return (
-    <li className={`rounded-2xl border p-2.5 transition ${active ? "border-gold-400/70 bg-gold-400/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
+    <li className={`scroll-mt-20 scroll-mb-76 rounded-2xl border p-2.5 transition ${active ? "border-gold-400/70 bg-gold-400/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
       <div className="mb-2 flex items-center gap-2">
-        <button type="button" onClick={onSelect} aria-pressed={active} className="flex min-h-10 flex-1 items-center justify-between gap-2 rounded-xl px-2 text-left">
+        <button type="button" onClick={onSelect} aria-pressed={active} className="flex min-h-11 flex-1 items-center justify-between gap-2 rounded-xl px-2 text-left">
           <span className="font-extrabold">{name}</span>
           <span className={`tabular text-lg font-black ${row.amount ? "text-gold-200" : "text-white/30"}`}>{row.amount ? formatAmount(Number(row.amount)) : "—"}</span>
         </button>
@@ -116,7 +116,7 @@ function PotRow({
             type="button"
             onClick={onRemove}
             aria-label={fillText(t("spRemovePot"), { pot: name })}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/50 hover:bg-lose/15 hover:text-lose"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white/50 hover:bg-lose/15 hover:text-lose"
           >
             <IconClose className="h-4 w-4" />
           </button>
@@ -169,6 +169,16 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
     onChange({ ...a, rows: rows.filter((_, i) => i !== k) });
     setActive((x) => Math.max(0, x >= k ? x - 1 : x));
   };
+  const cur = Math.min(active, rows.length - 1);
+  const listRef = useRef<HTMLOListElement>(null);
+  const shown = useRef(cur);
+  // Keep the row being edited above the sticky keypad (phones), e.g. right after "add pot".
+  // Not on the first render: the first row already fits, and the timer should stay in view.
+  useEffect(() => {
+    if (shown.current === cur) return;
+    shown.current = cur;
+    listRef.current?.children[cur]?.scrollIntoView({ block: "nearest" });
+  }, [cur]);
   if (a.submitted)
     return (
       <>
@@ -179,7 +189,6 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
         </div>
       </>
     );
-  const cur = Math.min(active, rows.length - 1);
   return (
     // Wide screens: the table on the left, the pot builder and keypad on the right (both stay in view).
     <div className="md:grid md:grid-cols-2 md:items-start md:gap-5">
@@ -189,7 +198,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
         <p className="mb-2 text-center text-xs text-white/55">{t("spHint")}</p>
       </div>
       <div>
-        <ol className="space-y-2">
+        <ol ref={listRef} className="space-y-2">
           {rows.map((row, k) => (
             <PotRow key={k} q={q} index={k} row={row} active={k === cur} onSelect={() => setActive(k)} onToggle={(s) => toggle(k, s)} onRemove={rows.length > 1 ? () => remove(k) : undefined} />
           ))}
@@ -204,6 +213,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
           onChange={(v) => setRow(cur, { ...rows[cur], amount: v })}
           label={fillText(t("spAmountLabel"), { pot: potName(t, cur) })}
           onSubmit={() => onChange({ ...a, submitted: true })}
+          compact
         />
       </div>
     </div>

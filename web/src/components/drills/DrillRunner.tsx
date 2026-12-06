@@ -173,7 +173,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       {phase === "review" && reviewed && (
         <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")}>
           <ui.Review key={reviewed.n} spec={spec} q={reviewed.q} a={reviewed.a} />
-          <p className="text-center text-xs text-white/45">
+          <p className="text-center text-xs text-white/60">
             {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}{maxPlayers > minPlayers ? ` · ${t("playersN").replace("{n}", String(players))}` : ""}
           </p>
         </ReviewNav>
