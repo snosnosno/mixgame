@@ -7,6 +7,7 @@ import { handNameDrill } from "./handName/handName";
 import { noLimitDrill } from "./noLimit/noLimit";
 import { potLimitDrill } from "./potLimit/potLimit";
 import { showdownDrill } from "./showdown/showdown";
+import { lowCompareDrill } from "./lowCompare/lowCompare";
 import type { DrillDefinition } from "./types";
 
 /** Drills implemented so far. A variant lists more drills; the rest show as "coming soon". */
@@ -18,6 +19,7 @@ export const DRILLS: Partial<Record<DrillId, DrillDefinition<unknown>>> = {
   bringIn: bringInDrill as DrillDefinition<unknown>,
   fixedLimit: fixedLimitDrill as DrillDefinition<unknown>,
   cardShortage: cardShortageDrill as DrillDefinition<unknown>,
+  lowCompare: lowCompareDrill as DrillDefinition<unknown>,
 };
 
 export function drillFor(spec: VariantSpec, id: DrillId): DrillDefinition<unknown> | null {
