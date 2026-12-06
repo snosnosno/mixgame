@@ -1,0 +1,26 @@
+// Runs after `next build`: writes the offline precache list (every page, RSC payload, script,
+// style, card and font in out/) and a build-hash cache version into out/sw.js.
+// Usage: node --experimental-strip-types scripts/build-sw.mjs [outDir]
+import { createHash } from "node:crypto";
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
+import { buildPrecache, injectPrecache } from "../src/lib/pwa/precache.ts";
+
+const out = process.argv[2] ?? join(import.meta.dirname, "..", "out");
+const sha = (data) => createHash("sha256").update(data).digest("hex");
+
+async function* walk(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* walk(path);
+    else if (entry.isFile()) yield path;
+  }
+}
+
+const files = [];
+for await (const path of walk(out)) files.push({ path: relative(out, path).split(sep).join("/"), hash: sha(await readFile(path)) });
+
+const precache = buildPrecache(files, sha);
+const swPath = join(out, "sw.js");
+await writeFile(swPath, injectPrecache(await readFile(swPath, "utf8"), precache));
+console.log(`sw.js: cache dm-${precache.version}, ${precache.core.length} core + ${precache.extra.length} extra files`);

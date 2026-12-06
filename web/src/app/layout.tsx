@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import { SettingsHydrator } from "@/components/SettingsHydrator";
 import "./globals.css";
 
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="ko">
       <body className="antialiased">
         <SettingsHydrator />
+        <ServiceWorker />
         {children}
         <Script data-goatcounter="https://mixgame.goatcounter.com/count" src="https://gc.zgo.at/count.js" strategy="afterInteractive" />
       </body>
