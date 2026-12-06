@@ -9,7 +9,7 @@ import type { Family } from "@/poker/variants/spec";
 import { playableDrills } from "@/drills/registry";
 import { Modal, SettingsButtons } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
-import { IconCalculator, IconChevron, IconHeart, IconInfo } from "./Icons";
+import { IconCalculator, IconChevron, IconHeart, IconInfo, IconSidePots } from "./Icons";
 
 const FAMILIES: { id: Family; label: MessageKey }[] = [
   { id: "board", label: "familyBoard" },
@@ -19,6 +19,7 @@ const FAMILIES: { id: Family; label: MessageKey }[] = [
 
 const tools: { href: string; title: MessageKey; description: MessageKey; Icon: ComponentType<{ className?: string }>; tag: string }[] = [
   { href: "/tools/pot-calculator/", title: "potLimitCalculator", description: "potLimitCalculatorDescription", Icon: IconCalculator, tag: "TOOL" },
+  { href: "/tools/side-pot-calculator/", title: "sidePotCalculator", description: "sidePotCalculatorDescription", Icon: IconSidePots, tag: "TOOL" },
 ];
 
 /** S1: pick a family, then a game; tools below. */
