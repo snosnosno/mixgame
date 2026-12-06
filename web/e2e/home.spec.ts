@@ -22,7 +22,7 @@ test("home → game page → drill → back to the game page", async ({ page }) 
   await page.goto("/");
   await page.getByRole("link", { name: /^오마하 PLO/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/$/);
-  await expect(page.getByText("홀카드 정확히 2장 + 보드 3장")).toBeVisible();
+  await expect(page.getByText("반드시 홀카드 2장 + 보드 3장", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: /쇼다운 판정/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/showdown\/$/);
   await page.getByRole("link", { name: "뒤로" }).click();
@@ -66,9 +66,9 @@ test("damaged saved data does not break the app", async ({ page }) => {
     }
   });
   await page.goto("/stats/");
-  await expect(page.getByRole("heading", { name: "종목 × 드릴 정확도" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "종목별 정확도" })).toBeVisible();
   await page.goto("/games/shortdeck/showdown/");
-  await expect(page.getByRole("button", { name: /게임 시작/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "시작", exact: true })).toBeVisible();
   // Not even valid JSON.
   await page.evaluate(() => localStorage.setItem("mixgame-v2", "{not json"));
   await page.goto("/");
@@ -79,7 +79,7 @@ test("damaged saved data does not break the app", async ({ page }) => {
 test("SEO: game pages carry their own title, description and canonical; sitemap and robots exist", async ({ page, request }) => {
   await page.goto("/games/razz/");
   await expect(page).toHaveTitle(/^라즈 규칙·딜러 연습 · Razz/);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^라즈 규칙 요약: .*로우/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^라즈 규칙: .*로우/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/games\/razz\/$/);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/games\/razz\/$/);
   const sitemap = await (await request.get("/sitemap.xml")).text();

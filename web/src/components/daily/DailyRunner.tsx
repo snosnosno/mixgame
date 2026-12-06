@@ -419,7 +419,7 @@ function DailyResult({
           <IconHistory /> {t("review")}
         </button>
         <button type="button" className="btn-primary flex-1" onClick={onPlayAgain}>
-          <IconPlay className="h-4 w-4" /> {t("dailyPlayAgain")}
+          <IconPlay className="h-4 w-4" /> {t("playAgain")}
         </button>
       </div>
       <Link href="/stats/" className="text-sm font-bold text-white/60 underline underline-offset-4 hover:text-white">

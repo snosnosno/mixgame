@@ -164,7 +164,6 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
       <div className="md:sticky md:top-16">
         <POTable q={q} />
         <Question q={q} />
-        <p className="mb-2 text-center text-xs text-white/55">{t("poNextHint")}</p>
       </div>
       <div>
         <Rows q={q} a={a} active={active} onSelect={setActive} />

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { PlayingCard, CardRow } from "./PlayingCard";
+import { seatLabel } from "./PotBreakdown";
 
 export function Board({
   cards,
@@ -86,8 +87,7 @@ export function PlayerTile({
         enabled:active:scale-[0.97] disabled:cursor-default ${tileStyles[state]}`}
     >
       <span className="flex h-5 items-center gap-1.5 text-[13px] font-bold text-white/85">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] tabular">{index + 1}</span>
-        {t("player")} {index + 1}
+        {seatLabel(t, index)}
         {badge}
       </span>
       {hand ?? <CardRow cards={cards} width={width} overlap={overlap} breaks={breaks} highlightCards={highlightCards} dimOthers={!!highlightCards} deal={deal} />}

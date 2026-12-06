@@ -154,7 +154,7 @@ export function VariantPage({ id }: { id: string }) {
                   <span className="tabular text-xs text-white/55">
                     {t("highScore")} {best}
                     {accuracy !== null && ` · ${t("accuracy")} ${accuracy}%`}
-                    {rec && rec.plays > 0 && ` · ${rec.plays} ${t("plays")}`}
+                    {rec && rec.plays > 0 && ` · ${t("statsPlays").replace("{n}", String(rec.plays))}`}
                   </span>
                 </span>
                 <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
@@ -163,7 +163,7 @@ export function VariantPage({ id }: { id: string }) {
           );
         })}
       </ul>
-      <BoardReadingGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <BoardReadingGuide holeCards={spec.holeCards} open={guideOpen} onClose={() => setGuideOpen(false)} />
     </PageShell>
   );
 }

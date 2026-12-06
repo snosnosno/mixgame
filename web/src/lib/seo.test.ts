@@ -25,7 +25,7 @@ describe("page metadata", () => {
       expect(m.description.length).toBeGreaterThan(40);
       expect(m.description.length).toBeLessThanOrEqual(160);
     }
-    expect(variantMeta(getVariant("plo")).description).toContain("홀카드 정확히 2장 + 보드 3장");
+    expect(variantMeta(getVariant("plo")).description).toContain("반드시 홀카드 2장 + 보드 3장");
   });
 
   it("every drill page has its own title and description", () => {
