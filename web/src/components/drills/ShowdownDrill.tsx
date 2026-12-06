@@ -22,7 +22,6 @@ import {
   type HalfMark,
   type ShowdownAttempt,
   type ShowdownQuestion,
-  type SideExplanation,
 } from "@/drills/showdown/showdown";
 import { Badge, Board, PlayerTile, type TileState } from "../Table";
 import { PlayingCard, rowUnits } from "../PlayingCard";
@@ -34,11 +33,11 @@ import { RANK_LABELS } from "@/poker/core/cards";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { getVariant } from "@/poker/variants/registry";
 import type { HighNotes } from "@/poker/showdownNotes";
-import type { Fraction } from "@/poker/betting/payout";
+import { oddChipSideFor, type Fraction } from "@/poker/betting/payout";
 import { formatAmount } from "../NumPad";
+import { halfName, halfTag, type HalfLike } from "./halves";
 
-const halfBadge = (half: SideExplanation["half"], lowOnly: boolean) =>
-  half === "high" ? <Badge tone="gold">HI</Badge> : <Badge tone="sky">{lowOnly ? "LOW" : "LO"}</Badge>;
+const halfBadge = (s: HalfLike, sides: readonly HalfLike[]) => <Badge tone={s.half === "high" ? "gold" : "sky"}>{halfTag(s, sides)}</Badge>;
 
 function useNames() {
   const { t } = useI18n();
@@ -48,7 +47,7 @@ function useNames() {
 function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal: boolean): TileState {
   const sides = q.result.sides;
   // The half being answered shows the current picks.
-  if (!reveal && a.stage < sides.length && a.answers[a.stage].picks.includes(seat)) return sides[a.stage].half === "low" ? "low" : "picked";
+  if (!reveal && a.stage < sides.length && a.answers[a.stage].picks.includes(seat)) return sides[a.stage].half === "high" ? "picked" : "low";
   let state: TileState = "idle";
   sides.forEach((side, i) => {
     const ans = a.answers[i];
@@ -77,7 +76,6 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
   // Deal-in only when the question first appears (not again after a pick is taken back).
   const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
-  const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
   return (
     <>
       {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />}
@@ -93,14 +91,14 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
             overlap={overlap}
             breaks={breaks}
             state={tileState(q, a, seat, reveal)}
-            badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s.half, lowOnly)}</span>)}
+            badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s, explain)}</span>)}
             caption={
               (q.draws || explain) && (
                 <>
                   {q.draws && <DrawChips draws={q.draws[seat]} />}
                   {explain?.map((s, half) => (
                     <span key={s.half} className="block">
-                      {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{s.half === "high" ? "HI" : "LO"}</b>}
+                      {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{halfTag(s, explain)}</b>}
                       {s.perPlayer[seat] ?? "-"}
                       {explain.length > 1 && <Mark mark={halfMark(q, a, seat, half)} />}
                     </span>
@@ -155,15 +153,14 @@ function Mark({ mark }: { mark: HalfMark }) {
 function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const { lang, t } = useI18n();
   const names = useNames();
-  const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
   return (
     <div role="status" className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
-      {explainShowdown(q, lang).map((s, i) => {
+      {explainShowdown(q, lang).map((s, i, all) => {
         const ok = a.answers[i].status === "correct";
         return (
           <p key={s.half} className={ok ? "text-win" : "text-lose"}>
             <b className="mr-1">
-              {s.half === "high" ? "HI" : lowOnly ? "LOW" : "LO"} {ok ? "✓" : "✗"}
+              {halfTag(s, all)} {ok ? "✓" : "✗"}
             </b>
             {s.best ? `${names(s.winners)}${s.winners.length > 1 ? ` (${t("split")})` : ""} · ${s.best}` : t("noLow")}
           </p>
@@ -178,13 +175,13 @@ function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt;
   const sides = q.result.sides;
   const side = sides[a.stage];
   const ans = a.answers[a.stage];
-  const key: MessageKey = sides.length === 1 ? "selectWinner" : side.half === "high" ? "selectHighAll" : "selectLowAll";
+  const key: MessageKey = sides.length === 1 ? "selectWinner" : side.half === "high" ? "selectHighAll" : side.half === "low" && canHaveNoWinner(side.rule) ? "selectLowAll" : "selectHalfAll";
   const prev = a.stage > 0 ? a.answers[a.stage - 1] : null;
   return (
     <div className="space-y-2 py-2 text-center text-sm">
-      {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>HI {prev.status === "correct" ? "✓" : "✗"}</p>}
+      {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>{halfTag(sides[a.stage - 1], sides)} {prev.status === "correct" ? "✓" : "✗"}</p>}
       <p className={`flex items-center justify-center gap-2 font-bold ${side.half === "high" ? "text-gold-300" : "text-low"}`}>
-        {sides.length > 1 && halfBadge(side.half, false)} {ans.picks.length > 0 ? t("moreWinners") : t(key)}
+        {sides.length > 1 && halfBadge(side, sides)} {ans.picks.length > 0 ? t("moreWinners") : t(key).replace("{half}", halfName(t, side, sides))}
       </p>
       {canHaveNoWinner(side.rule) && (
         <button type="button" className="btn-ghost min-h-11 border-low/40 text-low" onClick={onNoWinner}>
@@ -207,7 +204,7 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
       {sides.map((s) => (
         <section key={s.half} className="rounded-2xl bg-felt-950/[0.05] p-3">
           <h3 className="mb-1 flex items-center gap-2 font-bold text-felt-800">
-            {t(s.half === "high" ? "halfHigh" : "halfLow")} · {s.best ? names(s.winners) : t("noLow")}
+            {halfName(t, s, sides)} · {s.best ? names(s.winners) : t("noLow")}
             {s.winners.length > 1 && <span className="rounded-md bg-felt-800 px-1.5 text-xs text-ivory">{t("split")}</span>}
           </h3>
           {s.best && <p className="font-semibold">{s.best}</p>}
@@ -269,11 +266,11 @@ function Payout({ q }: { q: ShowdownQuestion }) {
       <p className="mt-2 text-sm text-felt-950/70">{fill("payoutExample", { pot: formatAmount(EXAMPLE_POT), unit: EXAMPLE_UNIT })}</p>
       {winners.length > 1 && (
         <ul className="mt-1 space-y-0.5 text-sm text-felt-950/70">
-          {twoHalves && <li>{t("payoutOddHigh")}</li>}
+          {twoHalves && <li>{p.sides[0].half === "high" ? t("payoutOddHigh") : fill("payoutOddSplit", { half: halfName(t, p.sides.find((s) => s.rule === oddChipSideFor(p.sides)) ?? p.sides[0], p.sides) })}</li>}
           {odd
             .filter((o) => p.sides.find((s) => s.half === o.half)!.winners.length > 1)
             .map((o) => (
-              <li key={`${o.half}-${o.seat}`}>{fill(stud ? "payoutOddStud" : "payoutOddSeat", { half: t(o.half === "high" ? "halfHigh" : "halfLow"), player: names([o.seat]) })}</li>
+              <li key={`${o.half}-${o.seat}`}>{fill(stud ? "payoutOddStud" : "payoutOddSeat", { half: halfName(t, p.sides.find((s) => s.half === o.half)!, p.sides), player: names([o.seat]) })}</li>
             ))}
           {!stud && <li>{fill("payoutButton", { player: names([q.hands.length - 1]) })}</li>}
         </ul>
