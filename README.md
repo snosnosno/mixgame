@@ -1,52 +1,26 @@
-# PL OMAHA 연습
+# 딜러 마스터 (Dealer Master)
 
-PL OMAHA 학습을 위한 두 가지 게임을 제공하는 Flutter 웹 애플리케이션입니다.
+포커 딜러를 위한 무료 훈련 웹앱(PWA)입니다. 홀덤·오마하·스터드·드로우 15개 종목의 **쇼다운 판정 · 팟/사이드팟 계산 · 분배 · 진행 규칙**을 60초 드릴로 연습합니다. 한국어 우선, 영어 지원. 로그인 없이 브라우저에서 바로 쓰고, 한 번 열면 오프라인에서도 동작합니다.
 
-## 게임 소개
+- 15개 종목, 11가지 드릴, 종목별 규칙 요약
+- 팟 리밋 POT! 계산기, 사이드팟 계산기
+- 오늘의 믹스(8-Game·HORSE 로테이션), 기록 화면(정확도 히트맵·약점 분석)
+- 판정 기준: APT 공개 룰 + TDA / Robert's Rules ([plan/06-house-rules.md](plan/06-house-rules.md))
 
-### 1. 승자 맞추기 게임
-- 2-6명의 플레이어 중에서 실제 승자를 맞추는 게임
-- PLO(Pot Limit Omaha) 규칙 적용
-- 60초 제한 시간
-- 정확도와 하이스코어 기록
+최신 변경은 [plan/RELEASE_NOTES_3.0.0.md](plan/RELEASE_NOTES_3.0.0.md)를 보세요.
 
-### 2. Pot Limit 계산 게임
-- 2-6명의 플레이어가 참여
-- 랜덤 SB/BB 설정
-- 실시간 액션 표시 (레이즈, 폴드, 콜)
-- 60초 제한 시간
-- POT! 외치면 정확한 팟 금액 계산
+## 저장소 구성
 
-## 주요 기능
-- 플레이어 수 선택 (2-6명)
-- 실시간 타이머
-- 점수 시스템
-- 정확도 추적
-- 하이스코어 기록
+| 폴더 | 내용 |
+|---|---|
+| `web/` | 현재 앱: Next.js 16 정적 export, React 19, TypeScript. 실행·배포는 [web/README.md](web/README.md) |
+| `plan/` | 기획·설계·로드맵·ADR. 시작점은 [plan/README.md](plan/README.md) |
+| `lib/`, `docs/` | 이전 Flutter 앱(PL OMAHA 연습)과 그 빌드 결과. 참고용이며 정리 예정(plan/01-product.md D7) |
 
-## Next.js 웹 버전
+## 빠른 시작
 
-`web/` 폴더에 Next.js로 다시 만든 웹 버전이 있습니다. 실행·배포 방법은 [web/README.md](web/README.md)를 참고하세요.
-
-## 기술 스택
-- Flutter
-- Dart
-- GitHub Pages
-
-## 온라인 플레이
-[여기](https://snosnosno.github.io/PLO_Practice)에서 게임을 플레이할 수 있습니다.
-
-## 개발 환경 설정
-1. Flutter SDK 설치
-2. 저장소 클론
 ```bash
-git clone https://github.com/snosnosno/PLO_Practice.git
-```
-3. 의존성 설치
-```bash
-flutter pub get
-```
-4. 실행
-```bash
-flutter run -d chrome
+cd web
+npm ci
+npm run dev   # http://localhost:3000
 ```
