@@ -6,6 +6,7 @@ import { handNameUI } from "./HandDrills";
 import { noLimitUI } from "./NoLimitDrill";
 import { potLimitUI } from "./PotLimitDrill";
 import { showdownUI } from "./ShowdownDrill";
+import { showdownOrderUI } from "./ShowdownOrderDrill";
 import type { DrillUI } from "./types";
 
 /** React views for the drills in src/drills/registry.ts (same ids). */
@@ -18,4 +19,5 @@ export const DRILL_UI: Partial<Record<DrillId, DrillUI<any, any>>> = {
   bringIn: bringInUI,
   fixedLimit: fixedLimitUI,
   cardShortage: cardShortageUI,
+  showdownOrder: showdownOrderUI,
 };

@@ -1,0 +1,236 @@
+"use client";
+
+import { useState } from "react";
+import { useI18n } from "@/i18n/useI18n";
+import type { MessageKey } from "@/i18n/messages";
+import type { VariantSpec } from "@/poker/variants/spec";
+import { parseCard, prettyCard, RANK_LABELS, SUIT_SYMBOLS } from "@/poker/core/cards";
+import { describeShowing } from "@/poker/eval/describe";
+import { compareShowing, showing } from "@/poker/stud";
+import { seatPositions } from "@/drills/noLimit/table";
+import { liveSeats, showdownOrderPoints, startShowdownOrder, type ShowdownOrderQuestion, type SOAnswer, type SOStep } from "@/drills/showdownOrder/showdownOrder";
+import { BetTable, type BetTableSeat } from "../BetTable";
+import { ExplainSheet } from "../ExplainSheet";
+import { Feedback } from "../Table";
+import { IconInfo } from "../Icons";
+import type { DrillUI } from "./types";
+import { fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
+
+type T = (key: MessageKey) => string;
+
+/** Board and draw seats go by position (SB, BB … BTN); stud has no button, so seats are numbered. */
+export const soSeatName = (t: T, q: Pick<ShowdownOrderQuestion, "family" | "players">, seat: number) =>
+  q.family === "stud" ? fill(t("seatN"), { n: String(seat + 1) }) : seatPositions(q.players)[seat];
+
+export function finalRoundName(t: T, q: Pick<ShowdownOrderQuestion, "family" | "draws">) {
+  if (q.family === "stud") return t("street7");
+  if (q.family === "draw") return fill(t("roundAfterDraw"), { n: String(q.draws ?? 1) });
+  return t("roundRiver");
+}
+
+function stepText(t: T, s: SOStep) {
+  switch (s.kind) {
+    case "bet":
+      return fill(t("nlBet"), { to: s.to! });
+    case "raise":
+      return fill(t("nlRaise"), { to: s.to! });
+    case "call":
+      return t("nlCall");
+    case "check":
+      return t("nlCheck");
+    case "fold":
+      return t("nlFold");
+  }
+}
+
+const toneOf = (s: SOStep) => (s.kind === "fold" ? "text-white/50" : s.kind === "call" || s.kind === "check" ? "text-win" : "text-lose");
+
+const SUIT_TONE: Record<string, string> = { S: "text-felt-950", H: "text-red-600", D: "text-blue-700", C: "text-green-700" };
+
+/** Face-up stud cards as small ivory chips (the seat boxes are too small for card art). */
+function MiniCards({ cards }: { cards: string[] }) {
+  return (
+    <span className="mt-0.5 flex justify-center gap-px" aria-label={cards.map(prettyCard).join(" ")}>
+      {cards.map((c) => {
+        const { rank, suit } = parseCard(c);
+        return (
+          <span key={c} aria-hidden className={`tabular rounded-[3px] bg-ivory px-[2px] text-[10px] font-black leading-[14px] ${SUIT_TONE[suit]}`}>
+            {RANK_LABELS[rank]}
+            {SUIT_SYMBOLS[suit]}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+function markOf(q: ShowdownOrderQuestion, a: SOAnswer, seat: number): BetTableSeat["mark"] {
+  if (a.pick === null) return undefined;
+  if (seat === a.pick) return seat === q.result.seat ? "correct" : "wrong";
+  return seat === q.result.seat ? "answer" : undefined;
+}
+
+/** The final round on the table after the first `shown` actions; seats that folded earlier are greyed out. */
+function SOTable({ q, a, shown, onPick }: { q: ShowdownOrderQuestion; a: SOAnswer; shown: number; onPick?: (seat: number) => void }) {
+  const { t } = useI18n();
+  const seen = q.actions.slice(0, shown);
+  const done = shown >= q.actions.length;
+  const live = new Set(liveSeats(q));
+  const seats: BetTableSeat[] = Array.from({ length: q.players }, (_, seat) => {
+    const mine = seen.filter((s) => s.seat === seat);
+    const last = mine.at(-1);
+    const up = q.up?.[seat];
+    return {
+      position: soSeatName(t, q, seat),
+      bet: mine.filter((s) => s.to !== undefined).at(-1)?.to ?? 0,
+      // Until the replay ends only earlier folds are greyed; after it, everyone out of the showdown.
+      folded: q.foldedBefore[seat] || (done && !live.has(seat)) || last?.kind === "fold",
+      mark: markOf(q, a, seat),
+      status: (
+        <>
+          {q.foldedBefore[seat] ? <span className="text-white/50">{t("biFolded")}</span> : last ? <span className={toneOf(last)}>{stepText(t, last)}</span> : null}
+          {up && <MiniCards cards={up} />}
+        </>
+      ),
+    };
+  });
+  return (
+    <BetTable
+      seats={seats}
+      button={q.button ?? undefined}
+      label={t("nlActions")}
+      dealerLabel={t("dealer")}
+      onSeatClick={onPick && done ? (seat) => live.has(seat) && onPick(seat) : undefined}
+      center={
+        <div className="flex flex-col items-center gap-0.5">
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">{finalRoundName(t, q)}</span>
+          <span className="text-base font-black text-ivory">{t("soShowdown")}</span>
+        </div>
+      }
+    />
+  );
+}
+
+function Verdict({ q, a }: { q: ShowdownOrderQuestion; a: SOAnswer }) {
+  const { t } = useI18n();
+  const ok = showdownOrderPoints(q, a) === 1;
+  return (
+    <Feedback tone={ok ? "win" : "lose"} title={ok ? t("correctTitle") : t("wrongTitle")}>
+      {t("answer")}: <b>{soSeatName(t, q, q.result.seat)}</b> · {t(`tag_showdownOrder_${q.result.reason}` as MessageKey)}
+    </Feedback>
+  );
+}
+
+/** Why that seat: the rule, the final round action by action, and what decided it. */
+export function ShowdownOrderExplain({ q }: { q: ShowdownOrderQuestion }) {
+  const { t, lang } = useI18n();
+  const name = (seat: number) => soSeatName(t, q, seat);
+  const r = q.result;
+  const low = q.dir === "low";
+  const why =
+    r.reason === "lastAggressor" ? "soWhyAggressor" : r.reason === "leftOfButton" ? "soWhyButton" : low ? "soWhyShowingRazz" : "soWhyShowing";
+  const folded = q.foldedBefore.flatMap((f, s) => (f ? [name(s)] : []));
+  const live = liveSeats(q);
+  const shows = q.up && q.dir ? live.map((s) => ({ s, show: showing(q.up![s]!, low) })).sort((x, y) => (x.s === r.seat ? -1 : y.s === r.seat ? 1 : compareShowing(y.show, x.show, q.dir!))) : [];
+  return (
+    <div className="space-y-3">
+      <p className="font-semibold">{t(q.family === "stud" ? "soRuleStud" : "soRuleBoard")}</p>
+      <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("soFinalRound")}>
+        <h3 className="mb-1.5 font-bold text-felt-800">
+          {t("soFinalRound")} · {finalRoundName(t, q)}
+        </h3>
+        <ol className="space-y-1">
+          {q.actions.map((s, i) => (
+            <li key={i} className={`flex items-baseline justify-between gap-3 text-[15px] ${s.seat === r.seat && r.reason === "lastAggressor" && i === q.actions.findLastIndex((x) => x.kind === "bet" || x.kind === "raise") ? "font-bold text-felt-800" : ""}`}>
+              <span className="text-felt-950/70">
+                <span className="tabular mr-1.5 text-xs text-felt-950/45">{i + 1}</span>
+                {name(s.seat)}
+              </span>
+              <span className="tabular text-right font-semibold">{stepText(t, s)}</span>
+            </li>
+          ))}
+        </ol>
+        {folded.length > 0 && <p className="mt-1.5 text-sm text-felt-950/70">{fill(t("soFoldedBefore"), { players: folded.join(", ") })}</p>}
+      </section>
+      {shows.length > 0 && r.reason === "bestShowing" && (
+        <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("biShowingTitle")}>
+          <h3 className="mb-1.5 font-bold text-felt-800">{t("biShowingTitle")}</h3>
+          <ol className="space-y-1 text-[15px]">
+            {shows.map((x) => (
+              <li key={x.s} className={`flex justify-between gap-3 ${x.s === r.seat ? "font-bold text-felt-800" : ""}`}>
+                <span>
+                  {name(x.s)} {x.s === r.seat && "←"}
+                </span>
+                <span className="tabular">
+                  {q.up![x.s]!.map(prettyCard).join(" ")}
+                  <span className="ml-2 text-felt-950/60">{describeShowing(x.show, low, lang)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      <p className="rounded-xl bg-gold-200/30 p-2.5 text-sm font-semibold">{fill(t(why), { player: name(r.seat) })}</p>
+      {r.tied.length > 1 && r.card && (
+        <p className="rounded-xl bg-gold-200/30 p-2.5 text-sm">{fill(t(low ? "soTieRazz" : "soTie"), { players: r.tied.map(name).join(", "), card: prettyCard(r.card) })}</p>
+      )}
+      {r.reason === "leftOfButton" && q.players === 2 && <p className="text-sm text-felt-950/70">{t("soHeadsUp")}</p>}
+      {r.reason === "bestShowing" && <p className="text-sm text-felt-950/70">{t("suitOrderNote")}</p>}
+      <p className="text-sm text-felt-950/70">{t("soRuleSource")}</p>
+    </div>
+  );
+}
+
+function Ask() {
+  const { t } = useI18n();
+  return <p className="mb-1 text-center text-[17px] font-bold text-gold-200">{t("soAsk")}</p>;
+}
+
+function Play({ q, a, onChange }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAnswer; onChange: (a: SOAnswer) => void }) {
+  const done = a.pick !== null;
+  const replay = useReplay(q.actions.length, done);
+  return (
+    <>
+      <SOTable q={q} a={a} shown={replay.shown} onPick={done ? undefined : (seat) => onChange({ pick: seat })} />
+      <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
+      <Ask />
+      {done && (
+        <div className="mt-2">
+          <Verdict q={q} a={a} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Review({ q, a }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAnswer }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <SOTable q={q} a={a} shown={q.actions.length} />
+      <Ask />
+      <div className="mt-2 space-y-2">
+        <Verdict q={q} a={a} />
+        <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
+          <IconInfo className="h-4 w-4" /> {t("explanation")}
+        </button>
+      </div>
+      <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
+        <ShowdownOrderExplain q={q} />
+      </ExplainSheet>
+    </>
+  );
+}
+
+export const showdownOrderUI: DrillUI<ShowdownOrderQuestion, SOAnswer> = {
+  description: "showdownOrderDrillDescription",
+  pointRule: "onePointEach",
+  begin: startShowdownOrder,
+  isDone: (_q, a) => a.pick !== null,
+  points: showdownOrderPoints,
+  possible: () => 1,
+  tag: (q) => q.result.reason,
+  Play,
+  Review,
+};

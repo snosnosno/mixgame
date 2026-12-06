@@ -10,6 +10,11 @@ export interface DrillUI<Q, A> {
   isDone(q: Q, a: A): boolean;
   points(q: Q, a: A): number;
   possible(q: Q): number;
+  /**
+   * Optional question type for the weakness analysis (stats, S12), e.g. "lastAggressor".
+   * Its label is the message `tag_<drill>_<tag>`.
+   */
+  tag?(q: Q): string;
   Play: ComponentType<{ spec: VariantSpec; q: Q; a: A; onChange: (a: A) => void }>;
   /** Finished question with answers and the explanation. */
   Review: ComponentType<{ spec: VariantSpec; q: Q; a: A }>;
