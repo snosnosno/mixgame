@@ -1,9 +1,24 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { chipBreakdown, isChipAmount, MIN_CHIP, type ChipDenomination } from "@/poker/core/chips";
 import { formatAmount } from "./NumPad";
 
-/** A small stack of casino chips with the amount next to it (the bet in front of a seat). */
+/** Chip colours by denomination (poker/core/chips.ts), so a stack shows what it is made of. */
+const CHIP_COLORS: Record<ChipDenomination, string> = {
+  100: "#26303b",
+  500: "#7c3aed",
+  1000: "#eab308",
+  5000: "#dc2626",
+  25000: "#16a34a",
+  100000: "#0ea5e9",
+  500000: "#db2777",
+};
+
+/**
+ * A small stack of casino chips with the amount next to it (the bet in front of a seat). The stack
+ * holds one chip per denomination the amount needs (largest at the bottom); an all-in gets an orange ring.
+ */
 export function ChipStack({
   amount,
   tone = "red",
@@ -11,15 +26,17 @@ export function ChipStack({
   amount: number;
   tone?: "red" | "orange";
 }) {
-  const n = Math.min(4, Math.max(1, Math.ceil(Math.log10(amount + 1)) - 1));
+  const chips = isChipAmount(amount) ? chipBreakdown(amount).map((c) => c.denomination) : [MIN_CHIP];
   return (
-    <span className="inline-flex animate-pop items-center gap-1 rounded-full bg-felt-950/75 py-0.5 pl-1 pr-2 shadow-md ring-1 ring-white/10">
-      <span className="relative h-4 w-4" aria-hidden>
-        {Array.from({ length: n }, (_, k) => (
+    <span
+      className={`inline-flex animate-pop items-center gap-1 rounded-full bg-felt-950/75 py-0.5 pl-1 pr-2 shadow-md ring-1 ${tone === "orange" ? "ring-orange-400" : "ring-white/10"}`}
+    >
+      <span className="relative h-4 w-4" style={{ marginTop: (chips.length - 1) * 2.5 }} aria-hidden>
+        {chips.map((d, k) => (
           <span
-            key={k}
-            className={`absolute left-0 h-4 w-4 rounded-full border-2 border-dashed border-white/80 shadow-[0_1px_0_rgb(0_0_0/0.4)] ${tone === "red" ? "bg-lose" : "bg-orange-500"}`}
-            style={{ top: -k * 2.5 }}
+            key={d}
+            className="absolute left-0 h-4 w-4 rounded-full border-2 border-dashed border-white/80 shadow-[0_1px_0_rgb(0_0_0/0.4)]"
+            style={{ top: -k * 2.5, backgroundColor: CHIP_COLORS[d] }}
           />
         ))}
       </span>

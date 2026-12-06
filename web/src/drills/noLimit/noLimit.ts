@@ -55,7 +55,6 @@ export interface NLAnswer {
 }
 
 export const BLIND_LEVELS: readonly Blinds[] = [
-  { small: 50, big: 100 },
   { small: 100, big: 200 },
   { small: 200, big: 400 },
   { small: 500, big: 1000 },

@@ -50,7 +50,7 @@ export interface PayoutAnswer {
   submitted: boolean;
 }
 
-export const PAYOUT_UNITS = [5, 25, 100, 500, 1000] as const;
+export const PAYOUT_UNITS = [100, 500, 1000, 5000] as const;
 /** Share of questions where some odd chip has to be placed. */
 export const ODD_SHARE = 0.75;
 const TRIES = 200;
