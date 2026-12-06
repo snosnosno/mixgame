@@ -5,7 +5,7 @@ import Script from "next/script";
 import { useEffect, useRef } from "react";
 import { GOATCOUNTER_CODE, trackPageView } from "@/lib/analytics";
 
-/** GoatCounter when NEXT_PUBLIC_GOATCOUNTER is set at build time; renders nothing otherwise. */
+/** GoatCounter (default "mixgame"; NEXT_PUBLIC_GOATCOUNTER=off disables it at build time). */
 export function Analytics() {
   const pathname = usePathname();
   const first = useRef(true);

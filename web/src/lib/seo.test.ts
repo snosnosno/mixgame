@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { drillRoutes } from "@/drills/registry";
 import { getVariant, VARIANTS } from "@/poker/variants/registry";
-import { eventPath, goatCounterCode } from "./analytics";
+import { DEFAULT_GOATCOUNTER, eventPath, goatCounterCode, resolveGoatCounter } from "./analytics";
 import { clip, DEFAULT_SITE_URL, drillMeta, siteOrigin, sitemapPaths, variantMeta } from "./seo";
 
 describe("site URL", () => {
@@ -61,6 +61,11 @@ describe("page metadata", () => {
 describe("analytics", () => {
   it("is off unless a valid GoatCounter code is configured", () => {
     expect(goatCounterCode(undefined)).toBeNull();
+    // Build setting: unset keeps the counter the app always used; "off" or empty disables it.
+    expect(resolveGoatCounter(undefined)).toBe(DEFAULT_GOATCOUNTER);
+    expect(resolveGoatCounter("off")).toBeNull();
+    expect(resolveGoatCounter("")).toBeNull();
+    expect(resolveGoatCounter("Other-Site")).toBe("other-site");
     expect(goatCounterCode("")).toBeNull();
     expect(goatCounterCode("mixgame")).toBe("mixgame");
     expect(goatCounterCode(" MixGame ")).toBe("mixgame");

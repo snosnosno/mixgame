@@ -49,11 +49,11 @@ ORACLE_SCALE=10 npm test   # 평가기 오라클 교차검증 판 수 10배
 | 변수 | 기본값 | 용도 |
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL` | `https://dealer-master.pages.dev` | canonical 링크, 공유 미리보기(OG), `sitemap.xml`, `robots.txt`의 절대 주소. 실제 도메인으로 바꾸세요 |
-| `NEXT_PUBLIC_GOATCOUNTER` | (없음) | GoatCounter 사이트 코드(예: `mixgame` → `https://mixgame.goatcounter.com`). 없으면 분석 스크립트를 넣지 않습니다 |
+| `NEXT_PUBLIC_GOATCOUNTER` | `mixgame` | GoatCounter 사이트 코드(`mixgame` → `https://mixgame.goatcounter.com`). `off` 또는 빈 값이면 분석 스크립트를 넣지 않습니다 |
 
 ### 분석 (GoatCounter, 선택)
 
-쿠키와 개인 정보를 쓰지 않는 [GoatCounter](https://www.goatcounter.com/)를 씁니다. `NEXT_PUBLIC_GOATCOUNTER`를 설정하고 빌드하면:
+쿠키와 개인 정보를 쓰지 않는 [GoatCounter](https://www.goatcounter.com/)를 씁니다. 기본으로 켜져 있고(`mixgame`), `NEXT_PUBLIC_GOATCOUNTER=off`로 끌 수 있습니다. 켜져 있으면:
 
 - 페이지 조회: 첫 로드는 `count.js`가, 이후 화면 이동은 `components/Analytics.tsx`가 셉니다.
 - 이벤트: `drill-start/<종목>/<드릴>`, `drill-finish/<종목>/<드릴>`, `daily-start/<로테이션>`, `daily-finish/<로테이션>` (`src/lib/analytics.ts`의 `track()`).

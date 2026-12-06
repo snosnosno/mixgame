@@ -71,6 +71,6 @@ test("SEO: game pages carry their own title, description and canonical; sitemap 
   expect(sitemap).toContain("/games/stud8/payout/</loc>");
   expect(sitemap).not.toContain("/stats/");
   expect(await (await request.get("/robots.txt")).text()).toMatch(/Sitemap: https?:\/\/.+\/sitemap\.xml/);
-  // No analytics script unless NEXT_PUBLIC_GOATCOUNTER is set at build time.
-  await expect(page.locator('script[src*="goatcounter"], script[src*="gc.zgo.at"]')).toHaveCount(0);
+  // GoatCounter is on by default (the app's "mixgame" counter); NEXT_PUBLIC_GOATCOUNTER=off removes it.
+  await expect(page.locator('script[src*="gc.zgo.at"]')).toHaveAttribute("data-goatcounter", "https://mixgame.goatcounter.com/count");
 });

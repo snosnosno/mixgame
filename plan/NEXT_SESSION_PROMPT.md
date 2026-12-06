@@ -9,7 +9,7 @@ Phase 0~8이 끝났고 웹 앱은 **3.0.0**입니다(출시 노트: [RELEASE_NOT
 1. **PR 머지**: 3.0.0 PR(Phase 6~8)을 머지합니다. main 보호 규칙의 필수 체크는 `check`, `e2e`입니다.
 2. **Cloudflare Pages 연결 (이슈 #4)**: Workers & Pages → Pages → Connect to Git → `snosnosno/mixgame`, 프로덕션 브랜치 `main`, Root `web`, Build `npm run build`, Output `out`, 환경 변수 `NODE_VERSION=22`. 첫 배포 주소(`*.pages.dev`)를 알려 주세요.
 3. **사이트 주소**: Pages 주소나 도메인이 정해지면 Pages 환경 변수 `NEXT_PUBLIC_SITE_URL`에 넣습니다. 비워 두면 canonical·OG·사이트맵이 기본값 `https://dealer-master.pages.dev`를 가리킵니다.
-4. **분석 사용 여부**: GoatCounter를 쓰려면 `NEXT_PUBLIC_GOATCOUNTER`에 사이트 코드를 넣습니다(예전 앱은 `mixgame` 코드를 코드에 박아 두었습니다. 3.0.0부터는 설정할 때만 켜집니다). 쓰지 않으면 비워 둡니다.
+4. **분석 사용 여부**: GoatCounter는 예전처럼 `mixgame` 코드로 기본 동작합니다. 다른 코드는 `NEXT_PUBLIC_GOATCOUNTER`로 바꾸고, 끄려면 `off`로 둡니다.
 5. **프로덕션 전환**: Netlify 프로덕션은 아직 예전 Flutter 빌드(`docs/`)입니다. Cloudflare로 옮길지, Netlify 프로덕션도 `web/`으로 바꿀지 정해 주세요.
 6. **남은 규칙 결정**
    - 배드에이시 홀수 칩: APT 원문은 "2-7 쪽"인데 배드에이시에는 2-7이 없습니다. 지금은 A-5 쪽으로 해석합니다(06-house-rules §2). 확인해 주세요.

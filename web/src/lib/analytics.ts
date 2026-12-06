@@ -1,7 +1,7 @@
 /**
  * Optional, privacy-friendly analytics (GoatCounter: no cookies, no personal data).
- * Off unless NEXT_PUBLIC_GOATCOUNTER names a site code at build time; then layout.tsx loads
- * count.js and these helpers send page views and drill events. Without it they do nothing.
+ * NEXT_PUBLIC_GOATCOUNTER picks the site code at build time; unset keeps the app's existing
+ * "mixgame" counter, and an empty value or "off" turns analytics off (no script, helpers do nothing).
  */
 
 /** A GoatCounter site code ("mixgame" → https://mixgame.goatcounter.com), or null if unset or malformed. */
@@ -10,7 +10,16 @@ export function goatCounterCode(value: string | undefined): string | null {
   return code && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(code) ? code : null;
 }
 
-export const GOATCOUNTER_CODE = goatCounterCode(process.env.NEXT_PUBLIC_GOATCOUNTER);
+/** The counter the app has always used (2.x hardcoded it), kept as the default. */
+export const DEFAULT_GOATCOUNTER = "mixgame";
+
+/** Build-time setting → site code: unset = default, "" or "off" = disabled. */
+export function resolveGoatCounter(value: string | undefined): string | null {
+  if (value === undefined) return DEFAULT_GOATCOUNTER;
+  return value.trim().toLowerCase() === "off" ? null : goatCounterCode(value);
+}
+
+export const GOATCOUNTER_CODE = resolveGoatCounter(process.env.NEXT_PUBLIC_GOATCOUNTER);
 
 export type DrillEvent = "drill-start" | "drill-finish" | "daily-start" | "daily-finish";
 
