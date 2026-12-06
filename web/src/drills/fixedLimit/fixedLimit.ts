@@ -62,14 +62,13 @@ export interface FLAnswer {
 }
 
 export const BOARD_STAKES: readonly FLStakes[] = [
-  { small: 100, big: 200 },
   { small: 200, big: 400 },
   { small: 600, big: 1200 },
   { small: 1000, big: 2000 },
   { small: 2000, big: 4000 },
 ];
 export const STUD_STAKES: readonly FLStakes[] = [
-  { small: 200, big: 400, bringIn: 50, ante: 50 },
+  { small: 200, big: 400, bringIn: 100, ante: 100 },
   { small: 400, big: 800, bringIn: 100, ante: 100 },
   { small: 1000, big: 2000, bringIn: 300, ante: 200 },
   { small: 2000, big: 4000, bringIn: 500, ante: 500 },
