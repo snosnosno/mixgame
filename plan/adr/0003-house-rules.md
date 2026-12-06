@@ -88,3 +88,11 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 - 4구 오픈 페어 더블 벳: **원문에 없음.** 적용하지 않음(4구는 스몰 벳).
 - 카드 부족: "stub and the burns … scramble, burn a card, deal"; 부족하면 "burn a card and turn a single community card". 폴드 카드는 쓰지 않음.
 - 스터드 하이로 홀수 칩: 하이 쪽, 같은 쪽 안에서는 "highest high card in their winning five-card hand".
+
+### Phase 7 사이드팟·분배 재대조 (2026-12-06, texasholdem · omahahilo · sevencardstud · razz · badeucey · badacey)
+- 홀덤: "odd chip … to the player in the worst position (the player closest to the button clockwise)". 버튼 게임 기본 순서와 같음.
+- O8: 하이로 사이 홀수 칩은 하이, 같은 쪽 동점은 버튼 기준. 기존 해석 유지.
+- 스터드·라즈: "odd chip awarded to player with the highest high card in their five-card hand". 라즈는 A를 가장 낮은 카드로 봄(동점 승자는 숫자가 같아 실제로는 무늬가 정함).
+- 배드듀시: "awarded to the hand that wins the 2-7 portion", 각 쪽 안에서는 "first active player immediately clockwise from the button". `oddChipSideFor` → `"27"`.
+- 배드에이시: 원문이 아직도 "2-7 portion"과 "either the 2-7 or the Badugi side"라고 씀(배드듀시 문장 복사로 보임). **A-5 쪽으로 해석** 유지(`oddChipSideFor` → `"a5"`), 사용자 확인 대기.
+- 사이드팟·콜되지 않은 벳: APT 종목 페이지에는 계산 절차가 없음. 표준 절차(Robert's Rules: 콜되지 않은 금액은 돌려주고, 올인 금액마다 팟을 나눔)로 구현하고 06 §1에 앱 해석을 적음. TDA 원문 페이지는 이번 세션에서 본문을 읽지 못해(내장 문서) 대조하지 못함.
