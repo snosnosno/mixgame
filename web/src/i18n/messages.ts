@@ -439,6 +439,8 @@ export const ko = {
   calcHint: "이번 핸드에 낸 총액 (이전 스트리트 포함)",
   // ── play flow (wrong answers wait, results per question) ──
   nextQuestion: "다음 문제",
+  streakN: "{n}연속",
+  bestStreak: "최다 연속",
   drillHint_showdown: "누가 팟을 가져가나",
   drillHint_lowCompare: "두 로우 중 더 좋은 쪽",
   drillHint_handName: "베스트 핸드 이름 부르기",
@@ -893,6 +895,8 @@ export const en: Record<MessageKey, string> = {
   calcHint: "Total put in this hand, earlier streets included.",
   // ── play flow ──
   nextQuestion: "Next question",
+  streakN: "{n} in a row",
+  bestStreak: "Best streak",
   drillHint_showdown: "Who takes the pot",
   drillHint_lowCompare: "The better of two lows",
   drillHint_handName: "Call the best hand",

@@ -144,6 +144,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   };
 
   const results = log.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
+  const streaks = results.reduce<number[]>((acc, ok) => [...acc, ok ? (acc.at(-1) ?? 0) + 1 : 0], []);
+  const streak = streaks.at(-1) ?? 0;
+  const bestStreak = Math.max(0, ...streaks);
   const openReview = (i: number) => {
     setReviewIndex(i);
     go("review");
@@ -180,7 +183,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
       {phase === "playing" && current && (
         <DrillPause.Provider value={setReplaying}>
-          <StatusBar score={score} remaining={timer.remaining} />
+          <StatusBar score={score} remaining={timer.remaining} streak={streak} />
           {explain ? (
             <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
           ) : (
@@ -210,7 +213,10 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         >
           {results.length > 0 && (
             <div className="w-full">
-              <p className="eyebrow mb-1.5">{t("resultsByQuestion")}</p>
+              <p className="eyebrow mb-1.5">
+                {t("resultsByQuestion")}
+                {bestStreak >= 2 && <span className="ml-2 text-gold-200">· {t("bestStreak")} {bestStreak}</span>}
+              </p>
               <ol className="flex flex-wrap justify-center gap-1.5">
                 {results.map((ok, i) => (
                   <li key={i}>
