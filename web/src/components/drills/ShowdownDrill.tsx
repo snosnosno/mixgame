@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { useCardWidths } from "@/lib/useCardWidth";
-import type { VariantSpec } from "@/poker/variants/spec";
+import type { LowRule, VariantSpec } from "@/poker/variants/spec";
+import { LowWhy } from "./LowWhy";
 import {
   canHaveNoWinner,
   declareNoWinner,
@@ -81,6 +82,7 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
     <>
       {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />}
       {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
+      {q.draws && <p className="eyebrow mb-2 text-center">{t("drawRounds").replace("{n}", String(q.draws[0]?.length ?? 0))}</p>}
       <div className={`grid gap-3 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {q.hands.map((hand, seat) => (
           <PlayerTile
@@ -93,20 +95,46 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
             state={tileState(q, a, seat, reveal)}
             badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s.half, lowOnly)}</span>)}
             caption={
-              explain &&
-              explain.map((s, half) => (
-                <span key={s.half} className="block">
-                  {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{s.half === "high" ? "HI" : "LO"}</b>}
-                  {s.perPlayer[seat] ?? "-"}
-                  {explain.length > 1 && <Mark mark={halfMark(q, a, seat, half)} />}
-                </span>
-              ))
+              (q.draws || explain) && (
+                <>
+                  {q.draws && <DrawChips draws={q.draws[seat]} />}
+                  {explain?.map((s, half) => (
+                    <span key={s.half} className="block">
+                      {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{s.half === "high" ? "HI" : "LO"}</b>}
+                      {s.perPlayer[seat] ?? "-"}
+                      {explain.length > 1 && <Mark mark={halfMark(q, a, seat, half)} />}
+                    </span>
+                  ))}
+                </>
+              )
             }
             onClick={onPick ? () => onPick(seat) : undefined}
           />
         ))}
       </div>
     </>
+  );
+}
+
+/** Draw table (S6): how many cards a player drew on each draw, "pat" when they kept all. */
+function DrawChips({ draws }: { draws: number[] }) {
+  const { t } = useI18n();
+  return (
+    <span className="mb-1 flex justify-center gap-1">
+      {draws.map((n, k) => {
+        const label = (n === 0 ? t("drawStepPat") : t("drawStep").replace("{n}", String(n))).replace("{k}", String(k + 1));
+        return (
+          <span
+            key={k}
+            title={label}
+            className={`min-w-6 rounded-md px-1.5 py-px text-center text-[11px] font-extrabold tabular ${n === 0 ? "bg-gold-400/20 text-gold-200" : "bg-white/10 text-white/85"}`}
+          >
+            <span aria-hidden>{n === 0 ? t("drawPat") : n}</span>
+            <span className="sr-only">{label}</span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
@@ -191,6 +219,16 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
             </div>
           )}
           {s.notes && <HoldemNotes notes={s.notes} board={q.board.length} />}
+          {(s.decider || s.lowNotes.length > 0) && (
+            <LowWhy
+              rule={s.rule as LowRule}
+              why={s.decider?.why ?? { kind: "tie" }}
+              winner={s.winners[0]}
+              loser={s.decider?.loser ?? s.winners[0]}
+              notes={s.lowNotes}
+              name={(seat) => names([seat])}
+            />
+          )}
           <p className="mt-2 text-sm text-felt-950/70">{ruleText(s.rule, rules)}</p>
           {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
         </section>
