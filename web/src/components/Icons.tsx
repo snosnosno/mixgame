@@ -140,3 +140,13 @@ export const IconCalculator = ({ className = "h-9 w-9" }: P) => (
     <path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01" strokeWidth={2.4} />
   </svg>
 );
+
+/** Side-pot calculator: chip stacks of three heights (one per all-in level). */
+export const IconSidePots = ({ className = "h-9 w-9" }: P) => (
+  <svg {...base} strokeWidth={1.6} className={className}>
+    <path d="M3 20h18" />
+    <rect x="4" y="15" width="4.5" height="5" rx="1" />
+    <rect x="9.75" y="10" width="4.5" height="10" rx="1" fill="currentColor" fillOpacity="0.15" />
+    <rect x="15.5" y="5" width="4.5" height="15" rx="1" />
+  </svg>
+);

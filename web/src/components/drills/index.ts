@@ -9,6 +9,8 @@ import { showdownUI } from "./ShowdownDrill";
 import { lowCompareUI } from "./LowCompareDrill";
 import { showdownOrderUI } from "./ShowdownOrderDrill";
 import type { DrillUI } from "./types";
+import { sidePotUI } from "./SidePotDrill";
+import { payoutUI } from "./PayoutDrill";
 
 /** React views for the drills in src/drills/registry.ts (same ids). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each drill pairs its own question/answer types
@@ -22,4 +24,6 @@ export const DRILL_UI: Partial<Record<DrillId, DrillUI<any, any>>> = {
   cardShortage: cardShortageUI,
   lowCompare: lowCompareUI,
   showdownOrder: showdownOrderUI,
+  sidePot: sidePotUI,
+  payout: payoutUI,
 };

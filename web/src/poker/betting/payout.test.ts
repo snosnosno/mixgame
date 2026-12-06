@@ -4,7 +4,7 @@ import { createRng } from "../core/rng";
 import { deckFor, shuffle } from "../core/cards";
 import { showdown, type ShowdownResult } from "../showdown";
 import { getVariant } from "../variants/registry";
-import { splitPot } from "./payout";
+import { oddChipSideFor, splitPot, splitSides } from "./payout";
 
 /** A result with the given winners per half (hands are not needed to split chips). */
 function result(high: number[], low?: number[]): ShowdownResult {
@@ -87,5 +87,91 @@ describe("splitPot (06-house-rules §2)", () => {
         expect(s.amounts.reduce((a, b) => a + b, 0)).toBe(1000);
       }
     }
+  });
+});
+
+describe("splitSides: hand-written odd-chip cases (06 §2)", () => {
+  it("pot 1,005 in 5-chips, three-way split: 201 chips → 67 each, no odd chip", () => {
+    const s = splitSides([{ half: "high", winners: [0, 2, 4] }], 6, 1005, 5);
+    expect(s.amounts).toEqual([335, 0, 335, 0, 335, 0]);
+    expect(s.sides[0].oddChips).toEqual([]);
+  });
+
+  it("pot 1,010 in 5-chips, three-way: 202 chips → the first winner left of the button gets the extra 5", () => {
+    // Button on seat 3: order from its left is 4, 5, 0, 1, 2, 3.
+    const s = splitSides([{ half: "high", winners: [0, 2, 4] }], 6, 1010, 5, [4, 5, 0, 1, 2, 3]);
+    expect(s.amounts).toEqual([335, 0, 335, 0, 340, 0]);
+    expect(s.sides[0].oddChips).toEqual([4]);
+  });
+
+  it("pot 1,030 in 5-chips, three-way: 206 chips → 2 odd chips, one each to the first two left of the button", () => {
+    const s = splitSides([{ half: "high", winners: [0, 2, 4] }], 6, 1030, 5, [4, 5, 0, 1, 2, 3]);
+    expect(s.amounts).toEqual([345, 0, 340, 0, 345, 0]);
+    expect(s.sides[0].oddChips).toEqual([4, 0]);
+  });
+
+  it("hi-lo pot 1,005 in 5-chips with a quartered low: high 505, low 500 → 250 each", () => {
+    const s = splitSides(
+      [
+        { half: "high", winners: [1] },
+        { half: "low", winners: [1, 3] },
+      ],
+      4,
+      1005,
+      5,
+    );
+    expect(s.amounts).toEqual([0, 755, 0, 250]);
+    expect(s.quartered).toBe(true);
+  });
+
+  it("quartered low with an odd chip inside the low half: it goes to the low winner closer to the button's left", () => {
+    // 1,015 = 203 chips: high 102 (510), low 101 (505) → 51 + 50 chips; button seat 2, order 3, 0, 1, 2.
+    const s = splitSides(
+      [
+        { half: "high", winners: [0] },
+        { half: "low", winners: [0, 3] },
+      ],
+      4,
+      1015,
+      5,
+      [3, 0, 1, 2],
+    );
+    expect(s.amounts).toEqual([510 + 250, 0, 0, 255]);
+    expect(s.sides[1].oddChips).toEqual([3]);
+  });
+
+  it("stud: an order function per half (highest card in the winning five gets the odd chip)", () => {
+    // 3 chips of 100 between seats 0 and 1; seat 1 holds K♠, seat 0 K♥.
+    const s = splitSides([{ half: "high", winners: [0, 1] }], 3, 300, 100, () => [1, 0, 2]);
+    expect(s.amounts).toEqual([100, 200, 0]);
+  });
+
+  it("badeucey: the odd chip between halves goes to the 2-7 side, even listed second", () => {
+    const sides = [
+      { half: "low" as const, rule: "badugiAceHigh" as const, winners: [0] },
+      { half: "low" as const, rule: "27" as const, winners: [1] },
+    ];
+    expect(oddChipSideFor(sides)).toBe("27");
+    const s = splitSides(sides, 3, 1005, 5, undefined, { oddChipTo: oddChipSideFor(sides) });
+    expect(s.amounts).toEqual([500, 505, 0]);
+  });
+
+  it("badacey: our reading gives the odd chip to the A-5 side", () => {
+    const sides = [
+      { half: "low" as const, rule: "a5" as const, winners: [2] },
+      { half: "low" as const, rule: "badugi" as const, winners: [0, 1] },
+    ];
+    expect(oddChipSideFor(sides)).toBe("a5");
+    // A-5 505; badugi 500 = 100 chips → 50 each (250).
+    expect(splitSides(sides, 3, 1005, 5, [0, 1, 2], { oddChipTo: "a5" }).amounts).toEqual([250, 250, 505]);
+  });
+
+  it("games with a high half keep the odd chip on the high", () => {
+    expect(
+      oddChipSideFor([
+        { half: "high", rule: "standard", winners: [0] },
+        { half: "low", rule: "a5-8", winners: [1] },
+      ]),
+    ).toBeUndefined();
   });
 });
