@@ -20,7 +20,7 @@ export function halfTag(s: HalfLike, sides: readonly HalfLike[]): string {
   return sides.length === 1 ? "LOW" : "LO";
 }
 
-/** The half's name in a sentence: 하이 / 로우, or 2-7 / A-5 / 배두기 in split draw games. */
+/** The half's name in a sentence: 하이 / 로우, or 2-7 / A-5 / 바두기 in split draw games. */
 export function halfName(t: (key: MessageKey) => string, s: HalfLike, sides: readonly HalfLike[]): string {
   if (s.half === "high") return t("halfHigh");
   if (s.half === "badugi") return t("halfBadugi");

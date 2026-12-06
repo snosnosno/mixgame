@@ -19,7 +19,7 @@ export const VARIANTS: readonly VariantSpec[] = [
   { id: "razz", name: { ko: "라즈", en: "Razz" }, short: "Razz", family: "stud", priority: "P0", deck: "standard", holeCards: 7, stud: STUD_DEAL, use: "any", high: null, low: "a5", betting: "FL", maxPlayers: 8, drills: drills("lowCompare", "fixedLimit", "bringIn", "cardShortage") },
   // ── draw ──
   { id: "27td", name: { ko: "2-7 트리플 드로우", en: "2-7 Triple Draw" }, short: "2-7 TD", family: "draw", priority: "P0", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "27", betting: "FL", maxPlayers: 6, drills: drills("lowCompare", "fixedLimit") },
-  { id: "badugi", name: { ko: "배두기", en: "Badugi" }, short: "Badugi", family: "draw", priority: "P0", deck: "standard", holeCards: 4, draws: 3, use: "any", high: null, low: "badugi", betting: "FL", maxPlayers: 6, drills: drills("lowCompare", "fixedLimit") },
+  { id: "badugi", name: { ko: "바두기", en: "Badugi" }, short: "Badugi", family: "draw", priority: "P0", deck: "standard", holeCards: 4, draws: 3, use: "any", high: null, low: "badugi", betting: "FL", maxPlayers: 6, drills: drills("lowCompare", "fixedLimit") },
   // ── P1 / P2 (defined so evaluators and mixes can use them; drills arrive with their packs) ──
   { id: "lhe", name: { ko: "리밋 홀덤", en: "Limit Hold'em" }, short: "LHE", family: "board", priority: "P1", deck: "standard", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "standard", low: null, betting: "FL", maxPlayers: 9, drills: drills("fixedLimit") },
   { id: "shortdeck", name: { ko: "숏덱 홀덤", en: "Short Deck Hold'em" }, short: "6+", family: "board", priority: "P1", deck: "short", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "shortDeck", low: null, betting: "NL", maxPlayers: 9, drills: drills("noLimit") },
@@ -28,8 +28,8 @@ export const VARIANTS: readonly VariantSpec[] = [
   { id: "bigo", name: { ko: "빅 O", en: "Big O" }, short: "Big O", family: "board", priority: "P1", deck: "standard", holeCards: 5, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: "a5-8", betting: "PL", maxPlayers: 9, drills: drills("lowCompare", "potLimit") },
   { id: "27sd", name: { ko: "2-7 싱글 드로우", en: "2-7 Single Draw" }, short: "2-7 SD", family: "draw", priority: "P1", deck: "standard", holeCards: 5, draws: 1, use: "any", high: null, low: "27", betting: "NL", maxPlayers: 6, drills: drills("lowCompare", "noLimit") },
   // Split draw games (APT badeucey / badacey): half to the 2-7 or A-5 low, half to the best badugi of the five cards.
-  { id: "badeucey", name: { ko: "배드듀시", en: "Badeucey" }, short: "Badeucey", family: "draw", priority: "P2", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "27", badugi: "badugiAceHigh", betting: "FL", maxPlayers: 6, drills: drills("lowCompare", "fixedLimit") },
-  { id: "badacey", name: { ko: "배드에이시", en: "Badacey" }, short: "Badacey", family: "draw", priority: "P2", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "a5", badugi: "badugi", betting: "FL", maxPlayers: 6, drills: drills("lowCompare", "fixedLimit") },
+  { id: "badeucey", name: { ko: "바듀시", en: "Badeucey" }, short: "Badeucey", family: "draw", priority: "P2", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "27", badugi: "badugiAceHigh", betting: "FL", maxPlayers: 6, drills: drills("lowCompare", "fixedLimit") },
+  { id: "badacey", name: { ko: "바데시", en: "Badacey" }, short: "Badacey", family: "draw", priority: "P2", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "a5", badugi: "badugi", betting: "FL", maxPlayers: 6, drills: drills("lowCompare", "fixedLimit") },
 ];
 
 const byId = new Map(VARIANTS.map((v) => [v.id, v]));

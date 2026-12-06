@@ -18,7 +18,7 @@ import { halfName, halfTag } from "./halves";
 type T = (key: MessageKey) => string;
 
 const twoHalves = (q: PayoutQuestion) => q.sides.length === 2;
-/** "하이"/"로우" in a hi-lo game, "2-7"/"배두기" in a split draw game; a one-sided game just has "팟". */
+/** "하이"/"로우" in a hi-lo game, "2-7"/"바두기" in a split draw game; a one-sided game just has "팟". */
 const sideName = (t: T, q: PayoutQuestion, half: PayoutSideQ["half"]) => (twoHalves(q) ? halfName(t, q.sides.find((s) => s.half === half)!, q.sides) : t("poPot"));
 const splitGame = (q: PayoutQuestion) => q.sides.some((s) => s.half === "badugi");
 

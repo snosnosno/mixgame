@@ -19,7 +19,7 @@ Next.js 16 정적 export 앱입니다. 서버 없이 `out/` 폴더를 어디서�
 ```
 src/
   app/            라우트(page.tsx), sitemap.ts, robots.ts
-  poker/          순수 TS 포커 엔진: core, eval(하이·A-5·2-7·배두기·숏덱), variants, rules, betting, showdown
+  poker/          순수 TS 포커 엔진: core, eval(하이·A-5·2-7·바두기·숏덱), variants, rules, betting, showdown
   drills/         드릴 로직(문제 생성·채점·해설, 시드 RNG) + registry
   components/     DrillRunner 셸, 드릴별 화면(drills/), 테이블·카드·키패드
   stats/          기록 화면 계산
