@@ -17,13 +17,14 @@ import { PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../Shell";
 import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
-import { IconHiLow, IconPlay } from "../Icons";
+import { IconChevron, IconHiLow, IconPlay } from "../Icons";
+import { DrillPause } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { DRILL_UI } from "./index";
 
 type Phase = "start" | "playing" | "over" | "review";
-/** Correct/wrong stays on screen this long before the next question (plan/03-design.md §1). */
-const FEEDBACK_MS = 1200;
+/** A right answer stays on screen this long before the next question; a wrong one waits for "next". */
+const FEEDBACK_MS = 900;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the runner is generic over each drill's own types
 type Played = { n: number; q: any; a: any };
@@ -45,7 +46,11 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const record = useRecord(variant, drill);
   const submitResult = useSettings((s) => s.submitResult);
 
-  const [players, setPlayers] = useState(Math.min(4, maxPlayers));
+  const [players, setPlayers] = useState(Math.max(minPlayers, Math.min(4, maxPlayers)));
+  // A missed question waits (clock stopped) until "next"; replays of the betting stop the clock too.
+  const [waiting, setWaiting] = useState(false);
+  const [explain, setExplain] = useState(false);
+  const [replaying, setReplaying] = useState(false);
   const [phase, setPhase] = useState<Phase>("start");
   const [seed, setSeed] = useState<string | null>(null);
   const [current, setCurrent] = useState<Played | null>(null);
@@ -83,7 +88,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const tags = ui.tag ? log.map((p) => ({ tag: ui.tag!(p.q), correct: ui.points(p.q, p.a) === ui.possible(p.q) })) : [];
 
   // useCountdown keeps the latest callback, so this sees the final score.
-  const timer = useCountdown(phase === "playing", () => {
+  const timer = useCountdown(phase === "playing" && !waiting && !replaying, () => {
     go("over");
     setIsNewBest(submitResult(variant, drill, { players, score, total, tags }));
     track("drill-finish", variant, drill);
@@ -105,6 +110,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const sd = spec.high === "shortDeck" && !isDefaultRules(rulesRef.current) ? `&sd=${encodeShortDeck(rulesRef.current.shortDeck)}` : "";
     window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}`);
     setLog([]);
+    setWaiting(false);
+    setExplain(false);
     setIsNewBest(false);
     setCurrent(question(s, 1));
     timer.reset();
@@ -118,10 +125,28 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setCurrent(next);
     if (!ui.isDone(next.q, a)) return;
     setLog((l) => [...l, next]);
-    playSound(ui.points(next.q, a) === ui.possible(next.q) ? "correct" : "wrong");
+    const right = ui.points(next.q, a) === ui.possible(next.q);
+    playSound(right ? "correct" : "wrong");
+    if (!right) {
+      setWaiting(true);
+      return;
+    }
     nextRef.current = setTimeout(() => {
       if (phaseRef.current === "playing") setCurrent(question(seed, next.n + 1));
     }, FEEDBACK_MS);
+  };
+
+  const nextQuestion = () => {
+    if (!current || !seed) return;
+    setWaiting(false);
+    setExplain(false);
+    setCurrent(question(seed, current.n + 1));
+  };
+
+  const results = log.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
+  const openReview = (i: number) => {
+    setReviewIndex(i);
+    go("review");
   };
 
   const common = isCommonDrill(drill);
@@ -154,10 +179,24 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       )}
 
       {phase === "playing" && current && (
-        <>
+        <DrillPause.Provider value={setReplaying}>
           <StatusBar score={score} remaining={timer.remaining} />
-          <ui.Play key={current.n} spec={spec} q={current.q} a={current.a} onChange={answer} />
-        </>
+          {explain ? (
+            <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+          ) : (
+            <ui.Play key={current.n} spec={spec} q={current.q} a={current.a} onChange={answer} />
+          )}
+          {waiting && (
+            <div className="sticky bottom-0 z-20 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
+              <button type="button" className="btn-ghost flex-1" onClick={() => setExplain((e) => !e)}>
+                {t(explain ? "backToTable" : "showExplain")}
+              </button>
+              <button type="button" className="btn-primary flex-[1.4]" onClick={nextQuestion} autoFocus>
+                {t("nextQuestion")} <IconChevron className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </DrillPause.Provider>
       )}
 
       {phase === "over" && (
@@ -167,11 +206,29 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           highScore={record?.best[players] ?? 0}
           isNewHigh={isNewBest}
           onPlayAgain={start}
-          onReview={() => {
-            setReviewIndex(log.length - 1);
-            go("review");
-          }}
+          onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
+          {results.length > 0 && (
+            <div className="w-full">
+              <p className="eyebrow mb-1.5">{t("resultsByQuestion")}</p>
+              <ol className="flex flex-wrap justify-center gap-1.5">
+                {results.map((ok, i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      onClick={() => openReview(i)}
+                      aria-label={`${t("question")} ${i + 1}: ${t(ok ? "correctTitle" : "wrongTitle")}`}
+                      className={`tabular flex h-9 w-9 items-center justify-center rounded-lg text-sm font-extrabold transition active:scale-95 ${
+                        ok ? "bg-win/20 text-win ring-1 ring-win/40" : "bg-lose/25 text-red-200 ring-1 ring-lose/50"
+                      }`}
+                    >
+                      {i + 1}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           <MissedTags drill={drill} answers={tags} />
         </GameOverPanel>
       )}

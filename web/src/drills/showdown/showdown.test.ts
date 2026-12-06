@@ -14,6 +14,7 @@ import {
   generateShowdown,
   isDone,
   pickSeat,
+  confirmPicks,
   points,
   possiblePoints,
   showdownDrill,
@@ -87,17 +88,31 @@ describe("answering", () => {
     a = pickSeat(split, a, 1);
     expect(a.answers[0].status).toBe("open");
     a = pickSeat(split, a, 0);
+    expect(a.answers[0].status).toBe("open");
+    a = confirmPicks(split, a);
     expect(a.answers[0].status).toBe("correct");
     expect(isDone(split, a)).toBe(true);
     expect(points(a)).toBe(1);
   });
 
-  it("a wrong seat ends the half", () => {
+  it("one winner of a split is not enough", () => {
+    const a = confirmPicks(split, pickSeat(split, startAttempt(split), 0));
+    expect(a.answers[0].status).toBe("wrong");
+    expect(points(a)).toBe(0);
+  });
+
+  it("a losing seat among the picks is wrong", () => {
     let a = pickSeat(split, startAttempt(split), 0);
+    a = pickSeat(split, a, 1);
     a = pickSeat(split, a, 2);
+    a = confirmPicks(split, a);
     expect(a.answers[0].status).toBe("wrong");
     expect(isDone(split, a)).toBe(true);
-    expect(points(a)).toBe(0);
+  });
+
+  it("confirming with no pick does nothing", () => {
+    const a = startAttempt(split);
+    expect(confirmPicks(split, a)).toBe(a);
   });
 
   it("tapping a picked seat again takes it back", () => {
@@ -118,7 +133,7 @@ describe("answering", () => {
   it("O8 with no qualifying low: declare it", () => {
     expect(noLow.result.sides[1].winners).toEqual([]);
     expect(possiblePoints(noLow)).toBe(2);
-    let a = pickSeat(noLow, startAttempt(noLow), 0); // high: trip kings with A-2? both have kings on board: AK kicker wins
+    let a = confirmPicks(noLow, pickSeat(noLow, startAttempt(noLow), noLow.result.sides[0].winners[0]));
     expect(a.stage).toBe(1);
     a = declareNoWinner(noLow, a);
     expect(a.answers[1].status).toBe("correct");
@@ -126,13 +141,13 @@ describe("answering", () => {
   });
 
   it("O8 with no low: picking a seat for low is wrong", () => {
-    let a = pickSeat(noLow, startAttempt(noLow), noLow.result.sides[0].winners[0]);
-    a = pickSeat(noLow, a, 1);
+    let a = confirmPicks(noLow, pickSeat(noLow, startAttempt(noLow), noLow.result.sides[0].winners[0]));
+    a = confirmPicks(noLow, pickSeat(noLow, a, 1));
     expect(a.answers[1].status).toBe("wrong");
   });
 
   it("ignores input once done", () => {
-    const a = pickSeat(split, pickSeat(split, startAttempt(split), 0), 1);
+    const a = confirmPicks(split, pickSeat(split, pickSeat(split, startAttempt(split), 0), 1));
     expect(pickSeat(split, a, 2)).toBe(a);
     expect(declareNoWinner(split, a)).toBe(a);
   });
@@ -179,7 +194,8 @@ describe("payout and per-half marks", () => {
     const loWinner = q.result.sides[1].winners[0];
     let a = startAttempt(q);
     for (const w of q.result.sides[0].winners) a = pickSeat(q, a, w);
-    a = pickSeat(q, a, hi); // the high winner, wrongly, for the low
+    a = confirmPicks(q, a);
+    a = confirmPicks(q, pickSeat(q, a, hi)); // the high winner, wrongly, for the low
     expect(halfMark(q, a, hi, 0)).toBe("hit");
     expect(halfMark(q, a, hi, 1)).toBe("wrong");
     expect(halfMark(q, a, loWinner, 1)).toBe("missed");

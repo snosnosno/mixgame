@@ -447,6 +447,12 @@ export const ko = {
   calcPots: "팟",
   calcEmpty: "두 명 이상 금액을 넣으면 팟이 나옵니다.",
   calcHint: "칩 앞에 놓인 것과 이전 스트리트까지 합친, 이번 핸드에 낸 총액을 넣으세요.",
+  // ── play flow (wrong answers wait, results per question) ──
+  nextQuestion: "다음 문제",
+  showExplain: "해설",
+  backToTable: "문제 보기",
+  resultsByQuestion: "문제별 결과",
+  pausedHint: "틀린 문제는 시간이 멈춥니다",
 };
 
 export type MessageKey = keyof typeof ko;
@@ -895,6 +901,12 @@ export const en: Record<MessageKey, string> = {
   calcPots: "Pots",
   calcEmpty: "Enter amounts for two or more players to see the pots.",
   calcHint: "Enter each player's total for the hand: the chips in front plus earlier streets.",
+  // ── play flow ──
+  nextQuestion: "Next question",
+  showExplain: "Why",
+  backToTable: "Back to the hand",
+  resultsByQuestion: "Each question",
+  pausedHint: "The clock stops on a miss",
 };
 
 export interface GuideSection {

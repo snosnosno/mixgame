@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { usePauseWhile } from "@/lib/drillPause";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { NLStep } from "@/drills/noLimit/noLimit";
@@ -42,6 +43,7 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.
 export function useReplay(all: number, done: boolean) {
   const [shown, setShown] = useState(() => (reducedMotion() ? all : 0));
   const replaying = shown < all && !done;
+  usePauseWhile(replaying);
   useEffect(() => {
     if (!replaying) return;
     const id = setTimeout(() => setShown((k) => k + 1), REPLAY_MS);
@@ -106,7 +108,10 @@ export function SceneTable({
       status: (
         <>
           {isTarget ? (
-            <span className="text-gold-300">{targetText ?? "?"}</span>
+            <>
+              {last && <span className={`block ${toneOf(last)}`}>{actionText(t, last)}</span>}
+              <span className="text-gold-300">{targetText ?? "?"}</span>
+            </>
           ) : last ? (
             <span className={toneOf(last)}>
               {actionText(t, last)}

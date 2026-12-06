@@ -160,15 +160,23 @@ function resolve(a: ShowdownAttempt, answer: SideAnswer): ShowdownAttempt {
   return { stage: answer.status === "open" ? a.stage : a.stage + 1, answers };
 }
 
-/** Tap a seat for the current half: a wrong seat ends the half; the full winner set completes it. */
+/** Tap a seat for the current half: it is picked, or unpicked if it was. Nothing is judged yet. */
 export function pickSeat(q: ShowdownQuestion, a: ShowdownAttempt, seat: number): ShowdownAttempt {
   if (isDone(q, a)) return a;
-  const side = q.result.sides[a.stage];
   const current = a.answers[a.stage];
-  if (current.picks.includes(seat)) return resolve(a, { ...current, picks: current.picks.filter((s) => s !== seat) });
-  const picks = [...current.picks, seat];
-  if (!side.winners.includes(seat)) return resolve(a, { ...current, picks, status: "wrong" });
-  return resolve(a, { ...current, picks, status: sameSet(picks, side.winners) ? "correct" : "open" });
+  const picks = current.picks.includes(seat) ? current.picks.filter((s) => s !== seat) : [...current.picks, seat];
+  return resolve(a, { ...current, picks });
+}
+
+/**
+ * Award the current half to the picked seats. Right only when they are exactly the winners, so a
+ * split has to be spotted: picking one of two winners is wrong.
+ */
+export function confirmPicks(q: ShowdownQuestion, a: ShowdownAttempt): ShowdownAttempt {
+  if (isDone(q, a)) return a;
+  const current = a.answers[a.stage];
+  if (current.picks.length === 0) return a;
+  return resolve(a, { ...current, status: sameSet(current.picks, q.result.sides[a.stage].winners) ? "correct" : "wrong" });
 }
 
 /** Announce that nobody qualifies for the current half. */

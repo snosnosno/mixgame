@@ -23,7 +23,9 @@ import { DRILL_UI } from "../drills/index";
 type Phase = "start" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
 export const INTERSTITIAL_MS = 800;
-const FEEDBACK_MS = 1200;
+const FEEDBACK_MS = 900;
+/** A miss stays longer so the right answer can be read (the daily mix is a race, so it never waits). */
+const MISS_MS = 2200;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each drill has its own question/answer types
 type Played = { segment: number; n: number; q: any; a: any };
@@ -137,7 +139,8 @@ export function DailyRunner() {
     const entries = [...logRef.current, next];
     logRef.current = entries;
     setLog(entries);
-    playSound(ui.points(next.q, a) === ui.possible(next.q) ? "correct" : "wrong");
+    const right = ui.points(next.q, a) === ui.possible(next.q);
+    playSound(right ? "correct" : "wrong");
     const since = startedAt;
     timerRef.current = setTimeout(() => {
       if (phaseRef.current !== "playing") return;
@@ -145,7 +148,7 @@ export function DailyRunner() {
       if (next.n < seg.questions) setCurrent(makeQuestion(plan, next.segment, next.n + 1));
       else if (next.segment + 1 < plan.segments.length) enter(plan, next.segment + 1);
       else finish(plan, entries, since);
-    }, FEEDBACK_MS);
+    }, right ? FEEDBACK_MS : MISS_MS);
   };
 
   const leave = () => {

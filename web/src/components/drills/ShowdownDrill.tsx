@@ -15,6 +15,7 @@ import {
   halfMark,
   isDone,
   pickSeat,
+  confirmPicks,
   points,
   possiblePoints,
   showdownPayout,
@@ -173,7 +174,7 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   );
 }
 
-function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt; onNoWinner: () => void }) {
+function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: ShowdownAttempt; onNoWinner: () => void; onConfirm: () => void }) {
   const { t } = useI18n();
   const sides = q.result.sides;
   const side = sides[a.stage];
@@ -184,13 +185,19 @@ function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt;
     <div className="space-y-2 py-2 text-center text-sm">
       {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>HI {prev.status === "correct" ? "✓" : "✗"}</p>}
       <p className={`flex items-center justify-center gap-2 font-bold ${side.half === "high" ? "text-gold-300" : "text-low"}`}>
-        {sides.length > 1 && halfBadge(side.half, false)} {ans.picks.length > 0 ? t("moreWinners") : t(key)}
+        {sides.length > 1 && halfBadge(side.half, false)} {t(key)}
       </p>
-      {canHaveNoWinner(side.rule) && (
-        <button type="button" className="btn-ghost min-h-11 border-low/40 text-low" onClick={onNoWinner}>
-          {t("noLow")}
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {canHaveNoWinner(side.rule) && (
+          <button type="button" className="btn-ghost min-h-11 border-low/40 text-low" onClick={onNoWinner}>
+            {t("noLow")}
+          </button>
+        )}
+        <button type="button" className="btn-primary min-h-11 min-w-40 disabled:opacity-40" disabled={ans.picks.length === 0} onClick={onConfirm}>
+          {t("confirm")}
+          {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>
-      )}
+      </div>
     </div>
   );
 }
@@ -311,7 +318,7 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: ShowdownQuestion
   return (
     <>
       <Table spec={spec} q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
-      <div className="mt-3">{done ? <Result q={q} a={a} /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} />}</div>
+      <div className="mt-3">{done ? <Result q={q} a={a} /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}</div>
     </>
   );
 }
