@@ -8,6 +8,7 @@ import type { VariantSpec } from "@/poker/variants/spec";
 import { FULL_DECK } from "@/poker/core/cards";
 import {
   DECK_SIZE,
+  foldedOn,
   SHORTAGE_ACTIONS,
   seventhStreet,
   shortagePoints,
@@ -87,7 +88,7 @@ function ShortageTable({ q, after }: { q: ShortageQuestion; after: boolean }) {
     folded: s.foldedBefore !== null,
     status:
       s.foldedBefore !== null ? (
-        <span className="text-[10px] text-white/80">{fill(t("csFolded"), { street: t(STREETS[s.foldedBefore]) })}</span>
+        <span className="text-[10px] text-white/80">{fill(t("csFolded"), { street: t(STREETS[foldedOn(s)!]) })}</span>
       ) : (
         <SeatCards seat={s} seventh={after && deal.eachGetsOne} />
       ),

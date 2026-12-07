@@ -43,7 +43,6 @@ test("PLO8 showdown: high first, then low or 'no low'", async ({ page }) => {
 });
 
 test("POT! drill: one hand from preflop to the flop, the clock only runs on the keypad", async ({ page }) => {
-  await page.clock.install();
   await page.goto("/games/plo/potLimit/?seed=e2e&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const table = page.getByRole("region", { name: "액션", exact: true });
@@ -62,7 +61,10 @@ test("POT! drill: one hand from preflop to the flop, the clock only runs on the 
   await expect(page.locator("[data-verdict]").getByText(/프리플랍 · (정답!|오답)/)).toBeVisible();
   const timer = page.getByRole("timer");
   const before = await timer.getAttribute("aria-label");
-  await page.clock.runFor(5_000);
+  // Long enough for the rest of the round to replay and then some: the clock still has not moved.
+  // Real time (a fake clock fires the replay before React can restart the countdown): long enough
+  // for the rest of the round to replay and then some, and the clock still has not moved.
+  await page.waitForTimeout(6_000);
   await expect(timer).toHaveAttribute("aria-label", before!);
   await page.getByRole("button", { name: /플랍으로/ }).click();
   await expect(page.getByText("플랍 · 2/2")).toBeVisible();
@@ -75,10 +77,24 @@ test("POT! drill: one hand from preflop to the flop, the clock only runs on the 
   await page.keyboard.type("700");
   await submit.click();
   await expect(page.locator("[data-verdict]")).toHaveCount(2);
+});
+
+test("POT! review: both streets are counted out in the explanation", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/plo/potLimit/?seed=e2e&players=6");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  for (const street of ["프리플랍", "플랍"]) {
+    if (street === "플랍") await page.getByRole("button", { name: /플랍으로/ }).click();
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+    await page.keyboard.type("700");
+    await page.getByRole("button", { name: "제출" }).click();
+  }
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog").getByRole("region", { name: "플랍", exact: true })).toContainText("POT! = 현재 베팅");
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("region", { name: "프리플랍" })).toContainText("POT! = 현재 베팅");
+  await expect(sheet.getByRole("region", { name: "플랍", exact: true })).toContainText("이전 스트리트 팟");
 });
 
 test("old pot-limit and calculator pages forward to their new homes", async ({ page }) => {

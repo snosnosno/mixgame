@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
-import { cardShortageDrill, DECK_SIZE, generateShortage, judgeShortage, seventhStreet, shortagePoints } from "./cardShortage";
+import { cardShortageDrill, DECK_SIZE, foldedOn, generateShortage, judgeShortage, seventhStreet, shortagePoints } from "./cardShortage";
 
 describe("stud card shortage", () => {
   it("eight players all the way: one card left, so even the burns are not enough → community card", () => {
@@ -55,6 +55,8 @@ describe("stud card shortage", () => {
       for (const s of live) expect(s.cards).toHaveLength(6);
       // A seat folded before street k holds 2 + k cards (3 on 3rd street, one more per street it saw).
       for (const s of q.seats) if (s.foldedBefore !== null) expect(s.cards).toHaveLength(2 + s.foldedBefore);
+      // Shown as the street the seat folded on: three cards = folded on 3rd street (index 0).
+      for (const s of q.seats) if (s.foldedBefore !== null) expect(foldedOn(s)).toBe(s.cards.length - 3);
       for (let st = 1; st < 5; st++) expect(q.seats.filter((s) => s.foldedBefore === null || s.foldedBefore > st).length).toBe(q.live[st]);
       expect(live.length * 6 + q.muck + q.burns + q.stub).toBe(DECK_SIZE);
     }

@@ -14,7 +14,7 @@ import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
 import { ActionLog, ActionTicker, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
 
-function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
+function PLTable({ q, shown, reveal, draw, stack = true }: { q: PLQuestion; shown: number; reveal: boolean; draw?: boolean; stack?: boolean }) {
   const { t } = useI18n();
   const done = shown >= q.actions.length;
   return (
@@ -25,7 +25,7 @@ function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; rev
       targetText="POT!"
       // Chips behind matter only for the seat that says POT! (a short stack goes all-in for less).
       extra={(seat) =>
-        seat === q.target && done ? (
+        seat === q.target && done && stack ? (
           <span className="block text-[10px] font-semibold text-white/60">
             {t("plBehind")} {formatAmount(q.behind[seat])}
           </span>
@@ -153,7 +153,8 @@ function Closing({ hand, value, draw, onNext }: { hand: PLHand; value: number | 
   return (
     <>
       <p className="eyebrow mb-1 text-center">{fill(t("plStage"), { street: streetLabel(t, 0), n: 1 })}</p>
-      <PLTable q={scene} shown={shown} reveal draw={draw} />
+      {/* The stack shown at the POT! is no longer what the seat has behind once it raised. */}
+      <PLTable q={scene} shown={shown} reveal draw={draw} stack={false} />
       <ActionTicker q={scene} shown={shown} className="mt-1" />
       <div className="mx-auto mt-2 w-full max-w-md space-y-2">
         <Verdict q={pre} value={value} label={streetLabel(t, 0)} />

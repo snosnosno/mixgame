@@ -119,6 +119,9 @@ export function dealSeats(rng: Rng, live: ShortageQuestion["live"]): ShortageSea
 export const startShortage = (): ShortageAnswer => ({ pick: null });
 export const shortagePoints = (q: ShortageQuestion, a: ShortageAnswer) => (a.pick === q.answer ? 1 : 0);
 
+/** The street a seat folded on (0 = 3rd street): the betting round before the card it never got. */
+export const foldedOn = (seat: ShortageSeat) => (seat.foldedBefore === null ? null : seat.foldedBefore - 1);
+
 /** 7th street on this table: what goes where once the dealer acts. */
 export interface SeventhStreet {
   /** Cards the dealer deals from after the burn (stub, or stub + burns scrambled). */
