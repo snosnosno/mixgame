@@ -15,7 +15,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { BoardCards, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
+import { BoardCards, BurnCards, drawRoundName, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
 
 type T = (key: MessageKey) => string;
 
@@ -25,14 +25,14 @@ export const soSeatName = (t: T, q: Pick<ShowdownOrderQuestion, "family" | "play
 
 export function finalRoundName(t: T, q: Pick<ShowdownOrderQuestion, "family" | "draws">) {
   if (q.family === "stud") return t("street7");
-  if (q.family === "draw") return fill(t("roundAfterDraw"), { n: String(q.draws ?? 1) });
+  if (q.family === "draw") return (q.draws ?? 1) > 1 ? drawRoundName(t, q.draws ?? 1) : t("roundPostDraw");
   return t("roundRiver");
 }
 
 /** The round before the final one: turn, 6th street, the previous draw. */
 export function previousRoundName(t: T, q: Pick<ShowdownOrderQuestion, "family" | "draws">) {
   if (q.family === "stud") return t("street6");
-  if (q.family === "draw") return (q.draws ?? 1) > 1 ? fill(t("roundAfterDraw"), { n: String((q.draws ?? 1) - 1) }) : t("soBeforeDraw");
+  if (q.family === "draw") return (q.draws ?? 1) > 1 ? drawRoundName(t, (q.draws ?? 1) - 1) : t("soBeforeDraw");
   return t("roundTurn");
 }
 
@@ -125,8 +125,9 @@ function SOTable({ q, a, shown, onPick }: { q: ShowdownOrderQuestion; a: SOAnswe
       onSeatClick={onPick && done ? (seat) => live.has(seat) && onPick(seat) : undefined}
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/85">{finalRoundName(t, q)}</span>
+          <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{finalRoundName(t, q)}</span>
           <BoardCards cards={q.board} />
+          {q.family === "draw" && <BurnCards count={q.draws ?? 1} />}
           <span className="text-base font-black text-ivory">{t("soShowdown")}</span>
         </div>
       }

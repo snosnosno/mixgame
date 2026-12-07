@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
-import { cardShortageDrill, generateShortage, judgeShortage, shortagePoints } from "./cardShortage";
+import { cardShortageDrill, DECK_SIZE, generateShortage, judgeShortage, seventhStreet, shortagePoints } from "./cardShortage";
 
 describe("stud card shortage", () => {
   it("eight players all the way: one card left, so even the burns are not enough → community card", () => {
@@ -27,7 +27,7 @@ describe("stud card shortage", () => {
     expect(cardShortageDrill.supports(getVariant("lhe"))).toBe(false);
     expect(cardShortageDrill.playerRange(getVariant("stud"))).toEqual([7, 8]);
     const rng = createRng("short");
-    const counts = { normal: 0, scramble: 0, community: 0 };
+    const counts = { normal: 0, scramble: 0, muck: 0, community: 0 };
     for (let i = 0; i < 600; i++) {
       const q = generateShortage(getVariant("stud"), rng, { players: 8 });
       counts[q.answer]++;
@@ -35,9 +35,34 @@ describe("stud card shortage", () => {
       for (let s = 1; s < 5; s++) expect(q.live[s]).toBeLessThanOrEqual(q.live[s - 1]);
       expect(shortagePoints(q, { pick: q.answer })).toBe(1);
     }
-    for (const n of Object.values(counts)) expect(n).toBeGreaterThan(150);
+    expect(counts.muck).toBe(0);
+    for (const n of [counts.normal, counts.scramble, counts.community]) expect(n).toBeGreaterThan(150);
     // Seven players: stub + burns always covers them.
     for (let i = 0; i < 200; i++) expect(generateShortage(getVariant("stud"), rng, { players: 7 }).answer).not.toBe("community");
     expect(judgeShortage([7, 7, 7, 7, 7]).answer).toBe("scramble");
+  });
+
+  it("the table holds real cards that add up: live hands + muck + burns + stub = 52, no card twice", () => {
+    const rng = createRng("table");
+    for (let i = 0; i < 300; i++) {
+      const q = generateShortage(getVariant("stud"), rng, { players: 8 });
+      const all = q.seats.flatMap((s) => s.cards);
+      expect(new Set(all).size).toBe(all.length);
+      expect(all.length).toBe(q.dealt);
+      expect(q.seats.length).toBe(q.live[0]);
+      const live = q.seats.filter((s) => s.foldedBefore === null);
+      expect(live.length).toBe(q.live[4]);
+      for (const s of live) expect(s.cards).toHaveLength(6);
+      // A seat folded before street k holds 2 + k cards (3 on 3rd street, one more per street it saw).
+      for (const s of q.seats) if (s.foldedBefore !== null) expect(s.cards).toHaveLength(2 + s.foldedBefore);
+      for (let st = 1; st < 5; st++) expect(q.seats.filter((s) => s.foldedBefore === null || s.foldedBefore > st).length).toBe(q.live[st]);
+      expect(live.length * 6 + q.muck + q.burns + q.stub).toBe(DECK_SIZE);
+    }
+  });
+
+  it("7th street: what the dealer deals from and what is left", () => {
+    expect(seventhStreet({ ...judgeShortage([8, 6, 5, 4, 4]), live: [8, 6, 5, 4, 4] })).toEqual({ pool: 9, eachGetsOne: true, community: false, left: 5 });
+    expect(seventhStreet({ ...judgeShortage([7, 7, 7, 7, 7]), live: [7, 7, 7, 7, 7] })).toEqual({ pool: 9, eachGetsOne: true, community: false, left: 2 });
+    expect(seventhStreet({ ...judgeShortage([8, 8, 8, 8, 8]), live: [8, 8, 8, 8, 8] })).toEqual({ pool: 3, eachGetsOne: false, community: true, left: 2 });
   });
 });

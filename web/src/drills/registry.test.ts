@@ -14,7 +14,7 @@ describe("drill registry (ADR-0002)", () => {
   });
 
   it("includes the Phase 2 showdown drills for PLO and O8", () => {
-    expect(drillRoutes()).toEqual(expect.arrayContaining([{ variant: "plo", drill: "showdown" }, { variant: "o8", drill: "showdown" }]));
+    expect(drillRoutes()).toEqual(expect.arrayContaining([{ variant: "plo", drill: "showdown" }, { variant: "plo8", drill: "showdown" }]));
   });
 
   it("lists no drill the variant does not name", () => {

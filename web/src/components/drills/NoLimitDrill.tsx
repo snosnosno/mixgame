@@ -10,7 +10,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { ActionLog, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
+import { ActionLog, ActionTicker, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
 
 function NLTable({ q, shown, reveal, draw }: { q: NLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
   return (
@@ -95,15 +95,23 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: N
   return (
     <>
       <NLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />
+      {replay.replaying && <ActionTicker q={q} shown={replay.shown} className="mt-1" />}
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
-      {(done || q.kind !== "minRaise") && <Question q={q} />}
-      {done ? (
+      {!done && q.kind !== "minRaise" && !replay.replaying && <ActionTicker q={q} className="mb-1.5" />}
+      {(done || q.kind !== "minRaise") && !replay.replaying && <Question q={q} />}
+      {replay.replaying ? null : done ? (
         <div className="mt-2">
           <Verdict q={q} a={a} />
         </div>
       ) : q.kind === "minRaise" ? (
         // The question rides in the pinned pad, so the keypad never hides it.
-        <NumPad value={entry} onChange={setEntry} label={t("nlMinRaiseLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={<Question q={q} />} />
+        <NumPad value={entry} onChange={setEntry} label={t("nlMinRaiseLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={
+            <>
+              <ActionTicker q={q} className="mb-1.5" />
+              <Question q={q} />
+            </>
+          }
+        />
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: true })}>

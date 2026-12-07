@@ -21,18 +21,18 @@ test("showdown drill: answer, time runs out, review and explanation", async ({ p
 });
 
 test("showdown drill: the same seed deals the same board", async ({ page }) => {
-  await page.goto("/games/o8/showdown/?seed=same&players=4");
+  await page.goto("/games/plo8/showdown/?seed=same&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const first = await boardOf(page);
   expect(first).toHaveLength(5);
-  await page.goto("/games/o8/showdown/?seed=same&players=4");
+  await page.goto("/games/plo8/showdown/?seed=same&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   expect(await boardOf(page)).toEqual(first);
 });
 
-test("O8 showdown: high first, then low or 'no low'", async ({ page }) => {
+test("PLO8 showdown: high first, then low or 'no low'", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/games/o8/showdown/?seed=lo&players=2");
+  await page.goto("/games/plo8/showdown/?seed=lo&players=2");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByText(/하이 승자는\?/)).toBeVisible();
   // Picking alone judges nothing; confirming the high moves on to the low.
@@ -42,23 +42,43 @@ test("O8 showdown: high first, then low or 'no low'", async ({ page }) => {
   await expect(page.getByRole("button", { name: "로우 없음", exact: true })).toBeVisible();
 });
 
-test("POT! drill: the betting replays, POT! is entered on the keypad, the review counts it out", async ({ page }) => {
+test("POT! drill: one hand from preflop to the flop, the clock only runs on the keypad", async ({ page }) => {
   await page.clock.install();
   await page.goto("/games/plo/potLimit/?seed=e2e&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const table = page.getByRole("region", { name: "액션", exact: true });
   await expect(table.getByText("BTN", { exact: true })).toBeVisible();
+  await expect(page.getByText("프리플랍 · 1/2")).toBeVisible();
+  // While the betting replays there is no keypad, only the actions as they happen.
+  await expect(page.getByRole("button", { name: "제출" })).toHaveCount(0);
   await page.getByRole("button", { name: "건너뛰기" }).click();
   await expect(table.getByText("POT!")).toBeVisible();
+  await expect(page.getByRole("list", { name: "액션 순서" })).toBeVisible();
   await expect(page.getByText(/POT! 총액은\?/)).toBeVisible();
   await page.keyboard.type("700");
   await expect(page.getByRole("status", { name: "POT! 총액" })).toHaveText("700");
   await page.getByRole("button", { name: "제출" }).click();
-  await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
+  // Between the streets the round closes and the clock waits for the tap.
+  await expect(page.locator("[data-verdict]").getByText(/프리플랍 · (정답!|오답)/)).toBeVisible();
+  const timer = page.getByRole("timer");
+  const before = await timer.getAttribute("aria-label");
+  await page.clock.runFor(5_000);
+  await expect(timer).toHaveAttribute("aria-label", before!);
+  await page.getByRole("button", { name: /플랍으로/ }).click();
+  await expect(page.getByText("플랍 · 2/2")).toBeVisible();
+  await expect(page.getByRole("group", { name: "커뮤니티 카드" }).getByRole("img")).toHaveCount(3);
+  const skip = page.getByRole("button", { name: "건너뛰기" });
+  const submit = page.getByRole("button", { name: "제출" });
+  await expect(skip.or(submit)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await expect(submit).toBeVisible();
+  await page.keyboard.type("700");
+  await submit.click();
+  await expect(page.locator("[data-verdict]")).toHaveCount(2);
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog")).toContainText("POT! = 현재 베팅");
+  await expect(page.getByRole("dialog").getByRole("region", { name: "플랍", exact: true })).toContainText("POT! = 현재 베팅");
 });
 
 test("old pot-limit and calculator pages forward to their new homes", async ({ page }) => {
@@ -94,9 +114,9 @@ test("calculator: postflop pot 5,000 facing 2,500 → pot raise to 12,500", asyn
   await expect(page.getByText("12,500").first()).toBeVisible();
 });
 
-test("O8 review: each half marked on its own, payout with quartering in the explanation", async ({ page }) => {
+test("PLO8 review: each half marked on its own, payout with quartering in the explanation", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/games/o8/showdown/?seed=q19&players=4");
+  await page.goto("/games/plo8/showdown/?seed=q19&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   // High split between 1번 and 3번 (right); low to 1번 (wrong: 3번 alone).
   await playerTile(page, 1).click();
@@ -165,16 +185,30 @@ test("card shortage quiz: eight-handed stud, 3 cards in the stub → one communi
   await page.clock.install();
   await page.goto("/games/stud/cardShortage/?seed=c1&players=8");
   await page.getByRole("button", { name: "시작", exact: true }).click();
-  await expect(page.getByRole("region", { name: "이번 핸드" })).toContainText("7명 남음");
+  const table = page.getByRole("region", { name: "이번 핸드" });
+  await expect(table).toContainText("스텁");
+  await expect(table).toContainText("머크");
+  await expect(table).toContainText("6구");
   await page.getByRole("button", { name: /커뮤니티 카드 1장/ }).click();
   await expect(page.locator("[data-verdict]")).toContainText("정답!");
   await expect(page.locator("[data-verdict]")).toContainText("스텁 3장");
+  // The table moves on to 7th street with the community card in the middle.
+  await expect(table).toContainText("7구");
+  await expect(table).toContainText("커뮤니티");
+});
+
+test("card shortage: the muck never goes back in", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/stud/cardShortage/?seed=c1&players=8");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await page.getByRole("button", { name: /머크 섞어서 딜/ }).click();
+  await expect(page.locator("[data-verdict]")).toContainText("죽은 카드");
 });
 
 test("a miss stops the clock until 'next question', with the explanation one tap away; results list each question", async ({ page }) => {
   await page.clock.install();
-  // O8 seed q19: the high is split between 1번 and 3번, so 1번 alone is a miss.
-  await page.goto("/games/o8/showdown/?seed=q19&players=4");
+  // PLO8 seed q19: the high is split between 1번 and 3번, so 1번 alone is a miss.
+  await page.goto("/games/plo8/showdown/?seed=q19&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await playerTile(page, 1).click();
   await confirmPick(page);

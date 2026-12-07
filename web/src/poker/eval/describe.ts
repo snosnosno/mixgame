@@ -94,11 +94,11 @@ export function describeLow27(low: Low27Hand, lang: Lang): string {
   return `${highName(low.high, lang)} · ${values.map(lowLabel).join("-")}`;
 }
 
-/** "4장 배두기 · 8-5-3-A" / "4-card badugi · 8-5-3-A". */
+/** "4장 바두기 · 8-5-3-A" / "4-card badugi · 8-5-3-A". */
 export function describeBadugi(hand: BadugiHand, lang: Lang): string {
   const digits = hand.values.map(lowLabel).join("-");
   const n = hand.cards.length;
-  return lang === "ko" ? `${n}장 배두기 · ${digits}` : `${n}-card badugi · ${digits}`;
+  return lang === "ko" ? `${n}장 바두기 · ${digits}` : `${n}-card badugi · ${digits}`;
 }
 
 /** Describes a hand evaluated under any showdown rule (see poker/showdown.ts RULES). */
@@ -198,7 +198,7 @@ export function formatTitle(p: TitleParts, lang: Lang): string {
     case "pairedLow":
       return `${p.values.map(lowLabel).join("·")} ${HAND_NAMES[lang][p.category]}`;
     case "badugi":
-      return ko ? `${p.cards}장 배두기 (${lowLabel(p.top)} 하이)` : `${p.cards}-card badugi, ${lowLabel(p.top)} high`;
+      return ko ? `${p.cards}장 바두기 (${lowLabel(p.top)} 하이)` : `${p.cards}-card badugi, ${lowLabel(p.top)} high`;
     case "high": {
       const [a, b] = p.ranks;
       const L = (r: number) => RANK_LABELS[r];
@@ -259,9 +259,9 @@ export function describeShowing(s: { kind: number; ranks: readonly number[] }, l
   }
 }
 
-/** What is compared before any card in a low: "노페어" / "No pair", "스트레이트", "3장 배두기" / "3-card badugi". */
+/** What is compared before any card in a low: "노페어" / "No pair", "스트레이트", "3장 바두기" / "3-card badugi". */
 export function lowShapeName(shape: { kind: "category"; category: HandCategory } | { kind: "badugi"; cards: number }, lang: Lang): string {
-  if (shape.kind === "badugi") return lang === "ko" ? `${shape.cards}장 배두기` : `${shape.cards}-card badugi`;
+  if (shape.kind === "badugi") return lang === "ko" ? `${shape.cards}장 바두기` : `${shape.cards}-card badugi`;
   if (shape.category === HandCategory.HighCard) return lang === "ko" ? "노페어" : "No pair";
   return HAND_NAMES[lang][shape.category];
 }

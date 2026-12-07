@@ -44,7 +44,7 @@ Phase 0~9가 끝났고 웹 앱은 **3.1.0**입니다(출시 노트: [RELEASE_NOT
 
 ## 이번 세션 목표: (내가 고른 항목을 여기에 적어)
 예) P2 종목 배드듀시·배드에이시 추가
-- poker/variants/registry.ts에 종목 스펙(배두기 + 2-7 / A-5 스플릿, FL, 드로우 3회), 쇼다운 판정(반쪽별 승자), 팟 분배 드릴(splitSides, oddChipSideFor), 로우 비교·핸드 이름 연결.
+- poker/variants/registry.ts에 종목 스펙(바두기 + 2-7 / A-5 스플릿, FL, 드로우 3회), 쇼다운 판정(반쪽별 승자), 팟 분배 드릴(splitSides, oddChipSideFor), 로우 비교·핸드 이름 연결.
 - APT 원문 badeucey / badacey 페이지와 대조하고 ADR-0003 "원문 대조 기록"에 남겨.
 
 ## 참고

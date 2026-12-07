@@ -60,6 +60,9 @@ test("NL drill: the keyboard types amounts", async ({ page }) => {
   for (let i = 0; i < 12; i++) {
     await page.goto(`/games/nlhe/noLimit/?seed=kb${i}&players=4`);
     await page.getByRole("button", { name: "시작", exact: true }).click();
+    // The keypad comes up once the betting has replayed.
+    const skip = page.getByRole("button", { name: "건너뛰기" });
+    if (await skip.isVisible()) await skip.click();
     if (await page.getByRole("button", { name: "제출" }).isVisible()) break;
   }
   await page.keyboard.type("2500");

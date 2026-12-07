@@ -24,7 +24,7 @@ export type DrillId =
 export interface VariantSpec {
   id: string;
   name: { ko: string; en: string };
-  /** Short label for chips/tags, e.g. "PLO", "O8", "2-7 TD". */
+  /** Short label for chips/tags, e.g. "PLO", "PLO8", "2-7 TD". */
   short: string;
   family: Family;
   priority: Priority;

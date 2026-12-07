@@ -5,7 +5,7 @@ import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { answerFor, fixedLimitDrill, fixedLimitPoints, generateFixedLimit, roundsOf, type FLQuestion } from "./fixedLimit";
 
 const SCALE = Number(process.env.ORACLE_SCALE ?? 1);
-const LIMIT_GAMES = ["lhe", "o8", "stud", "stud8", "razz", "27td", "badugi"];
+const LIMIT_GAMES = ["lhe", "stud", "stud8", "razz", "27td", "badugi"];
 
 /** Replays the round from scratch and works the answer out the long way. */
 function oracle(q: FLQuestion): number | "cap" {

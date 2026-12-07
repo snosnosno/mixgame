@@ -44,21 +44,21 @@ describe("omaha 2 + 3", () => {
   });
 });
 
-describe("hi-lo split (O8 / Stud8)", () => {
+describe("hi-lo split (PLO8 / Stud8)", () => {
   it("no qualifying low → the high hand takes the whole pot", () => {
-    const r = showdown(v("o8"), { hands: [h("AS KS QD JD"), h("2C 3C 9H 10H")], board: h("KH 9D 9C 10S QC") });
+    const r = showdown(v("plo8"), { hands: [h("AS KS QD JD"), h("2C 3C 9H 10H")], board: h("KH 9D 9C 10S QC") });
     expect(r.low!.winners).toEqual([]);
     expect(r.wholePot).toEqual(r.high!.winners);
   });
   it("high and low can use different hole cards; scoop when one player wins both", () => {
-    const r = showdown(v("o8"), { hands: [h("AS 2S KD KH"), h("QC QS JD 10H")], board: h("KS 3D 5C 8H QD") });
+    const r = showdown(v("plo8"), { hands: [h("AS 2S KD KH"), h("QC QS JD 10H")], board: h("KS 3D 5C 8H QD") });
     expect(r.high!.winners).toEqual([0]); // set of kings
     expect(r.low!.winners).toEqual([0]); // 8-5-3-2-A
     expect((r.low!.best as LowHand).ranks).toEqual([8, 5, 3, 2, 1]);
     expect(r.wholePot).toEqual([0]);
   });
   it("counterfeit: A-2 loses the low to A-3 when the board brings a deuce", () => {
-    const r = showdown(v("o8"), { hands: [h("AS 2S KD KH"), h("AD 3C QS JS")], board: h("2D 4C 7H KC QD") });
+    const r = showdown(v("plo8"), { hands: [h("AS 2S KD KH"), h("AD 3C QS JS")], board: h("2D 4C 7H KC QD") });
     // P0: A-2 + 2-4-7 pairs → best low uses A-2 with 4-7-? impossible; P1: A-3 + 2-4-7 = 7-4-3-2-A.
     expect(r.low!.winners).toEqual([1]);
   });

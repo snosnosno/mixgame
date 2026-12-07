@@ -23,7 +23,7 @@ import {
 } from "./showdown";
 
 const plo = getVariant("plo");
-const o8 = getVariant("o8");
+const o8 = getVariant("plo8");
 
 /** A fixed question built from cards, so answers are known. */
 function question(variant: string, hands: string[][], board: string[]): ShowdownQuestion {
@@ -128,7 +128,7 @@ describe("answering", () => {
   });
 
   // O8 with no possible low on the board (only two cards 8 or lower).
-  const noLow = question("o8", [["AS", "2D", "KC", "QC"], ["3H", "4H", "JC", "JD"]], ["KS", "KD", "9C", "8H", "7D"]);
+  const noLow = question("plo8", [["AS", "2D", "KC", "QC"], ["3H", "4H", "JC", "JD"]], ["KS", "KD", "9C", "8H", "7D"]);
 
   it("O8 with no qualifying low: declare it", () => {
     expect(noLow.result.sides[1].winners).toEqual([]);
@@ -155,7 +155,7 @@ describe("answering", () => {
 
 describe("explainShowdown", () => {
   it("names each half's winning hand and its cards", () => {
-    const q = question("o8", [["AS", "2D", "KC", "QC"], ["3H", "4H", "JC", "JD"]], ["5S", "6D", "9C", "KH", "7D"]);
+    const q = question("plo8", [["AS", "2D", "KC", "QC"], ["3H", "4H", "JC", "JD"]], ["5S", "6D", "9C", "KH", "7D"]);
     const [high, low] = explainShowdown(q, "ko");
     expect(high.half).toBe("high");
     expect(high.best).toContain("스트레이트");
@@ -168,7 +168,7 @@ describe("explainShowdown", () => {
   });
 
   it("reports no low as null", () => {
-    const q = question("o8", [["AS", "2D", "KC", "QC"], ["3H", "4H", "JC", "JD"]], ["KS", "KD", "9C", "8H", "7D"]);
+    const q = question("plo8", [["AS", "2D", "KC", "QC"], ["3H", "4H", "JC", "JD"]], ["KS", "KD", "9C", "8H", "7D"]);
     const low = explainShowdown(q, "en")[1];
     expect(low.best).toBeNull();
     expect(low.perPlayer).toEqual([null, null]);

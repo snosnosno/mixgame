@@ -44,12 +44,16 @@ export function seatPositions(players: number): string[] {
 }
 
 /** Any betting scenario: who sits, the blinds, the street and the actions in order. */
-export type BettingScene = Pick<NLQuestion, "players" | "blinds" | "street" | "actions" | "target">;
+export type BettingScene = Pick<NLQuestion, "players" | "blinds" | "street" | "actions" | "target"> & {
+  /** Seats that folded on an earlier street of the same hand (shown folded from the start). */
+  out?: readonly number[];
+};
 
 export function tableView(q: BettingScene, shown = q.actions.length): TableView {
   const n = Math.max(0, Math.min(shown, q.actions.length));
   const positions = seatPositions(q.players);
   let table = startTable(q.players, q.blinds, q.street);
+  for (const seat of q.out ?? []) table.seats[seat].folded = true;
   const seats: TableSeat[] = positions.map((position) => ({ position, bet: 0, folded: false, allIn: false, actions: [] }));
   q.actions.slice(0, n).forEach((s, i) => {
     table = act(table, s);

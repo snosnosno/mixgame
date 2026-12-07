@@ -63,13 +63,13 @@ describe("daily records", () => {
 });
 
 describe("migrateLegacy", () => {
-  it("moves board reading to plo/showdown and Hi/Low to o8/showdown", () => {
+  it("moves board reading to plo/showdown and Hi/Low to plo8/showdown", () => {
     expect(migrateLegacy(legacy)).toEqual({
       lang: "en",
       sound: false,
       records: {
         "plo/showdown": { best: { 3: 12, 4: 7 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
-        "o8/showdown": { best: { 2: 9 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
+        "plo8/showdown": { best: { 2: 9 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
       },
       daily: {},
     });
@@ -151,6 +151,23 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
     expect(Object.keys(out.records!)).toEqual(["plo/showdown", "lhe/fixedLimit"]);
     expect(out.records!["lhe/fixedLimit"].best).toEqual({ 5: 6 });
     expect(out.records!["lhe/fixedLimit"].tags).toEqual({ b: { seen: 3, wrong: 1 } });
+  });
+
+  it("O8 records fold into PLO8 and removed drills are dropped (3.2)", () => {
+    const r = (plays: number, best: number, lastPlayed: string | null = null) => ({ best: { 4: best }, plays, correct: plays, total: plays, lastPlayed });
+    const out = sanitizePersisted({
+      records: {
+        "o8/showdown": r(2, 9, "2026-12-01T00:00:00.000Z"),
+        "plo8/showdown": r(3, 5, "2026-12-02T00:00:00.000Z"),
+        "o8/payout": r(1, 4),
+        "o8/fixedLimit": r(5, 7),
+        "27td/lowCompare": r(4, 6),
+        "badugi/lowCompare": r(4, 6),
+        "stud8/lowCompare": r(1, 3),
+      },
+    }).records!;
+    expect(Object.keys(out).sort()).toEqual(["plo8/payout", "plo8/showdown", "stud8/lowCompare"]);
+    expect(out["plo8/showdown"]).toEqual({ best: { 4: 9 }, plays: 5, correct: 5, total: 5, lastPlayed: "2026-12-02T00:00:00.000Z" });
   });
 
   it("a record carried over from the old app (no tags, lastPlayed null) loads unchanged", () => {
