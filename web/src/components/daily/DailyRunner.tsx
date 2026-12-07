@@ -290,14 +290,15 @@ function DailyStart({
         <p className="mt-2 text-sm leading-relaxed text-white/70">{fill(t("dailyDescription"), { mix: t(`mix_${mix}` as MessageKey), n: plan?.segments[0]?.questions ?? 3 })}</p>
       </div>
       <MixPicker mix={mix} onMix={onMix} />
-      {plan && <OrderList plan={plan} />}
       <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-felt-950/40 px-4 py-2.5">
         <span className="eyebrow">{t("dailyTodayBest")}</span>
         <span className="tabular font-extrabold text-gold-300">{best ? `${best.score} / ${best.total} · ${formatDuration(best.ms)}` : <span className="text-white/50">{t("dailyNotPlayed")}</span>}</span>
       </div>
+      {/* Start sits above the game list, so it is on the first screen of a phone. */}
       <button type="button" className="btn-primary text-lg" disabled={!plan} onClick={onStart}>
         <IconPlay className="h-4 w-4" /> {t("startGame")}
       </button>
+      {plan && <OrderList plan={plan} />}
     </div>
   );
 }

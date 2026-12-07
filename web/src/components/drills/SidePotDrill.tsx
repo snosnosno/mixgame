@@ -185,11 +185,18 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
       <>
         <SPTable q={q} />
         <p className="mb-1 text-center text-[17px] font-bold text-gold-200">{t("spAsk")}</p>
-        <div className="mt-2">
+        <div className="mt-2 space-y-2">
           <Verdict q={q} a={a} />
+          <Compare q={q} a={a} />
         </div>
       </>
     );
+  // "Submit" checks the pots once each has an amount; before that it moves to the first empty one.
+  const submit = () => {
+    const empty = rows.findIndex((r, i) => r.amount === "" && i !== cur);
+    if (empty >= 0) setActive(empty);
+    else onChange({ ...a, submitted: true });
+  };
   return (
     // Wide screens: the table on the left, the pot builder and keypad on the right (both stay in view).
     <div className="md:grid md:grid-cols-2 md:items-start md:gap-5">
@@ -213,7 +220,10 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
           value={rows[cur].amount}
           onChange={(v) => setRow(cur, { ...rows[cur], amount: v })}
           label={fillText(t("spAmountLabel"), { pot: potName(t, cur) })}
-          onSubmit={() => onChange({ ...a, submitted: true })}
+          onSubmit={submit}
+          submitLabel={t("spCheck")}
+          // The pot rows above grow as pots are added: a pinned pad would cover them.
+          pinned={false}
           compact
         />
       </div>

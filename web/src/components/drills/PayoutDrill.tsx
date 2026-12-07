@@ -100,7 +100,7 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
   const sum = a.values.reduce((s, v) => s + (Number(v) || 0), 0);
   return (
     <div className="space-y-1.5">
-      <ol className="grid grid-cols-2 gap-1.5">
+      <ol className={`grid gap-1.5 ${q.winners.length >= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {q.winners.map((w, k) => (
           <li key={w} data-po-row={k} className="scroll-mb-76">
             <button
@@ -108,17 +108,17 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
               disabled={!onSelect}
               aria-pressed={active === k}
               onClick={() => onSelect?.(k)}
-              className={`flex min-h-12 w-full items-center justify-between gap-1.5 rounded-2xl border px-2.5 text-left transition disabled:cursor-default ${
+              className={`flex min-h-11 w-full items-center justify-between gap-1 rounded-2xl border px-2 text-left transition disabled:cursor-default ${
                 reveal ? (marks[k] ? "border-win/50 bg-win/10" : "border-lose/50 bg-lose/10") : active === k ? "border-gold-400/70 bg-gold-400/[0.07]" : "border-white/10 bg-white/[0.03]"
               }`}
             >
-              <span className="flex items-center gap-1.5 font-extrabold">
+              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-extrabold">
                 {reveal && <span className={marks[k] ? "text-win" : "text-lose"}>{marks[k] ? "✓" : "✗"}</span>}
-                {seatLabel(t, w)}
+                <span className="shrink-0 whitespace-nowrap">{seatLabel(t, w)}</span>
                 <SeatWins q={q} seat={w} />
               </span>
               <span className="tabular text-right">
-                <span className={`text-lg font-black ${a.values[k] ? "text-gold-200" : "text-white/30"}`}>{a.values[k] ? formatAmount(Number(a.values[k])) : "—"}</span>
+                <span className={`text-base font-black ${a.values[k] ? "text-gold-200" : "text-white/30"}`}>{a.values[k] ? formatAmount(Number(a.values[k])) : "—"}</span>
                 {reveal && !marks[k] && <span className="block text-xs font-bold text-win">{formatAmount(q.split.amounts[w])}</span>}
               </span>
             </button>
@@ -165,11 +165,23 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
     <div className="md:grid md:grid-cols-2 md:items-start md:gap-5">
       <div className="md:sticky md:top-16">
         <POTable q={q} />
-        <Question q={q} />
       </div>
-      <div>
-        <Rows q={q} a={a} active={active} onSelect={setActive} />
-        <NumPad value={a.values[active]} onChange={setValue} label={fillText(t("poAmountLabel"), { player: seatLabel(t, q.winners[active]) })} onSubmit={next} />
+      {/* Phones: no box of its own, so the pad can stay pinned while the page scrolls. */}
+      <div className="max-md:contents">
+        {/* The question and the winners being paid ride in the pinned pad: the keypad never hides them. */}
+        <NumPad
+          value={a.values[active]}
+          onChange={setValue}
+          label={fillText(t("poAmountLabel"), { player: seatLabel(t, q.winners[active]) })}
+          onSubmit={next}
+          hideDisplay
+          top={
+            <div className="mb-2">
+              <Question q={q} />
+              <Rows q={q} a={a} active={active} onSelect={setActive} />
+            </div>
+          }
+        />
       </div>
     </div>
   );

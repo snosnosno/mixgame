@@ -3,6 +3,7 @@ import { act, minRaiseTo, raiseEffect, startTable, toCall, type NLAction, type N
 import { potRaiseTo } from "@/poker/betting/potLimit";
 import { actionOrder, BLIND_LEVELS, type Blinds, type NLStep } from "../noLimit/noLimit";
 import type { DrillDefinition } from "../types";
+import { sceneBoard } from "../board";
 
 /**
  * Pot-limit POT! drill (06-house-rules, PL maximum raise): players act, someone says "POT!",
@@ -28,6 +29,8 @@ export interface PLQuestion {
   currentBet: number;
   /** The target's own chips on this street. */
   own: number;
+  /** Postflop in a board game: the flop, turn or river on the table (scenery only). */
+  board?: string[];
   /** Uncapped pot raise (raise-to total). */
   potMax: number;
   /** The answer: the pot raise, or all-in when the stack is shorter. */
@@ -130,7 +133,10 @@ export const potLimitDrill: DrillDefinition<PLQuestion> = {
   id: "potLimit",
   supports: (spec) => spec.betting === "PL" && spec.drills.includes("potLimit"),
   playerRange: (spec) => [2, Math.min(spec.maxPlayers, 9)],
-  generate: (_spec, rng, opts) => generatePotLimit(rng, opts.players),
+  generate: (spec, rng, opts) => {
+    const q = generatePotLimit(rng, opts.players);
+    return { ...q, board: sceneBoard(spec, q.street, rng) };
+  },
 };
 
 export const startPotLimit = (): PLAnswer => ({ value: null });

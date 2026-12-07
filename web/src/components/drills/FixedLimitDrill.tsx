@@ -13,7 +13,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
+import { BoardCards, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
 
 type T = (key: MessageKey) => string;
 
@@ -89,7 +89,8 @@ function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: b
       dealerLabel={t("dealer")}
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{roundName(t, q)}</span>
+          <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/85">{roundName(t, q)}</span>
+          <BoardCards cards={q.board} />
           <span className="tabular text-sm font-black text-ivory sm:text-base">
             {formatAmount(q.stakes.small)}/{formatAmount(q.stakes.big)}
           </span>

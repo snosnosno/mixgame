@@ -18,7 +18,7 @@ import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconChevron, IconHiLow, IconPlay } from "../Icons";
-import { AutoExplain, DrillPause } from "@/lib/drillPause";
+import { AutoExplain, DrillPause, ExplainNext } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { DRILL_UI } from "./index";
 
@@ -157,6 +157,13 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     if (!el || el === document.body) questionRef.current?.focus({ preventScroll: true });
   }, [phase, current, explain]);
 
+  // After a miss the verdict is the last thing in the question: bring it up above the bottom bar.
+  useEffect(() => {
+    if (!waiting) return;
+    const id = requestAnimationFrame(() => questionRef.current?.scrollIntoView({ block: "end", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+    return () => cancelAnimationFrame(id);
+  }, [waiting]);
+
   const results = log.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
   const streaks = results.reduce<number[]>((acc, ok) => [...acc, ok ? (acc.at(-1) ?? 0) + 1 : 0], []);
   const streak = streaks.at(-1) ?? 0;
@@ -201,10 +208,12 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          <div ref={questionRef} tabIndex={-1} className="outline-none">
+          <div ref={questionRef} tabIndex={-1} className="scroll-mb-28 outline-none">
           {explain ? (
             <AutoExplain.Provider value>
-              <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+              <ExplainNext.Provider value={nextQuestion}>
+                <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+              </ExplainNext.Provider>
             </AutoExplain.Provider>
           ) : (
             <ui.Play key={current.n} spec={spec} q={current.q} a={current.a} onChange={answer} />

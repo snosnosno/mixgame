@@ -8,6 +8,7 @@ import type { NLStep } from "@/drills/noLimit/noLimit";
 import { seatPositions, tableView, type BettingScene } from "@/drills/noLimit/table";
 import { formatAmount } from "../NumPad";
 import { BetTable, type BetTableSeat } from "../BetTable";
+import { PlayingCard } from "../PlayingCard";
 
 type T = (key: MessageKey) => string;
 
@@ -157,5 +158,36 @@ export function ActionLog({ q }: { q: BettingScene }) {
         })}
       </ol>
     </section>
+  );
+}
+
+/**
+ * Middle of a betting table: the street (with its board cards when there is a board), the blinds
+ * and anything else the drill adds (the pot).
+ */
+export function SceneCenter({ street, board, draw, children }: { street: "preflop" | "postflop"; board?: string[]; draw?: boolean; children?: ReactNode }) {
+  const { t } = useI18n();
+  const cards = board ?? [];
+  const name: MessageKey =
+    street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : cards.length === 3 ? "roundFlop" : cards.length === 4 ? "roundTurn" : cards.length === 5 ? "roundRiver" : "postflop";
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/85">{t(name)}</span>
+      <BoardCards cards={cards} />
+      {children}
+    </div>
+  );
+}
+
+/** The board in the middle of a betting table (small cards, read out as community cards). */
+export function BoardCards({ cards }: { cards?: readonly string[] }) {
+  const { t } = useI18n();
+  if (!cards?.length) return null;
+  return (
+    <span className="my-0.5 flex gap-0.5" role="group" aria-label={t("communityCards")}>
+      {cards.map((c) => (
+        <PlayingCard key={c} code={c} width={26} />
+      ))}
+    </span>
   );
 }

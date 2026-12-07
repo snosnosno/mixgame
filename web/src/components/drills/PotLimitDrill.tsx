@@ -11,7 +11,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { ActionLog, fillAmounts as fill, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
+import { ActionLog, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
 
 function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
   const { t } = useI18n();
@@ -31,8 +31,7 @@ function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; rev
         ) : null
       }
       center={
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t(q.street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : "postflop")}</span>
+        <SceneCenter street={q.street} board={q.board} draw={draw}>
           {q.deadPot > 0 && (
             <span className="tabular text-sm font-black text-ivory sm:text-base">
               {t("plPot")} {formatAmount(q.deadPot)}
@@ -41,7 +40,7 @@ function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; rev
           <span className="tabular text-xs font-extrabold text-gold-200">
             {formatAmount(q.blinds.small)}/{formatAmount(q.blinds.big)}
           </span>
-        </div>
+        </SceneCenter>
       }
     />
   );
@@ -115,13 +114,13 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: PLQuestion; a: P
     <>
       <PLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
-      <Question q={q} />
+      {done && <Question q={q} />}
       {done ? (
         <div className="mt-2">
           <Verdict q={q} a={a} />
         </div>
       ) : (
-        <NumPad value={entry} onChange={setEntry} label={t("plAmountLabel")} onSubmit={() => onChange({ value: Number(entry) })} />
+        <NumPad value={entry} onChange={setEntry} label={t("plAmountLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={<Question q={q} />} />
       )}
     </>
   );

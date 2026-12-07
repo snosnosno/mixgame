@@ -17,6 +17,15 @@ describe("payout drill (06 §2)", () => {
     }
   });
 
+  it("stud: no card shows for two winners (one deck across both halves)", () => {
+    for (const id of ["stud", "stud8", "razz"]) {
+      for (let i = 0; i < 400; i++) {
+        const q = generatePayout(getVariant(id), createRng(`dup:${id}:${i}`), { players: 6 });
+        const shown = q.sides.flatMap((s) => (s.cards ?? []).flatMap((c, seat) => (c ? [{ c, seat }] : [])));
+        for (const x of shown) for (const y of shown) if (x !== y && x.c === y.c) expect(x.seat).toBe(y.seat);
+      }
+    }
+  });
   it("is deterministic for a seed", () => {
     const spec = getVariant("o8");
     expect(payoutDrill.generate(spec, createRng("a:1"), { players: 6, rules: APT_HOUSE_RULES })).toEqual(payoutDrill.generate(spec, createRng("a:1"), { players: 6, rules: APT_HOUSE_RULES }));

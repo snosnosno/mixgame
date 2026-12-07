@@ -12,6 +12,7 @@ import {
   type RaiseEffect,
 } from "@/poker/betting/noLimit";
 import type { DrillDefinition } from "../types";
+import { sceneBoard } from "../board";
 
 /**
  * NL minimum raise / re-open drill (TDA 45, 49-A; APT minimum raise example).
@@ -47,6 +48,8 @@ export interface NLQuestion {
   /** reopen: how much the bet went up since the target last acted, and the answer. */
   faced: number;
   canRaise: boolean;
+  /** Postflop in a board game: the flop, turn or river on the table (scenery only). */
+  board?: string[];
 }
 
 export interface NLAnswer {
@@ -218,7 +221,10 @@ export const noLimitDrill: DrillDefinition<NLQuestion> = {
   id: "noLimit",
   supports: (spec) => spec.betting === "NL" && spec.drills.includes("noLimit"),
   playerRange: (spec) => [2, Math.min(spec.maxPlayers, 9)],
-  generate: (_spec, rng, { players }) => generateNoLimit(rng, players),
+  generate: (spec, rng, { players }) => {
+    const q = generateNoLimit(rng, players);
+    return { ...q, board: sceneBoard(spec, q.street, rng) };
+  },
 };
 
 export const startNoLimit = (): NLAnswer => ({ value: null });
