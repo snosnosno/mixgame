@@ -103,9 +103,13 @@ function SOTable({ q, a, shown, onPick }: { q: ShowdownOrderQuestion; a: SOAnswe
           {q.foldedBefore[seat] ? (
             <span className="text-white/50">{t("biFolded")}</span>
           ) : q.allIn === seat ? (
-            <span className="text-orange-300">{t("soAllInSeat")}</span>
+            <span className="text-orange-300">
+              {previousRoundName(t, q)} {t("soAllInSeat")}
+            </span>
           ) : last ? (
             <span className={toneOf(last)}>{stepText(t, last)}</span>
+          ) : q.actions.length === 0 ? (
+            <span className="text-white/55">{t("soNoAction")}</span>
           ) : null}
           {up && <MiniCards cards={up} />}
         </>
@@ -208,6 +212,12 @@ function Ask({ q }: { q: ShowdownOrderQuestion }) {
   const { t } = useI18n();
   return (
     <>
+      {q.allIn !== null && (
+        <p className="mx-auto mb-2 w-fit max-w-full rounded-2xl border border-orange-300/30 bg-felt-950/50 px-3 py-1.5 text-center text-xs leading-snug text-white/85">
+          {fill(t("soAllInLine"), { round: previousRoundName(t, q), player: soSeatName(t, q, q.allIn) })}{" "}
+          {fill(t(q.actions.length === 0 ? "soAllInNoBet" : "soAllInSideBet"), { final: finalRoundName(t, q) })}
+        </p>
+      )}
       {q.earlier && (
         <p className="mx-auto mb-2 w-fit rounded-full border border-white/10 bg-felt-950/50 px-3 py-1 text-center text-xs text-white/75">
           {fill(t("soEarlier"), { round: previousRoundName(t, q), player: soSeatName(t, q, q.earlier.seat), action: stepText(t, q.earlier) })}

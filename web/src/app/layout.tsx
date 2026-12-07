@@ -38,6 +38,8 @@ export const viewport: Viewport = {
   themeColor: "#082515",
   width: "device-width",
   initialScale: 1,
+  // Lets env(safe-area-inset-*) report the home indicator and notch, so the pinned keypad clears them.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

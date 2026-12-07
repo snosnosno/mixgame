@@ -96,7 +96,7 @@ export function BetTable({
   return (
     <section
       aria-label={label}
-      className="relative mx-auto aspect-[20/19] max-h-[41dvh] w-full max-w-lg sm:aspect-[16/11] sm:max-h-[56dvh]"
+      className="relative mx-auto aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] max-w-lg sm:aspect-[16/11] sm:max-h-[56dvh]"
     >
       {/* rail + felt */}
       <div className="absolute inset-[11%_7%] rounded-[50%] bg-gradient-to-b from-[#6b3f1f] via-[#4a2a13] to-[#2e190a] p-[2.5%] shadow-[0_20px_50px_-10px_rgb(0_0_0/0.7),inset_0_2px_0_rgb(255_255_255/0.15)]">

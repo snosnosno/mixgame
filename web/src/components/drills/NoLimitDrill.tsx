@@ -10,22 +10,20 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { ActionLog, fillAmounts as fill, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
+import { ActionLog, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
 
 function NLTable({ q, shown, reveal, draw }: { q: NLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
-  const { t } = useI18n();
   return (
     <SceneTable
       q={q}
       shown={shown}
       reveal={reveal}
       center={
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t(q.street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : "postflop")}</span>
-          <span className="tabular text-xs font-extrabold sm:text-sm text-gold-200">
+        <SceneCenter street={q.street} board={q.board} draw={draw}>
+          <span className="tabular text-xs font-extrabold text-gold-200 sm:text-sm">
             {formatAmount(q.blinds.small)}/{formatAmount(q.blinds.big)}
           </span>
-        </div>
+        </SceneCenter>
       }
     />
   );
@@ -98,13 +96,14 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: N
     <>
       <NLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
-      <Question q={q} />
+      {(done || q.kind !== "minRaise") && <Question q={q} />}
       {done ? (
         <div className="mt-2">
           <Verdict q={q} a={a} />
         </div>
       ) : q.kind === "minRaise" ? (
-        <NumPad value={entry} onChange={setEntry} label={t("nlMinRaiseLabel")} onSubmit={() => onChange({ value: Number(entry) })} />
+        // The question rides in the pinned pad, so the keypad never hides it.
+        <NumPad value={entry} onChange={setEntry} label={t("nlMinRaiseLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={<Question q={q} />} />
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: true })}>
