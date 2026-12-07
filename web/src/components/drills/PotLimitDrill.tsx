@@ -1,19 +1,20 @@
 "use client";
 
-import { useAutoExplain } from "@/lib/drillPause";
+import { useAutoExplain, usePauseWhile } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { tableView } from "@/drills/noLimit/table";
-import { potLimitPoints, startPotLimit, type PLAnswer, type PLQuestion } from "@/drills/potLimit/potLimit";
+import { currentStage, potLimitPoints, potLimitPossible, stagePoints, startPotLimit, type PLAnswer, type PLHand, type PLQuestion } from "@/drills/potLimit/potLimit";
+import type { MessageKey } from "@/i18n/messages";
 import { formatAmount, NumPad } from "../NumPad";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { ActionLog, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
+import { ActionLog, ActionTicker, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
 
-function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
+function PLTable({ q, shown, reveal, draw, stack = true }: { q: PLQuestion; shown: number; reveal: boolean; draw?: boolean; stack?: boolean }) {
   const { t } = useI18n();
   const done = shown >= q.actions.length;
   return (
@@ -24,7 +25,7 @@ function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; rev
       targetText="POT!"
       // Chips behind matter only for the seat that says POT! (a short stack goes all-in for less).
       extra={(seat) =>
-        seat === q.target && done ? (
+        seat === q.target && done && stack ? (
           <span className="block text-[10px] font-semibold text-white/60">
             {t("plBehind")} {formatAmount(q.behind[seat])}
           </span>
@@ -88,71 +89,146 @@ export function PotLimitExplain({ q }: { q: PLQuestion }) {
   );
 }
 
-function Verdict({ q, a }: { q: PLQuestion; a: PLAnswer }) {
+function Verdict({ q, value, label }: { q: PLQuestion; value: number | null; label?: string }) {
   const { t } = useI18n();
-  const ok = potLimitPoints(q, a) === 1;
+  const ok = stagePoints(q, value) === 1;
   return (
-    <Feedback tone={ok ? "win" : "lose"} title={ok ? t("correctTitle") : t("wrongTitle")}>
+    <Feedback tone={ok ? "win" : "lose"} title={`${label ? `${label} · ` : ""}${ok ? t("correctTitle") : t("wrongTitle")}`}>
       {t("answer")}: <b>{formatAmount(q.answer)}</b>
       {q.allIn && <> ({t("plAllInShort")})</>}
       {!ok && (
         <>
           {" "}
-          · {t("myAnswer")}: {a.value === null ? "-" : formatAmount(a.value)}
+          · {t("myAnswer")}: {value === null ? "-" : formatAmount(value)}
         </>
       )}
     </Feedback>
   );
 }
 
-function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer; onChange: (a: PLAnswer) => void }) {
+const streetLabel = (t: (k: MessageKey) => string, k: number) => t(k === 0 ? "preflop" : "roundFlop");
+
+/** One street of the hand: the betting replays (clock stopped, actions listed as they happen), then the keypad. */
+function Street({ hand, k, draw, onAnswer }: { hand: PLHand; k: number; draw: boolean; onAnswer: (v: number) => void }) {
   const { t } = useI18n();
+  const q = hand.stages[k];
   const [entry, setEntry] = useState("");
-  const done = a.value !== null;
-  const replay = useReplay(q.actions.length, done);
+  const replay = useReplay(q.actions.length, false);
   return (
     <>
-      <PLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />
-      <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
-      {done && <Question q={q} />}
-      {done ? (
-        <div className="mt-2">
-          <Verdict q={q} a={a} />
-        </div>
+      <p className="eyebrow mb-1 text-center">{fill(t("plStage"), { street: streetLabel(t, k), n: k + 1 })}</p>
+      <PLTable q={q} shown={replay.shown} reveal={false} draw={draw} />
+      {replay.replaying ? (
+        <>
+          <ActionTicker q={q} shown={replay.shown} className="mt-1" />
+          <SkipReplay replaying onSkip={replay.skip} />
+        </>
       ) : (
-        <NumPad value={entry} onChange={setEntry} label={t("plAmountLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={<Question q={q} />} />
+        <NumPad
+          value={entry}
+          onChange={setEntry}
+          label={t("plAmountLabel")}
+          onSubmit={() => onAnswer(Number(entry))}
+          top={
+            <>
+              <ActionTicker q={q} className="mb-1.5" />
+              <Question q={q} />
+            </>
+          }
+        />
       )}
     </>
   );
 }
 
-function Review({ spec, q, a }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer }) {
+/** Between the streets: the POT! and the rest of the preflop round play out; the clock waits for the tap. */
+function Closing({ hand, value, draw, onNext }: { hand: PLHand; value: number | null; draw: boolean; onNext: () => void }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(useAutoExplain());
+  const pre = hand.stages[0];
+  const scene = { ...pre, actions: [...pre.actions, ...hand.closing] };
+  // Only the closing actions replay; the preflop betting before the POT! is already on the table.
+  const replay = useReplay(hand.closing.length, false);
+  const shown = pre.actions.length + replay.shown;
+  usePauseWhile(true);
   return (
     <>
-      <PLTable q={q} shown={q.actions.length} reveal draw={spec.family === "draw"} />
-      <Question q={q} />
+      <p className="eyebrow mb-1 text-center">{fill(t("plStage"), { street: streetLabel(t, 0), n: 1 })}</p>
+      {/* The stack shown at the POT! is no longer what the seat has behind once it raised. */}
+      <PLTable q={scene} shown={shown} reveal draw={draw} stack={false} />
+      <ActionTicker q={scene} shown={shown} className="mt-1" />
+      <div className="mx-auto mt-2 w-full max-w-md space-y-2">
+        <Verdict q={pre} value={value} label={streetLabel(t, 0)} />
+        <p className="text-center text-sm text-white/70">{fill(t("plClosed"), { pot: hand.stages[1].deadPot })}</p>
+        <button type="button" className="btn-primary mx-auto flex min-h-12 w-full max-w-xs justify-center text-lg" onClick={onNext}>
+          {t("plToFlop")} →
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Play({ spec, q: hand, a, onChange }: { spec: VariantSpec; q: PLHand; a: PLAnswer; onChange: (a: PLAnswer) => void }) {
+  const { t } = useI18n();
+  const [onFlop, setOnFlop] = useState(false);
+  const draw = spec.family === "draw";
+  const stage = currentStage(a);
+  const answer = (k: number) => (v: number) => onChange({ values: a.values.map((x, i) => (i === k ? v : x)) });
+  if (stage === 0) return <Street key="pre" hand={hand} k={0} draw={draw} onAnswer={answer(0)} />;
+  if (stage === 1 && !onFlop) return <Closing hand={hand} value={a.values[0]} draw={draw} onNext={() => setOnFlop(true)} />;
+  if (stage === 1) return <Street key="flop" hand={hand} k={1} draw={draw} onAnswer={answer(1)} />;
+  const flop = hand.stages[1];
+  return (
+    <>
+      <PLTable q={flop} shown={flop.actions.length} reveal draw={draw} />
+      <Question q={flop} />
       <div className="mt-2 space-y-2">
-        <Verdict q={q} a={a} />
+        {hand.stages.map((q, k) => (
+          <Verdict key={k} q={q} value={a.values[k]} label={streetLabel(t, k)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Review({ spec, q: hand, a }: { spec: VariantSpec; q: PLHand; a: PLAnswer }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(useAutoExplain());
+  const flop = hand.stages[1];
+  return (
+    <>
+      <PLTable q={flop} shown={flop.actions.length} reveal draw={spec.family === "draw"} />
+      <ActionTicker q={flop} className="mt-1" />
+      <div className="mt-2 space-y-2">
+        {hand.stages.map((q, k) => (
+          <Verdict key={k} q={q} value={a.values[k]} label={streetLabel(t, k)} />
+        ))}
         <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
           <IconInfo className="h-4 w-4" /> {t("explanation")}
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <PotLimitExplain q={q} />
+        <div className="space-y-5">
+          {hand.stages.map((q, k) => (
+            <section key={k} aria-label={streetLabel(t, k)} className="space-y-2">
+              <h3 className="text-base font-black text-felt-800">
+                {streetLabel(t, k)} · {fill(t("plAsk"), { player: seatName(q, q.target) })}
+              </h3>
+              <PotLimitExplain q={q} />
+            </section>
+          ))}
+        </div>
       </ExplainSheet>
     </>
   );
 }
 
-export const potLimitUI: DrillUI<PLQuestion, PLAnswer> = {
+export const potLimitUI: DrillUI<PLHand, PLAnswer> = {
   description: "potLimitDrillDescription",
-  pointRule: "onePointEach",
+  pointRule: "plPointRule",
   begin: startPotLimit,
-  isDone: (_q, a) => a.value !== null,
+  isDone: (_q, a) => currentStage(a) >= a.values.length,
   points: potLimitPoints,
-  possible: () => 1,
+  possible: potLimitPossible,
   Play,
   Review,
 };

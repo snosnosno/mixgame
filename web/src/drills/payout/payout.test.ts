@@ -4,7 +4,7 @@ import { cardValue } from "@/poker/stud";
 import { splitSides } from "@/poker/betting/payout";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
-import { buttonOrder, generatePayout, payoutDrill, payoutMarks, payoutPoints, payoutPossible, startPayout, studOrder, type PayoutQuestion } from "./payout";
+import { buttonOrder, chipsLeft, chipsOf, generatePayout, MAX_POT_CHIPS, MIN_POT_CHIPS, payoutDrill, payoutMarks, payoutPoints, payoutPossible, potChips, pushChips, startPayout, studOrder, type PayoutQuestion } from "./payout";
 
 const gen = (id: string, seed: string, players = 5) => generatePayout(getVariant(id), createRng(seed), { players });
 const right = (q: PayoutQuestion) => ({ values: q.winners.map((w) => String(q.split.amounts[w])), submitted: true });
@@ -27,7 +27,7 @@ describe("payout drill (06 §2)", () => {
     }
   });
   it("is deterministic for a seed", () => {
-    const spec = getVariant("o8");
+    const spec = getVariant("plo8");
     expect(payoutDrill.generate(spec, createRng("a:1"), { players: 6, rules: APT_HOUSE_RULES })).toEqual(payoutDrill.generate(spec, createRng("a:1"), { players: 6, rules: APT_HOUSE_RULES }));
   });
 
@@ -102,5 +102,36 @@ describe("payout drill (06 §2)", () => {
     const wrong = { ...a, values: a.values.map((v, i) => (i === 0 ? String(Number(v) + q.unit) : v)) };
     expect(payoutPoints(q, wrong)).toBe(payoutPossible(q) - 1);
     expect(payoutPoints(q, startPayout(q))).toBe(0);
+  });
+});
+
+describe("pushing chips", () => {
+  const q = generatePayout(getVariant("plo8"), createRng("push"), { players: 5 });
+  it("pots hold a handful of chips", () => {
+    for (let i = 0; i < 200; i++) {
+      const p = generatePayout(getVariant("nlhe"), createRng(`chips:${i}`), { players: 6 });
+      expect(potChips(p)).toBeGreaterThanOrEqual(MIN_POT_CHIPS);
+      expect(potChips(p)).toBeLessThanOrEqual(MAX_POT_CHIPS);
+    }
+  });
+  it("moves chips from the pot to a winner and back, within what the pot holds", () => {
+    let a = startPayout(q);
+    a = pushChips(q, a, 0, 5);
+    expect(chipsOf(q, a.values[0])).toBe(Math.min(5, potChips(q)));
+    a = pushChips(q, a, 0, -2);
+    expect(chipsOf(q, a.values[0])).toBe(Math.min(5, potChips(q)) - 2);
+    a = pushChips(q, a, 0, -99);
+    expect(a.values[0]).toBe("");
+    a = pushChips(q, a, 0, 999);
+    expect(chipsOf(q, a.values[0])).toBe(potChips(q));
+    expect(chipsLeft(q, a)).toBe(0);
+    a = pushChips(q, a, 1, 3);
+    expect(a.values[1] ?? "").toBe("");
+  });
+  it("paying each winner its chips scores every winner", () => {
+    let a = startPayout(q);
+    q.winners.forEach((w, k) => (a = pushChips(q, a, k, q.split.amounts[w] / q.unit)));
+    expect(chipsLeft(q, a)).toBe(0);
+    expect(payoutPoints(q, a)).toBe(q.winners.length);
   });
 });

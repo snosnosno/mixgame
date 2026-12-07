@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("home: brand, game groups, language persists", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("딜러 마스터");
-  for (const name of [/^홀덤/, /^오마하 PLO/, /^오마하 하이로/, /^스터드/, /^2-7 로우볼/, /^배두기/]) await expect(page.getByRole("link", { name })).toBeVisible();
+  for (const name of [/^홀덤/, /^오마하 PLO/, /^오마하 하이로/, /^스터드/, /^2-7 로우볼/, /^바두기/]) await expect(page.getByRole("link", { name })).toBeVisible();
   await page.getByRole("link", { name: /^스터드/ }).click();
   await expect(page).toHaveURL(/\/games\/stud\/$/);
   // The switch moves between the games of the group.
@@ -44,7 +44,7 @@ test("old URLs forward to the new drills", async ({ page }) => {
   await expect(page).toHaveURL(/\/games\/plo\/showdown\/$/, { timeout: 10_000 });
   await page.goto("/hi-low/");
   await page.getByRole("link", { name: "바로 가기" }).click();
-  await expect(page).toHaveURL(/\/games\/o8\/showdown\/$/);
+  await expect(page).toHaveURL(/\/games\/plo8\/showdown\/$/);
 });
 
 test("old high scores carry over to the new records", async ({ page }) => {

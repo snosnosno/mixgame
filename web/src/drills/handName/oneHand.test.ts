@@ -26,7 +26,7 @@ describe("dealOneHand", () => {
   it("hi-lo games ask both halves, and the low asked always qualifies", () => {
     const halves = new Set<string>();
     for (let i = 0; i < 60; i++) {
-      const h = dealOneHand(getVariant("o8"), createRng(`o8:${i}`));
+      const h = dealOneHand(getVariant("plo8"), createRng(`o8:${i}`));
       halves.add(h.half);
       if (h.half === "low") expect(h.best.cards.every((c) => /^(A|[2-8])/.test(c))).toBe(true);
     }
@@ -40,7 +40,7 @@ describe("dealOneHand", () => {
   });
 
   it("the best hand is the best any legal five make", () => {
-    for (const id of ["nlhe", "shortdeck", "plo", "o8", "plo6", "bigo"]) {
+    for (const id of ["nlhe", "shortdeck", "plo", "plo8", "plo6", "bigo"]) {
       const spec = getVariant(id);
       for (let i = 0; i < 40; i++) {
         const h = dealOneHand(spec, createRng(`${id}:${i}`));

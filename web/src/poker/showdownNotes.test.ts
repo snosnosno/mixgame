@@ -120,7 +120,7 @@ describe("hold'em question mix", () => {
   });
 
   it("the explanation carries the notes on the high side only", () => {
-    const q = generateShowdown(getVariant("o8"), createRng("o8"), { players: 3 });
+    const q = generateShowdown(getVariant("plo8"), createRng("o8"), { players: 3 });
     expect(explainShowdown(q, "ko").every((s) => s.notes === null)).toBe(true);
     const h = { variant: "nlhe", hands: [["AH", "KC"], ["AD", "QC"]], board: ["AS", "9D", "7C", "4H", "2S"], result: showdown(nlhe, { hands: [["AH", "KC"], ["AD", "QC"]], board: ["AS", "9D", "7C", "4H", "2S"] }) };
     expect(explainShowdown(h, "ko")[0].notes?.kicker?.winnerRank).toBe(K);

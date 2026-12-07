@@ -8,7 +8,7 @@ import type { NLStep } from "@/drills/noLimit/noLimit";
 import { seatPositions, tableView, type BettingScene } from "@/drills/noLimit/table";
 import { formatAmount } from "../NumPad";
 import { BetTable, type BetTableSeat } from "../BetTable";
-import { PlayingCard } from "../PlayingCard";
+import { CardBack, PlayingCard } from "../PlayingCard";
 
 type T = (key: MessageKey) => string;
 
@@ -130,6 +130,28 @@ export function SceneTable({
   return <BetTable seats={seats} button={v.button} label={t("nlActions")} dealerLabel={t("dealer")} center={center} />;
 }
 
+/** The betting so far in one compact line ("UTG 레이즈 3,000 › HJ 폴드 …"), the newest action last. */
+export function ActionTicker({ q, shown = q.actions.length, className = "" }: { q: BettingScene; shown?: number; className?: string }) {
+  const { t } = useI18n();
+  const steps = q.actions.slice(0, shown);
+  if (!steps.length) return null;
+  return (
+    <ol aria-label={t("nlActionOrder")} className={`flex flex-wrap justify-center gap-x-1 gap-y-0.5 text-[12px] leading-snug ${className}`}>
+      {steps.map((s, i) => (
+        <li key={i} className={`flex items-center gap-1 whitespace-nowrap ${i === steps.length - 1 ? "animate-pop" : ""}`}>
+          {i > 0 && (
+            <span className="text-white/30" aria-hidden>
+              ›
+            </span>
+          )}
+          <span className="font-bold text-white/75">{seatName(q, s.seat)}</span>
+          <span className={`font-semibold ${toneOf(s)}`}>{actionText(t, s)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** The betting in order, one line per action; raises show whether they were full or short. */
 export function ActionLog({ q }: { q: BettingScene }) {
   const { t } = useI18n();
@@ -172,8 +194,9 @@ export function SceneCenter({ street, board, draw, children }: { street: "preflo
     street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : cards.length === 3 ? "roundFlop" : cards.length === 4 ? "roundTurn" : cards.length === 5 ? "roundRiver" : "postflop";
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/85">{t(name)}</span>
+      <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{t(name)}</span>
       <BoardCards cards={cards} />
+      {draw && <BurnCards count={street === "preflop" ? 0 : 1} />}
       {children}
     </div>
   );
@@ -188,6 +211,33 @@ export function BoardCards({ cards }: { cards?: readonly string[] }) {
       {cards.map((c) => (
         <PlayingCard key={c} code={c} width={26} />
       ))}
+    </span>
+  );
+}
+
+/** "1st", "2nd", "3rd": draw rounds are called this way at the table, in both languages. */
+export const drawOrdinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
+
+/** The betting round after draw n ("1st 드로우"). */
+export const drawRoundName = (t: (key: MessageKey) => string, n: number) => t("roundAfterDraw").replace("{n}", drawOrdinal(n));
+
+/**
+ * Draw games have no board, so the burn pile tells the round: the dealer burns one card before each
+ * draw, so after the 2nd draw there are two burns on the table.
+ */
+export function BurnCards({ count }: { count: number }) {
+  const { t } = useI18n();
+  if (count <= 0) return null;
+  return (
+    <span className="my-0.5 flex items-center gap-1.5" role="img" aria-label={t("burnCount").replace("{n}", String(count))}>
+      <span className="flex" aria-hidden>
+        {Array.from({ length: count }, (_, k) => (
+          <CardBack key={k} width={20} style={{ marginLeft: k === 0 ? 0 : -12, transform: `rotate(${(k - (count - 1) / 2) * 8}deg)` }} />
+        ))}
+      </span>
+      <span className="text-[10px] font-bold text-white/70" aria-hidden>
+        {t("burnCount").replace("{n}", String(count))}
+      </span>
     </span>
   );
 }

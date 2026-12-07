@@ -13,7 +13,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { BoardCards, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
+import { BoardCards, BurnCards, drawRoundName, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
 
 type T = (key: MessageKey) => string;
 
@@ -23,7 +23,7 @@ const BOARD_ROUNDS: MessageKey[] = ["preflop", "roundFlop", "roundTurn", "roundR
 export function roundName(t: T, q: Pick<FLQuestion, "family" | "round">) {
   if (q.family === "stud") return t(STUD_STREETS[q.round]);
   if (q.family === "board") return t(BOARD_ROUNDS[q.round]);
-  return q.round === 0 ? t("roundPreDraw") : fill(t("roundAfterDraw"), { n: String(q.round) });
+  return q.round === 0 ? t("roundPreDraw") : drawRoundName(t, q.round);
 }
 
 /** Board and draw seats go by position (SB, BB … BTN); stud has no button, so seats are numbered. */
@@ -89,8 +89,9 @@ function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: b
       dealerLabel={t("dealer")}
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/85">{roundName(t, q)}</span>
+          <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{roundName(t, q)}</span>
           <BoardCards cards={q.board} />
+          {q.family === "draw" && <BurnCards count={q.round} />}
           <span className="tabular text-sm font-black text-ivory sm:text-base">
             {formatAmount(q.stakes.small)}/{formatAmount(q.stakes.big)}
           </span>

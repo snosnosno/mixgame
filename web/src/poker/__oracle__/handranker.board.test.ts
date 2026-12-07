@@ -27,7 +27,7 @@ describe("oracle cross-check: handranker (board games)", () => {
   }
 
   const hiLo: [string, string, number][] = [
-    ["o8", Ranker.OMAHA_HI_LO, 2_000],
+    ["plo8", Ranker.OMAHA_HI_LO, 2_000],
   ];
   for (const [id, type, base] of hiLo) {
     const n = rounds(base);

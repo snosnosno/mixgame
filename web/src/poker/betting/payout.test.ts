@@ -74,8 +74,8 @@ describe("splitPot (06-house-rules §2)", () => {
     );
   });
 
-  it("real O8 and Big O showdowns: every chip goes to a winner", () => {
-    for (const id of ["o8", "plo8", "bigo"]) {
+  it("real PLO8 and Big O showdowns: every chip goes to a winner", () => {
+    for (const id of ["plo8", "bigo"]) {
       const spec = getVariant(id);
       for (let i = 0; i < 200; i++) {
         const deck = shuffle(deckFor(spec.deck), createRng(`${id}:${i}`));

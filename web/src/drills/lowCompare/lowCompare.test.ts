@@ -19,7 +19,7 @@ import {
   type LowCompareQuestion,
 } from "./lowCompare";
 
-const RULE_VARIANT: Record<CompareRule, string> = { "a5-8": "o8", a5: "razz", "27": "27td", badugi: "badugi" };
+const RULE_VARIANT: Record<CompareRule, string> = { "a5-8": "plo8", a5: "razz", "27": "27td", badugi: "badugi" };
 
 /** The oracle's answer (independent evaluators, ADR-0004). */
 function oracleAnswer(rule: CompareRule, hands: string[][]): LowChoice {
@@ -37,13 +37,13 @@ const q = (rule: CompareRule, a: string[], b: string[]): LowCompareQuestion => (
 describe("lowCompareDrill", () => {
   it("is offered by every game that lists it, with that game's low rule", () => {
     const listed = VARIANTS.filter((v) => v.drills.includes("lowCompare"));
-    expect(listed.map((v) => v.id).sort()).toEqual(["27sd", "27td", "badugi", "bigo", "o8", "plo8", "razz", "stud8"]);
+    expect(listed.map((v) => v.id).sort()).toEqual(["bigo", "plo8", "razz", "stud8"]);
     for (const spec of listed) {
       expect(drillFor(spec, "lowCompare")).toBe(lowCompareDrill);
       expect(generateLowCompare(spec, createRng(spec.id)).rule).toBe(spec.low);
     }
     expect(lowCompareDrill.supports(getVariant("plo"))).toBe(false);
-    expect(lowCompareDrill.playerRange(getVariant("o8"))).toEqual([2, 2]);
+    expect(lowCompareDrill.playerRange(getVariant("plo8"))).toEqual([2, 2]);
   });
 
   it("is reproducible from the seed", () => {
@@ -81,7 +81,7 @@ describe("lowCompareDrill", () => {
   });
 
   it("puts the better hand on either side", () => {
-    const spec = getVariant("o8");
+    const spec = getVariant("plo8");
     const answers = Array.from({ length: 200 }, (_, i) => generateLowCompare(spec, createRng(`side:${i}`)).answer);
     for (const a of [0, 1, "tie", "none"] as const) expect(answers).toContain(a);
   });

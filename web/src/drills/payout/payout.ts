@@ -51,6 +51,8 @@ export interface PayoutAnswer {
 }
 
 export const PAYOUT_UNITS = [100, 500, 1000, 5000] as const;
+export const MIN_POT_CHIPS = 9;
+export const MAX_POT_CHIPS = 60;
 /** Share of questions where some odd chip has to be placed. */
 export const ODD_SHARE = 0.75;
 const TRIES = 200;
@@ -137,7 +139,8 @@ function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): 
   if (kind === "stud") for (const s of sides) if (s.winners.length) s.cards = studCards(rng, n, s, used);
 
   const unit = pick(rng, PAYOUT_UNITS);
-  const chips = int(rng, 12, unit >= 500 ? 120 : 400);
+  // Few enough chips to push by hand (the drill is played with chips, not a keypad).
+  const chips = int(rng, MIN_POT_CHIPS, MAX_POT_CHIPS);
   const pot = chips * unit;
   const button = kind === "button" ? int(rng, 0, n - 1) : undefined;
   const orders = sides.map((s) => (kind === "stud" ? (s.winners.length ? [...studOrder(s), ...Array.from({ length: n }, (_, i) => i).filter((i) => !s.winners.includes(i))] : []) : buttonOrder(n, button!)));
@@ -164,3 +167,18 @@ export const startPayout = (q: PayoutQuestion): PayoutAnswer => ({ values: q.win
 export const payoutMarks = (q: PayoutQuestion, a: PayoutAnswer) => q.winners.map((w, i) => a.values[i] !== "" && Number(a.values[i]) === q.split.amounts[w]);
 export const payoutPoints = (q: PayoutQuestion, a: PayoutAnswer) => payoutMarks(q, a).filter(Boolean).length;
 export const payoutPossible = (q: PayoutQuestion) => q.winners.length;
+
+/** Chips in the pot and still unpaid, by the amounts entered so far. */
+export const potChips = (q: Pick<PayoutQuestion, "pot" | "unit">) => q.pot / q.unit;
+export const chipsOf = (q: Pick<PayoutQuestion, "unit">, value: string) => (value === "" ? 0 : Number(value) / q.unit);
+export const chipsLeft = (q: PayoutQuestion, a: PayoutAnswer) => potChips(q) - a.values.reduce((n, v) => n + chipsOf(q, v), 0);
+
+/**
+ * Moves `delta` chips between the pot and winner k (never below 0, never more than the pot holds).
+ * Returns the new answer; amounts stay in money so marking is unchanged.
+ */
+export function pushChips(q: PayoutQuestion, a: PayoutAnswer, k: number, delta: number): PayoutAnswer {
+  const have = chipsOf(q, a.values[k]);
+  const next = Math.max(0, Math.min(have + delta, have + chipsLeft(q, a)));
+  return { ...a, values: a.values.map((v, i) => (i === k ? (next === 0 ? "" : String(next * q.unit)) : v)) };
+}

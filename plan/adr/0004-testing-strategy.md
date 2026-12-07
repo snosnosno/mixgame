@@ -52,7 +52,7 @@ Phase 1은 `web/src/poker/`에 순수 TS 엔진(카드·RNG·조합, 평가기 5
 | 라즈 | handranker `RAZZ` | 10,000 |
 | 2-7 (5장) | handranker `DEUCE_TO_SEVEN` | 10,000 |
 | 숏덱 하이 | 테스트 안의 브루트포스(5장 카테고리 직접 판정) | 10,000 |
-| 배두기 / A 하이 배두기 | 테스트 안의 브루트포스(모든 부분집합 열거) | 10,000 |
+| 바두기 / A 하이 바두기 | 테스트 안의 브루트포스(모든 부분집합 열거) | 10,000 |
 
 - 각 판은 시드 RNG로 만들어 **불일치가 나면 시드와 카드가 메시지에 찍힙니다**.
 - 비교 대상: 승자 집합(동점 그룹)과 순위 순서. 사용 카드는 동점일 때 여러 개일 수 있어 비교하지 않습니다.
@@ -88,7 +88,7 @@ Phase 1은 `web/src/poker/`에 순수 TS 엔진(카드·RNG·조합, 평가기 5
 |---|---|---|---|---|
 | 1 | 2-7 | handranker `DEUCE_TO_SEVEN`이 A-2-3-4-5를 **스트레이트**로 봄 | A 하이 노페어 (APT deucetoseven: "A 5 4 3 2 (not a straight - ace-high)") | 휠이 있는 판은 handranker 비교에서 제외(1% 미만), 독립 브루트포스 오라클로 대신 검증. `handranker.studDraw.test.ts`에 차이를 고정하는 테스트 |
 
-그 밖의 게임(홀덤, PLO, O8, 스터드, Stud8, 라즈, 숏덱 2종, 배두기, 배드듀시 배두기)은 불일치 0건입니다.
+그 밖의 게임(홀덤, PLO, O8, 스터드, Stud8, 라즈, 숏덱 2종, 바두기, 배드듀시 바두기)은 불일치 0건입니다.
 
 ### 실제 구성 (2026-12-05)
 
@@ -96,7 +96,7 @@ Phase 1은 `web/src/poker/`에 순수 TS 엔진(카드·RNG·조합, 평가기 5
 |---|---|---|
 | `src/poker/__oracle__/handranker.board.test.ts` | NLHE 10,000 · PLO 3,000 · O8 2,000 (하이·로우) | 15,000 |
 | `src/poker/__oracle__/handranker.studDraw.test.ts` | 스터드 8,000 · 라즈 8,000 · Stud8 5,000 · 2-7 20,000 | 41,000 |
-| `src/poker/__oracle__/bruteForce.test.ts` | 숏덱(APT) 8,000 · 숏덱(일반) 4,000 · 배두기 20,000 · 2-7 20,000 · 라즈 6,000 · Stud8 로우 6,000 · 배드듀시 20,000 | 84,000 |
+| `src/poker/__oracle__/bruteForce.test.ts` | 숏덱(APT) 8,000 · 숏덱(일반) 4,000 · 바두기 20,000 · 2-7 20,000 · 라즈 6,000 · Stud8 로우 6,000 · 배드듀시 20,000 | 84,000 |
 | `src/poker/properties.test.ts` | fast-check 속성 18개 × 300회 (시드 20261205) | — |
 
 `ORACLE_SCALE=10 npm test`로 판 수를 10배로 늘릴 수 있습니다. 한 판은 2~6명이며 모든 플레이어 쌍의 우열(이김/짐/비김)을 비교합니다.

@@ -6,7 +6,7 @@ import { formatAmount } from "./NumPad";
 import { useI18n } from "@/i18n/useI18n";
 
 /** Chip colours by denomination (poker/core/chips.ts), so a stack shows what it is made of. */
-const CHIP_COLORS: Record<ChipDenomination, string> = {
+export const CHIP_COLORS: Record<ChipDenomination, string> = {
   100: "#26303b",
   500: "#7c3aed",
   1000: "#eab308",

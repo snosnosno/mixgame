@@ -16,7 +16,7 @@ import { BoardReadingGuide } from "./BoardReadingGuide";
 import { IconChevron, IconInfo } from "./Icons";
 import { groupFor, groupVariants, isCommonDrill } from "@/lib/groups";
 
-/** Sibling games of the same group (NLHE · LHE · 6+): one tap switches the whole page. */
+/** Sibling games of the same group (NLH · LH · 6+): one tap switches the whole page. */
 function GroupSwitch({ id }: { id: string }) {
   const { lang, t } = useI18n();
   const siblings = groupVariants(groupFor(id));

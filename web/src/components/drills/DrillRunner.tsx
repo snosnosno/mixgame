@@ -18,7 +18,7 @@ import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconChevron, IconHiLow, IconPlay } from "../Icons";
-import { AutoExplain, DrillPause, ExplainNext } from "@/lib/drillPause";
+import { AutoExplain, DrillPause, ExplainNext, usePauseHolders } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { DRILL_UI } from "./index";
 
@@ -50,7 +50,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   // A missed question waits (clock stopped) until "next"; replays of the betting stop the clock too.
   const [waiting, setWaiting] = useState(false);
   const [explain, setExplain] = useState(false);
-  const [replaying, setReplaying] = useState(false);
+  const [replaying, pauseClock] = usePauseHolders();
   // Read out every verdict through one live region that is always on the page (screen readers skip
   // regions inserted with their text already in them).
   const [announce, setAnnounce] = useState("");
@@ -203,7 +203,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       )}
 
       {phase === "playing" && current && (
-        <DrillPause.Provider value={setReplaying}>
+        <DrillPause.Provider value={pauseClock}>
           <StatusBar score={score} remaining={timer.remaining} streak={streak} />
           <p aria-live="polite" className="sr-only">
             {announce}
