@@ -41,7 +41,7 @@ test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page
 
 test("NL drill: the betting replays on the table, seat by seat", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/games/nlhe/noLimit/?seed=t1&players=9");
+  await page.goto("/games/nlhe/noLimit/?seed=t1&players=8");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const table = page.getByRole("region", { name: "액션", exact: true });
   for (const pos of ["SB", "BB", "UTG", "LJ", "HJ", "CO", "BTN"]) await expect(table.getByText(pos, { exact: true })).toBeVisible();
@@ -87,10 +87,10 @@ test("short deck: house-rule chips change the ranking and the share link", async
   await expect(page.getByText("하우스 룰: APT")).toBeVisible();
 });
 
-test("hold'em showdown seats nine players", async ({ page }) => {
+test("hold'em showdown seats eight players (the table size)", async ({ page }) => {
   await page.goto("/games/nlhe/showdown/");
-  await page.getByRole("button", { name: "9", exact: true }).click();
+  await page.getByRole("button", { name: "8", exact: true }).click();
   await page.getByRole("button", { name: "시작", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^9번/ })).toBeVisible();
-  await expect(page).toHaveURL(/players=9/);
+  await expect(page.getByRole("button", { name: /^8번/ })).toBeVisible();
+  await expect(page).toHaveURL(/players=8/);
 });

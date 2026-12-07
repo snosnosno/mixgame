@@ -94,7 +94,7 @@ describe("noLimit drill answers", () => {
     expect(noLimitDrill.supports(getVariant("nlhe"))).toBe(true);
     expect(noLimitDrill.supports(getVariant("shortdeck"))).toBe(true);
     expect(noLimitDrill.supports(getVariant("plo"))).toBe(false);
-    expect(noLimitDrill.playerRange(getVariant("nlhe"))).toEqual([2, 9]);
+    expect(noLimitDrill.playerRange(getVariant("nlhe"))).toEqual([2, 8]);
     expect(noLimitDrill.generate(getVariant("nlhe"), createRng(1), { players: 3, rules: APT_HOUSE_RULES }).players).toBe(3);
   });
 });

@@ -50,12 +50,15 @@ export interface ShortageAnswer {
 }
 
 export const MIN_SHORTAGE_PLAYERS = 7;
+export const MAX_SHORTAGE_PLAYERS = 8;
 const TRIES = 200;
 
 export const cardShortageDrill: DrillDefinition<ShortageQuestion> = {
   id: "cardShortage",
   supports: (spec) => spec.family === "stud" && spec.drills.includes("cardShortage"),
-  playerRange: (spec) => [MIN_SHORTAGE_PLAYERS, Math.min(spec.maxPlayers, 8)],
+  // Stud tables seat 7, but the drill also offers 8 handed: only there can the stub run out so far
+  // that 7th street goes to one community card.
+  playerRange: () => [MIN_SHORTAGE_PLAYERS, MAX_SHORTAGE_PLAYERS],
   generate: (spec, rng, opts) => generateShortage(spec, rng, opts),
 };
 

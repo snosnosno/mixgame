@@ -165,7 +165,7 @@ test("razz showdown: seven cards a hand, no board, low only", async ({ page }) =
 
 test("bring-in drill: pick the seat, the review explains the rule and the hands showing", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/games/stud/bringIn/?seed=b1&players=8");
+  await page.goto("/games/stud/bringIn/?seed=b1&players=7");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByText("4구", { exact: true })).toBeVisible();
   await expect(page.getByText("첫 액션은?")).toBeVisible();
@@ -182,7 +182,7 @@ test("bring-in drill: pick the seat, the review explains the rule and the hands 
 
 test("limit drill: the round replays, the total is entered, the review counts the bets", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/games/lhe/fixedLimit/?seed=f2&players=9");
+  await page.goto("/games/lhe/fixedLimit/?seed=f2&players=7");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   // River at 1,000/2,000, nobody has bet: the SB opens for one big bet.
   await expect(page.getByText("SB 벳 총액은?")).toBeVisible();

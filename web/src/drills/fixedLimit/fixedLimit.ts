@@ -98,7 +98,7 @@ export const roundsOf = (spec: VariantSpec) => (spec.family === "stud" ? 5 : spe
 export const fixedLimitDrill: DrillDefinition<FLQuestion> = {
   id: "fixedLimit",
   supports: (spec) => spec.betting === "FL" && spec.drills.includes("fixedLimit"),
-  playerRange: (spec) => [MIN_FL_PLAYERS, Math.min(spec.maxPlayers, spec.family === "stud" ? 8 : 9)],
+  playerRange: (spec) => [MIN_FL_PLAYERS, spec.maxPlayers],
   generate: (spec, rng, opts) => {
     const q = generateFixedLimit(spec, rng, opts, opts.rules);
     return { ...q, board: spec.family === "board" && q.round > 0 ? boardCards(rng, Math.min(5, q.round + 2)) : [] };
