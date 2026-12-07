@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -26,6 +27,7 @@ function StudCard({ code }: { code: string }) {
 
 /** What a seat won: HI / LO badges, and in stud the highest card of each winning five. */
 function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
+  const { t } = useI18n();
   const wins = q.sides.filter((s) => s.winners.includes(seat));
   if (!wins.length) return null;
   return (
@@ -33,7 +35,7 @@ function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
       {wins.map((s) => (
         <span key={s.half} className="inline-flex items-center gap-0.5">
           {twoHalves(q) && <Badge tone={s.half === "high" ? "gold" : "sky"}>{s.half === "high" ? "HI" : "LO"}</Badge>}
-          {!twoHalves(q) && q.kind === "button" && <Badge tone="gold">WIN</Badge>}
+          {!twoHalves(q) && q.kind === "button" && <Badge tone="gold">{t("winBadge")}</Badge>}
           {s.cards?.[seat] && <StudCard code={s.cards[seat]!} />}
         </span>
       ))}
@@ -245,7 +247,10 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
           ))}
         </ul>
       </section>
-      <p className="text-sm">{t(q.kind === "button" ? "poRuleButton" : "poRuleStud")}</p>
+      <p className="text-sm">
+        {t(q.kind === "button" ? "poRuleButton" : "poRuleStud")}
+        {twoHalves(q) && ` ${t("poRuleHalves")}`}
+      </p>
       {lowStud && <p className="text-sm">{t("poRuleRazz")}</p>}
       <p className="text-sm text-felt-950/70">{t("poRuleSource")}</p>
     </div>
@@ -254,7 +259,7 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
 
 function Review({ q, a }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <POTable q={q} />

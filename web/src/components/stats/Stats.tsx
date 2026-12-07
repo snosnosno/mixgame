@@ -101,7 +101,10 @@ export function Stats() {
           <h2 id="heat-title" className="mb-1 px-1 text-lg font-extrabold">
             {t("statsHeatmap")}
           </h2>
-          <p className="mb-2 px-1 text-xs text-white/60">{t("statsLegend")}</p>
+          <p className="mb-2 px-1 text-xs text-white/70">
+            {t("statsLegend")}
+            <span className="sm:hidden"> {t("statsScrollHint")}</span>
+          </p>
           <div className="overflow-x-auto rounded-2xl border border-white/10 bg-felt-950/40">
             <table className="w-full border-separate border-spacing-1 text-center text-xs">
               <thead>

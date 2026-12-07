@@ -185,7 +185,11 @@ test("a miss stops the clock until 'next question', with the explanation one tap
   await page.clock.runFor(5_000);
   await expect(page.getByText("60", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "해설", exact: true }).click();
+  // One tap opens the explanation sheet itself.
+  await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByText("이 반쪽을 맞게 고름").first()).toBeAttached();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await endGame(page);
   await expect(page.getByText("시간 종료")).toBeVisible();
   // The first question is the miss: its chip opens the review there.

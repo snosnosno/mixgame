@@ -25,7 +25,7 @@ type Phase = "start" | "intro" | "playing" | "over" | "review";
 export const INTERSTITIAL_MS = 800;
 const FEEDBACK_MS = 900;
 /** A miss stays longer so the right answer can be read (the daily mix is a race, so it never waits). */
-const MISS_MS = 2200;
+const MISS_MS = 3000;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each drill has its own question/answer types
 type Played = { segment: number; n: number; q: any; a: any };

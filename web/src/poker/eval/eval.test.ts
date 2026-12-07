@@ -162,9 +162,9 @@ describe("describe (ko / en)", () => {
 describe("describeShowing (stud face-up hands)", () => {
   it("names pairs, two pair, trips and high cards in both languages", () => {
     expect(describeShowing(showing(["9C", "9D", "4S"]), false, "ko")).toBe("9 원페어");
-    expect(describeShowing(showing(["9C", "9D", "4S"]), false, "en")).toBe("Pair of 9s");
+    expect(describeShowing(showing(["9C", "9D", "4S"]), false, "en")).toBe("Pair of Nines");
     expect(describeShowing(showing(["KC", "9D", "KS", "9H"]), false, "ko")).toBe("K·9 투페어");
-    expect(describeShowing(showing(["7C", "7D", "7S"]), false, "en")).toBe("Three 7s");
+    expect(describeShowing(showing(["7C", "7D", "7S"]), false, "en")).toBe("Three Sevens");
     expect(describeShowing(showing(["KC", "7D"]), false, "ko")).toBe("K-7 하이");
     expect(describeShowing(showing(["7C", "AD", "4H"], true), true, "en")).toBe("7-4-A low");
   });

@@ -240,16 +240,18 @@ const showRank = (r: number) => (r === -1 ? "A" : RANK_LABELS[r]);
  */
 export function describeShowing(s: { kind: number; ranks: readonly number[] }, low: boolean, lang: Lang): string {
   const r = s.ranks.map(showRank);
+  // English plurals: "Pair of Aces", "Three Kings" (an ace low in razz is index -1).
+  const en = s.ranks.map((x) => EN_RANKS[x === -1 ? 12 : x]);
   const ko = lang === "ko";
   switch (s.kind) {
     case 4:
-      return ko ? `${r[0]} 포카드` : `Four ${r[0]}s`;
+      return ko ? `${r[0]} 포카드` : `Four ${en[0]}`;
     case 3:
-      return ko ? `${r[0]} 트리플` : `Three ${r[0]}s`;
+      return ko ? `${r[0]} 트리플` : `Three ${en[0]}`;
     case 2:
-      return ko ? `${r[0]}·${r[1]} 투페어` : `Two pair, ${r[0]}s and ${r[1]}s`;
+      return ko ? `${r[0]}·${r[1]} 투페어` : `Two pair, ${en[0]} and ${en[1]}`;
     case 1:
-      return ko ? `${r[0]} 원페어` : `Pair of ${r[0]}s`;
+      return ko ? `${r[0]} 원페어` : `Pair of ${en[0]}`;
     default: {
       const word = low ? (ko ? "로우" : "low") : ko ? "하이" : "high";
       return `${r.join("-")} ${word}`;

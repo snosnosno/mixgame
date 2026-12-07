@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useCardWidths } from "@/lib/useCardWidth";
@@ -140,7 +141,7 @@ export function LowCompareExplain({ q }: { q: LowCompareQuestion }) {
 
 function Review({ spec, q, a }: { spec: VariantSpec; q: LowCompareQuestion; a: LowCompareAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <Prompt spec={spec} />

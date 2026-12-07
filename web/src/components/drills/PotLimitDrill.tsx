@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { VariantSpec } from "@/poker/variants/spec";
@@ -12,7 +13,7 @@ import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
 import { ActionLog, fillAmounts as fill, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
 
-function PLTable({ q, shown, reveal }: { q: PLQuestion; shown: number; reveal: boolean }) {
+function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
   const { t } = useI18n();
   const done = shown >= q.actions.length;
   return (
@@ -31,9 +32,9 @@ function PLTable({ q, shown, reveal }: { q: PLQuestion; shown: number; reveal: b
       }
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t(q.street === "preflop" ? "preflop" : "postflop")}</span>
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t(q.street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : "postflop")}</span>
           {q.deadPot > 0 && (
-            <span className="tabular text-base font-black text-ivory">
+            <span className="tabular text-sm font-black text-ivory sm:text-base">
               {t("plPot")} {formatAmount(q.deadPot)}
             </span>
           )}
@@ -105,14 +106,14 @@ function Verdict({ q, a }: { q: PLQuestion; a: PLAnswer }) {
   );
 }
 
-function Play({ q, a, onChange }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer; onChange: (a: PLAnswer) => void }) {
+function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer; onChange: (a: PLAnswer) => void }) {
   const { t } = useI18n();
   const [entry, setEntry] = useState("");
   const done = a.value !== null;
   const replay = useReplay(q.actions.length, done);
   return (
     <>
-      <PLTable q={q} shown={replay.shown} reveal={done} />
+      <PLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
       <Question q={q} />
       {done ? (
@@ -126,12 +127,12 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PLQuestion; a: PLAnswe
   );
 }
 
-function Review({ q, a }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer }) {
+function Review({ spec, q, a }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
-      <PLTable q={q} shown={q.actions.length} reveal />
+      <PLTable q={q} shown={q.actions.length} reveal draw={spec.family === "draw"} />
       <Question q={q} />
       <div className="mt-2 space-y-2">
         <Verdict q={q} a={a} />

@@ -18,7 +18,7 @@ import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconChevron, IconHiLow, IconPlay } from "../Icons";
-import { DrillPause } from "@/lib/drillPause";
+import { AutoExplain, DrillPause } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { DRILL_UI } from "./index";
 
@@ -183,7 +183,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         <StartScreen
           icon={<IconHiLow className="h-9 w-9" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
-          description={`${t(ui.description)} ${t(ui.pointRule)}`}
+          description={`${t(ui.description)} ${t(ui.pointRule)} ${t("startHowto")}`}
           highScore={best}
           actions={
             <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={start}>
@@ -203,7 +203,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           </p>
           <div ref={questionRef} tabIndex={-1} className="outline-none">
           {explain ? (
-            <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+            <AutoExplain.Provider value>
+              <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+            </AutoExplain.Provider>
           ) : (
             <ui.Play key={current.n} spec={spec} q={current.q} a={current.a} onChange={answer} />
           )}

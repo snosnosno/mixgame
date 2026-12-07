@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -89,7 +90,7 @@ function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: b
       center={
         <div className="flex flex-col items-center gap-0.5">
           <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{roundName(t, q)}</span>
-          <span className="tabular text-base font-black text-ivory">
+          <span className="tabular text-sm font-black text-ivory sm:text-base">
             {formatAmount(q.stakes.small)}/{formatAmount(q.stakes.big)}
           </span>
           {q.stakes.bringIn && (
@@ -176,18 +177,30 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: FLQuestion; a: FLAnswe
     <>
       <FLTable q={q} shown={replay.shown} reveal={done} />
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
-      <Question q={q} />
       {done ? (
-        <div className="mt-2">
-          <Verdict q={q} a={a} />
-        </div>
-      ) : (
         <>
-          <button type="button" className="btn-ghost mx-auto mb-2 flex min-h-11" onClick={() => onChange({ value: "cap" })}>
-            {t("flCap")}
-          </button>
-          <NumPad value={entry} onChange={setEntry} label={t("flAmountLabel")} onSubmit={() => onChange({ value: Number(entry) })} />
+          <Question q={q} />
+          <div className="mt-2">
+            <Verdict q={q} a={a} />
+          </div>
         </>
+      ) : (
+        // The question and the cap ride in the pinned pad, so the keypad never hides them.
+        <NumPad
+          value={entry}
+          onChange={setEntry}
+          label={t("flAmountLabel")}
+          onSubmit={() => onChange({ value: Number(entry) })}
+          compact
+          top={
+            <div className="mb-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 [&>p]:mb-0">
+              <Question q={q} />
+              <button type="button" className="btn-ghost min-h-11 px-4 text-sm" onClick={() => onChange({ value: "cap" })}>
+                {t("flCap")}
+              </button>
+            </div>
+          }
+        />
       )}
     </>
   );
@@ -195,7 +208,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: FLQuestion; a: FLAnswe
 
 function Review({ q, a }: { spec: VariantSpec; q: FLQuestion; a: FLAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <FLTable q={q} shown={q.actions.length} reveal />

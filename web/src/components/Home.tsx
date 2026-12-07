@@ -64,6 +64,7 @@ export function Home({ version }: { version: string }) {
       </header>
 
       <main className="flex flex-1 flex-col gap-6 py-5">
+        <p className="-mb-2 px-1 text-sm leading-snug text-white/75">{t("homeIntro")}</p>
         <section aria-label={t("dailyTitle")} className="animate-fade-up">
           <DailyCard />
         </section>

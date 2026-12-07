@@ -61,6 +61,9 @@ describe("generateHandName", () => {
         expect(new Set(q.options.map((p) => formatTitle(p, "ko"))).size).toBe(OPTION_COUNT);
         expect(names[q.answer]).toBe(handTitle(q.rule, q.best, "en"));
         q.options.forEach((p) => expect(validTitle(p, spec.deck === "short", q.rule)).toBe(true));
+        // A low question never offers a high hand (it would give the answer away), and vice versa.
+        const kind = q.options[q.answer].kind === "low" ? "low" : "notLow";
+        q.options.forEach((p) => expect(p.kind === "low" ? "low" : "notLow").toBe(kind));
       }
     }
   });

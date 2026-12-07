@@ -157,6 +157,14 @@ export function generateHandName(spec: VariantSpec, rng: Rng, rules = APT_HOUSE_
   const sameKind = (p: TitleParts) => p.kind === right.kind && (p.kind !== "high" || right.kind !== "high" || p.category === right.category);
   for (const p of near.filter(sameKind)) take(p);
   for (const p of near) take(p);
+  // A low question keeps low options: any other valid "X-Y low" (8-7, 8-6, 7-6 …), closest first.
+  if (right.kind === "low") {
+    const [t0, s0] = right.values;
+    const lows: { p: TitleParts; d: number }[] = [];
+    for (let t = 5; t <= 14; t++) for (let s = 2; s < t; s++) lows.push({ p: { kind: "low", values: [t, s] }, d: Math.abs(t - t0) + Math.abs(s - s0) });
+    lows.sort((x, y) => x.d - y.d);
+    for (const { p } of lows) take(p);
+  }
   // Rare fallback (e.g. a royal flush): any other valid category names.
   for (let cat = HandCategory.HighCard; chosen.length < OPTION_COUNT - 1 && cat <= HandCategory.FourOfAKind; cat++) take({ kind: "high", category: cat, ranks: cat === HandCategory.TwoPair || cat === HandCategory.FullHouse ? [12, 11] : [12] });
 

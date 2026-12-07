@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -141,7 +142,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: BringInQuestion; a: Br
 
 function Review({ q, a }: { spec: VariantSpec; q: BringInQuestion; a: BringInAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <Ask q={q} />

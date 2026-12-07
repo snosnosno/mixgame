@@ -52,7 +52,8 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
     await page.clock.runFor(700);
   }
   await expect(page.getByText(/^결과 · 2026-12-06/)).toBeVisible();
-  await expect(page.getByText("오늘 최고 점수 경신!")).toBeVisible();
+  // The first run of the day is the record by default: no "new best" banner for it.
+  await expect(page.getByText("오늘 최고 점수 경신!")).toHaveCount(0);
   const byGame = page.getByRole("region", { name: "종목별", exact: true }).locator("li");
   await expect(byGame).toHaveCount(8);
 

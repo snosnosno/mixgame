@@ -12,3 +12,7 @@ export function usePauseWhile(busy: boolean) {
     return () => pause(false);
   }, [busy, pause]);
 }
+
+/** True while the runner shows a missed question's review on request: its explanation opens at once. */
+export const AutoExplain = createContext(false);
+export const useAutoExplain = () => useContext(AutoExplain);
