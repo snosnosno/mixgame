@@ -19,3 +19,19 @@ export function useCardWidths(handCards = 4, columns = 2, units?: number) {
   const hand = Math.floor(Math.min(62, tile / (units ?? 1 + (handCards - 1) * 0.7)));
   return { board, hand };
 }
+
+/**
+ * Cards in front of a seat on a betting table: small on a phone, larger from the sm breakpoint
+ * (640px), larger still on a `large` BetTable.
+ */
+export function useSeatCardWidth(large = false) {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return wide ? (large ? 28 : 24) : 17;
+}

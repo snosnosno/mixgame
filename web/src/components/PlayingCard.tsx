@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { FULL_DECK } from "@/poker/core/cards";
+import { FULL_DECK, prettyCard } from "@/poker/core/cards";
 import { useI18n } from "@/i18n/useI18n";
 
 /**
@@ -147,5 +147,28 @@ export function StudCards({ up, down7, width, overlap = 0.5 }: { up: string[]; d
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * A stud hand in front of a seat on a betting table: the two down cards tucked together, the
+ * face-up cards overlapped so each one's index shows, and (7th street) one more down card.
+ * fresh7: the 7th-street card pops in.
+ */
+export function SeatStudCards({ up, down7, width, fresh7 }: { up: readonly string[]; down7: boolean; width: number; fresh7?: boolean }) {
+  const { t } = useI18n();
+  const tuck = -width * 0.8;
+  const step = -width * 0.38;
+  return (
+    <span className="mt-0.5 flex justify-center" role="group" aria-label={t("upCardsSr").replace("{cards}", up.map(prettyCard).join(" "))}>
+      <CardBack width={width} />
+      <CardBack width={width} style={{ marginLeft: tuck }} />
+      {up.map((c, k) => (
+        <span key={c} style={{ marginLeft: k === 0 ? width * 0.1 : step }}>
+          <PlayingCard code={c} width={width} />
+        </span>
+      ))}
+      {down7 && <CardBack width={width} style={{ marginLeft: step }} className={fresh7 ? "animate-pop" : ""} />}
+    </span>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
+import { firstToAct, studDirection } from "@/poker/stud";
 import { answerFor, fixedLimitDrill, fixedLimitPoints, generateFixedLimit, roundsOf, type FLQuestion } from "./fixedLimit";
 
 const SCALE = Number(process.env.ORACLE_SCALE ?? 1);
@@ -84,5 +85,29 @@ describe("limit bet-size drill", () => {
     expect(fixedLimitPoints(q, { value: q.answer })).toBe(1);
     expect(fixedLimitPoints(q, { value: null })).toBe(0);
     expect(fixedLimitPoints(q, { value: q.answer === "cap" ? 0 : "cap" })).toBe(0);
+  });
+
+  it("stud: the face-up cards are dealt, and the seat they point to acts first", () => {
+    for (const id of ["stud", "stud8", "razz"]) {
+      const spec = getVariant(id);
+      const dir = studDirection(spec.low !== null, spec.high !== null);
+      for (let i = 0; i < 300 * SCALE; i++) {
+        const players = 3 + (i % 6);
+        const q = generateFixedLimit(spec, createRng(`${id}-up-${i}`), { players });
+        const up = q.up!;
+        expect(up).toHaveLength(players);
+        for (const cards of up) expect(cards).toHaveLength(Math.min(q.round + 1, 4));
+        expect(new Set(up.flat()).size).toBe(up.flat().length);
+        const first = firstToAct(up, dir).seat;
+        expect(q.order[0]).toBe(first);
+        // 3rd street: the seat that brings in is the one the door cards name.
+        if (q.round === 0) expect(q.actions[0]).toMatchObject({ seat: first, kind: "bringIn" });
+        else expect(q.actions[0]?.seat ?? q.target).toBe(first);
+      }
+    }
+  });
+
+  it("board and draw games deal no face-up cards", () => {
+    for (const id of ["lhe", "27td", "badugi"]) expect(generateFixedLimit(getVariant(id), createRng("no-up"), { players: 4 }).up).toBeUndefined();
   });
 });

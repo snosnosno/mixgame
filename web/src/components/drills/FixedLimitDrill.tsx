@@ -9,6 +9,8 @@ import { seatPositions } from "@/drills/noLimit/table";
 import { fixedLimitPoints, startFixedLimit, type FLAnswer, type FLQuestion, type FLStep } from "@/drills/fixedLimit/fixedLimit";
 import { formatAmount, NumPad } from "../NumPad";
 import { BetTable, type BetTableSeat } from "../BetTable";
+import { SeatStudCards } from "../PlayingCard";
+import { useSeatCardWidth } from "@/lib/useCardWidth";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
@@ -59,6 +61,7 @@ const askKey: Record<FLQuestion["ask"], MessageKey> = { bet: "flAskBet", complet
 /** The round on the table after the first `shown` actions; reveal shows which bet each one was. */
 function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: boolean }) {
   const { t } = useI18n();
+  const cardWidth = useSeatCardWidth();
   const done = shown >= q.actions.length;
   const seen = q.actions.slice(0, shown);
   const seats: BetTableSeat[] = Array.from({ length: q.players }, (_, seat) => {
@@ -70,6 +73,8 @@ function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: b
       // Chips stay in front of a seat that folds (they are in the pot).
       bet: mine.filter((a) => a.kind !== "fold").at(-1)?.to ?? 0,
       folded: last?.kind === "fold",
+      // Stud: the face-up cards say who brings in or acts first, so the dealer sees them.
+      cards: q.up ? <SeatStudCards up={q.up[seat]} down7={q.round === 4} width={cardWidth} /> : undefined,
       mark: isTarget ? "target" : undefined,
       status: isTarget ? (
         <span className="text-gold-300">?</span>
