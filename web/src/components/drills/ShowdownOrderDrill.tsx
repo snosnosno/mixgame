@@ -15,7 +15,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
+import { BoardCards, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
 
 type T = (key: MessageKey) => string;
 
@@ -125,7 +125,8 @@ function SOTable({ q, a, shown, onPick }: { q: ShowdownOrderQuestion; a: SOAnswe
       onSeatClick={onPick && done ? (seat) => live.has(seat) && onPick(seat) : undefined}
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{finalRoundName(t, q)}</span>
+          <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/85">{finalRoundName(t, q)}</span>
+          <BoardCards cards={q.board} />
           <span className="text-base font-black text-ivory">{t("soShowdown")}</span>
         </div>
       }
@@ -224,6 +225,7 @@ function Ask({ q }: { q: ShowdownOrderQuestion }) {
         </p>
       )}
       <p className="mb-1 text-center text-[17px] font-bold text-gold-200">{t("soAsk")}</p>
+      <p className="mb-1.5 text-center text-xs text-white/70">{t("soTapHint")}</p>
     </>
   );
 }

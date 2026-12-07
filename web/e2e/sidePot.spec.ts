@@ -26,7 +26,7 @@ test("side-pot drill: three pots built right, review lists them, explanation cou
   await pad(page, "1800");
   await potGroup(page, 2).getByRole("button", { name: "3번", exact: true }).click();
   await expect(potGroup(page, 2).getByRole("button", { pressed: true })).toHaveCount(2);
-  await page.getByRole("button", { name: "제출" }).click();
+  await page.getByRole("button", { name: "팟 확인" }).click();
   await expect(page.locator("[data-verdict]").getByText("정답!")).toBeVisible();
   await expect(page.getByText("팟 3/3개 맞음")).toBeVisible();
 
@@ -57,7 +57,7 @@ test("side-pot drill: a wrong pot scores nothing for it", async ({ page }) => {
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await pad(page, "100");
   await potGroup(page, 0).getByRole("button", { name: "1번", exact: true }).click();
-  await page.getByRole("button", { name: "제출" }).click();
+  await page.getByRole("button", { name: "팟 확인" }).click();
   await expect(page.getByText("오답", { exact: true })).toBeVisible();
   await expect(page.getByText(/팟 0\/\d개 맞음/)).toBeVisible();
 });

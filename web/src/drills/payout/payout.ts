@@ -97,13 +97,18 @@ function highestRanks(half: "high" | "low", rule: EvalRule): [number, number] {
  * Stud: tied winners hold the same five ranks, so the same highest rank in different suits; the
  * suit decides who gets the odd chip.
  */
-function studCards(rng: Rng, n: number, side: PayoutSideQ): (string | null)[] {
+function studCards(rng: Rng, n: number, side: PayoutSideQ, used: Set<string>): (string | null)[] {
   const [lo, hi] = highestRanks(side.half, side.rule);
-  const rank = RANK_LABELS[int(rng, lo, hi)];
-  const suits = shuffle(SUIT_ORDER, rng);
-  const cards: (string | null)[] = Array(n).fill(null);
-  side.winners.forEach((w, i) => (cards[w] = `${rank}${suits[i]}`));
-  return cards;
+  // One deck: a card already shown for the other half (another winner) cannot turn up again.
+  for (;;) {
+    const rank = RANK_LABELS[int(rng, lo, hi)];
+    const suits = shuffle(SUIT_ORDER, rng).filter((s) => !used.has(`${rank}${s}`));
+    if (suits.length < side.winners.length) continue;
+    const cards: (string | null)[] = Array(n).fill(null);
+    side.winners.forEach((w, i) => (cards[w] = `${rank}${suits[i]}`));
+    for (const c of cards) if (c) used.add(c);
+    return cards;
+  }
 }
 
 /** Stud odd-chip order for a side: highest card first (A low in a low half). */
@@ -128,7 +133,8 @@ function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): 
     const half = spec.high ? "high" : "low";
     sides.push({ half, rule: (spec.high ?? spec.low)!, winners: seats(rng, n, count(rng, [0, 0.55, 0.33, 0.12], n)) });
   }
-  if (kind === "stud") for (const s of sides) if (s.winners.length) s.cards = studCards(rng, n, s);
+  const used = new Set<string>();
+  if (kind === "stud") for (const s of sides) if (s.winners.length) s.cards = studCards(rng, n, s, used);
 
   const unit = pick(rng, PAYOUT_UNITS);
   const chips = int(rng, 12, unit >= 500 ? 120 : 400);

@@ -4,6 +4,7 @@ import { APT_HOUSE_RULES, type HouseRules } from "@/poker/rules/houseRules";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { actionOrder } from "../noLimit/noLimit";
 import type { DrillDefinition, DrillOptions } from "../types";
+import { boardCards } from "../board";
 
 /**
  * Limit bet sizes (06-house-rules §1): the betting of one round plays out; someone wants to bet,
@@ -41,6 +42,8 @@ export interface FLQuestion {
   /** 0 = first betting round. */
   round: number;
   rounds: number;
+  /** Board games after the flop: the cards on the table (scenery only, dealt after the question). */
+  board?: string[];
   unit: number;
   /** Seats in acting order for this round (the first is the bring-in in stud, UTG preflop …). */
   order: number[];
@@ -88,7 +91,10 @@ export const fixedLimitDrill: DrillDefinition<FLQuestion> = {
   id: "fixedLimit",
   supports: (spec) => spec.betting === "FL" && spec.drills.includes("fixedLimit"),
   playerRange: (spec) => [MIN_FL_PLAYERS, Math.min(spec.maxPlayers, spec.family === "stud" ? 8 : 9)],
-  generate: (spec, rng, opts) => generateFixedLimit(spec, rng, opts, opts.rules),
+  generate: (spec, rng, opts) => {
+    const q = generateFixedLimit(spec, rng, opts, opts.rules);
+    return { ...q, board: spec.family === "board" && q.round > 0 ? boardCards(rng, Math.min(5, q.round + 2)) : [] };
+  },
 };
 
 const pick = <T>(rng: Rng, xs: readonly T[]): T => xs[Math.floor(rng() * xs.length)];

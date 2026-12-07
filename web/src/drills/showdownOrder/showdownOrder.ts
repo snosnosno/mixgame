@@ -3,6 +3,7 @@ import { randomInt, type Rng } from "@/poker/core/rng";
 import { firstToAct, studDirection, type StudDirection } from "@/poker/stud";
 import type { Family, VariantSpec } from "@/poker/variants/spec";
 import type { DrillDefinition, DrillOptions } from "../types";
+import { boardCards } from "../board";
 
 /**
  * Showdown order (06-house-rules §1, APT hold'em / 7-card stud pages): the final betting round has
@@ -61,6 +62,8 @@ export interface ShowdownOrderQuestion {
   /** The last bet or raise of the round before the final one, shown on the table; it does not count. */
   earlier: { seat: number; kind: "bet" | "raise"; to: number } | null;
   result: SOResult;
+  /** Board games: the river board on the table (scenery only, dealt after the question). */
+  board?: string[];
 }
 
 export interface SOAnswer {
@@ -87,7 +90,10 @@ export const showdownOrderDrill: DrillDefinition<ShowdownOrderQuestion> = {
   id: "showdownOrder",
   supports: (spec) => spec.drills.includes("showdownOrder"),
   playerRange: (spec) => [2, Math.min(spec.maxPlayers, MAX_SO_PLAYERS)],
-  generate: (spec, rng, opts) => generateShowdownOrder(spec, rng, opts),
+  generate: (spec, rng, opts) => {
+    const q = generateShowdownOrder(spec, rng, opts);
+    return { ...q, board: spec.family === "board" ? boardCards(rng, 5) : [] };
+  },
 };
 
 /** Seat with the button: the last seat, heads-up seat 0 (the button posts the small blind). Same as the betting drills. */

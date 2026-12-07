@@ -112,9 +112,9 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
                 reveal ? (marks[k] ? "border-win/50 bg-win/10" : "border-lose/50 bg-lose/10") : active === k ? "border-gold-400/70 bg-gold-400/[0.07]" : "border-white/10 bg-white/[0.03]"
               }`}
             >
-              <span className="flex items-center gap-1.5 font-extrabold">
+              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-extrabold">
                 {reveal && <span className={marks[k] ? "text-win" : "text-lose"}>{marks[k] ? "✓" : "✗"}</span>}
-                {seatLabel(t, w)}
+                <span className="shrink-0 whitespace-nowrap">{seatLabel(t, w)}</span>
                 <SeatWins q={q} seat={w} />
               </span>
               <span className="tabular text-right">

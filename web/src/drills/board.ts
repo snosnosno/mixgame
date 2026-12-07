@@ -9,5 +9,8 @@ import type { VariantSpec } from "@/poker/variants/spec";
  */
 export function sceneBoard(spec: VariantSpec, street: "preflop" | "postflop", rng: Rng): string[] {
   if (street === "preflop" || spec.family !== "board") return [];
-  return shuffle(FULL_DECK, rng).slice(0, 3 + randomInt(rng, 3));
+  return boardCards(rng, 3 + randomInt(rng, 3));
 }
+
+/** `n` distinct cards for a board shown as scenery. */
+export const boardCards = (rng: Rng, n: number): string[] => shuffle(FULL_DECK, rng).slice(0, n);

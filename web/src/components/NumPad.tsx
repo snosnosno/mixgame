@@ -21,6 +21,8 @@ export function NumPad({
   compact,
   top,
   hideDisplay,
+  submitLabel,
+  pinned = true,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -34,6 +36,10 @@ export function NumPad({
   top?: ReactNode;
   /** The amount is already shown in `top` (e.g. the row being filled), so no display line. */
   hideDisplay?: boolean;
+  /** Words on the submit key (default "submit"). */
+  submitLabel?: string;
+  /** false: the pad sits in the page instead of pinned to the bottom (long forms above it). */
+  pinned?: boolean;
 }) {
   const { t } = useI18n();
   const padRef = useRef<HTMLDivElement>(null);
@@ -67,7 +73,7 @@ export function NumPad({
   const amount = value === "" ? "" : formatAmount(Number(value));
 
   return (
-    <div ref={padRef} className="sticky bottom-0 z-30 [@media(orientation:landscape)_and_(max-height:500px)]:static -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl [@media(max-height:760px)]:pt-2 sm:mx-0 sm:rounded-2xl sm:border">
+    <div ref={padRef} className={`${pinned ? "sticky bottom-0 z-30 [@media(orientation:landscape)_and_(max-height:500px)]:static" : "relative"} -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl [@media(max-height:760px)]:pt-2 sm:mx-0 sm:rounded-2xl sm:border`}>
       {top}
       <output aria-live="polite" hidden={hideDisplay} aria-label={label} className={`mb-2.5 flex ${compact ? "h-10 sm:h-12" : "h-12"} items-center [@media(max-height:760px)]:mb-2 [@media(max-height:760px)]:h-10 justify-end rounded-xl border border-gold-400/40 bg-felt-950/60 px-4`}>
         <span className={`tabular text-2xl font-extrabold ${amount ? "text-gold-200" : "text-white/45"}`}>{amount || "0"}</span>
@@ -95,7 +101,7 @@ export function NumPad({
           0
         </button>
         <button type="button" className={`${key} btn-primary col-span-3 text-lg`} disabled={disabled || value === ""} onClick={submit}>
-          {t("submit")}
+          {submitLabel ?? t("submit")}
         </button>
       </div>
     </div>

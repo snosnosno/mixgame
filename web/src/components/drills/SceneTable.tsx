@@ -173,14 +173,21 @@ export function SceneCenter({ street, board, draw, children }: { street: "preflo
   return (
     <div className="flex flex-col items-center gap-0.5">
       <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/85">{t(name)}</span>
-      {cards.length > 0 && (
-        <span className="my-0.5 flex gap-0.5" aria-label={t("communityCards")}>
-          {cards.map((c) => (
-            <PlayingCard key={c} code={c} width={26} />
-          ))}
-        </span>
-      )}
+      <BoardCards cards={cards} />
       {children}
     </div>
+  );
+}
+
+/** The board in the middle of a betting table (small cards, read out as community cards). */
+export function BoardCards({ cards }: { cards?: readonly string[] }) {
+  const { t } = useI18n();
+  if (!cards?.length) return null;
+  return (
+    <span className="my-0.5 flex gap-0.5" role="group" aria-label={t("communityCards")}>
+      {cards.map((c) => (
+        <PlayingCard key={c} code={c} width={26} />
+      ))}
+    </span>
   );
 }

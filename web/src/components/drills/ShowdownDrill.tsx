@@ -166,7 +166,8 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
         return (
           <p key={s.half} className={ok ? "text-win" : "text-lose"}>
             <b className="mr-1">
-              {s.half === "high" ? "HI" : lowOnly ? "LOW" : "LO"} {ok ? "✓" : "✗"}
+              {q.result.sides.length > 1 ? (s.half === "high" ? "HI " : "LO ") : lowOnly ? "LOW " : ""}
+              {ok ? "✓" : "✗"}
             </b>
             {s.best ? `${names(s.winners)}${s.winners.length > 1 ? ` (${t("split")})` : ""} · ${s.best}` : t("noLow")}
           </p>
