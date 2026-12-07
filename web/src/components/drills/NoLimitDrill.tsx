@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { VariantSpec } from "@/poker/variants/spec";
@@ -11,7 +12,7 @@ import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
 import { ActionLog, fillAmounts as fill, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
 
-function NLTable({ q, shown, reveal }: { q: NLQuestion; shown: number; reveal: boolean }) {
+function NLTable({ q, shown, reveal, draw }: { q: NLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
   const { t } = useI18n();
   return (
     <SceneTable
@@ -20,8 +21,8 @@ function NLTable({ q, shown, reveal }: { q: NLQuestion; shown: number; reveal: b
       reveal={reveal}
       center={
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t(q.street === "preflop" ? "preflop" : "postflop")}</span>
-          <span className="tabular text-sm font-extrabold text-gold-200">
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t(q.street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : "postflop")}</span>
+          <span className="tabular text-xs font-extrabold sm:text-sm text-gold-200">
             {formatAmount(q.blinds.small)}/{formatAmount(q.blinds.big)}
           </span>
         </div>
@@ -88,14 +89,14 @@ function Verdict({ q, a }: { q: NLQuestion; a: NLAnswer }) {
   );
 }
 
-function Play({ q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: NLAnswer; onChange: (a: NLAnswer) => void }) {
+function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: NLAnswer; onChange: (a: NLAnswer) => void }) {
   const { t } = useI18n();
   const [entry, setEntry] = useState("");
   const done = isAnswered(a);
   const replay = useReplay(q.actions.length, done);
   return (
     <>
-      <NLTable q={q} shown={replay.shown} reveal={done} />
+      <NLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
       <Question q={q} />
       {done ? (
@@ -106,7 +107,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: NLAnswe
         <NumPad value={entry} onChange={setEntry} label={t("nlMinRaiseLabel")} onSubmit={() => onChange({ value: Number(entry) })} />
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <button type="button" className="btn-primary min-h-14 text-base" onClick={() => onChange({ value: true })}>
+          <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: true })}>
             {t("nlYesRaise")}
           </button>
           <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: false })}>
@@ -118,12 +119,12 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: NLAnswe
   );
 }
 
-function Review({ q, a }: { spec: VariantSpec; q: NLQuestion; a: NLAnswer }) {
+function Review({ spec, q, a }: { spec: VariantSpec; q: NLQuestion; a: NLAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
-      <NLTable q={q} shown={q.actions.length} reveal />
+      <NLTable q={q} shown={q.actions.length} reveal draw={spec.family === "draw"} />
       <Question q={q} />
       <div className="mt-2 space-y-2">
         <Verdict q={q} a={a} />

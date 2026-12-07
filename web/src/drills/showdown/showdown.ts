@@ -1,7 +1,7 @@
 import { deckFor, shuffle } from "@/poker/core/cards";
 import type { Rng } from "@/poker/core/rng";
 import { compareScore } from "@/poker/eval/score";
-import { describeRuleHand, type Lang } from "@/poker/eval/describe";
+import { cardsInOrder, describeRuleHand, type Lang } from "@/poker/eval/describe";
 import { APT_HOUSE_RULES, type HouseRules } from "@/poker/rules/houseRules";
 import { bestHandFor, showdown, type EvalRule, type ShowdownResult, type Side } from "@/poker/showdown";
 import { hasFocus, highNotes, type HighNotes, type HoldemFocus } from "@/poker/showdownNotes";
@@ -160,15 +160,23 @@ function resolve(a: ShowdownAttempt, answer: SideAnswer): ShowdownAttempt {
   return { stage: answer.status === "open" ? a.stage : a.stage + 1, answers };
 }
 
-/** Tap a seat for the current half: a wrong seat ends the half; the full winner set completes it. */
+/** Tap a seat for the current half: it is picked, or unpicked if it was. Nothing is judged yet. */
 export function pickSeat(q: ShowdownQuestion, a: ShowdownAttempt, seat: number): ShowdownAttempt {
   if (isDone(q, a)) return a;
-  const side = q.result.sides[a.stage];
   const current = a.answers[a.stage];
-  if (current.picks.includes(seat)) return resolve(a, { ...current, picks: current.picks.filter((s) => s !== seat) });
-  const picks = [...current.picks, seat];
-  if (!side.winners.includes(seat)) return resolve(a, { ...current, picks, status: "wrong" });
-  return resolve(a, { ...current, picks, status: sameSet(picks, side.winners) ? "correct" : "open" });
+  const picks = current.picks.includes(seat) ? current.picks.filter((s) => s !== seat) : [...current.picks, seat];
+  return resolve(a, { ...current, picks });
+}
+
+/**
+ * Award the current half to the picked seats. Right only when they are exactly the winners, so a
+ * split has to be spotted: picking one of two winners is wrong.
+ */
+export function confirmPicks(q: ShowdownQuestion, a: ShowdownAttempt): ShowdownAttempt {
+  if (isDone(q, a)) return a;
+  const current = a.answers[a.stage];
+  if (current.picks.length === 0) return a;
+  return resolve(a, { ...current, status: sameSet(current.picks, q.result.sides[a.stage].winners) ? "correct" : "wrong" });
 }
 
 /** Announce that nobody qualifies for the current half. */
@@ -216,9 +224,9 @@ export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSp
     rule: s.rule,
     winners: s.winners,
     best: s.best ? describeRuleHand(s.rule, s.best, lang) : null,
-    bestCards: s.best ? [...s.best.cards] : [],
+    bestCards: s.best ? cardsInOrder(s.rule, s.best) : [],
     perPlayer: s.perPlayer.map((h) => (h ? describeRuleHand(s.rule, h, lang) : null)),
-    perPlayerCards: s.perPlayer.map((h) => (h ? [...h.cards] : null)),
+    perPlayerCards: s.perPlayer.map((h) => (h ? cardsInOrder(s.rule, h) : null)),
     notes: s.half === "high" ? notes : null,
       decider,
       lowNotes: lowball && spec.low ? s.perPlayer.flatMap((h, seat) => (shown(seat) ? lowHandNotes(spec.low!, q.hands[seat], h as LowAnyHand | null).map((note) => ({ seat, note })) : [])) : [],

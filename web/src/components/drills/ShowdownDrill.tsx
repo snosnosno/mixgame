@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -15,6 +16,7 @@ import {
   halfMark,
   isDone,
   pickSeat,
+  confirmPicks,
   points,
   possiblePoints,
   showdownPayout,
@@ -25,6 +27,7 @@ import {
   type SideExplanation,
 } from "@/drills/showdown/showdown";
 import { Badge, Board, PlayerTile, type TileState } from "../Table";
+import { seatLabel } from "../PotBreakdown";
 import { PlayingCard, rowUnits } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
@@ -42,7 +45,7 @@ const halfBadge = (half: SideExplanation["half"], lowOnly: boolean) =>
 
 function useNames() {
   const { t } = useI18n();
-  return (seats: number[]) => seats.map((s) => `${t("player")} ${s + 1}`).join(", ");
+  return (seats: number[]) => seats.map((s) => seatLabel(t, s)).join(", ");
 }
 
 function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal: boolean): TileState {
@@ -157,7 +160,7 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const names = useNames();
   const lowOnly = q.result.sides.length === 1 && q.result.sides[0].half === "low";
   return (
-    <div role="status" className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
+    <div data-verdict className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
       {explainShowdown(q, lang).map((s, i) => {
         const ok = a.answers[i].status === "correct";
         return (
@@ -173,7 +176,7 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   );
 }
 
-function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt; onNoWinner: () => void }) {
+function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: ShowdownAttempt; onNoWinner: () => void; onConfirm: () => void }) {
   const { t } = useI18n();
   const sides = q.result.sides;
   const side = sides[a.stage];
@@ -184,13 +187,19 @@ function Prompt({ q, a, onNoWinner }: { q: ShowdownQuestion; a: ShowdownAttempt;
     <div className="space-y-2 py-2 text-center text-sm">
       {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>HI {prev.status === "correct" ? "✓" : "✗"}</p>}
       <p className={`flex items-center justify-center gap-2 font-bold ${side.half === "high" ? "text-gold-300" : "text-low"}`}>
-        {sides.length > 1 && halfBadge(side.half, false)} {ans.picks.length > 0 ? t("moreWinners") : t(key)}
+        {sides.length > 1 && halfBadge(side.half, false)} {t(key)}
       </p>
-      {canHaveNoWinner(side.rule) && (
-        <button type="button" className="btn-ghost min-h-11 border-low/40 text-low" onClick={onNoWinner}>
-          {t("noLow")}
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {canHaveNoWinner(side.rule) && (
+          <button type="button" className="btn-ghost min-h-11 border-low/40 text-low" onClick={onNoWinner}>
+            {t("noLow")}
+          </button>
+        )}
+        <button type="button" className="btn-primary min-h-11 min-w-40 disabled:opacity-40" disabled={ans.picks.length === 0} onClick={onConfirm}>
+          {t("confirm")}
+          {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>
-      )}
+      </div>
     </div>
   );
 }
@@ -285,7 +294,7 @@ function Payout({ q }: { q: ShowdownQuestion }) {
 /** Board plays, kicker and split, worded for the dealer (hold'em-style games only). */
 function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
   const { t } = useI18n();
-  const name = (seat: number) => `${t("player")} ${seat + 1}`;
+  const name = (seat: number) => seatLabel(t, seat);
   const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
   const lines: string[] = [];
   if (notes.boardPlays) lines.push(t("noteBoardPlays"));
@@ -311,14 +320,14 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: ShowdownQuestion
   return (
     <>
       <Table spec={spec} q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
-      <div className="mt-3">{done ? <Result q={q} a={a} /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} />}</div>
+      <div className="mt-3">{done ? <Result q={q} a={a} /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}</div>
     </>
   );
 }
 
 function Review({ spec, q, a }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <Table spec={spec} q={q} a={a} reveal />

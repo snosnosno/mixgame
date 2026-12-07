@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useCardWidths } from "@/lib/useCardWidth";
@@ -58,7 +59,7 @@ export function HandExplain({ spec, q, misread }: { spec: VariantSpec; q: HandQu
 
 function ExplainButton({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>

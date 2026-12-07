@@ -4,12 +4,12 @@ const HOLDEM_BOARD = [3, 1, 1] as const;
 const STUD_DEAL = { down: [2, 0, 0, 0, 1], up: [1, 1, 1, 1, 0] } as const;
 
 /** Showdown first, then the variant's own drills, then the drills every game has. */
-const drills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "handName", "sidePot", "payout", "showdownOrder"];
+const drills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "handName", "payout", "showdownOrder"];
 
 /** Every variant the app knows. P0 = first release (plan/01-product.md §3). */
 export const VARIANTS: readonly VariantSpec[] = [
   // ── board games ──
-  { id: "nlhe", name: { ko: "노리밋 홀덤", en: "No-Limit Hold'em" }, short: "NLHE", family: "board", priority: "P0", deck: "standard", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "standard", low: null, betting: "NL", maxPlayers: 9, drills: drills("noLimit") },
+  { id: "nlhe", name: { ko: "노리밋 홀덤", en: "No-Limit Hold'em" }, short: "NLHE", family: "board", priority: "P0", deck: "standard", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "standard", low: null, betting: "NL", maxPlayers: 9, drills: [...drills("noLimit"), "sidePot"] },
   { id: "plo", name: { ko: "팟 리밋 오마하", en: "Pot-Limit Omaha" }, short: "PLO", family: "board", priority: "P0", deck: "standard", holeCards: 4, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: null, betting: "PL", maxPlayers: 9, drills: drills("potLimit") },
   { id: "o8", name: { ko: "오마하 하이로", en: "Omaha Hi-Lo" }, short: "O8", family: "board", priority: "P0", deck: "standard", holeCards: 4, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: "a5-8", betting: "FL", maxPlayers: 9, drills: drills("lowCompare", "fixedLimit") },
   { id: "plo8", name: { ko: "팟 리밋 오마하 하이로", en: "Pot-Limit Omaha Hi-Lo" }, short: "PLO8", family: "board", priority: "P0", deck: "standard", holeCards: 4, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: "a5-8", betting: "PL", maxPlayers: 9, drills: drills("lowCompare", "potLimit") },

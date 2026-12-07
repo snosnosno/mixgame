@@ -197,6 +197,39 @@ function sanitizeDaily(v: unknown): DailyRecord | null {
   return { date, mix, score, total, ms, plays, at };
 }
 
+/** Where the one side-pot drill keeps its record (3.1: it no longer exists per game). */
+export const SIDE_POT_KEY = recordKey("nlhe", "sidePot");
+
+/**
+ * Before 3.1 every game had its own side-pot drill. Those records are added into the shared one,
+ * so earlier plays still count: plays, points and tags add up, the best per player count is kept.
+ */
+export function mergeSidePots(records: Record<string, DrillRecord>): Record<string, DrillRecord> {
+  const old = Object.keys(records).filter((k) => k.endsWith("/sidePot") && k !== SIDE_POT_KEY);
+  if (old.length === 0) return records;
+  const out = { ...records };
+  let merged = out[SIDE_POT_KEY] ?? emptyRecord();
+  for (const k of old) {
+    const r = out[k];
+    delete out[k];
+    const best = { ...merged.best };
+    for (const [n, v] of Object.entries(r.best)) best[Number(n)] = Math.max(best[Number(n)] ?? 0, v);
+    const tags = { ...(merged.tags ?? {}) };
+    for (const [t, c] of Object.entries(r.tags ?? {})) tags[t] = { seen: (tags[t]?.seen ?? 0) + c.seen, wrong: (tags[t]?.wrong ?? 0) + c.wrong };
+    const last = [merged.lastPlayed, r.lastPlayed].filter((x): x is string => !!x).sort().at(-1) ?? null;
+    merged = {
+      best,
+      plays: merged.plays + r.plays,
+      correct: merged.correct + r.correct,
+      total: merged.total + r.total,
+      lastPlayed: last,
+      ...(Object.keys(tags).length ? { tags } : {}),
+    };
+  }
+  out[SIDE_POT_KEY] = merged;
+  return out;
+}
+
 /** Saved settings and records as read back from storage, house rule options included. */
 export interface PersistedState extends PersistedV2 {
   houseRules: { shortDeck?: { flushBeatsFullHouse: boolean; tripsBeatStraight: boolean } | null };
@@ -218,7 +251,7 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
       const record = /^[\w-]{1,24}\/[\w-]{1,32}$/.test(key) ? sanitizeRecord(r) : null;
       if (record) records[key] = record;
     }
-    out.records = records;
+    out.records = mergeSidePots(records);
   }
   if (raw.daily !== undefined) {
     const daily: Record<string, DailyRecord> = {};

@@ -144,7 +144,7 @@ body {
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, var(--shadow-lift);
 }
 @utility eyebrow {
-  @apply text-[11px] font-bold uppercase tracking-[0.14em] text-gold-400/90;
+  @apply text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300;
 }
 @utility input {
   @apply w-full rounded-xl border border-white/12 bg-felt-950/60 px-4 py-3 text-lg font-semibold tabular text-white

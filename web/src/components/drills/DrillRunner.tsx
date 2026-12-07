@@ -1,5 +1,6 @@
 "use client";
 
+import { isCommonDrill } from "@/lib/groups";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -16,13 +17,14 @@ import { PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../Shell";
 import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
-import { IconHiLow, IconPlay } from "../Icons";
+import { IconChevron, IconHiLow, IconPlay } from "../Icons";
+import { AutoExplain, DrillPause } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { DRILL_UI } from "./index";
 
 type Phase = "start" | "playing" | "over" | "review";
-/** Correct/wrong stays on screen this long before the next question (plan/03-design.md §1). */
-const FEEDBACK_MS = 1200;
+/** A right answer stays on screen this long before the next question; a wrong one waits for "next". */
+const FEEDBACK_MS = 900;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the runner is generic over each drill's own types
 type Played = { n: number; q: any; a: any };
@@ -44,7 +46,15 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const record = useRecord(variant, drill);
   const submitResult = useSettings((s) => s.submitResult);
 
-  const [players, setPlayers] = useState(Math.min(4, maxPlayers));
+  const [players, setPlayers] = useState(Math.max(minPlayers, Math.min(4, maxPlayers)));
+  // A missed question waits (clock stopped) until "next"; replays of the betting stop the clock too.
+  const [waiting, setWaiting] = useState(false);
+  const [explain, setExplain] = useState(false);
+  const [replaying, setReplaying] = useState(false);
+  // Read out every verdict through one live region that is always on the page (screen readers skip
+  // regions inserted with their text already in them).
+  const [announce, setAnnounce] = useState("");
+  const questionRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("start");
   const [seed, setSeed] = useState<string | null>(null);
   const [current, setCurrent] = useState<Played | null>(null);
@@ -82,7 +92,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const tags = ui.tag ? log.map((p) => ({ tag: ui.tag!(p.q), correct: ui.points(p.q, p.a) === ui.possible(p.q) })) : [];
 
   // useCountdown keeps the latest callback, so this sees the final score.
-  const timer = useCountdown(phase === "playing", () => {
+  const timer = useCountdown(phase === "playing" && !waiting && !replaying, () => {
     go("over");
     setIsNewBest(submitResult(variant, drill, { players, score, total, tags }));
     track("drill-finish", variant, drill);
@@ -104,6 +114,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const sd = spec.high === "shortDeck" && !isDefaultRules(rulesRef.current) ? `&sd=${encodeShortDeck(rulesRef.current.shortDeck)}` : "";
     window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}`);
     setLog([]);
+    setAnnounce("");
+    setWaiting(false);
+    setExplain(false);
     setIsNewBest(false);
     setCurrent(question(s, 1));
     timer.reset();
@@ -117,13 +130,45 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setCurrent(next);
     if (!ui.isDone(next.q, a)) return;
     setLog((l) => [...l, next]);
-    playSound(ui.points(next.q, a) === ui.possible(next.q) ? "correct" : "wrong");
+    const right = ui.points(next.q, a) === ui.possible(next.q);
+    playSound(right ? "correct" : "wrong");
+    setAnnounce(`${next.n}. ${t(right ? "correctTitle" : "wrongTitle")}`);
+    if (!right) {
+      setWaiting(true);
+      return;
+    }
     nextRef.current = setTimeout(() => {
       if (phaseRef.current === "playing") setCurrent(question(seed, next.n + 1));
     }, FEEDBACK_MS);
   };
 
-  const title = `${spec.short} · ${t(`drill_${drill}` as MessageKey)}`;
+  const nextQuestion = () => {
+    if (!current || !seed) return;
+    setWaiting(false);
+    setExplain(false);
+    setCurrent(question(seed, current.n + 1));
+  };
+
+  // Keyboard and screen reader users stay in the question: when the focused control goes away (a new
+  // question, the next half of a split pot), focus moves to the question instead of the page top.
+  useEffect(() => {
+    if (phase !== "playing") return;
+    const el = document.activeElement;
+    if (!el || el === document.body) questionRef.current?.focus({ preventScroll: true });
+  }, [phase, current, explain]);
+
+  const results = log.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
+  const streaks = results.reduce<number[]>((acc, ok) => [...acc, ok ? (acc.at(-1) ?? 0) + 1 : 0], []);
+  const streak = streaks.at(-1) ?? 0;
+  const bestStreak = Math.max(0, ...streaks);
+  const openReview = (i: number) => {
+    setReviewIndex(i);
+    go("review");
+  };
+
+  const common = isCommonDrill(drill);
+  const drillName = t(`drill_${drill}` as MessageKey);
+  const title = common ? drillName : `${spec.short} · ${drillName}`;
   const best = record?.best[players] ?? 0;
   const reviewed = log[reviewIndex];
 
@@ -132,13 +177,13 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       title={title}
       icon={<IconHiLow className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
-      backHref={`/games/${variant}/`}
+      backHref={common ? "/" : `/games/${variant}/`}
     >
       {phase === "start" && (
         <StartScreen
           icon={<IconHiLow className="h-9 w-9" />}
-          title={`${spec.name[lang]} · ${t(`drill_${drill}` as MessageKey)}`}
-          description={`${t(ui.description)} ${t(ui.pointRule)}`}
+          title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
+          description={`${t(ui.description)} ${t(ui.pointRule)} ${t("startHowto")}`}
           highScore={best}
           actions={
             <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={start}>
@@ -151,10 +196,31 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       )}
 
       {phase === "playing" && current && (
-        <>
-          <StatusBar score={score} remaining={timer.remaining} />
-          <ui.Play key={current.n} spec={spec} q={current.q} a={current.a} onChange={answer} />
-        </>
+        <DrillPause.Provider value={setReplaying}>
+          <StatusBar score={score} remaining={timer.remaining} streak={streak} />
+          <p aria-live="polite" className="sr-only">
+            {announce}
+          </p>
+          <div ref={questionRef} tabIndex={-1} className="outline-none">
+          {explain ? (
+            <AutoExplain.Provider value>
+              <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+            </AutoExplain.Provider>
+          ) : (
+            <ui.Play key={current.n} spec={spec} q={current.q} a={current.a} onChange={answer} />
+          )}
+          </div>
+          {waiting && (
+            <div className="sticky bottom-0 z-30 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
+              <button type="button" className="btn-ghost flex-1" onClick={() => setExplain((e) => !e)}>
+                {t(explain ? "backToTable" : "showExplain")}
+              </button>
+              <button type="button" className="btn-primary flex-[1.4]" onClick={nextQuestion} autoFocus>
+                {t("nextQuestion")} <IconChevron className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </DrillPause.Provider>
       )}
 
       {phase === "over" && (
@@ -164,11 +230,32 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           highScore={record?.best[players] ?? 0}
           isNewHigh={isNewBest}
           onPlayAgain={start}
-          onReview={() => {
-            setReviewIndex(log.length - 1);
-            go("review");
-          }}
+          onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
+          {results.length > 0 && (
+            <div className="w-full">
+              <p className="eyebrow mb-1.5">
+                {t("resultsByQuestion")}
+                {bestStreak >= 2 && <span className="ml-2 text-gold-200">· {t("bestStreak")} {bestStreak}</span>}
+              </p>
+              <ol className="flex flex-wrap justify-center gap-1.5">
+                {results.map((ok, i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      onClick={() => openReview(i)}
+                      aria-label={`${t("question")} ${i + 1}: ${t(ok ? "correctTitle" : "wrongTitle")}`}
+                      className={`tabular flex h-11 w-11 items-center justify-center rounded-lg text-sm font-extrabold transition active:scale-95 ${
+                        ok ? "bg-win/20 text-win ring-1 ring-win/40" : "bg-lose/25 text-red-200 ring-1 ring-lose/50"
+                      }`}
+                    >
+                      {i + 1}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           <MissedTags drill={drill} answers={tags} />
         </GameOverPanel>
       )}

@@ -23,7 +23,9 @@ import { DRILL_UI } from "../drills/index";
 type Phase = "start" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
 export const INTERSTITIAL_MS = 800;
-const FEEDBACK_MS = 1200;
+const FEEDBACK_MS = 900;
+/** A miss stays longer so the right answer can be read (the daily mix is a race, so it never waits). */
+const MISS_MS = 3000;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each drill has its own question/answer types
 type Played = { segment: number; n: number; q: any; a: any };
@@ -73,6 +75,7 @@ export function DailyRunner() {
   const [finalMs, setFinalMs] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
   const [reviewIndex, setReviewIndex] = useState(0);
+  const [announce, setAnnounce] = useState("");
   const phaseRef = useRef<Phase>("start");
   const logRef = useRef<Played[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -112,6 +115,7 @@ export function DailyRunner() {
     setPlan(p);
     logRef.current = [];
     setLog([]);
+    setAnnounce("");
     setIsNewBest(false);
     setStartedAt(Date.now());
     track("daily-start", p.mix);
@@ -137,7 +141,9 @@ export function DailyRunner() {
     const entries = [...logRef.current, next];
     logRef.current = entries;
     setLog(entries);
-    playSound(ui.points(next.q, a) === ui.possible(next.q) ? "correct" : "wrong");
+    const right = ui.points(next.q, a) === ui.possible(next.q);
+    playSound(right ? "correct" : "wrong");
+    setAnnounce(`${entries.length}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     const since = startedAt;
     timerRef.current = setTimeout(() => {
       if (phaseRef.current !== "playing") return;
@@ -145,7 +151,7 @@ export function DailyRunner() {
       if (next.n < seg.questions) setCurrent(makeQuestion(plan, next.segment, next.n + 1));
       else if (next.segment + 1 < plan.segments.length) enter(plan, next.segment + 1);
       else finish(plan, entries, since);
-    }, FEEDBACK_MS);
+    }, right ? FEEDBACK_MS : MISS_MS);
   };
 
   const leave = () => {
@@ -169,6 +175,9 @@ export function DailyRunner() {
 
       {(phase === "intro" || phase === "playing") && plan && (
         <>
+          <p aria-live="polite" className="sr-only">
+            {announce}
+          </p>
           <DailyStatus plan={plan} segment={segment} n={current?.n ?? 0} score={score} elapsed={elapsed} />
           {phase === "intro" && <Interstitial plan={plan} segment={segment} />}
           {phase === "playing" &&
@@ -416,7 +425,7 @@ function DailyResult({
           <IconHistory /> {t("review")}
         </button>
         <button type="button" className="btn-primary flex-1" onClick={onPlayAgain}>
-          <IconPlay className="h-4 w-4" /> {t("dailyPlayAgain")}
+          <IconPlay className="h-4 w-4" /> {t("playAgain")}
         </button>
       </div>
       <Link href="/stats/" className="text-sm font-bold text-white/60 underline underline-offset-4 hover:text-white">

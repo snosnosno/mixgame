@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -10,6 +11,7 @@ import { describeShowing } from "@/poker/eval/describe";
 import { compareShowing, showing } from "@/poker/stud";
 import { bringInPoints, startBringIn, type BringInAnswer, type BringInQuestion } from "@/drills/bringIn/bringIn";
 import { Feedback, PlayerTile, type TileState } from "../Table";
+import { seatLabel } from "../PotBreakdown";
 import { rowUnits, StudCards } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
@@ -22,7 +24,7 @@ const fillText = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)
 
 function useName() {
   const { t } = useI18n();
-  return (seat: number) => `${t("player")} ${seat + 1}`;
+  return (seat: number) => seatLabel(t, seat);
 }
 
 function tileState(q: BringInQuestion, a: BringInAnswer, seat: number): TileState {
@@ -65,12 +67,17 @@ function Ask({ q }: { q: BringInQuestion }) {
 }
 
 function Verdict({ q, a }: { q: BringInQuestion; a: BringInAnswer }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const name = useName();
   const ok = bringInPoints(q, a) === 1;
+  // 3rd street is decided by one card; later streets by the hand showing (the card only breaks a tie).
+  const low = q.dir === "low";
+  const up = q.up[q.result.seat]!;
+  const why =
+    q.street === 3 ? prettyCard(q.result.card) : `${describeShowing(showing(up, low), low, lang)}${q.result.tied.length > 1 ? ` · ${prettyCard(q.result.card)}` : ""}`;
   return (
     <Feedback tone={ok ? "win" : "lose"} title={ok ? t("correctTitle") : t("wrongTitle")}>
-      {t("answer")}: <b>{name(q.result.seat)}</b> ({prettyCard(q.result.card)})
+      {t("answer")}: <b>{name(q.result.seat)}</b> ({why})
     </Feedback>
   );
 }
@@ -135,7 +142,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: BringInQuestion; a: Br
 
 function Review({ q, a }: { spec: VariantSpec; q: BringInQuestion; a: BringInAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <Ask q={q} />

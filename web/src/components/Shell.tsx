@@ -116,7 +116,7 @@ export function SettingsButtons() {
       >
         {sound ? <IconSoundOn /> : <IconSoundOff className="h-5 w-5 text-white/50" />}
       </button>
-      <button type="button" className={iconBtn} onClick={() => setLang(lang === "ko" ? "en" : "ko")} aria-label={`${t("language")}: ${lang === "ko" ? "English" : "한국어"}`}>
+      <button type="button" className={iconBtn} onClick={() => setLang(lang === "ko" ? "en" : "ko")} aria-label={`${lang === "ko" ? "EN" : "한국어"} · ${t("language")}`}>
         <IconGlobe className="h-[18px] w-[18px]" />
         <span className="pr-0.5 text-xs font-bold tracking-wide">{lang === "ko" ? "EN" : "한국어"}</span>
       </button>
@@ -125,7 +125,7 @@ export function SettingsButtons() {
 }
 
 /** Score chip + countdown shown while a timed game runs. */
-export function StatusBar({ score, remaining, total = GAME_SECONDS }: { score: number; remaining: number; total?: number }) {
+export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }: { score: number; remaining: number; total?: number; streak?: number }) {
   const { t } = useI18n();
   const low = remaining <= 10;
   const r = 15;
@@ -137,6 +137,11 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS }: { score: n
         <span key={score} className="tabular animate-pop text-2xl font-extrabold leading-none text-gold-300">
           {score}
         </span>
+        {streak >= 2 && (
+          <span key={`s${streak}`} className="tabular animate-pop whitespace-nowrap rounded-full bg-gold-400/20 px-2 py-0.5 text-xs font-extrabold text-gold-200">
+            {t("streakN").replace("{n}", String(streak))}
+          </span>
+        )}
       </div>
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/35">
         <div

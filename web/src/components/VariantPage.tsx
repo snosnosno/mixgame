@@ -14,6 +14,36 @@ import { PageShell } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
 import { BoardReadingGuide } from "./BoardReadingGuide";
 import { IconChevron, IconInfo } from "./Icons";
+import { groupFor, groupVariants, isCommonDrill } from "@/lib/groups";
+
+/** Sibling games of the same group (NLHE · LHE · 6+): one tap switches the whole page. */
+function GroupSwitch({ id }: { id: string }) {
+  const { lang, t } = useI18n();
+  const siblings = groupVariants(groupFor(id));
+  if (siblings.length < 2) return null;
+  return (
+    <nav aria-label={t("variantSwitch")} className="mb-3 flex gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">
+      {siblings.map((v) => {
+        const on = v.id === id;
+        return (
+          <Link
+            key={v.id}
+            href={`/games/${v.id}/`}
+            replace
+            scroll={false}
+            aria-current={on ? "page" : undefined}
+            title={v.name[lang]}
+            className={`flex min-h-11 flex-1 items-center justify-center rounded-xl px-2 text-[15px] font-bold transition ${
+              on ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            {v.short}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 /** Rule summary lines for the chosen language and the player's house rules. */
 function useRuleLines(id: string): string[] {
@@ -74,7 +104,44 @@ export function VariantPage({ id }: { id: string }) {
 
   return (
     <PageShell title={spec.name[lang]}>
-      <section className="panel mb-5 animate-fade-up px-4 py-4">
+      <GroupSwitch id={id} />
+      <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
+      <ul className="flex flex-col gap-2">
+        {spec.drills.filter((d) => !isCommonDrill(d)).map((d) => {
+          const name = t(`drill_${d}` as MessageKey);
+          if (!playable.includes(d))
+            return (
+              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/60">
+                <span className="font-semibold">{name}</span>
+                <span className="text-xs font-bold">{t("comingSoon")}</span>
+              </li>
+            );
+          const rec = records[recordKey(id, d)];
+          const best = rec ? Math.max(0, ...Object.values(rec.best)) : 0;
+          const accuracy = rec && rec.total > 0 ? Math.round((rec.correct / rec.total) * 100) : null;
+          return (
+            <li key={d}>
+              <Link
+                href={`/games/${id}/${d}/`}
+                className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] px-4 py-3 shadow-lift transition hover:border-gold-400/40 active:scale-[0.99]"
+              >
+                <span className="flex-1">
+                  <span className="block text-lg font-extrabold tracking-tight">{name}</span>
+                  <span className="block text-xs text-white/75">{t(`drillHint_${d}` as MessageKey)}</span>
+                </span>
+                {rec && rec.plays > 0 && (
+                  <span className="tabular flex shrink-0 flex-col items-end text-xs text-white/60">
+                    <b className="text-base font-black text-gold-300">{best}</b>
+                    {accuracy !== null ? `${accuracy}%` : t("statsPlays").replace("{n}", String(rec.plays))}
+                  </span>
+                )}
+                <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <section className="panel mt-5 animate-fade-up px-4 py-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <VariantBadges spec={spec} size="md" />
           <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs font-semibold text-white/70">
@@ -98,41 +165,7 @@ export function VariantPage({ id }: { id: string }) {
         )}
       </section>
 
-      <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
-      <ul className="flex flex-col gap-2">
-        {spec.drills.map((d) => {
-          const name = t(`drill_${d}` as MessageKey);
-          if (!playable.includes(d))
-            return (
-              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/60">
-                <span className="font-semibold">{name}</span>
-                <span className="text-xs font-bold">{t("comingSoon")}</span>
-              </li>
-            );
-          const rec = records[recordKey(id, d)];
-          const best = rec ? Math.max(0, ...Object.values(rec.best)) : 0;
-          const accuracy = rec && rec.total > 0 ? Math.round((rec.correct / rec.total) * 100) : null;
-          return (
-            <li key={d}>
-              <Link
-                href={`/games/${id}/${d}/`}
-                className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] px-4 py-3 shadow-lift transition hover:border-gold-400/40 active:scale-[0.99]"
-              >
-                <span className="flex-1">
-                  <span className="block text-lg font-extrabold tracking-tight">{name}</span>
-                  <span className="tabular text-xs text-white/55">
-                    {t("highScore")} {best}
-                    {accuracy !== null && ` · ${t("accuracy")} ${accuracy}%`}
-                    {rec && rec.plays > 0 && ` · ${rec.plays} ${t("plays")}`}
-                  </span>
-                </span>
-                <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <BoardReadingGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <BoardReadingGuide holeCards={spec.holeCards} open={guideOpen} onClose={() => setGuideOpen(false)} />
     </PageShell>
   );
 }

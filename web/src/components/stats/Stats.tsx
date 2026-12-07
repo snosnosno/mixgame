@@ -1,11 +1,12 @@
 "use client";
 
+import { GROUPS, groupVariants } from "@/lib/groups";
 import Link from "next/link";
 import { Fragment } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { useSettings } from "@/stores/settings";
-import { VARIANTS, getVariant } from "@/poker/variants/registry";
+import { getVariant } from "@/poker/variants/registry";
 import { playableDrills } from "@/drills/registry";
 import { MIN_ATTEMPTS, heatLevel, recentPlays, statsGrid, summary, weakDrills, weakTags } from "@/stats/stats";
 import { formatDuration } from "@/lib/useToday";
@@ -28,7 +29,7 @@ export function Stats() {
   const records = useSettings((s) => s.records);
   const daily = useSettings((s) => s.daily);
   const tagLabel = useTagLabel();
-  const grid = statsGrid(records, VARIANTS, playableDrills);
+  const grid = statsGrid(records, GROUPS.flatMap(groupVariants), playableDrills);
   const sum = summary(records);
   const weak = weakDrills(records);
   const tags = weakTags(records);
@@ -100,7 +101,10 @@ export function Stats() {
           <h2 id="heat-title" className="mb-1 px-1 text-lg font-extrabold">
             {t("statsHeatmap")}
           </h2>
-          <p className="mb-2 px-1 text-xs text-white/60">{t("statsLegend")}</p>
+          <p className="mb-2 px-1 text-xs text-white/70">
+            {t("statsLegend")}
+            <span className="sm:hidden"> {t("statsScrollHint")}</span>
+          </p>
           <div className="overflow-x-auto rounded-2xl border border-white/10 bg-felt-950/40">
             <table className="w-full border-separate border-spacing-1 text-center text-xs">
               <thead>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { usePauseWhile } from "@/lib/drillPause";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { NLStep } from "@/drills/noLimit/noLimit";
@@ -33,6 +34,9 @@ export function actionText(t: T, s: NLStep) {
   }
 }
 
+/** Raises are marked full or short; an opening bet is not a raise, so it gets no mark. */
+const raiseBadge = (s: NLStep) => !!s.effect && s.effect !== "call" && !(s.kind === "bet" || s.increase === s.to);
+
 /** Time between actions when the betting is replayed on the table. */
 const REPLAY_MS = 700;
 
@@ -42,6 +46,7 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.
 export function useReplay(all: number, done: boolean) {
   const [shown, setShown] = useState(() => (reducedMotion() ? all : 0));
   const replaying = shown < all && !done;
+  usePauseWhile(replaying);
   useEffect(() => {
     if (!replaying) return;
     const id = setTimeout(() => setShown((k) => k + 1), REPLAY_MS);
@@ -94,7 +99,7 @@ export function SceneTable({
     const last = s.actions[s.actions.length - 1];
     const isTarget = i === q.target && done;
     const badge =
-      reveal && last?.effect && last.effect !== "call" ? (
+      reveal && last && raiseBadge(last) ? (
         <span className={`block ${last.effect === "full" ? "text-win" : "text-orange-300"}`}>{last.effect === "full" ? t("nlFullShort") : t("nlShortShort")}</span>
       ) : null;
     return {
@@ -106,7 +111,10 @@ export function SceneTable({
       status: (
         <>
           {isTarget ? (
-            <span className="text-gold-300">{targetText ?? "?"}</span>
+            <>
+              {last && <span className={`block ${toneOf(last)}`}>{actionText(t, last)}</span>}
+              <span className="text-gold-300">{targetText ?? "?"}</span>
+            </>
           ) : last ? (
             <span className={toneOf(last)}>
               {actionText(t, last)}
@@ -138,7 +146,7 @@ export function ActionLog({ q }: { q: BettingScene }) {
               </span>
               <span className="tabular text-right font-semibold">
                 {actionText(t, s)}
-                {s.effect && s.effect !== "call" && (
+                {raiseBadge(s) && (
                   <span className={`ml-2 rounded-md px-1.5 py-px text-[11px] font-bold ${s.effect === "full" ? "bg-felt-700/15 text-felt-700" : "bg-lose/15 text-lose"}`}>
                     {s.effect === "full" ? t("nlFullRaise") : t("nlShortRaise")} +{formatAmount(s.increase)}
                   </span>

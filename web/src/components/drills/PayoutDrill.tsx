@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useAutoExplain } from "@/lib/drillPause";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { isRed, prettyCard } from "@/poker/core/cards";
@@ -26,6 +27,7 @@ function StudCard({ code }: { code: string }) {
 
 /** What a seat won: HI / LO badges, and in stud the highest card of each winning five. */
 function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
+  const { t } = useI18n();
   const wins = q.sides.filter((s) => s.winners.includes(seat));
   if (!wins.length) return null;
   return (
@@ -33,7 +35,7 @@ function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
       {wins.map((s) => (
         <span key={s.half} className="inline-flex items-center gap-0.5">
           {twoHalves(q) && <Badge tone={s.half === "high" ? "gold" : "sky"}>{s.half === "high" ? "HI" : "LO"}</Badge>}
-          {!twoHalves(q) && q.kind === "button" && <Badge tone="gold">WIN</Badge>}
+          {!twoHalves(q) && q.kind === "button" && <Badge tone="gold">{t("winBadge")}</Badge>}
           {s.cards?.[seat] && <StudCard code={s.cards[seat]!} />}
         </span>
       ))}
@@ -100,7 +102,7 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
     <div className="space-y-1.5">
       <ol className="grid grid-cols-2 gap-1.5">
         {q.winners.map((w, k) => (
-          <li key={w}>
+          <li key={w} data-po-row={k} className="scroll-mb-76">
             <button
               type="button"
               disabled={!onSelect}
@@ -133,6 +135,13 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
 function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswer; onChange: (a: PayoutAnswer) => void }) {
   const { t } = useI18n();
   const [active, setActive] = useState(0);
+  const shown = useRef(active);
+  // Keep the winner being paid above the sticky keypad on phones (not on the first render).
+  useEffect(() => {
+    if (shown.current === active) return;
+    shown.current = active;
+    document.querySelector(`[data-po-row="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active]);
   if (a.submitted)
     return (
       <>
@@ -157,7 +166,6 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
       <div className="md:sticky md:top-16">
         <POTable q={q} />
         <Question q={q} />
-        <p className="mb-2 text-center text-xs text-white/55">{t("poNextHint")}</p>
       </div>
       <div>
         <Rows q={q} a={a} active={active} onSelect={setActive} />
@@ -239,7 +247,10 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
           ))}
         </ul>
       </section>
-      <p className="text-sm">{t(q.kind === "button" ? "poRuleButton" : "poRuleStud")}</p>
+      <p className="text-sm">
+        {t(q.kind === "button" ? "poRuleButton" : "poRuleStud")}
+        {twoHalves(q) && ` ${t("poRuleHalves")}`}
+      </p>
       {lowStud && <p className="text-sm">{t("poRuleRazz")}</p>}
       <p className="text-sm text-felt-950/70">{t("poRuleSource")}</p>
     </div>
@@ -248,7 +259,7 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
 
 function Review({ q, a }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <POTable q={q} />

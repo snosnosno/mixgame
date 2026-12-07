@@ -40,9 +40,11 @@ export const useSettings = create<SettingsState>()(
       },
       submitDaily: (run) => {
         const key = dailyKey(run.date, run.mix);
-        const { record, isNewBest } = applyDaily(get().daily[key], { ...run, at: new Date() });
+        const prev = get().daily[key];
+        const { record, isNewBest } = applyDaily(prev, { ...run, at: new Date() });
         set((s) => ({ daily: pruneDaily({ ...s.daily, [key]: record }) }));
-        return isNewBest;
+        // The first run of the day is the record by default: only a better second run is news.
+        return isNewBest && !!prev;
       },
     }),
     {

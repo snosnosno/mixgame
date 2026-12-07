@@ -61,6 +61,9 @@ describe("generateHandName", () => {
         expect(new Set(q.options.map((p) => formatTitle(p, "ko"))).size).toBe(OPTION_COUNT);
         expect(names[q.answer]).toBe(handTitle(q.rule, q.best, "en"));
         q.options.forEach((p) => expect(validTitle(p, spec.deck === "short", q.rule)).toBe(true));
+        // A low question never offers a high hand (it would give the answer away), and vice versa.
+        const kind = q.options[q.answer].kind === "low" ? "low" : "notLow";
+        q.options.forEach((p) => expect(p.kind === "low" ? "low" : "notLow").toBe(kind));
       }
     }
   });
@@ -84,5 +87,27 @@ describe("generateHandName", () => {
       }
     }
     expect(misreads).toBeGreaterThan(20);
+  });
+});
+
+describe("hold'em questions spread over the hands (3.1)", () => {
+  it("asks made hands as often as pairs, and wrong names stay close", () => {
+    const nlhe = getVariant("nlhe");
+    const counts = new Map<number, number>();
+    let sameCategoryWrong = 0;
+    const N = 300;
+    for (let i = 0; i < N; i++) {
+      const q = generateHandName(nlhe, createRng(`spread:${i}`));
+      const cat = (q.best as { category: number }).category;
+      counts.set(cat, (counts.get(cat) ?? 0) + 1);
+      const right = q.options[q.answer];
+      sameCategoryWrong += q.options.filter((o, k) => k !== q.answer && o.kind === "high" && right.kind === "high" && o.category === right.category).length;
+    }
+    const share = (c: HandCategory) => (counts.get(c) ?? 0) / N;
+    expect(share(HandCategory.HighCard) + share(HandCategory.OnePair)).toBeLessThan(0.25);
+    for (const c of [HandCategory.TwoPair, HandCategory.Straight, HandCategory.Flush, HandCategory.FullHouse]) expect(share(c)).toBeGreaterThan(0.08);
+    expect(counts.get(HandCategory.FourOfAKind) ?? 0).toBeGreaterThan(0);
+    // On average more than one of the three wrong names is the same kind of hand, one rank off.
+    expect(sameCategoryWrong / N).toBeGreaterThan(1);
   });
 });

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     template: "%s · 딜러 마스터",
   },
   description:
-    "포커 딜러를 위한 무료 훈련: 홀덤·오마하·스터드·드로우 쇼다운 판정과 팟 계산. Free dealer training for showdowns and pot math in every poker game.",
+    "홀덤·오마하·스터드·드로우 딜러 연습. 쇼다운 판정과 팟 계산, 무료. Free dealer practice: showdowns and pot math in every poker game.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     locale: "ko_KR",
     title: SITE_NAME,
-    description: "쇼다운 판정 · 팟 계산 · 전 종목 규칙. 포커 딜러를 위한 무료 훈련.",
+    description: "전 종목 쇼다운 판정과 팟 계산. 무료 딜러 연습.",
     images: [{ url: "/og.jpg", width: 1200, height: 630 }],
   },
   twitter: { card: "summary_large_image", images: ["/og.jpg"] },

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -274,7 +275,7 @@ export function SidePotExplain({ q }: { q: SidePotQuestion }) {
 
 function Review({ q, a }: { spec: VariantSpec; q: SidePotQuestion; a: SidePotAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <SPTable q={q} />

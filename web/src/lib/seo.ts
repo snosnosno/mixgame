@@ -46,7 +46,7 @@ export function variantMeta(spec: VariantSpec): PageMeta {
   const drills = playableDrills(spec).map((d) => t(`drill_${d}` as MessageKey));
   return {
     title: `${spec.name.ko}${spec.short === spec.name.en ? "" : ` (${spec.short})`} 규칙·딜러 연습 · ${spec.name.en}`,
-    description: clip(`${spec.name.ko} 규칙 요약: ${ruleLines(t, spec).join(" · ")}. 연습: ${drills.join(", ")}.`),
+    description: clip(`${spec.name.ko} 규칙: ${ruleLines(t, spec).join(" · ")}. 연습: ${drills.join(", ")}.`),
     path: `/games/${spec.id}/`,
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 
 /** Longest amount the pad accepts (digits). */
@@ -19,6 +19,7 @@ export function NumPad({
   label,
   disabled,
   compact,
+  top,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -28,6 +29,8 @@ export function NumPad({
   disabled?: boolean;
   /** Phones: 44 px keys instead of 52 px, for screens that need more room above the pad. */
   compact?: boolean;
+  /** Shown inside the pinned pad, above the amount: the question and any answer that is not a number. */
+  top?: ReactNode;
 }) {
   const { t } = useI18n();
   const padRef = useRef<HTMLDivElement>(null);
@@ -61,9 +64,10 @@ export function NumPad({
   const amount = value === "" ? "" : formatAmount(Number(value));
 
   return (
-    <div ref={padRef} className="sticky bottom-0 z-10 -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
+    <div ref={padRef} className="sticky bottom-0 z-30 [@media(orientation:landscape)_and_(max-height:500px)]:static -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
+      {top}
       <output aria-live="polite" aria-label={label} className={`mb-2.5 flex ${compact ? "h-10 sm:h-12" : "h-12"} items-center justify-end rounded-xl border border-gold-400/40 bg-felt-950/60 px-4`}>
-        <span className={`tabular text-2xl font-extrabold ${amount ? "text-gold-200" : "text-white/30"}`}>{amount || "0"}</span>
+        <span className={`tabular text-2xl font-extrabold ${amount ? "text-gold-200" : "text-white/45"}`}>{amount || "0"}</span>
       </output>
       <div className="grid grid-cols-4 gap-1.5">
         {["1", "2", "3"].map((d) => (

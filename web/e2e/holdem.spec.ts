@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { endGame } from "./helpers";
 
 // Phase 3 (hold'em pack): hand name, NL minimum raise, short-deck house rules, 9-handed table.
 
 test("hand name: four options, one answer, the right one is marked", async ({ page }) => {
   await page.goto("/games/nlhe/handName/?seed=names");
-  await page.getByRole("button", { name: "게임 시작" }).click();
-  await expect(page.getByText("이 핸드의 이름은?")).toBeVisible();
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page.getByText("핸드는?")).toBeVisible();
   const options = page.getByRole("group").getByRole("button");
   await expect(options).toHaveCount(4);
   await options.first().click();
@@ -16,24 +17,24 @@ test("hand name: four options, one answer, the right one is marked", async ({ pa
 test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page }) => {
   await page.clock.install();
   await page.goto("/games/nlhe/noLimit/?seed=e2e&players=6");
-  await page.getByRole("button", { name: "게임 시작" }).click();
-  await expect(page.getByRole("region", { name: "베팅 진행" })).toBeVisible();
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page.getByRole("region", { name: "액션", exact: true })).toBeVisible();
   const submit = page.getByRole("button", { name: "제출" });
   if (await submit.isVisible()) {
     await expect(submit).toBeDisabled();
     await page.getByRole("button", { name: "1", exact: true }).click();
     await page.getByRole("button", { name: "000", exact: true }).click();
     await expect(page.getByRole("status", { name: "최소 레이즈 총액" })).toHaveText("1,000");
-    await page.getByRole("button", { name: "한 자리 지우기" }).click();
+    await page.getByRole("button", { name: "지우기" }).click();
     await expect(page.getByRole("status", { name: "최소 레이즈 총액" })).toHaveText("100");
     await submit.click();
   } else {
     await page.getByRole("button", { name: "레이즈 가능" }).click();
   }
-  await expect(page.getByText(/정답!|오답!/)).toBeVisible();
+  await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
   // Review shows whether each raise was full or short.
-  await page.clock.runFor(61_000);
-  await page.getByRole("button", { name: /리뷰/ }).click();
+  await endGame(page);
+  await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("dialog")).toContainText("TDA");
 });
@@ -41,16 +42,16 @@ test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page
 test("NL drill: the betting replays on the table, seat by seat", async ({ page }) => {
   await page.clock.install();
   await page.goto("/games/nlhe/noLimit/?seed=t1&players=9");
-  await page.getByRole("button", { name: "게임 시작" }).click();
-  const table = page.getByRole("region", { name: "베팅 진행" });
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  const table = page.getByRole("region", { name: "액션", exact: true });
   for (const pos of ["SB", "BB", "UTG", "LJ", "HJ", "CO", "BTN"]) await expect(table.getByText(pos, { exact: true })).toBeVisible();
   // Only the blinds are in before the first action.
   await expect(table.getByText("1,000", { exact: true })).toBeVisible();
   await expect(table.getByText(/레이즈/)).toHaveCount(0);
   await page.clock.runFor(800);
   await expect(table.getByText(/레이즈|폴드|콜|올인/).first()).toBeVisible();
-  await page.getByRole("button", { name: "바로 보기" }).click();
-  await expect(page.getByRole("button", { name: "바로 보기" })).toHaveCount(0);
+  await page.getByRole("button", { name: "건너뛰기" }).click();
+  await expect(page.getByRole("button", { name: "건너뛰기" })).toHaveCount(0);
   await expect(table.locator("[aria-current]")).toHaveCount(1);
 });
 
@@ -58,35 +59,35 @@ test("NL drill: the keyboard types amounts", async ({ page }) => {
   // Find a minimum-raise question (half the questions are).
   for (let i = 0; i < 12; i++) {
     await page.goto(`/games/nlhe/noLimit/?seed=kb${i}&players=4`);
-    await page.getByRole("button", { name: "게임 시작" }).click();
+    await page.getByRole("button", { name: "시작", exact: true }).click();
     if (await page.getByRole("button", { name: "제출" }).isVisible()) break;
   }
   await page.keyboard.type("2500");
   await expect(page.getByRole("status", { name: "최소 레이즈 총액" })).toHaveText("2,500");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/정답!|오답!/)).toBeVisible();
+  await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
 });
 
 test("short deck: house-rule chips change the ranking and the share link", async ({ page }) => {
   await page.goto("/games/shortdeck/");
-  await expect(page.getByText("하우스 룰: APT 룰 기준")).toBeVisible();
+  await expect(page.getByText("하우스 룰: APT")).toBeVisible();
   await page.getByRole("button", { name: "플러시 > 풀하우스" }).click();
   await expect(page.getByRole("button", { name: "풀하우스 > 플러시" })).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByText("하우스 룰: 변경됨")).toBeVisible();
+  await expect(page.getByText("하우스 룰: 변경")).toBeVisible();
   await expect(page.getByText(/숏덱 랭킹 \(풀하우스 > 플러시/)).toBeVisible();
   await page.getByRole("link", { name: /쇼다운 판정/ }).click();
-  await page.getByRole("button", { name: "게임 시작" }).click();
+  await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page).toHaveURL(/sd=01/);
   // Back to APT.
   await page.goto("/games/shortdeck/");
-  await page.getByRole("button", { name: "APT 기본값으로" }).click();
-  await expect(page.getByText("하우스 룰: APT 룰 기준")).toBeVisible();
+  await page.getByRole("button", { name: "APT로 되돌리기" }).click();
+  await expect(page.getByText("하우스 룰: APT")).toBeVisible();
 });
 
 test("hold'em showdown seats nine players", async ({ page }) => {
   await page.goto("/games/nlhe/showdown/");
   await page.getByRole("button", { name: "9", exact: true }).click();
-  await page.getByRole("button", { name: "게임 시작" }).click();
-  await expect(page.getByRole("button", { name: /^9\s*Player 9/ })).toBeVisible();
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^9번/ })).toBeVisible();
   await expect(page).toHaveURL(/players=9/);
 });

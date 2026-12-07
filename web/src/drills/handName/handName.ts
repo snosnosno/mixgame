@@ -106,8 +106,34 @@ function otherHands(spec: VariantSpec, q: HandQuestion): { parts: TitleParts; ha
   return out.sort((x, y) => compareScore(y.hand.score, x.hand.score));
 }
 
+/**
+ * Hold'em-style games (any five cards): how often each hand is asked. Dealt at random, pairs and
+ * high cards would be two hands in three; this spreads the questions over the hands that get misnamed.
+ */
+export const CATEGORY_WEIGHTS: [HandCategory, number][] = [
+  [HandCategory.HighCard, 0.05],
+  [HandCategory.OnePair, 0.1],
+  [HandCategory.TwoPair, 0.2],
+  [HandCategory.ThreeOfAKind, 0.12],
+  [HandCategory.Straight, 0.16],
+  [HandCategory.Flush, 0.14],
+  [HandCategory.FullHouse, 0.18],
+  [HandCategory.FourOfAKind, 0.05],
+];
+
+function pickCategory(rng: Rng): HandCategory {
+  let r = rng();
+  for (const [c, w] of CATEGORY_WEIGHTS) {
+    if (r < w) return c;
+    r -= w;
+  }
+  return HandCategory.TwoPair;
+}
+
 export function generateHandName(spec: VariantSpec, rng: Rng, rules = APT_HOUSE_RULES): HandNameQuestion {
-  const q = dealOneHand(spec, rng, rules);
+  // Omaha already has its own trap (exactly two hole cards); hold'em gets the category spread.
+  const target = spec.use === "any" && spec.high ? pickCategory(rng) : undefined;
+  const q = dealOneHand(spec, rng, rules, target);
   const right = titleParts(q.rule, q.best);
   const short = spec.deck === "short";
   const seen = new Set([key(right)]);
@@ -126,7 +152,19 @@ export function generateHandName(spec: VariantSpec, rng: Rng, rules = APT_HOUSE_
   take(misread ?? undefined);
   // The closest weaker hand these cards also make.
   take(others.find((o) => o.legal && compareScore(o.hand.score, q.best.score) < 0 && !seen.has(key(o.parts)))?.parts);
-  for (const p of shuffle(nearTitles(right), rng)) take(p);
+  // Same hand, one rank off ("K full of 8" for "K full of 7") before other categories: names a dealer mixes up.
+  const near = shuffle(nearTitles(right), rng);
+  const sameKind = (p: TitleParts) => p.kind === right.kind && (p.kind !== "high" || right.kind !== "high" || p.category === right.category);
+  for (const p of near.filter(sameKind)) take(p);
+  for (const p of near) take(p);
+  // A low question keeps low options: any other valid "X-Y low" (8-7, 8-6, 7-6 …), closest first.
+  if (right.kind === "low") {
+    const [t0, s0] = right.values;
+    const lows: { p: TitleParts; d: number }[] = [];
+    for (let t = 5; t <= 14; t++) for (let s = 2; s < t; s++) lows.push({ p: { kind: "low", values: [t, s] }, d: Math.abs(t - t0) + Math.abs(s - s0) });
+    lows.sort((x, y) => x.d - y.d);
+    for (const { p } of lows) take(p);
+  }
   // Rare fallback (e.g. a royal flush): any other valid category names.
   for (let cat = HandCategory.HighCard; chosen.length < OPTION_COUNT - 1 && cat <= HandCategory.FourOfAKind; cat++) take({ kind: "high", category: cat, ranks: cat === HandCategory.TwoPair || cat === HandCategory.FullHouse ? [12, 11] : [12] });
 

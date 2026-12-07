@@ -9,7 +9,7 @@ type T = (key: MessageKey) => string;
 
 export const fillText = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(typeof vars[k] === "number" ? formatAmount(vars[k] as number) : vars[k]));
 
-/** "메인 팟", "사이드팟 1" … */
+/** "메인팟", "사이드팟 1" … */
 export const potName = (t: T, k: number) => (k === 0 ? t("spMainPot") : fillText(t("spSidePot"), { n: String(k) }));
 
 /** "1번" / "Seat 1". */

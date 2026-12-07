@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { chipBreakdown, isChipAmount, MIN_CHIP, type ChipDenomination } from "@/poker/core/chips";
 import { formatAmount } from "./NumPad";
+import { useI18n } from "@/i18n/useI18n";
 
 /** Chip colours by denomination (poker/core/chips.ts), so a stack shows what it is made of. */
 const CHIP_COLORS: Record<ChipDenomination, string> = {
@@ -29,7 +30,7 @@ export function ChipStack({
   const chips = isChipAmount(amount) ? chipBreakdown(amount).map((c) => c.denomination) : [MIN_CHIP];
   return (
     <span
-      className={`inline-flex animate-pop items-center gap-1 rounded-full bg-felt-950/75 py-0.5 pl-1 pr-2 shadow-md ring-1 ${tone === "orange" ? "ring-orange-400" : "ring-white/10"}`}
+      className={`inline-flex animate-pop items-center gap-1 whitespace-nowrap rounded-full bg-felt-950/75 py-0.5 pl-1 pr-2 shadow-md ring-1 ${tone === "orange" ? "ring-orange-400" : "ring-white/10"}`}
     >
       <span className="relative h-4 w-4" style={{ marginTop: (chips.length - 1) * 2.5 }} aria-hidden>
         {chips.map((d, k) => (
@@ -90,6 +91,8 @@ export function BetTable({
   onSeatClick?: (seat: number) => void;
 }) {
   const n = seats.length;
+  const { t } = useI18n();
+  const chipsLabel = t("seatChipsSr");
   return (
     <section
       aria-label={label}
@@ -113,8 +116,9 @@ export function BetTable({
         s.bet > 0 ? (
           <div
             key={`bet-${i}`}
-            className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-            style={seatPoint(i, n, 0.56)}
+            aria-hidden
+            className="absolute z-[21] -translate-x-1/2 -translate-y-1/2"
+            style={seatPoint(i, n, 0.52)}
           >
             <ChipStack amount={s.bet} tone={s.allIn ? "orange" : "red"} />
           </div>
@@ -169,6 +173,7 @@ export function BetTable({
                 {s.status}
               </div>
             )}
+            {s.bet > 0 && <span className="sr-only">{chipsLabel.replace("{n}", formatAmount(s.bet))}</span>}
           </Seat>
         );
       })}

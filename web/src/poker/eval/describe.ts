@@ -1,4 +1,4 @@
-import { describeCards, parseCard, RANK_LABELS } from "../core/cards";
+import { parseCard, prettyCard, RANK_LABELS } from "../core/cards";
 import type { BadugiHand } from "./badugi";
 import { HandCategory, type HighHand } from "./high";
 import type { Low27Hand } from "./low27";
@@ -49,9 +49,34 @@ export function highName(hand: HighHand, lang: Lang): string {
   return lang === "ko" ? `${top} 하이 ${name}` : `${top}-high ${name}`;
 }
 
-/** "풀하우스 · K♠ K♥ K♦ 7♣ 7♦" */
+/**
+ * A high hand's cards in the order a dealer reads them: the made part first (K K K 7 7, 4 4 A Q 9),
+ * a wheel as 5 4 3 2 A.
+ */
+export function readingOrder(hand: HighHand): string[] {
+  const rank = (c: string) => parseCard(c).rank;
+  if (hand.category === HandCategory.Straight || hand.category === HandCategory.StraightFlush) {
+    // Ace low in a wheel: A-2-3-4-5, or A-6-7-8-9 in short deck (any straight not topped by the ace).
+    const value = (c: string) => (rank(c) === 12 && hand.straightHigh !== 12 ? -1 : rank(c));
+    return [...hand.cards].sort((a, b) => value(b) - value(a));
+  }
+  const count = new Map<number, number>();
+  for (const c of hand.cards) count.set(rank(c), (count.get(rank(c)) ?? 0) + 1);
+  return [...hand.cards].sort((a, b) => count.get(rank(b))! - count.get(rank(a))! || rank(b) - rank(a));
+}
+
+/** Any rule's hand in reading order: high hands as readingOrder, lows from the top card down. */
+export function cardsInOrder(rule: HighRule | LowRule, hand: HighHand | LowHand | Low27Hand | BadugiHand): string[] {
+  if (rule === "standard" || rule === "shortDeck") return readingOrder(hand as HighHand);
+  if (rule === "27") return readingOrder((hand as Low27Hand).high);
+  // A-5 and badugi: the ace is the lowest card.
+  const value = (c: string) => (parseCard(c).rank === 12 ? -1 : parseCard(c).rank);
+  return [...hand.cards].sort((a, b) => value(b) - value(a));
+}
+
+/** "풀하우스 · K♠ K♥ K♦ 7♣ 7♦", "원페어 · 4♣ 4♠ A♥ Q♦ 9♦" */
 export function describeHigh(hand: HighHand, lang: Lang): string {
-  return `${highName(hand, lang)} · ${describeCards(hand.cards)}`;
+  return `${highName(hand, lang)} · ${readingOrder(hand).map(prettyCard).join(" ")}`;
 }
 
 /** A-5 low: "7-5 로우 · 7-5-4-3-A"; razz pairs: "원페어 · 9-9-5-3-A". */
@@ -64,7 +89,8 @@ export function describeLowA5(low: LowHand, lang: Lang): string {
 export function describeLow27(low: Low27Hand, lang: Lang): string {
   // 2-7 has no ace-low: values are 2..14, high to low.
   const values = low.cards.map((c) => parseCard(c).rank + 2).sort((a, b) => b - a);
-  if (low.high.category === HandCategory.HighCard) return lowLine(values, lang);
+  if (low.high.category === HandCategory.HighCard)
+    return values[0] === 14 ? `${lang === "ko" ? "A 하이" : "Ace high"} · ${values.map(lowLabel).join("-")}` : lowLine(values, lang);
   return `${highName(low.high, lang)} · ${values.map(lowLabel).join("-")}`;
 }
 
@@ -166,6 +192,8 @@ export function formatTitle(p: TitleParts, lang: Lang): string {
   const ko = lang === "ko";
   switch (p.kind) {
     case "low":
+      // 2-7: an ace is high, so A-x-x-x-x is announced as "ace high", not as a low.
+      if (p.values[0] === 14) return ko ? "A 하이" : "Ace high";
       return `${lowLabel(p.values[0])}-${lowLabel(p.values[1])} ${ko ? "로우" : "low"}`;
     case "pairedLow":
       return `${p.values.map(lowLabel).join("·")} ${HAND_NAMES[lang][p.category]}`;
@@ -212,16 +240,18 @@ const showRank = (r: number) => (r === -1 ? "A" : RANK_LABELS[r]);
  */
 export function describeShowing(s: { kind: number; ranks: readonly number[] }, low: boolean, lang: Lang): string {
   const r = s.ranks.map(showRank);
+  // English plurals: "Pair of Aces", "Three Kings" (an ace low in razz is index -1).
+  const en = s.ranks.map((x) => EN_RANKS[x === -1 ? 12 : x]);
   const ko = lang === "ko";
   switch (s.kind) {
     case 4:
-      return ko ? `${r[0]} 포카드` : `Four ${r[0]}s`;
+      return ko ? `${r[0]} 포카드` : `Four ${en[0]}`;
     case 3:
-      return ko ? `${r[0]} 트리플` : `Three ${r[0]}s`;
+      return ko ? `${r[0]} 트리플` : `Three ${en[0]}`;
     case 2:
-      return ko ? `${r[0]}·${r[1]} 투페어` : `Two pair, ${r[0]}s and ${r[1]}s`;
+      return ko ? `${r[0]}·${r[1]} 투페어` : `Two pair, ${en[0]} and ${en[1]}`;
     case 1:
-      return ko ? `${r[0]} 원페어` : `Pair of ${r[0]}s`;
+      return ko ? `${r[0]} 원페어` : `Pair of ${en[0]}`;
     default: {
       const word = low ? (ko ? "로우" : "low") : ko ? "하이" : "high";
       return `${r.join("-")} ${word}`;

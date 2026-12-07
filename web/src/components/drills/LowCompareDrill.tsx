@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useCardWidths } from "@/lib/useCardWidth";
@@ -16,6 +17,7 @@ import {
   type LowCompareQuestion,
 } from "@/drills/lowCompare/lowCompare";
 import { Badge, PlayerTile, type TileState } from "../Table";
+import { seatLabel } from "../PotBreakdown";
 import { PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
@@ -110,7 +112,7 @@ export function LowCompareExplain({ q }: { q: LowCompareQuestion }) {
   const { lang, t } = useI18n();
   const ruleText = useRuleText();
   const ex = explainLowCompare(q);
-  const name = (i: number) => `${t("player")} ${i + 1}`;
+  const name = (i: number) => seatLabel(t, i);
   const winner = q.answer === 1 ? 1 : 0;
   return (
     <div className="space-y-3">
@@ -139,7 +141,7 @@ export function LowCompareExplain({ q }: { q: LowCompareQuestion }) {
 
 function Review({ spec, q, a }: { spec: VariantSpec; q: LowCompareQuestion; a: LowCompareAnswer }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
       <Prompt spec={spec} />
