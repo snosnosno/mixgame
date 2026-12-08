@@ -25,9 +25,8 @@ describe("scene board (postflop betting scenes)", () => {
       expect(rest).toEqual(generateNoLimit(createRng(`nl:${i}`), 6));
       expect(board!.length > 0).toBe(q.street === "postflop");
       const p = potLimitDrill.generate(getVariant("plo"), createRng(`pl:${i}`), { players: 6, rules: undefined as never });
-      // POT!: the preflop stage has no board, the flop stage three cards.
-      expect(p.stages[0].board).toBeUndefined();
-      expect(p.stages[1].board).toHaveLength(3);
+      // POT!: a board only after the flop.
+      expect(p.board === undefined).toBe(p.street === "preflop");
     }
   });
 });

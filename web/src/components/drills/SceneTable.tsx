@@ -43,16 +43,16 @@ const REPLAY_MS = 700;
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-/** Replays `all` actions one by one (at once with reduced motion); answering shows the rest. */
-export function useReplay(all: number, done: boolean) {
+/** Replays `all` actions one by one, `ms` apart (at once with reduced motion); answering shows the rest. */
+export function useReplay(all: number, done: boolean, ms = REPLAY_MS) {
   const [shown, setShown] = useState(() => (reducedMotion() ? all : 0));
   const replaying = shown < all && !done;
   usePauseWhile(replaying);
   useEffect(() => {
     if (!replaying) return;
-    const id = setTimeout(() => setShown((k) => k + 1), REPLAY_MS);
+    const id = setTimeout(() => setShown((k) => k + 1), ms);
     return () => clearTimeout(id);
-  }, [replaying, shown]);
+  }, [replaying, shown, ms]);
   return { shown: done ? all : shown, replaying, skip: () => setShown(all) };
 }
 
@@ -77,6 +77,7 @@ const toneOf = (s: NLStep) =>
  * reveal: answered, so raises show whether they were full or short.
  * targetText: what the question's seat shows at the end ("?" by default, "POT!" in the pot-limit drill).
  * extra: more under a seat (e.g. chips behind).
+ * history: each seat lists all its actions in order (the blind first), not just the last one.
  */
 export function SceneTable({
   q,
@@ -85,6 +86,7 @@ export function SceneTable({
   center,
   targetText,
   extra,
+  history,
 }: {
   q: BettingScene;
   shown: number;
@@ -92,6 +94,7 @@ export function SceneTable({
   center: ReactNode;
   targetText?: ReactNode;
   extra?: (seat: number) => ReactNode;
+  history?: boolean;
 }) {
   const { t } = useI18n();
   const v = tableView(q, shown);
@@ -109,7 +112,21 @@ export function SceneTable({
       folded: s.folded,
       allIn: s.allIn,
       mark: isTarget ? "target" : i === v.toAct && !done ? "turn" : undefined,
-      status: (
+      status: history ? (
+        <>
+          {q.street === "preflop" && i < 2 && (
+            <span className="block text-white/80">{fillAmounts(t("flPost"), { to: i === 0 ? q.blinds.small : q.blinds.big })}</span>
+          )}
+          {s.actions.map((a) => (
+            <span key={a.order} className={`block ${toneOf(a)} ${a.order === shown ? "animate-pop" : ""}`}>
+              {actionText(t, a)}
+              {reveal && raiseBadge(a) && <span className={`ml-1 ${a.effect === "full" ? "text-win" : "text-orange-300"}`}>{a.effect === "full" ? t("nlFullShort") : t("nlShortShort")}</span>}
+            </span>
+          ))}
+          {isTarget && <span className="block animate-pop text-[16px] font-black leading-tight text-gold-300 drop-shadow sm:text-lg">{targetText ?? "?"}</span>}
+          {extra?.(i)}
+        </>
+      ) : (
         <>
           {isTarget ? (
             <>
