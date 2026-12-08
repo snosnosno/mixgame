@@ -68,6 +68,12 @@ export function PotLimitExplain({ q }: { q: PLQuestion }) {
   const lines: string[] = [];
   if (q.deadPot > 0) lines.push(fill(t("plWhyDead"), { pot: q.deadPot }));
   if (onTable.length > 0) lines.push(`${t("plWhyTable")}: ${chips} = ${formatAmount(sum)}`);
+  // A short all-in along the way: its chips are in the pot; only a full raise moves the min raise or reopens the betting.
+  for (const a of q.actions) {
+    if (a.kind !== "allIn") continue;
+    const vars = { player: seatName(q, a.seat), to: a.to! };
+    lines.push(fill(t(a.effect === "call" ? "plWhyShortCall" : a.effect === "short" ? "plWhyShortRaise" : "plWhyFullAllIn"), vars));
+  }
   lines.push(q.own > 0 ? fill(t("plWhyCallOwn"), { player, bet: q.currentBet, own: q.own, call }) : fill(t("plWhyCall"), { player, call }));
   lines.push(fill(t("plWhyAfter"), { after }));
   lines.push(fill(t("plWhyMax"), { bet: q.currentBet, after, max: q.potMax }));

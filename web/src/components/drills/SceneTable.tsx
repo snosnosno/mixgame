@@ -114,6 +114,7 @@ export function SceneTable({
       mark: isTarget ? "target" : i === v.toAct && !done ? "turn" : undefined,
       status: history ? (
         <>
+          {q.out?.includes(i) && <span className="block text-white/50">{t("nlFold")}</span>}
           {q.street === "preflop" && i < 2 && (
             <span className="block text-white/80">{fillAmounts(t("flPost"), { to: i === 0 ? q.blinds.small : q.blinds.big })}</span>
           )}

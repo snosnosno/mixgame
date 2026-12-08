@@ -3,6 +3,7 @@ import { createRng } from "@/poker/core/rng";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import { actionOrder } from "../noLimit/noLimit";
+import { act, actAll, canRaise, startTable } from "@/poker/betting/noLimit";
 import { generatePotLimit, potLimitDrill, potLimitPoints, startPotLimit, type PLQuestion } from "./potLimit";
 
 /** Independent replay: chips in front of each seat, counted straight from the actions. */
@@ -60,13 +61,35 @@ describe("POT! drill", () => {
       for (const a of q.actions) {
         while (order[k % order.length] !== a.seat) k++;
         k++;
-        if (a.kind === "raise" || a.kind === "bet") {
+        if (a.kind === "raise" || a.kind === "bet" || a.kind === "allIn") {
           const bet = Math.max(...c);
           const max = bet + q.deadPot + c.reduce((x, y) => x + y, 0) + (bet - c[a.seat]);
           expect(a.to!).toBeLessThanOrEqual(max);
           c[a.seat] = a.to!;
         } else if (a.kind === "call") c[a.seat] = Math.max(...c);
       }
+    }
+  });
+
+  it("now and then a seat goes all-in short; it never acts again, and the target may still raise", () => {
+    const withShort = questions.filter((q) => q.actions.some((a) => a.kind === "allIn"));
+    expect(withShort.length).toBeGreaterThan(questions.length * 0.08);
+    const below = withShort.filter((q) => q.actions.some((a) => a.kind === "allIn" && a.effect === "call"));
+    const shortRaise = withShort.filter((q) => q.actions.some((a) => a.kind === "allIn" && a.effect === "short"));
+    expect(below.length).toBeGreaterThan(20);
+    expect(shortRaise.length).toBeGreaterThan(20);
+    for (const q of withShort) {
+      const t = actAll(startTable(q.players, q.blinds, q.street), q.actions);
+      const k = q.actions.findIndex((a) => a.kind === "allIn");
+      const seat = q.actions[k].seat;
+      // All-in: no more actions, nothing behind, never the seat that says POT!.
+      expect(q.actions.slice(k + 1).some((a) => a.seat === seat)).toBe(false);
+      expect(q.behind[seat]).toBe(0);
+      expect(q.target).not.toBe(seat);
+      expect(q.actions[k].effect).not.toBe("full");
+      // The engine lets the target raise: the betting is open to them (TDA 49-A).
+      expect(canRaise(t, q.target)).toBe(true);
+      expect(() => act(t, { seat: q.target, kind: q.allIn ? "allIn" : "raise", to: q.answer })).not.toThrow();
     }
   });
 
@@ -77,6 +100,19 @@ describe("POT! drill", () => {
       expect(q.actions.some((a) => a.seat === q.target)).toBe(true);
       expect(q.own).toBeGreaterThan(0);
       expect(q.currentBet).toBeGreaterThan(q.own);
+    }
+  });
+
+  it("after the flop some seats folded earlier: they never act and are never asked", () => {
+    const post = questions.filter((q) => q.street === "postflop");
+    expect(post.filter((q) => (q.out ?? []).length > 0).length).toBeGreaterThan(post.length * 0.3);
+    for (const q of questions) {
+      const out = new Set(q.out ?? []);
+      if (q.street === "preflop") expect(out.size).toBe(0);
+      expect(q.players - out.size).toBeGreaterThanOrEqual(2);
+      expect(q.actions.some((a) => out.has(a.seat))).toBe(false);
+      expect(out.has(q.target)).toBe(false);
+      for (const k of out) expect(q.behind[k]).toBe(0);
     }
   });
 
