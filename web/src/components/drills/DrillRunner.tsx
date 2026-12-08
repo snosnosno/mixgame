@@ -13,7 +13,7 @@ import { createRng, randomSeed } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
 import type { DrillId } from "@/poker/variants/spec";
 import { drillFor, parseSeed } from "@/drills/registry";
-import { PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../Shell";
+import { BlindPicker, PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../Shell";
 import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
@@ -47,6 +47,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const submitResult = useSettings((s) => s.submitResult);
 
   const [players, setPlayers] = useState(Math.max(minPlayers, Math.min(4, maxPlayers)));
+  // Drills with blind levels: the big blind picked on the start screen (null = random).
+  const [bigBlind, setBigBlind] = useState<number | null>(null);
   // A missed question waits (clock stopped) until "next"; replays of the betting stop the clock too.
   const [waiting, setWaiting] = useState(false);
   const [explain, setExplain] = useState(false);
@@ -79,7 +81,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const n = Number(params.get("players"));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
     if (Number.isInteger(n) && n >= minPlayers && n <= maxPlayers) setPlayers(n);
-  }, [minPlayers, maxPlayers]);
+    const bb = Number(params.get("bb"));
+    if (def.blindLevels?.some((b) => b.big === bb)) setBigBlind(bb);
+  }, [minPlayers, maxPlayers, def]);
 
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -99,7 +103,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   });
 
   const question = (s: string, n: number): Played => {
-    const q = def.generate(spec, createRng(`${s}:${n}`), { players, rules: rulesRef.current });
+    const q = def.generate(spec, createRng(`${s}:${n}`), { players, rules: rulesRef.current, bigBlind: bigBlind ?? undefined });
     return { n, q, a: ui.begin(q) };
   };
 
@@ -112,7 +116,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setSeed(s);
     // Keep the address bar on this game so a copied link replays exactly what was played.
     const sd = spec.high === "shortDeck" && !isDefaultRules(rulesRef.current) ? `&sd=${encodeShortDeck(rulesRef.current.shortDeck)}` : "";
-    window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}`);
+    const bb = bigBlind !== null && def.blindLevels ? `&bb=${bigBlind}` : "";
+    window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}${bb}`);
     setLog([]);
     setAnnounce("");
     setWaiting(false);
@@ -199,6 +204,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           }
         >
           {maxPlayers > minPlayers && <PlayerCountPicker value={players} onChange={setPlayers} min={minPlayers} max={maxPlayers} />}
+          {def.blindLevels && <BlindPicker levels={def.blindLevels} value={bigBlind} onChange={setBigBlind} />}
         </StartScreen>
       )}
 

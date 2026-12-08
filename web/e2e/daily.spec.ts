@@ -11,6 +11,13 @@ async function answerSomething(page: Page, k: number) {
     await submit.click();
     return;
   }
+  // Payout: push the whole pot to one winner, then push.
+  const rest = page.getByRole("button", { name: "남은 팟 전부" });
+  if (await rest.count()) {
+    if (await rest.isEnabled()) await rest.click();
+    await page.getByRole("button", { name: "분배 확인" }).click();
+    return;
+  }
   const buttons = page.locator("main button:enabled").filter({ hasNotText: "바로 보기" });
   const n = await buttons.count();
   if (n > 0) await buttons.nth(k % n).click();

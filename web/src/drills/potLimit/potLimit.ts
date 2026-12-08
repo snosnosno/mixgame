@@ -94,16 +94,19 @@ interface RoundStart {
 /** After the flop, each seat folded on an earlier street with this chance (at least two stay in). */
 export const EARLIER_FOLD_CHANCE = 0.3;
 
-function randomStart(rng: Rng, players: number): RoundStart {
+/** big: the blind level picked on the start screen (its big blind); undefined = a random level. */
+function randomStart(rng: Rng, players: number, big?: number): RoundStart {
   const street = rng() < 0.6 ? "preflop" : "postflop";
-  const blinds = BLIND_LEVELS[randomInt(rng, BLIND_LEVELS.length)];
+  // Draw the level even when one is picked, so a seed deals the same betting at any level.
+  const drawn = BLIND_LEVELS[randomInt(rng, BLIND_LEVELS.length)];
+  const blinds = BLIND_LEVELS.find((b) => b.big === big) ?? drawn;
   const deadPot = street === "postflop" ? blinds.big * (2 + randomInt(rng, 24)) : 0;
   const out: number[] = [];
   if (street === "postflop") for (let k = 0; k < players; k++) if (players - out.length > 2 && rng() < EARLIER_FOLD_CHANCE) out.push(k);
   return { street, blinds, deadPot, out, stacks: null };
 }
 
-function attempt(rng: Rng, players: number, kind: PLQuestionKind, start: RoundStart = randomStart(rng, players)): PLQuestion | null {
+function attempt(rng: Rng, players: number, kind: PLQuestionKind, big?: number, start: RoundStart = randomStart(rng, players, big)): PLQuestion | null {
   const { street, blinds, deadPot, stacks } = start;
   const unit = blinds.small;
   const order = actionOrder(players, street);
@@ -180,14 +183,14 @@ function finish(rng: Rng, kind: PLQuestionKind, start: RoundStart, players: numb
   return { kind, street, players, blinds, deadPot, actions, target, behind, currentBet, own, potMax, answer, allIn: answer < potMax, ...out };
 }
 
-export function generatePotLimit(rng: Rng, players: number): PLQuestion {
+export function generatePotLimit(rng: Rng, players: number, big?: number): PLQuestion {
   const kind: PLQuestionKind = rng() < 0.5 ? "first" : "reraise";
   for (let i = 0; i < TRIES; i++) {
-    const q = attempt(rng, players, kind);
+    const q = attempt(rng, players, kind, big);
     if (q) return q;
   }
   for (let i = 0; i < TRIES; i++) {
-    const q = attempt(rng, players, "first");
+    const q = attempt(rng, players, "first", big);
     if (q) return q;
   }
   throw new Error(`No pot-limit scenario for ${players} players`);
@@ -197,8 +200,9 @@ export const potLimitDrill: DrillDefinition<PLQuestion> = {
   id: "potLimit",
   supports: (spec) => spec.betting === "PL" && spec.drills.includes("potLimit"),
   playerRange: (spec) => [2, Math.min(spec.maxPlayers, 9)],
+  blindLevels: BLIND_LEVELS,
   generate: (spec, rng, opts) => {
-    const q = generatePotLimit(rng, opts.players);
+    const q = generatePotLimit(rng, opts.players, opts.bigBlind);
     // The board is scenery (flop, turn or river), dealt after the betting so the seed's betting stays the same.
     if (spec.board && q.street === "postflop") q.board = boardCards(rng, 3 + randomInt(rng, 3));
     return q;

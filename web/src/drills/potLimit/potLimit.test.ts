@@ -122,6 +122,18 @@ describe("POT! drill", () => {
     expect(questions.filter((q) => q.deadPot > 0).every((q) => q.street === "postflop")).toBe(true);
   });
 
+  it("a blind level picked on the start screen holds for every question; unset = random levels", () => {
+    const spec = getVariant("plo");
+    const seen = new Set<number>();
+    for (let i = 0; i < 60; i++) {
+      const q = potLimitDrill.generate(spec, createRng(`bb:${i}`), { players: 6, rules: APT_HOUSE_RULES, bigBlind: 1000 });
+      expect(q.blinds).toEqual({ small: 500, big: 1000 });
+      seen.add(potLimitDrill.generate(spec, createRng(`bb:${i}`), { players: 6, rules: APT_HOUSE_RULES }).blinds.big);
+    }
+    expect(seen.size).toBeGreaterThan(3);
+    expect(potLimitDrill.blindLevels?.map((b) => b.big)).toEqual([200, 400, 1000, 2000, 5000]);
+  });
+
   it("scores exact answers only", () => {
     const q = questions[0];
     expect(potLimitPoints(q, { value: q.answer })).toBe(1);

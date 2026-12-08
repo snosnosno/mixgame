@@ -196,6 +196,32 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
   );
 }
 
+/** Blind level for drills that offer one: each level, or random (a level drawn per question). */
+export function BlindPicker({ levels, value, onChange }: { levels: readonly { small: number; big: number }[]; value: number | null; onChange: (big: number | null) => void }) {
+  const { t } = useI18n();
+  const options: { big: number | null; label: string }[] = [{ big: null, label: t("blindRandom") }, ...levels.map((b) => ({ big: b.big, label: `${b.small.toLocaleString("en-US")}/${b.big.toLocaleString("en-US")}` }))];
+  return (
+    <fieldset className="flex flex-col items-center gap-2.5">
+      <legend className="eyebrow mb-2.5 text-center">{t("blindLevel")}</legend>
+      <div className="flex max-w-full flex-wrap justify-center gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">
+        {options.map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            onClick={() => onChange(o.big)}
+            aria-pressed={value === o.big}
+            className={`tabular h-10 rounded-xl px-2.5 text-[15px] font-bold transition ${
+              value === o.big ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /** Shared start screen layout for the timed games. */
 export function StartScreen({
   icon,

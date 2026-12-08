@@ -4,7 +4,8 @@ import { cardValue } from "@/poker/stud";
 import { splitSides } from "@/poker/betting/payout";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
-import { buttonOrder, chipsLeft, chipsOf, generatePayout, MAX_POT_CHIPS, MIN_POT_CHIPS, payoutDrill, payoutMarks, payoutPoints, payoutPossible, potChips, pushChips, startPayout, studOrder, type PayoutQuestion } from "./payout";
+import { CHIP_DENOMINATIONS } from "@/poker/core/chips";
+import { amountLeft, buttonOrder, chipsFor, denominations, generatePayout, payoutDrill, payoutMarks, payoutPoints, payoutPossible, potStacks, pushChip, pushRest, startPayout, studOrder, typeAmount, type PayoutQuestion } from "./payout";
 
 const gen = (id: string, seed: string, players = 5) => generatePayout(getVariant(id), createRng(seed), { players });
 const right = (q: PayoutQuestion) => ({ values: q.winners.map((w) => String(q.split.amounts[w])), submitted: true });
@@ -105,33 +106,70 @@ describe("payout drill (06 §2)", () => {
   });
 });
 
-describe("pushing chips", () => {
-  const q = generatePayout(getVariant("plo8"), createRng("push"), { players: 5 });
-  it("pots hold a handful of chips", () => {
-    for (let i = 0; i < 200; i++) {
-      const p = generatePayout(getVariant("nlhe"), createRng(`chips:${i}`), { players: 6 });
-      expect(potChips(p)).toBeGreaterThanOrEqual(MIN_POT_CHIPS);
-      expect(potChips(p)).toBeLessThanOrEqual(MAX_POT_CHIPS);
+describe("the pot: mixed chips", () => {
+  it("2–4 colours in a row of the chip set, the smallest is the odd chip, the pot is their sum", () => {
+    const units = new Set<number>();
+    for (let i = 0; i < 400; i++) {
+      const q = generatePayout(getVariant("nlhe"), createRng(`chips:${i}`), { players: 6 });
+      const ds = denominations(q);
+      expect(ds).toEqual([...ds].sort((a, b) => b - a));
+      expect(ds.length).toBeGreaterThanOrEqual(1);
+      const idx = ds.map((d) => CHIP_DENOMINATIONS.indexOf(d as never));
+      expect(idx.every((k) => k >= 0 && k <= 4)).toBe(true);
+      expect(idx[0] - idx[idx.length - 1]).toBeGreaterThanOrEqual(1);
+      expect(idx[0] - idx[idx.length - 1]).toBeLessThanOrEqual(3);
+      expect(q.unit).toBe(ds[ds.length - 1]);
+      expect(q.stacks.every((s) => s.count >= 1)).toBe(true);
+      expect(q.pot).toBe(q.stacks.reduce((t, s) => t + s.denomination * s.count, 0));
+      units.add(q.unit);
     }
+    expect([...units].sort((a, b) => a - b)).toEqual([100, 500, 1000]);
   });
-  it("moves chips from the pot to a winner and back, within what the pot holds", () => {
+  it("potStacks is deterministic for a seed", () => {
+    expect(potStacks(createRng("s"))).toEqual(potStacks(createRng("s")));
+  });
+  it("chipsFor colours up an amount with the chips in play", () => {
+    expect(chipsFor(23650, [5000, 1000, 500, 100])).toEqual({
+      stacks: [
+        { denomination: 5000, count: 4 },
+        { denomination: 1000, count: 3 },
+        { denomination: 500, count: 1 },
+        { denomination: 100, count: 1 },
+      ],
+      rest: 50,
+    });
+    expect(chipsFor(0, [100])).toEqual({ stacks: [], rest: 0 });
+  });
+});
+
+describe("paying the winners", () => {
+  const q = generatePayout(getVariant("plo8"), createRng("push"), { players: 5 });
+  it("chips move from the pot to a winner and back, never more than the pot holds", () => {
     let a = startPayout(q);
-    a = pushChips(q, a, 0, 5);
-    expect(chipsOf(q, a.values[0])).toBe(Math.min(5, potChips(q)));
-    a = pushChips(q, a, 0, -2);
-    expect(chipsOf(q, a.values[0])).toBe(Math.min(5, potChips(q)) - 2);
-    a = pushChips(q, a, 0, -99);
+    a = pushChip(q, a, 0, q.unit);
+    expect(a.values[0]).toBe(String(q.unit));
+    a = pushChip(q, a, 0, -q.unit);
     expect(a.values[0]).toBe("");
-    a = pushChips(q, a, 0, 999);
-    expect(chipsOf(q, a.values[0])).toBe(potChips(q));
-    expect(chipsLeft(q, a)).toBe(0);
-    a = pushChips(q, a, 1, 3);
-    expect(a.values[1] ?? "").toBe("");
+    expect(pushChip(q, a, 0, -q.unit)).toBe(a);
+    a = pushRest(q, a, 0);
+    expect(amountLeft(q, a)).toBe(0);
+    expect(pushChip(q, a, 1, q.unit)).toBe(a);
   });
-  it("paying each winner its chips scores every winner", () => {
-    let a = startPayout(q);
-    q.winners.forEach((w, k) => (a = pushChips(q, a, k, q.split.amounts[w] / q.unit)));
-    expect(chipsLeft(q, a)).toBe(0);
-    expect(payoutPoints(q, a)).toBe(q.winners.length);
+  it("typed amounts count like pushed ones; typing past the pot leaves a negative remainder", () => {
+    let a = typeAmount(startPayout(q), 0, String(q.pot + q.unit));
+    expect(amountLeft(q, a)).toBe(-q.unit);
+    a = typeAmount(a, 0, "");
+    expect(amountLeft(q, a)).toBe(q.pot);
+  });
+  it("paying each winner its share, typed or in chips, scores every winner", () => {
+    let typed = startPayout(q);
+    let pushed = startPayout(q);
+    q.winners.forEach((w, k) => {
+      typed = typeAmount(typed, k, String(q.split.amounts[w]));
+      for (const s of chipsFor(q.split.amounts[w], denominations(q)).stacks) for (let c = 0; c < s.count; c++) pushed = pushChip(q, pushed, k, s.denomination);
+    });
+    expect(amountLeft(q, typed)).toBe(0);
+    expect(payoutPoints(q, typed)).toBe(q.winners.length);
+    expect(pushed.values).toEqual(typed.values);
   });
 });

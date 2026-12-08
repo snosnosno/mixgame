@@ -62,6 +62,22 @@ test("POT! drill: the betting plays out one action a second, someone calls POT!,
   await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
 });
 
+test("POT! drill: blinds picked on the start screen hold for the game and stay in the link", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/plo/potLimit/?seed=blinds&players=6");
+  const fixed = page.getByRole("button", { name: "2,500/5,000" });
+  await expect(page.getByRole("button", { name: "랜덤" })).toHaveAttribute("aria-pressed", "true");
+  await fixed.click();
+  await expect(fixed).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page).toHaveURL(/bb=5000/);
+  const table = page.getByRole("region", { name: "액션", exact: true });
+  await expect(table.getByText("2,500/5,000")).toBeVisible();
+  // A shared link opens with the same blinds picked.
+  await page.goto("/games/plo/potLimit/?seed=blinds&players=6&bb=1000");
+  await expect(page.getByRole("button", { name: "500/1,000" })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("POT! drill: each seat lists its actions in order, the blinds first", async ({ page }) => {
   // Find a preflop round where some seat acted twice.
   for (let i = 0; i < 20; i++) {
