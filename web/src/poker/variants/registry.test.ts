@@ -8,7 +8,7 @@ describe("variant registry", () => {
   });
   it("table sizes: 8 at most, 7 for stud and limit hold'em (mixed games)", () => {
     for (const v of VARIANTS) expect(v.maxPlayers, v.id).toBeLessThanOrEqual(8);
-    for (const id of ["stud", "stud8", "razz", "lhe"]) expect(getVariant(id).maxPlayers, id).toBe(7);
+    for (const id of ["stud", "stud8", "razz"]) expect(getVariant(id).maxPlayers, id).toBe(7);
     for (const id of ["nlhe", "plo", "plo8"]) expect(getVariant(id).maxPlayers, id).toBe(8);
   });
   it("ids are unique and resolvable", () => {
@@ -45,6 +45,6 @@ describe("variant registry", () => {
   });
   it("mixed rotations only reference known variants (HORSE, 8-Game)", () => {
     for (const ids of Object.values(MIXES)) for (const id of ids) expect(() => getVariant(id)).not.toThrow();
-    expect(MIXES.horse.map((id) => getVariant(id).short)).toEqual(["LH", "PLO8", "Razz", "Stud", "Stud8"]);
+    expect(MIXES.horse.map((id) => getVariant(id).short)).toEqual(["PLO8", "Razz", "Stud", "Stud8"]);
   });
 });

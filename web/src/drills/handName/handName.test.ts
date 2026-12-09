@@ -50,7 +50,7 @@ describe("validTitle / nearTitles", () => {
 
 describe("generateHandName", () => {
   it("four distinct, valid options with exactly one right name, for every supported game", () => {
-    for (const id of ["nlhe", "shortdeck", "lhe", "plo", "plo8", "plo5", "plo6", "bigo"]) {
+    for (const id of ["nlhe", "shortdeck", "plo", "plo8", "plo5", "plo6", "bigo"]) {
       const spec = getVariant(id);
       expect(handNameDrill.supports(spec)).toBe(true);
       for (let i = 0; i < 120; i++) {

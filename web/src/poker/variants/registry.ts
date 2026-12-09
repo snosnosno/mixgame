@@ -25,7 +25,6 @@ export const VARIANTS: readonly VariantSpec[] = [
   { id: "27td", name: { ko: "2-7 트리플 드로우", en: "2-7 Triple Draw" }, short: "2-7 TD", family: "draw", priority: "P0", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "27", betting: "FL", maxPlayers: 6, drills: drills("fixedLimit") },
   { id: "badugi", name: { ko: "바두기", en: "Badugi" }, short: "Badugi", family: "draw", priority: "P0", deck: "standard", holeCards: 4, draws: 3, use: "any", high: null, low: "badugi", betting: "FL", maxPlayers: 6, drills: drills("fixedLimit") },
   // ── P1 / P2 (defined so evaluators and mixes can use them; drills arrive with their packs) ──
-  { id: "lhe", name: { ko: "리밋 홀덤", en: "Limit Hold'em" }, short: "LH", family: "board", priority: "P1", deck: "standard", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "standard", low: null, betting: "FL", maxPlayers: 7, drills: drills("fixedLimit") },
   { id: "shortdeck", name: { ko: "숏덱 홀덤", en: "Short Deck Hold'em" }, short: "6+", family: "board", priority: "P1", deck: "short", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "shortDeck", low: null, betting: "NL", maxPlayers: 8, drills: drills("noLimit") },
   { id: "plo5", name: { ko: "5카드 PLO", en: "5-Card PLO" }, short: "PLO5", family: "board", priority: "P1", deck: "standard", holeCards: 5, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: null, betting: "PL", maxPlayers: 8, drills: drills("potLimit") },
   { id: "plo6", name: { ko: "6카드 PLO", en: "6-Card PLO" }, short: "PLO6", family: "board", priority: "P1", deck: "standard", holeCards: 6, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: null, betting: "PL", maxPlayers: 7, drills: drills("potLimit") },
@@ -45,9 +44,10 @@ export const P0_VARIANTS = VARIANTS.filter((v) => v.priority === "P0");
 
 /**
  * Mixed-game rotations (game order as dealt). The app has no limit Omaha hi-lo (removed in 3.2), so
- * the "O" of HORSE and 8-Game is played as PLO8: same showdown, hands and split.
+ * the "O" of HORSE and 8-Game is played as PLO8: same showdown, hands and split. Limit hold'em was
+ * removed in 3.4.2 (user decision), so the "H" is left out: HORSE runs four games, 8-Game seven.
  */
 export const MIXES = {
-  horse: ["lhe", "plo8", "razz", "stud", "stud8"],
-  eightGame: ["27td", "lhe", "plo8", "razz", "stud", "stud8", "nlhe", "plo"],
+  horse: ["plo8", "razz", "stud", "stud8"],
+  eightGame: ["27td", "plo8", "razz", "stud", "stud8", "nlhe", "plo"],
 } as const satisfies Record<string, readonly string[]>;

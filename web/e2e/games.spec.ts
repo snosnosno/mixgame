@@ -199,9 +199,9 @@ test("bring-in drill: pick the seat, the review explains the rule and the hands 
 
 test("limit drill: the round replays, the total is entered, the review counts the bets", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/games/lhe/fixedLimit/?seed=f2&players=7");
+  await page.goto("/games/27td/fixedLimit/?seed=f24&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
-  // River at 1,000/2,000, nobody has bet: the SB opens for one big bet.
+  // A later round at 1,000/2,000, nobody has bet: the SB opens for one big bet.
   await expect(page.getByText("SB 벳 총액은?")).toBeVisible();
   await page.keyboard.type("2000");
   await page.keyboard.press("Enter");

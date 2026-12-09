@@ -6,7 +6,7 @@ import { firstToAct, studDirection } from "@/poker/stud";
 import { answerFor, fixedLimitDrill, fixedLimitPoints, generateFixedLimit, roundsOf, type FLQuestion } from "./fixedLimit";
 
 const SCALE = Number(process.env.ORACLE_SCALE ?? 1);
-const LIMIT_GAMES = ["lhe", "stud", "stud8", "razz", "27td", "badugi"];
+const LIMIT_GAMES = ["stud", "stud8", "razz", "27td", "badugi"];
 
 /** Replays the round from scratch and works the answer out the long way. */
 function oracle(q: FLQuestion): number | "cap" {
@@ -77,11 +77,11 @@ describe("limit bet-size drill", () => {
       expect(q.actions.some((a) => a.seat === q.target && a.kind === "fold")).toBe(false);
     }
     expect(caps / (1000 * SCALE)).toBeGreaterThan(0.2);
-    expect(seen.has("stud:0") && seen.has("stud:4") && seen.has("lhe:3") && seen.has("27td:3")).toBe(true);
+    expect(seen.has("stud:0") && seen.has("stud:4") && seen.has("27td:2") && seen.has("27td:3")).toBe(true);
   });
 
   it("one point for the exact total or for calling the cap", () => {
-    const q = generateFixedLimit(getVariant("lhe"), createRng("pts"), { players: 4 });
+    const q = generateFixedLimit(getVariant("27td"), createRng("pts"), { players: 4 });
     expect(fixedLimitPoints(q, { value: q.answer })).toBe(1);
     expect(fixedLimitPoints(q, { value: null })).toBe(0);
     expect(fixedLimitPoints(q, { value: q.answer === "cap" ? 0 : "cap" })).toBe(0);
@@ -108,6 +108,6 @@ describe("limit bet-size drill", () => {
   });
 
   it("board and draw games deal no face-up cards", () => {
-    for (const id of ["lhe", "27td", "badugi"]) expect(generateFixedLimit(getVariant(id), createRng("no-up"), { players: 4 }).up).toBeUndefined();
+    for (const id of ["27td", "badugi"]) expect(generateFixedLimit(getVariant(id), createRng("no-up"), { players: 4 }).up).toBeUndefined();
   });
 });

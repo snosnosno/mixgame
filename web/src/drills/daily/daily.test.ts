@@ -82,10 +82,10 @@ describe("subtotals", () => {
       { segment: 2, score: 1, possible: 2 },
     ];
     const subs = subtotals(plan, answers);
-    expect(subs).toHaveLength(5);
+    expect(subs).toHaveLength(4);
     expect(subs[0]).toEqual({ segment: 0, score: 2, possible: 2 });
     expect(subs[1]).toEqual({ segment: 1, score: 0, possible: 2 });
-    expect(subs[4]).toEqual({ segment: 4, score: 0, possible: 0 });
+    expect(subs[3]).toEqual({ segment: 3, score: 0, possible: 0 });
     expect(weakestSegment(subs)).toBe(1);
     expect(weakestSegment(subtotals(plan, answers.slice(0, 2)))).toBeNull();
   });

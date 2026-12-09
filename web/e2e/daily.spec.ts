@@ -39,16 +39,16 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
   await page.clock.install({ time: DAY });
   await page.goto("/daily/");
   const order = page.locator("ol li");
-  await expect(order).toHaveCount(8);
+  await expect(order).toHaveCount(7);
   const first = await order.first().locator(".truncate").first().innerText();
   await page.getByRole("button", { name: "HORSE" }).click();
-  await expect(order).toHaveCount(5);
+  await expect(order).toHaveCount(4);
   await page.getByRole("button", { name: "8-Game" }).click();
-  await expect(order).toHaveCount(8);
+  await expect(order).toHaveCount(7);
 
   await page.getByRole("button", { name: "시작", exact: true }).click();
   // S11: the game-change card first, then the first question.
-  await expect(page.getByRole("status")).toContainText("1 / 8 종목");
+  await expect(page.getByRole("status")).toContainText("1 / 7 종목");
   await expect(page.getByRole("status")).toContainText(first);
   await page.clock.runFor(900);
   await expect(page.getByText(/1 \/ 3 문제/)).toBeVisible();
@@ -62,7 +62,7 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
   // The first run of the day is the record by default: no "new best" banner for it.
   await expect(page.getByText("오늘 최고 점수 경신!")).toHaveCount(0);
   const byGame = page.getByRole("region", { name: "종목별", exact: true }).locator("li");
-  await expect(byGame).toHaveCount(8);
+  await expect(byGame).toHaveCount(7);
 
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await expect(page.getByText(/2026-12-06 · 8-Game/)).toBeVisible();
