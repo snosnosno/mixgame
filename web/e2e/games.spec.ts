@@ -65,17 +65,25 @@ test("POT! drill: the betting plays out one action a second, someone calls POT!,
 test("POT! drill: blinds picked on the start screen hold for the game and stay in the link", async ({ page }) => {
   await page.clock.install();
   await page.goto("/games/plo/potLimit/?seed=blinds&players=6");
-  const fixed = page.getByRole("button", { name: "2,500/5,000" });
-  await expect(page.getByRole("button", { name: "랜덤" })).toHaveAttribute("aria-pressed", "true");
-  await fixed.click();
-  await expect(fixed).toHaveAttribute("aria-pressed", "true");
+  const blinds = page.getByRole("combobox", { name: "블라인드" });
+  await expect(blinds).toHaveValue("");
+  await blinds.selectOption({ label: "2,500 / 5,000" });
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page).toHaveURL(/bb=5000/);
   const table = page.getByRole("region", { name: "액션", exact: true });
   await expect(table.getByText("2,500/5,000")).toBeVisible();
   // A shared link opens with the same blinds picked.
   await page.goto("/games/plo/potLimit/?seed=blinds&players=6&bb=1000");
-  await expect(page.getByRole("button", { name: "500/1,000" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("combobox", { name: "블라인드" })).toHaveValue("1000");
+});
+
+test("POT! drill: with reduced motion the betting still plays out before the question", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.goto("/games/plo/potLimit/?seed=e2e&players=6");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page.getByRole("button", { name: "건너뛰기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "제출" })).toHaveCount(0);
 });
 
 test("POT! drill: each seat lists its actions in order, the blinds first", async ({ page }) => {

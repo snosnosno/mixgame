@@ -196,29 +196,31 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
   );
 }
 
-/** Blind level for drills that offer one: each level, or random (a level drawn per question). */
+/** Blind level for drills that offer one: random (a level drawn per question) or one level, in a dropdown. */
 export function BlindPicker({ levels, value, onChange }: { levels: readonly { small: number; big: number }[]; value: number | null; onChange: (big: number | null) => void }) {
   const { t } = useI18n();
-  const options: { big: number | null; label: string }[] = [{ big: null, label: t("blindRandom") }, ...levels.map((b) => ({ big: b.big, label: `${b.small.toLocaleString("en-US")}/${b.big.toLocaleString("en-US")}` }))];
+  const fmt = (n: number) => n.toLocaleString("en-US");
   return (
-    <fieldset className="flex flex-col items-center gap-2.5">
-      <legend className="eyebrow mb-2.5 text-center">{t("blindLevel")}</legend>
-      <div className="flex max-w-full flex-wrap justify-center gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">
-        {options.map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            onClick={() => onChange(o.big)}
-            aria-pressed={value === o.big}
-            className={`tabular h-10 rounded-xl px-2.5 text-[15px] font-bold transition ${
-              value === o.big ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
+    <label className="flex flex-col items-center gap-2.5">
+      <span className="eyebrow">{t("blindLevel")}</span>
+      <span className="relative">
+        <select
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+          className="tabular h-11 min-w-48 appearance-none rounded-2xl border border-white/15 bg-felt-950/60 pl-4 pr-10 text-center text-[17px] font-bold text-ivory outline-none transition hover:border-gold-400/50 focus-visible:border-gold-400 focus-visible:ring-2 focus-visible:ring-gold-400/30"
+        >
+          <option value="" className="bg-felt-950 text-ivory">{t("blindRandom")}</option>
+          {levels.map((b) => (
+            <option key={b.big} value={b.big} className="bg-felt-950 text-ivory">
+              {fmt(b.small)} / {fmt(b.big)}
+            </option>
+          ))}
+        </select>
+        <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-300" fill="currentColor">
+          <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" />
+        </svg>
+      </span>
+    </label>
   );
 }
 

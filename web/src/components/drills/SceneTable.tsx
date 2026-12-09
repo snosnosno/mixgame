@@ -41,11 +41,13 @@ const raiseBadge = (s: NLStep) => !!s.effect && s.effect !== "call" && !(s.kind 
 /** Time between actions when the betting is replayed on the table. */
 const REPLAY_MS = 700;
 
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-/** Replays `all` actions one by one, `ms` apart (at once with reduced motion); answering shows the rest. */
+/**
+ * Replays `all` actions one by one, `ms` apart; answering or "skip" shows the rest. The order of the
+ * actions is the question itself, so this runs with reduced motion too (only the chip animations stop):
+ * phones with "remove animations" on used to get the question straight away.
+ */
 export function useReplay(all: number, done: boolean, ms = REPLAY_MS) {
-  const [shown, setShown] = useState(() => (reducedMotion() ? all : 0));
+  const [shown, setShown] = useState(0);
   const replaying = shown < all && !done;
   usePauseWhile(replaying);
   useEffect(() => {
