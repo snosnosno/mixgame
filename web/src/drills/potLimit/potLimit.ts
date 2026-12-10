@@ -1,5 +1,5 @@
 import { randomInt, type Rng } from "@/poker/core/rng";
-import { act, actAll, minRaiseTo, raiseEffect, startTable, toCall, type NLAction, type NLTable } from "@/poker/betting/noLimit";
+import { act, canRaise, minRaiseTo, raiseEffect, startTable, toCall, type NLAction, type NLTable } from "@/poker/betting/noLimit";
 import { potRaiseTo } from "@/poker/betting/potLimit";
 import { actionOrder, BLIND_LEVELS, type Blinds, type NLStep } from "../noLimit/noLimit";
 import type { DrillDefinition } from "../types";
@@ -10,10 +10,11 @@ import { boardCards } from "../board";
  * and the dealer names the total that seat may raise to.
  * - "first": the first POT! of the round (often from a blind, whose blind is part of the call).
  * - "reraise": a player who already bet faces a raise and goes POT!; their own chips count once.
- * Some targets are short and go all-in for less than the pot.
+ * Some targets are short and go all-in for less than the pot; now and then another seat goes all-in short
+ * along the way (see SHORT_ALL_IN_CHANCE).
  *
- * A question is one hand played on (3.2): a POT! preflop, the rest of the preflop round, then the
- * flop with that pot in the middle and a second POT!. Stacks carry over, so a flop POT! can be an all-in.
+ * A question is one betting round, as in the original app: the players act one by one at random
+ * (raise, call, fold) until someone says POT!. Preflop or after the flop (with the pot so far in the middle).
  */
 export type PLQuestionKind = "first" | "reraise";
 
@@ -43,22 +44,20 @@ export interface PLQuestion {
   allIn: boolean;
 }
 
-/** One hand: the preflop POT!, how the preflop round closed, then the flop POT!. */
-export interface PLHand {
-  players: number;
-  blinds: Blinds;
-  stages: [PLQuestion, PLQuestion];
-  /** After the preflop POT!: the raise itself, then everyone else calling or folding. */
-  closing: NLStep[];
-}
-
 export interface PLAnswer {
-  /** One answer per stage, in order; null = not answered yet. */
-  values: (number | null)[];
+  value: number | null;
 }
 
 const TRIES = 200;
 const MAX_ACTIONS = 14;
+/** Actions before a first POT!, so the dealer has a round to follow. */
+const MIN_BEFORE_POT = 3;
+/**
+ * Now and then a seat facing a bet goes all-in short: for less than the call, or for more than the
+ * call but less than a full raise. Its chips count in the pot; a short raise lifts the bet to call
+ * but does not reopen the betting for anyone who already acted (TDA 49-A), so they cannot say POT!.
+ */
+export const SHORT_ALL_IN_CHANCE = 0.05;
 
 /** Raise sizes are multiples of the small blind; a third of the raises are full pot. */
 function raiseTo(t: NLTable, seat: number, deadPot: number, unit: number, rng: Rng): number {
@@ -66,6 +65,20 @@ function raiseTo(t: NLTable, seat: number, deadPot: number, unit: number, rng: R
   const max = potRaiseTo(t, seat, deadPot);
   if (max <= min || rng() < 0.35) return max;
   return min + unit * randomInt(rng, Math.floor((max - min) / unit) + 1);
+}
+
+/**
+ * A short all-in for a seat facing a bet: below the call, or (betting open to it) above the call
+ * but below a full raise. Multiples of the small blind; null when there is no room for either.
+ */
+function shortAllInTo(t: NLTable, seat: number, unit: number, open: boolean, rng: Rng): number | null {
+  const own = t.seats[seat].committed;
+  const bet = t.round.currentBet;
+  const under = Math.floor((bet - own) / unit) - 1; // own + unit … bet − unit
+  const over = open ? Math.floor((minRaiseTo(t.round) - bet) / unit) - 1 : 0; // bet + unit … min raise − unit
+  if (under <= 0 && over <= 0) return null;
+  const pickOver = over > 0 && (under <= 0 || rng() < 0.6);
+  return pickOver ? bet + unit * (1 + randomInt(rng, over)) : own + unit * (1 + randomInt(rng, under));
 }
 
 /** Where a betting round starts: the street, blinds, earlier pot, who is out and (in a hand) the stacks. */
@@ -78,14 +91,22 @@ interface RoundStart {
   stacks: number[] | null;
 }
 
-function randomStart(rng: Rng): RoundStart {
+/** After the flop, each seat folded on an earlier street with this chance (at least two stay in). */
+export const EARLIER_FOLD_CHANCE = 0.3;
+
+/** big: the blind level picked on the start screen (its big blind); undefined = a random level. */
+function randomStart(rng: Rng, players: number, big?: number): RoundStart {
   const street = rng() < 0.6 ? "preflop" : "postflop";
-  const blinds = BLIND_LEVELS[randomInt(rng, BLIND_LEVELS.length)];
+  // Draw the level even when one is picked, so a seed deals the same betting at any level.
+  const drawn = BLIND_LEVELS[randomInt(rng, BLIND_LEVELS.length)];
+  const blinds = BLIND_LEVELS.find((b) => b.big === big) ?? drawn;
   const deadPot = street === "postflop" ? blinds.big * (2 + randomInt(rng, 24)) : 0;
-  return { street, blinds, deadPot, out: [], stacks: null };
+  const out: number[] = [];
+  if (street === "postflop") for (let k = 0; k < players; k++) if (players - out.length > 2 && rng() < EARLIER_FOLD_CHANCE) out.push(k);
+  return { street, blinds, deadPot, out, stacks: null };
 }
 
-function attempt(rng: Rng, players: number, kind: PLQuestionKind, start: RoundStart = randomStart(rng)): PLQuestion | null {
+function attempt(rng: Rng, players: number, kind: PLQuestionKind, big?: number, start: RoundStart = randomStart(rng, players, big)): PLQuestion | null {
   const { street, blinds, deadPot, stacks } = start;
   const unit = blinds.small;
   const order = actionOrder(players, street);
@@ -94,28 +115,44 @@ function attempt(rng: Rng, players: number, kind: PLQuestionKind, start: RoundSt
   const room = (seat: number) => (stacks ? stacks[seat] - t.seats[seat].committed : Infinity);
   const steps: NLStep[] = [];
   const play = (a: NLAction) => {
-    const effect = a.kind === "bet" || a.kind === "raise" ? raiseEffect(t.round, a.to!) : null;
+    const effect = a.kind === "bet" || a.kind === "raise" || a.kind === "allIn" ? raiseEffect(t.round, a.to!) : null;
     const before = t.round.currentBet;
     t = act(t, a);
     steps.push({ ...a, effect, increase: t.round.currentBet - before });
   };
   let raised = false;
-  for (let i = 0; steps.length < MAX_ACTIONS; i++) {
+  let shortAllIn = false;
+  for (let i = 0; steps.length < MAX_ACTIONS && i < 10 * MAX_ACTIONS; i++) {
     const seat = order[i % order.length];
     const s = t.seats[seat];
-    if (s.folded) continue;
+    // Folded and all-in seats have nothing more to do this round.
+    if (s.folded || s.allIn) continue;
     const due = toCall(t, seat);
     // Round over: everyone in has acted and matched the bet (the big blind's option counts as acting).
     if (s.actedAt !== null && due === 0) return null;
     const live = t.seats.filter((x) => !x.folded).length;
+    // Seats still able to act besides this one (an all-in seat is done).
+    const others = t.seats.filter((x, k) => k !== seat && !x.folded && !x.allIn).length;
+    // Only a seat the betting is open to may say POT! (a short all-in does not reopen it).
+    const open = canRaise(t, seat);
     const ask =
-      kind === "first"
-        ? steps.length > 0 && (rng() < 0.4 || i >= order.length - 1)
-        : s.actedAt !== null && s.committed > 0 && due > 0;
+      open &&
+      (kind === "first"
+        ? // A few actions first (as many as the table has), then POT! can come any time.
+          steps.length >= Math.min(MIN_BEFORE_POT, order.length - 1) && (rng() < 0.35 || i >= order.length - 1)
+        : s.actedAt !== null && s.committed > 0 && due > 0);
     if (ask) return finish(rng, kind, start, players, steps, t, seat);
+    if (due > 0 && !shortAllIn && !stacks && others >= 2 && rng() < SHORT_ALL_IN_CHANCE) {
+      const to = shortAllInTo(t, seat, unit, open, rng);
+      if (to) {
+        play({ seat, kind: "allIn", to });
+        shortAllIn = true;
+        continue;
+      }
+    }
     const r = rng();
     const aggressive = kind === "reraise" ? (raised ? 0.5 : 0.8) : 0.3;
-    const to = r < aggressive && t.round.currentBet < 40 * blinds.big ? raiseTo(t, seat, deadPot, unit, rng) : 0;
+    const to = open && r < aggressive && t.round.currentBet < 40 * blinds.big ? raiseTo(t, seat, deadPot, unit, rng) : 0;
     if (to && to - s.committed <= room(seat)) {
       play({ seat, kind: t.round.currentBet === 0 ? "bet" : "raise", to });
       raised = true;
@@ -133,10 +170,10 @@ function finish(rng: Rng, kind: PLQuestionKind, start: RoundStart, players: numb
   const own = t.seats[target].committed;
   const currentBet = t.round.currentBet;
   let behind: number[];
-  if (stacks) behind = t.seats.map((s, i) => (s.folded ? 0 : stacks[i] - s.committed));
+  if (stacks) behind = t.seats.map((s, i) => (s.folded || s.allIn ? 0 : stacks[i] - s.committed));
   else {
     // Deep stacks behind, in big blinds; the target is sometimes short of a full pot raise.
-    behind = t.seats.map((s) => (s.folded ? 0 : blinds.big * (20 + randomInt(rng, 180))));
+    behind = t.seats.map((s) => (s.folded || s.allIn ? 0 : blinds.big * (20 + randomInt(rng, 180))));
     behind[target] = Math.max(behind[target], potMax - own + blinds.big * (5 + randomInt(rng, 40)));
     const room = (potMax - currentBet) / unit;
     if (room >= 3 && rng() < 0.2) behind[target] = currentBet + unit * (1 + randomInt(rng, room - 1)) - own;
@@ -146,93 +183,31 @@ function finish(rng: Rng, kind: PLQuestionKind, start: RoundStart, players: numb
   return { kind, street, players, blinds, deadPot, actions, target, behind, currentBet, own, potMax, answer, allIn: answer < potMax, ...out };
 }
 
-export function generatePotLimit(rng: Rng, players: number): PLQuestion {
+export function generatePotLimit(rng: Rng, players: number, big?: number): PLQuestion {
   const kind: PLQuestionKind = rng() < 0.5 ? "first" : "reraise";
   for (let i = 0; i < TRIES; i++) {
-    const q = attempt(rng, players, kind);
+    const q = attempt(rng, players, kind, big);
     if (q) return q;
   }
   for (let i = 0; i < TRIES; i++) {
-    const q = attempt(rng, players, "first");
+    const q = attempt(rng, players, "first", big);
     if (q) return q;
   }
   throw new Error(`No pot-limit scenario for ${players} players`);
 }
 
-const pickKind = (rng: Rng): PLQuestionKind => (rng() < 0.5 ? "first" : "reraise");
-
-/**
- * The rest of the preflop round after the POT!: everyone still to match it calls or folds (a stack
- * that cannot cover the call folds), at least one calls. Null if nobody can.
- */
-function closeRound(rng: Rng, t: NLTable, q: PLQuestion, stacks: number[]): { steps: NLStep[]; table: NLTable } | null {
-  const order = actionOrder(q.players, "preflop");
-  const at = order.indexOf(q.target);
-  const steps: NLStep[] = [{ seat: q.target, kind: "raise", to: q.answer, effect: raiseEffect(t.round, q.answer), increase: q.answer - t.round.currentBet }];
-  let table = act(t, steps[0]);
-  const pending = [...order.slice(at + 1), ...order.slice(0, at)].filter((seat) => !table.seats[seat].folded && toCall(table, seat) > 0);
-  let callers = 0;
-  pending.forEach((seat, k) => {
-    const due = toCall(table, seat);
-    const can = stacks[seat] - table.seats[seat].committed >= due;
-    const last = k === pending.length - 1;
-    const call = can && (rng() < 0.5 || (last && callers === 0));
-    const step: NLStep = { seat, kind: call ? "call" : "fold", effect: null, increase: 0 };
-    table = act(table, step);
-    steps.push(step);
-    if (call) callers++;
-  });
-  return callers > 0 ? { steps, table } : null;
-}
-
-/** Preflop POT!, the preflop round closing, then a POT! on the flop of the same hand. */
-export function generatePotHand(rng: Rng, players: number): PLHand {
-  for (let i = 0; i < TRIES; i++) {
-    const blinds = BLIND_LEVELS[randomInt(rng, BLIND_LEVELS.length)];
-    const stacks = Array.from({ length: players }, () => blinds.big * (60 + randomInt(rng, 190)));
-    const pre = attempt(rng, players, pickKind(rng), { street: "preflop", blinds, deadPot: 0, out: [], stacks });
-    if (!pre || pre.allIn) continue;
-    let closed: ReturnType<typeof closeRound>;
-    try {
-      closed = closeRound(rng, actAll(startTable(players, blinds, "preflop"), pre.actions), pre, stacks);
-    } catch {
-      continue; // the engine refused the POT! (the betting was not reopened): deal again
-    }
-    if (!closed) continue;
-    const seats = closed.table.seats;
-    const start: RoundStart = {
-      street: "postflop",
-      blinds,
-      deadPot: seats.reduce((n, s) => n + s.committed, 0),
-      out: seats.flatMap((s, k) => (s.folded ? [k] : [])),
-      stacks: stacks.map((n, k) => n - seats[k].committed),
-    };
-    for (let j = 0; j < 20; j++) {
-      const flop = attempt(rng, players, pickKind(rng), start);
-      if (flop) return { players, blinds, stages: [pre, flop], closing: closed.steps };
-    }
-  }
-  throw new Error(`No pot-limit hand for ${players} players`);
-}
-
-export const potLimitDrill: DrillDefinition<PLHand> = {
+export const potLimitDrill: DrillDefinition<PLQuestion> = {
   id: "potLimit",
   supports: (spec) => spec.betting === "PL" && spec.drills.includes("potLimit"),
   playerRange: (spec) => [2, Math.min(spec.maxPlayers, 9)],
+  blindLevels: BLIND_LEVELS,
   generate: (spec, rng, opts) => {
-    const hand = generatePotHand(rng, opts.players);
-    // The flop is scenery, dealt after the betting so the seed's betting stays the same.
-    if (spec.board) hand.stages[1].board = boardCards(rng, 3);
-    return hand;
+    const q = generatePotLimit(rng, opts.players, opts.bigBlind);
+    // The board is scenery (flop, turn or river), dealt after the betting so the seed's betting stays the same.
+    if (spec.board && q.street === "postflop") q.board = boardCards(rng, 3 + randomInt(rng, 3));
+    return q;
   },
 };
 
-export const startPotLimit = (): PLAnswer => ({ values: [null, null] });
-export const stagePoints = (q: PLQuestion, value: number | null) => (value === q.answer ? 1 : 0);
-export const potLimitPoints = (h: PLHand, a: PLAnswer) => h.stages.reduce((n, q, k) => n + stagePoints(q, a.values[k] ?? null), 0);
-export const potLimitPossible = (h: PLHand) => h.stages.length;
-/** The stage being asked: the first without an answer (stages.length when both are answered). */
-export const currentStage = (a: PLAnswer) => {
-  const k = a.values.findIndex((v) => v === null);
-  return k < 0 ? a.values.length : k;
-};
+export const startPotLimit = (): PLAnswer => ({ value: null });
+export const potLimitPoints = (q: PLQuestion, a: PLAnswer) => (a.value === q.answer ? 1 : 0);

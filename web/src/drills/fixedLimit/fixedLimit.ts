@@ -5,6 +5,9 @@ import type { VariantSpec } from "@/poker/variants/spec";
 import { actionOrder } from "../noLimit/noLimit";
 import type { DrillDefinition, DrillOptions } from "../types";
 import { boardCards } from "../board";
+import { deckFor, shuffle } from "@/poker/core/cards";
+import { firstToAct, studDirection } from "@/poker/stud";
+import { upCount, type StudStreet } from "../bringIn/bringIn";
 
 /**
  * Limit bet sizes (06-house-rules §1): the betting of one round plays out; someone wants to bet,
@@ -44,6 +47,11 @@ export interface FLQuestion {
   rounds: number;
   /** Board games after the flop: the cards on the table (scenery only, dealt after the question). */
   board?: string[];
+  /**
+   * Stud: each seat's face-up cards on this street. They decide who acts first (the bring-in on
+   * 3rd street, the best hand showing after), so `order[0]` is always the seat they point to.
+   */
+  up?: string[][];
   unit: number;
   /** Seats in acting order for this round (the first is the bring-in in stud, UTG preflop …). */
   order: number[];
@@ -90,7 +98,7 @@ export const roundsOf = (spec: VariantSpec) => (spec.family === "stud" ? 5 : spe
 export const fixedLimitDrill: DrillDefinition<FLQuestion> = {
   id: "fixedLimit",
   supports: (spec) => spec.betting === "FL" && spec.drills.includes("fixedLimit"),
-  playerRange: (spec) => [MIN_FL_PLAYERS, Math.min(spec.maxPlayers, spec.family === "stud" ? 8 : 9)],
+  playerRange: (spec) => [MIN_FL_PLAYERS, spec.maxPlayers],
   generate: (spec, rng, opts) => {
     const q = generateFixedLimit(spec, rng, opts, opts.rules);
     return { ...q, board: spec.family === "board" && q.round > 0 ? boardCards(rng, Math.min(5, q.round + 2)) : [] };
@@ -120,8 +128,12 @@ function dealRound(spec: VariantSpec, rng: Rng, players: number, capFocus: boole
   const blindRound = family !== "stud" && round === 0;
 
   let order: number[];
+  let up: string[][] | undefined;
   if (family === "stud") {
-    const first = Math.floor(rng() * players);
+    const deck = shuffle(deckFor(spec.deck), rng);
+    const n = upCount((round + 3) as StudStreet);
+    up = Array.from({ length: players }, (_, p) => deck.slice(p * n, (p + 1) * n));
+    const first = firstToAct(up, studDirection(spec.low !== null, spec.high !== null)).seat;
     order = Array.from({ length: players }, (_, i) => (first + i) % players);
   } else order = actionOrder(players, blindRound ? "preflop" : "postflop");
 
@@ -163,7 +175,7 @@ function dealRound(spec: VariantSpec, rng: Rng, players: number, capFocus: boole
     if (stop) {
       const { ask, answer } = answerFor(family, round, unit, bets, currentBet, stakes.small, rules);
       if (answer === "cap" && live < 3) return null;
-      return { variant: spec.id, family, players, stakes, round, rounds, unit, order, actions, target: seat, ask, bets, currentBet, own: committed[seat], answer, cap: rules.limitCap };
+      return { variant: spec.id, family, players, stakes, round, rounds, unit, order, ...(up ? { up } : {}), actions, target: seat, ask, bets, currentBet, own: committed[seat], answer, cap: rules.limitCap };
     }
     const facing = currentBet > committed[seat];
     if (bets < rules.limitCap && rng() < raiseChance) {

@@ -4,11 +4,13 @@ import { oddChipSideFor, splitSides, type PotSplit } from "@/poker/betting/payou
 import { cardValue } from "@/poker/stud";
 import type { EvalRule } from "@/poker/showdown";
 import type { VariantSpec } from "@/poker/variants/spec";
+import { CHIP_DENOMINATIONS } from "@/poker/core/chips";
 import type { DrillDefinition, DrillOptions } from "../types";
 
 /**
- * Payout drill (06-house-rules §2): the showdown is decided; the dealer pushes the pot. Given the pot,
- * the smallest chip in play and who won each half, enter every winner's chips.
+ * Payout drill (06-house-rules §2): the showdown is decided; the dealer pushes the pot. The pot is a
+ * mix of chip colours (the smallest of them is the odd chip); given who won each half, pay every winner,
+ * by pushing chips or typing the amount.
  * - Hi-lo: half each; an odd chip between halves goes to the high. No qualifying low → high scoops.
  * - Ties inside a half: equal parts in whole chips; odd chips one each, in order:
  *   board and draw games, the winners closest to the button's left;
@@ -33,7 +35,10 @@ export interface PayoutQuestion {
   kind: PayoutKind;
   players: number;
   pot: number;
+  /** The smallest chip in the pot: nothing is split finer (the odd chip). */
   unit: number;
+  /** The chips in the pot, largest first (the colours in play). */
+  stacks: ChipStack[];
   /** Button games: the seat with the button. */
   button?: number;
   /** Who gets an odd chip first (button games: from the button's left), per side in `sides` order. */
@@ -44,15 +49,22 @@ export interface PayoutQuestion {
   winners: number[];
 }
 
+export interface ChipStack {
+  denomination: number;
+  count: number;
+}
+
 export interface PayoutAnswer {
-  /** Digits typed for each winner, in `winners` order. */
+  /** Each winner's amount (pushed or typed), in `winners` order; "" = nothing yet. */
   values: string[];
   submitted: boolean;
 }
 
-export const PAYOUT_UNITS = [100, 500, 1000, 5000] as const;
-export const MIN_POT_CHIPS = 9;
-export const MAX_POT_CHIPS = 60;
+/** The smallest chip in the pot (100 most often) and how many colours sit above it. */
+const UNIT_WEIGHTS = [0.5, 0.3, 0.2];
+const COLOUR_WEIGHTS = [0.3, 0.45, 0.25];
+/** The largest chip a pot holds: 25,000. */
+const TOP_CHIP = CHIP_DENOMINATIONS.indexOf(25000);
 /** Share of questions where some odd chip has to be placed. */
 export const ODD_SHARE = 0.75;
 const TRIES = 200;
@@ -65,7 +77,6 @@ export const payoutDrill: DrillDefinition<PayoutQuestion> = {
 };
 
 const int = (rng: Rng, lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
-const pick = <T>(rng: Rng, xs: readonly T[]): T => xs[Math.floor(rng() * xs.length)];
 
 /** k different seats of n. */
 const seats = (rng: Rng, n: number, k: number) =>
@@ -116,6 +127,21 @@ function studCards(rng: Rng, n: number, side: PayoutSideQ, used: Set<string>): (
 /** Stud odd-chip order for a side: highest card first (A low in a low half). */
 export const studOrder = (side: PayoutSideQ) => [...side.winners].sort((a, b) => cardValue(side.cards![b]!, side.half === "low") - cardValue(side.cards![a]!, side.half === "low"));
 
+/**
+ * A pot as it sits on the felt: 2–4 colours in a row of the chip set (smallest 100, 500 or 1,000), a few
+ * of each, at least one of the smallest and of the largest.
+ */
+export function potStacks(rng: Rng): ChipStack[] {
+  const lo = count(rng, UNIT_WEIGHTS, 3) - 1;
+  const hi = Math.min(TOP_CHIP, lo + count(rng, COLOUR_WEIGHTS, 3));
+  const stacks: ChipStack[] = [];
+  for (let i = hi; i >= lo; i--) {
+    const n = i === hi ? int(rng, 1, 6) : i === lo ? int(rng, 1, 9) : int(rng, 0, 9);
+    if (n) stacks.push({ denomination: CHIP_DENOMINATIONS[i], count: n });
+  }
+  return stacks;
+}
+
 const hasOddChip = (s: PotSplit, pot: number, unit: number) => (s.sides.length === 2 && (pot / unit) % 2 === 1) || s.sides.some((x) => x.oddChips.length > 0);
 
 /** wantOdd: deal again unless an odd chip has (true) or has not (false) to be placed; null = either. */
@@ -138,17 +164,16 @@ function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): 
   const used = new Set<string>();
   if (kind === "stud") for (const s of sides) if (s.winners.length) s.cards = studCards(rng, n, s, used);
 
-  const unit = pick(rng, PAYOUT_UNITS);
-  // Few enough chips to push by hand (the drill is played with chips, not a keypad).
-  const chips = int(rng, MIN_POT_CHIPS, MAX_POT_CHIPS);
-  const pot = chips * unit;
+  const stacks = potStacks(rng);
+  const unit = stacks[stacks.length - 1].denomination;
+  const pot = stacks.reduce((t, s) => t + s.denomination * s.count, 0);
   const button = kind === "button" ? int(rng, 0, n - 1) : undefined;
   const orders = sides.map((s) => (kind === "stud" ? (s.winners.length ? [...studOrder(s), ...Array.from({ length: n }, (_, i) => i).filter((i) => !s.winners.includes(i))] : []) : buttonOrder(n, button!)));
   const order = (s: PayoutSideQ) => orders[sides.indexOf(s)];
   const split = splitSides(sides, n, pot, unit, order, { oddChipTo: oddChipSideFor(sides) });
   if (wantOdd !== null && hasOddChip(split, pot, unit) !== wantOdd) return null;
   const winners = split.amounts.flatMap((a, i) => (a > 0 ? [i] : []));
-  return { variant: spec.id, kind, players: n, pot, unit, button, orders, sides, split, winners };
+  return { variant: spec.id, kind, players: n, pot, unit, stacks, button, orders, sides, split, winners };
 }
 
 export function generatePayout(spec: VariantSpec, rng: Rng, { players }: Pick<DrillOptions, "players">): PayoutQuestion {
@@ -168,17 +193,39 @@ export const payoutMarks = (q: PayoutQuestion, a: PayoutAnswer) => q.winners.map
 export const payoutPoints = (q: PayoutQuestion, a: PayoutAnswer) => payoutMarks(q, a).filter(Boolean).length;
 export const payoutPossible = (q: PayoutQuestion) => q.winners.length;
 
-/** Chips in the pot and still unpaid, by the amounts entered so far. */
-export const potChips = (q: Pick<PayoutQuestion, "pot" | "unit">) => q.pot / q.unit;
-export const chipsOf = (q: Pick<PayoutQuestion, "unit">, value: string) => (value === "" ? 0 : Number(value) / q.unit);
-export const chipsLeft = (q: PayoutQuestion, a: PayoutAnswer) => potChips(q) - a.values.reduce((n, v) => n + chipsOf(q, v), 0);
+/** The chip colours in the pot, largest first. */
+export const denominations = (q: Pick<PayoutQuestion, "stacks">) => q.stacks.map((s) => s.denomination);
+
+const amountOf = (value: string) => (value === "" ? 0 : Number(value));
+/** Money still in the pot after the amounts entered so far (negative: more given than the pot holds). */
+export const amountLeft = (q: Pick<PayoutQuestion, "pot">, a: PayoutAnswer) => q.pot - a.values.reduce((t, v) => t + amountOf(v), 0);
 
 /**
- * Moves `delta` chips between the pot and winner k (never below 0, never more than the pot holds).
- * Returns the new answer; amounts stay in money so marking is unchanged.
+ * Fewest chips of the given colours that make `amount` (largest first), as a dealer colours up a
+ * pile; `rest` is what no chip can pay (an amount finer than the smallest chip).
  */
-export function pushChips(q: PayoutQuestion, a: PayoutAnswer, k: number, delta: number): PayoutAnswer {
-  const have = chipsOf(q, a.values[k]);
-  const next = Math.max(0, Math.min(have + delta, have + chipsLeft(q, a)));
-  return { ...a, values: a.values.map((v, i) => (i === k ? (next === 0 ? "" : String(next * q.unit)) : v)) };
+export function chipsFor(amount: number, colours: readonly number[]): { stacks: ChipStack[]; rest: number } {
+  const stacks: ChipStack[] = [];
+  let left = Math.max(0, amount);
+  for (const d of [...colours].sort((x, y) => y - x)) {
+    const n = Math.floor(left / d);
+    if (n) stacks.push({ denomination: d, count: n });
+    left -= n * d;
+  }
+  return { stacks, rest: left };
 }
+
+const withValue = (a: PayoutAnswer, k: number, amount: number): PayoutAnswer => ({ ...a, values: a.values.map((v, i) => (i === k ? (amount <= 0 ? "" : String(amount)) : v)) });
+
+/** Pushes one chip to winner k, if the pot still holds that much; a negative chip takes one back. */
+export function pushChip(q: PayoutQuestion, a: PayoutAnswer, k: number, chip: number): PayoutAnswer {
+  const have = amountOf(a.values[k]);
+  if (chip > amountLeft(q, a) || have + chip < 0) return a;
+  return withValue(a, k, have + chip);
+}
+
+/** Everything still in the pot to winner k. */
+export const pushRest = (q: PayoutQuestion, a: PayoutAnswer, k: number) => withValue(a, k, amountOf(a.values[k]) + Math.max(0, amountLeft(q, a)));
+
+/** Typed digits for winner k (the keypad keeps them to digits). */
+export const typeAmount = (a: PayoutAnswer, k: number, digits: string): PayoutAnswer => ({ ...a, values: a.values.map((v, i) => (i === k ? digits : v)) });

@@ -7,6 +7,8 @@ export interface DrillOptions {
   players: number;
   /** House rules the answers are judged by (APT unless the player changed an option). */
   rules: HouseRules;
+  /** Drills with `blindLevels`: the big blind of the level picked; undefined = random each question. */
+  bigBlind?: number;
 }
 
 /**
@@ -19,6 +21,8 @@ export interface DrillDefinition<Q> {
   supports(spec: VariantSpec): boolean;
   /** Smallest and largest player count the start screen offers for this game. */
   playerRange(spec: VariantSpec): readonly [number, number];
+  /** Blind levels the start screen offers (with "random"); absent = no blind choice. */
+  blindLevels?: readonly { small: number; big: number }[];
   /** Same spec + same rng sequence + same options → same question. */
   generate(spec: VariantSpec, rng: Rng, opts: DrillOptions): Q;
 }

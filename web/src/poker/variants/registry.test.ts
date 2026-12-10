@@ -6,6 +6,11 @@ describe("variant registry", () => {
   it("defines the eight P0 variants (O8 removed in 3.2)", () => {
     expect(P0_VARIANTS.map((v) => v.id).sort()).toEqual(["27td", "badugi", "nlhe", "plo", "plo8", "razz", "stud", "stud8"]);
   });
+  it("table sizes: 8 at most, 7 for stud and limit hold'em (mixed games)", () => {
+    for (const v of VARIANTS) expect(v.maxPlayers, v.id).toBeLessThanOrEqual(8);
+    for (const id of ["stud", "stud8", "razz"]) expect(getVariant(id).maxPlayers, id).toBe(7);
+    for (const id of ["nlhe", "plo", "plo8"]) expect(getVariant(id).maxPlayers, id).toBe(8);
+  });
   it("ids are unique and resolvable", () => {
     expect(new Set(VARIANTS.map((v) => v.id)).size).toBe(VARIANTS.length);
     for (const v of VARIANTS) expect(getVariant(v.id)).toBe(v);
@@ -40,6 +45,6 @@ describe("variant registry", () => {
   });
   it("mixed rotations only reference known variants (HORSE, 8-Game)", () => {
     for (const ids of Object.values(MIXES)) for (const id of ids) expect(() => getVariant(id)).not.toThrow();
-    expect(MIXES.horse.map((id) => getVariant(id).short)).toEqual(["LH", "PLO8", "Razz", "Stud", "Stud8"]);
+    expect(MIXES.horse.map((id) => getVariant(id).short)).toEqual(["PLO8", "Razz", "Stud", "Stud8"]);
   });
 });

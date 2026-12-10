@@ -196,6 +196,34 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
   );
 }
 
+/** Blind level for drills that offer one: random (a level drawn per question) or one level, in a dropdown. */
+export function BlindPicker({ levels, value, onChange }: { levels: readonly { small: number; big: number }[]; value: number | null; onChange: (big: number | null) => void }) {
+  const { t } = useI18n();
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  return (
+    <label className="flex flex-col items-center gap-2.5">
+      <span className="eyebrow">{t("blindLevel")}</span>
+      <span className="relative">
+        <select
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+          className="tabular h-11 min-w-48 appearance-none rounded-2xl border border-white/15 bg-felt-950/60 pl-4 pr-10 text-center text-[17px] font-bold text-ivory outline-none transition hover:border-gold-400/50 focus-visible:border-gold-400 focus-visible:ring-2 focus-visible:ring-gold-400/30"
+        >
+          <option value="" className="bg-felt-950 text-ivory">{t("blindRandom")}</option>
+          {levels.map((b) => (
+            <option key={b.big} value={b.big} className="bg-felt-950 text-ivory">
+              {fmt(b.small)} / {fmt(b.big)}
+            </option>
+          ))}
+        </select>
+        <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-300" fill="currentColor">
+          <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" />
+        </svg>
+      </span>
+    </label>
+  );
+}
+
 /** Shared start screen layout for the timed games. */
 export function StartScreen({
   icon,

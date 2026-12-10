@@ -16,10 +16,11 @@ import {
   type ShortageAction,
   type ShortageAnswer,
   type ShortageQuestion,
-  type ShortageSeat,
 } from "@/drills/cardShortage/cardShortage";
 import { BetTable, type BetTableSeat } from "../BetTable";
-import { CardBack, PlayingCard } from "../PlayingCard";
+import { CardBack, PlayingCard, SeatStudCards } from "../PlayingCard";
+import { upCards } from "@/poker/stud";
+import { useSeatCardWidth } from "@/lib/useCardWidth";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
@@ -36,41 +37,19 @@ const communityCard = (q: ShortageQuestion) => {
   return FULL_DECK.find((c) => !held.has(c))!;
 };
 
-/** Stud deal: the first two cards and the 7th are down, the rest face up. */
-const isDown = (k: number) => k < 2 || k === 6;
-
-/** A seat's hand as the dealer sees it: down cards as backs, up cards face up; 7th street pops in. */
-function SeatCards({ seat, seventh }: { seat: ShortageSeat; seventh: boolean }) {
-  const cards = seventh ? [...seat.cards, "down"] : seat.cards;
-  return (
-    <span className="mt-0.5 flex justify-center" aria-hidden>
-      {cards.map((c, k) => {
-        const style = { marginLeft: k === 0 ? 0 : -6 };
-        const fresh = seventh && k === 6 ? "animate-pop" : "";
-        return isDown(k) ? (
-          <CardBack key={k} width={15} style={style} className={fresh} />
-        ) : (
-          <span key={c} style={style}>
-            <PlayingCard code={c} width={15} />
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
 /** A pile in the middle: name on top, the cards (spread when they are to be counted), a count once known. */
-function Pile({ name, count, spread, show, children }: { name: string; count: number; spread?: boolean; show: boolean; children?: React.ReactNode }) {
+function Pile({ name, count, spread, show, width, children }: { name: string; count: number; spread?: boolean; show: boolean; width: number; children?: React.ReactNode }) {
   const { t } = useI18n();
-  const step = spread ? Math.max(3, Math.min(6, 110 / Math.max(1, count))) : 1.5;
+  const scale = width / 15;
+  const step = (spread ? Math.max(3, Math.min(6, 110 / Math.max(1, count))) : 1.5) * scale;
   const shown = spread ? count : Math.min(count, 6);
   return (
     <div className="flex flex-col items-center gap-0.5">
       <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/75">{name}</span>
-      <span className="flex h-[21px] items-end" aria-hidden>
+      <span className="flex items-end" style={{ height: width * 1.4 }} aria-hidden>
         {children ??
           Array.from({ length: shown }, (_, k) => (
-            <CardBack key={k} width={15} style={{ marginLeft: k === 0 ? 0 : step - 15, transform: spread ? undefined : `rotate(${(k % 3) * 9 - 9}deg)` }} />
+            <CardBack key={k} width={width} style={{ marginLeft: k === 0 ? 0 : step - width, transform: spread ? undefined : `rotate(${(k % 3) * 9 - 9}deg)` }} />
           ))}
       </span>
       <span className={`tabular text-[10px] font-bold ${show ? "text-gold-200" : "text-transparent"}`}>{fill(t("csCount"), { n: count })}</span>
@@ -81,23 +60,25 @@ function Pile({ name, count, spread, show, children }: { name: string; count: nu
 /** The stud table before 7th street (or right after it, once answered). */
 function ShortageTable({ q, after }: { q: ShortageQuestion; after: boolean }) {
   const { t } = useI18n();
+  const cardWidth = useSeatCardWidth(true);
   const deal = seventhStreet(q);
-  const seats: BetTableSeat[] = q.seats.map((s, i) => ({
-    position: fill(t("seatN"), { n: i + 1 }),
-    bet: 0,
-    folded: s.foldedBefore !== null,
-    status:
-      s.foldedBefore !== null ? (
-        <span className="text-[10px] text-white/80">{fill(t("csFolded"), { street: t(STREETS[foldedOn(s)!]) })}</span>
-      ) : (
-        <SeatCards seat={s} seventh={after && deal.eachGetsOne} />
-      ),
-  }));
+  const seats: BetTableSeat[] = q.seats.map((s, i) => {
+    const folded = s.foldedBefore !== null;
+    return {
+      position: fill(t("seatN"), { n: i + 1 }),
+      bet: 0,
+      folded,
+      cards: folded ? undefined : <SeatStudCards up={upCards(s.cards)} down7={after && deal.eachGetsOne} fresh7 width={cardWidth} />,
+      status: folded ? <span className="text-[10px] text-white/80">{fill(t("csFolded"), { street: t(STREETS[foldedOn(s)!]) })}</span> : undefined,
+    };
+  });
+  const pileWidth = Math.round(cardWidth * 0.8);
   const stubNow = after ? deal.left : q.stub;
   const burnsNow = after ? (q.answer === "normal" ? q.burns + 1 : 1) : q.burns;
   return (
     <BetTable
       seats={seats}
+      large
       label={t("csHand")}
       dealerLabel={t("dealer")}
       center={
@@ -106,15 +87,15 @@ function ShortageTable({ q, after }: { q: ShortageQuestion; after: boolean }) {
           {after && deal.community && (
             <span className="flex flex-col items-center">
               <span className="animate-pop">
-                <PlayingCard code={communityCard(q)} width={24} />
+                <PlayingCard code={communityCard(q)} width={Math.round(cardWidth * 1.3)} />
               </span>
               <span className="text-[9px] font-bold text-gold-200">{t("csCommunityCard")}</span>
             </span>
           )}
           <div className="flex items-end gap-2.5">
-            <Pile name={t("csStub")} count={stubNow} spread show={after} />
-            <Pile name={t("csBurns")} count={burnsNow} show />
-            <Pile name={t("csMuckPile")} count={q.muck} show />
+            <Pile name={t("csStub")} count={stubNow} spread show={after} width={pileWidth} />
+            <Pile name={t("csBurns")} count={burnsNow} show width={pileWidth} />
+            <Pile name={t("csMuckPile")} count={q.muck} show width={pileWidth} />
           </div>
         </div>
       }

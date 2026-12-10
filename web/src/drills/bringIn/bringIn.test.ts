@@ -37,11 +37,11 @@ function oracle(q: BringInQuestion): number {
 }
 
 describe("bring-in drill", () => {
-  it("is offered for stud games, 2–8 players", () => {
+  it("is offered for stud games, 2–7 players (the stud table)", () => {
     for (const id of ["stud", "stud8", "razz"]) {
       const spec = getVariant(id);
       expect(bringInDrill.supports(spec)).toBe(true);
-      expect(bringInDrill.playerRange(spec)).toEqual([2, 8]);
+      expect(bringInDrill.playerRange(spec)).toEqual([2, 7]);
     }
     expect(bringInDrill.supports(getVariant("plo"))).toBe(false);
   });

@@ -12,7 +12,7 @@ export interface GameGroup {
 }
 
 export const GROUPS: readonly GameGroup[] = [
-  { id: "holdem", name: { ko: "홀덤", en: "Hold'em" }, variants: ["nlhe", "lhe", "shortdeck"] },
+  { id: "holdem", name: { ko: "홀덤", en: "Hold'em" }, variants: ["nlhe", "shortdeck"] },
   { id: "omaha", name: { ko: "오마하", en: "Omaha" }, variants: ["plo", "plo5", "plo6"] },
   { id: "omaha8", name: { ko: "오마하 하이로", en: "Omaha Hi-Lo" }, variants: ["plo8", "bigo"] },
   { id: "stud", name: { ko: "스터드", en: "Stud" }, variants: ["stud", "stud8", "razz"] },

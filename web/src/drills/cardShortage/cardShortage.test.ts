@@ -24,7 +24,7 @@ describe("stud card shortage", () => {
 
   it("is a stud drill for 7–8 players; at eight deals all three answers about evenly", () => {
     expect(cardShortageDrill.supports(getVariant("razz"))).toBe(true);
-    expect(cardShortageDrill.supports(getVariant("lhe"))).toBe(false);
+    expect(cardShortageDrill.supports(getVariant("27td"))).toBe(false);
     expect(cardShortageDrill.playerRange(getVariant("stud"))).toEqual([7, 8]);
     const rng = createRng("short");
     const counts = { normal: 0, scramble: 0, muck: 0, community: 0 };

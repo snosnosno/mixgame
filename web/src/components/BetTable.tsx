@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { chipBreakdown, isChipAmount, MIN_CHIP, type ChipDenomination } from "@/poker/core/chips";
 import { formatAmount } from "./NumPad";
 import { useI18n } from "@/i18n/useI18n";
@@ -56,20 +56,79 @@ export interface BetTableSeat {
   allIn?: boolean;
   /** Short text under the position, e.g. the seat's last action. */
   status?: ReactNode;
+  /** Cards in front of the seat (stud: the face-up cards), between the position and the status. */
+  cards?: ReactNode;
   /** "turn": acts next; "target": the seat the question is about; correct / wrong / answer: a picked seat after answering. */
   mark?: "turn" | "target" | "correct" | "wrong" | "answer";
 }
 
+/** Seat track: an oval round the felt, in % of the table box (centre 50/50). */
+const RX = 41;
+const RY = 40;
+const SAMPLES = 720;
+
 /**
- * Where seat i of n sits: the dealer is at the top, seat 0 on the dealer's left (screen right),
- * then clockwise round the table. r scales toward the centre (chips sit inside the seats).
+ * Where the seats sit: the dealer's place at the top, seat 0 on the dealer's left (screen right),
+ * then clockwise. Seats are wide and short, so they are spaced evenly in seat sizes rather than in
+ * angle: along the bottom (seats side by side) they need a seat width apart, down the sides (one
+ * above the other) only a seat height. Equal angles crowd the bottom of a 9-handed table.
+ * w, h: a seat's size in % of the table box. Returns where slot k sits (k = 0 is the dealer,
+ * seat i is slot i + 1; fractions in between) and r pulls it toward the centre.
  */
-function seatPoint(i: number, n: number, r = 1): React.CSSProperties {
-  const angle = ((-90 + (360 / (n + 1)) * (i + 1)) * Math.PI) / 180;
-  return {
-    left: `${50 + 41 * r * Math.cos(angle)}%`,
-    top: `${50 + 40 * r * Math.sin(angle)}%`,
+export function seatTrack(n: number, w: number, h: number) {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const len: number[] = [0];
+  for (let k = 0; k <= SAMPLES; k++) {
+    const a = ((-90 + (360 * k) / SAMPLES) * Math.PI) / 180;
+    xs.push(50 + RX * Math.cos(a));
+    ys.push(50 + RY * Math.sin(a));
+    if (k > 0) len.push(len[k - 1] + Math.hypot((xs[k] - xs[k - 1]) / w, (ys[k] - ys[k - 1]) / h));
+  }
+  const total = len[SAMPLES];
+  return (slot: number, r = 1) => {
+    const target = (((slot / (n + 1)) % 1) + 1) % 1 * total;
+    let lo = 0;
+    let hi = SAMPLES;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (len[mid] <= target) lo = mid;
+      else hi = mid;
+    }
+    const f = (target - len[lo]) / (len[hi] - len[lo] || 1);
+    const x = xs[lo] + (xs[hi] - xs[lo]) * f;
+    const y = ys[lo] + (ys[hi] - ys[lo]) * f;
+    return { left: `${50 + (x - 50) * r}%`, top: `${50 + (y - 50) * r}%` };
   };
+}
+
+/** A seat's size in % of the table box, measured (the table's width and the seats' text vary). */
+function useSeatSize(box: React.RefObject<HTMLElement | null>, fallback: { w: number; h: number }) {
+  const [size, setSize] = useState(fallback);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const bw = el.clientWidth;
+      const bh = el.clientHeight;
+      if (!bw || !bh) return;
+      let sw = 0;
+      let sh = 0;
+      el.querySelectorAll<HTMLElement>("[data-seat]").forEach((s) => {
+        sw = Math.max(sw, s.offsetWidth);
+        sh = Math.max(sh, s.offsetHeight);
+      });
+      if (!sw || !sh) return;
+      const next = { w: (sw / bw) * 100, h: (sh / bh) * 100 };
+      setSize((cur) => (Math.abs(cur.w - next.w) < 0.5 && Math.abs(cur.h - next.h) < 0.5 ? cur : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    el.querySelectorAll("[data-seat]").forEach((s) => ro.observe(s));
+    return () => ro.disconnect();
+  });
+  return size;
 }
 
 /** S3 table (dealer's view): seats round an oval felt, each seat's bet in chips in front of it, the button on its seat. */
@@ -80,6 +139,7 @@ export function BetTable({
   dealerLabel,
   center,
   onSeatClick,
+  large,
 }: {
   seats: BetTableSeat[];
   /** Seat with the dealer button; none in stud. */
@@ -89,14 +149,23 @@ export function BetTable({
   center?: ReactNode;
   /** Makes the seats still in tappable (a seat-picking question). */
   onSeatClick?: (seat: number) => void;
+  /** A wider table on larger screens, for a drill with nothing pinned under it (e.g. cards to count). */
+  large?: boolean;
 }) {
   const n = seats.length;
   const { t } = useI18n();
+  const withCards = seats.some((s) => s.cards);
+  const box = useRef<HTMLElement>(null);
+  const size = useSeatSize(box, { w: 24, h: withCards ? 15 : 11 });
+  const at = useMemo(() => seatTrack(n, size.w, size.h), [n, size.w, size.h]);
   const chipsLabel = t("seatChipsSr");
   return (
     <section
+      ref={box}
       aria-label={label}
-      className="relative mx-auto aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] max-w-lg sm:aspect-[16/11] sm:max-h-[56dvh]"
+      className={`relative mx-auto aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] sm:aspect-[16/11] sm:max-h-[56dvh] ${
+        large ? "max-w-2xl" : "max-w-lg"
+      }`}
     >
       {/* rail + felt */}
       <div className="absolute inset-[11%_7%] rounded-[50%] bg-gradient-to-b from-[#6b3f1f] via-[#4a2a13] to-[#2e190a] p-[2.5%] shadow-[0_20px_50px_-10px_rgb(0_0_0/0.7),inset_0_2px_0_rgb(255_255_255/0.15)]">
@@ -118,7 +187,7 @@ export function BetTable({
             key={`bet-${i}`}
             aria-hidden
             className="absolute z-[21] -translate-x-1/2 -translate-y-1/2"
-            style={seatPoint(i, n, 0.52)}
+            style={at(i + 1, 0.52)}
           >
             <ChipStack amount={s.bet} tone={s.allIn ? "orange" : "red"} />
           </div>
@@ -129,7 +198,7 @@ export function BetTable({
         <div
           aria-hidden
           className="absolute z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-ivory text-[10px] font-black text-felt-950 shadow-md ring-2 ring-black/10 transition-all"
-          style={seatPoint(button + 0.42, n, 0.74)}
+          style={at(button + 1.42, 0.74)}
         >
           D
         </div>
@@ -140,10 +209,11 @@ export function BetTable({
         return (
           <Seat
             key={s.position}
-            style={seatPoint(i, n)}
+            data-seat
+            style={at(i + 1)}
             aria-current={s.mark === "target" ? "true" : undefined}
             {...(onSeatClick ? { type: "button" as const, disabled: s.folded, onClick: () => onSeatClick(i) } : {})}
-            className={`absolute z-20 w-[24%] max-w-28 -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] bg-felt-950/90 px-1 py-1 text-center shadow-lift backdrop-blur transition ${
+            className={`absolute z-20 w-[24%] -translate-x-1/2 ${withCards ? "max-w-36" : "max-w-28"} -translate-y-1/2 rounded-xl border-[1.5px] bg-felt-950/90 px-1 py-1 text-center shadow-lift backdrop-blur transition ${
               s.mark === "target" || s.mark === "answer"
                 ? "border-gold-400 ring-2 ring-gold-400/40"
                 : s.mark === "correct"
@@ -168,6 +238,7 @@ export function BetTable({
                 />
               )}
             </div>
+            {s.cards}
             {s.status && (
               <div className="tabular text-[10.5px] font-bold leading-tight">
                 {s.status}
