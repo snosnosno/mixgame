@@ -19,6 +19,8 @@ import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCalendar, IconHistory, IconPlay } from "../Icons";
 import { DRILL_UI } from "../drills/index";
+import { progressNow, ResultRewards } from "../Progress";
+import { dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
 
 type Phase = "start" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
@@ -74,6 +76,7 @@ export function DailyRunner() {
   const [startedAt, setStartedAt] = useState(0);
   const [finalMs, setFinalMs] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
+  const [rewards, setRewards] = useState<{ before: ProgressStats; after: ProgressStats; streak: number } | null>(null);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [announce, setAnnounce] = useState("");
   const phaseRef = useRef<Phase>("start");
@@ -117,6 +120,7 @@ export function DailyRunner() {
     setLog([]);
     setAnnounce("");
     setIsNewBest(false);
+    setRewards(null);
     setStartedAt(Date.now());
     track("daily-start", p.mix);
     enter(p, 0);
@@ -127,7 +131,12 @@ export function DailyRunner() {
     setFinalMs(ms);
     const score = entries.reduce((s, e) => s + scoreOf(p, e), 0);
     const total = entries.reduce((s, e) => s + possibleOf(p, e), 0);
-    setIsNewBest(submitDaily({ date: p.date, mix: p.mix, score, total, ms }));
+    const before = progressNow();
+    const newBest = submitDaily({ date: p.date, mix: p.mix, score, total, ms });
+    const after = progressNow();
+    setIsNewBest(newBest);
+    setRewards({ before, after, streak: dailyStreak(useSettings.getState().daily, p.date) });
+    if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
     track("daily-finish", p.mix);
     go("over");
   };
@@ -195,6 +204,7 @@ export function DailyRunner() {
           log={log}
           ms={finalMs}
           isNewBest={isNewBest}
+          rewards={rewards}
           best={record ? { score: record.score, total: record.total, ms: record.ms } : null}
           onReview={() => {
             setReviewIndex(0);
@@ -355,6 +365,7 @@ function DailyResult({
   log,
   ms,
   isNewBest,
+  rewards,
   best,
   onReview,
   onPlayAgain,
@@ -363,6 +374,7 @@ function DailyResult({
   log: Played[];
   ms: number;
   isNewBest: boolean;
+  rewards: { before: ProgressStats; after: ProgressStats; streak: number } | null;
   best: { score: number; total: number; ms: number } | null;
   onReview: () => void;
   onPlayAgain: () => void;
@@ -385,7 +397,16 @@ function DailyResult({
         </div>
         <div className="mt-1 text-sm text-white/60">{t("finalScore")}</div>
       </div>
-      {isNewBest && <p className="rounded-full border border-gold-400/50 bg-gold-400/15 px-4 py-1 text-sm font-bold text-gold-200">{t("dailyNewBest")}</p>}
+      {(isNewBest || (rewards?.streak ?? 0) >= 2) && (
+        <p className="flex flex-wrap justify-center gap-2">
+          {isNewBest && <span className="rounded-full border border-gold-400/50 bg-gold-400/15 px-4 py-1 text-sm font-bold text-gold-200">{t("dailyNewBest")}</span>}
+          {rewards && rewards.streak >= 2 && (
+            <span className="rounded-full bg-gradient-to-r from-red-500 to-orange-400 px-4 py-1 text-sm font-black text-white">
+              🔥 {t("dailyStreakN").replace("{n}", String(rewards.streak))}
+            </span>
+          )}
+        </p>
+      )}
       <dl className="grid w-full grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3">
         <div>
           <dt className="eyebrow">{t("accuracy")}</dt>
@@ -400,6 +421,7 @@ function DailyResult({
           <dd className="tabular mt-1 text-xl font-extrabold">{best ? `${best.score}/${best.total}` : "-"}</dd>
         </div>
       </dl>
+      {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
       <section className="w-full text-left" aria-label={t("dailyByGame")}>
         <h3 className="eyebrow mb-1.5">{t("dailyByGame")}</h3>
         <ol className="space-y-1">

@@ -5,6 +5,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useSettings } from "@/stores/settings";
 import { GAME_SECONDS } from "@/lib/useCountdown";
+import type { MessageKey } from "@/i18n/messages";
+import { streakHeat } from "@/stores/progress";
 import { IconBack, IconClose, IconGlobe, IconSoundOff, IconSoundOn } from "./Icons";
 
 const iconBtn =
@@ -125,6 +127,27 @@ export function SettingsButtons() {
 }
 
 /** Score chip + countdown shown while a timed game runs. */
+/** Streak chip colors as the streak heats up (stores/progress.ts streakHeat). */
+const HEAT_TONE = [
+  "bg-gold-400/20 text-gold-200",
+  "bg-orange-400/25 text-orange-100 ring-1 ring-orange-300/40",
+  "bg-orange-500/35 text-white ring-1 ring-orange-300/60",
+  "bg-gradient-to-r from-red-500 to-orange-400 text-white shadow-[0_0_14px_rgb(249_115_22/0.6)]",
+] as const;
+
+/** A short banner when the streak reaches a milestone (3, 5, 10 … in a row). Decorative: the verdict is read out already. */
+export function StreakBanner({ streak }: { streak: number }) {
+  const { t } = useI18n();
+  const heat = Math.max(1, streakHeat(streak));
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-40 flex justify-center">
+      <div className={`animate-combo rounded-full px-5 py-2 text-center text-lg font-black tracking-tight shadow-lift ${HEAT_TONE[heat]}`}>
+        🔥 {t("streakN").replace("{n}", String(streak))} · {t(`streakHot_${heat}` as MessageKey)}
+      </div>
+    </div>
+  );
+}
+
 export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }: { score: number; remaining: number; total?: number; streak?: number }) {
   const { t } = useI18n();
   const low = remaining <= 10;
@@ -138,7 +161,8 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }
           {score}
         </span>
         {streak >= 2 && (
-          <span key={`s${streak}`} className="tabular animate-pop whitespace-nowrap rounded-full bg-gold-400/20 px-2 py-0.5 text-xs font-extrabold text-gold-200">
+          <span key={`s${streak}`} className={`tabular animate-pop whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-extrabold ${HEAT_TONE[streakHeat(streak)]}`}>
+            {streak >= 3 && <span aria-hidden>🔥 </span>}
             {t("streakN").replace("{n}", String(streak))}
           </span>
         )}

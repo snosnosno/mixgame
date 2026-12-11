@@ -10,6 +10,7 @@ import { useSettings } from "@/stores/settings";
 import { SettingsButtons } from "./Shell";
 import { IconCalculator, IconChevron, IconHeart, IconSidePots, IconStats } from "./Icons";
 import { DailyCard } from "./daily/DailyCard";
+import { RankCard, useProgressStats } from "./Progress";
 
 const FAMILY_TONE = {
   board: "bg-gold-400 text-felt-950",
@@ -42,6 +43,7 @@ function groupAccuracy(g: GameGroup, records: Record<string, DrillRecord>): numb
 export function Home({ version }: { version: string }) {
   const { lang, t } = useI18n();
   const records = useSettings((s) => s.records);
+  const progress = useProgressStats();
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-5 pt-3">
@@ -65,6 +67,11 @@ export function Home({ version }: { version: string }) {
 
       <main className="flex flex-1 flex-col gap-6 py-5">
         <p className="-mb-2 px-1 text-sm leading-snug text-white/75">{t("homeIntro")}</p>
+        {progress.plays > 0 && (
+          <Link href="/stats/" className="-mb-2 block animate-fade-up transition hover:opacity-90 active:scale-[0.99]">
+            <RankCard stats={progress} />
+          </Link>
+        )}
         <section aria-label={t("dailyTitle")} className="animate-fade-up">
           <DailyCard />
         </section>

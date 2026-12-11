@@ -8,6 +8,7 @@ import { formatDuration, useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
 import { dailyPlan, DEFAULT_MIX } from "@/drills/daily/daily";
 import { IconCalendar, IconChevron } from "../Icons";
+import { useDailyStreak } from "../Progress";
 
 const FAMILY_DOT = { board: "bg-gold-400 text-felt-950", stud: "bg-stud text-white", draw: "bg-draw text-white" } as const;
 
@@ -17,6 +18,7 @@ export function DailyCard() {
   const today = useToday();
   const plan = today ? dailyPlan(today, DEFAULT_MIX) : null;
   const record = useDailyRecord(today, DEFAULT_MIX);
+  const streak = useDailyStreak(today);
   return (
     <Link
       href="/daily/"
@@ -31,7 +33,14 @@ export function DailyCard() {
           <span className="eyebrow tabular">
             {t(`mix_${DEFAULT_MIX}` as MessageKey)} · {today ?? "…"}
           </span>
-          <span className="text-2xl font-black tracking-tight">{t("dailyTitle")}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-2xl font-black tracking-tight">{t("dailyTitle")}</span>
+            {streak >= 2 && (
+              <span className="tabular rounded-full bg-gradient-to-r from-red-500 to-orange-400 px-2 py-0.5 text-xs font-black text-white">
+                🔥 {t("dailyStreakN").replace("{n}", String(streak))}
+              </span>
+            )}
+          </span>
           <span className="text-xs text-white/65">{t("dailyTagline")}</span>
         </span>
         <IconChevron className="mt-3 h-5 w-5 shrink-0 text-white/50 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
