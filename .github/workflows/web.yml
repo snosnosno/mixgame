@@ -86,6 +86,7 @@ jobs:
       - if: env.HAS_CLOUDFLARE == 'true'
         run: npm run build
         env:
+          NEXT_PUBLIC_CREDITS_ENABLED: ${{ vars.NEXT_PUBLIC_CREDITS_ENABLED }}
           NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
           NEXT_PUBLIC_TOSS_CLIENT_KEY: ${{ vars.NEXT_PUBLIC_TOSS_CLIENT_KEY }}
           NEXT_PUBLIC_ADFIT_UNIT: ${{ vars.NEXT_PUBLIC_ADFIT_UNIT }}

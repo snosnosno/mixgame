@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useI18n } from "@/i18n/useI18n";
+import { CREDITS_ENABLED } from "@/credits/enabled";
 import { BUSINESS, BUSINESS_CHECK_URL } from "@/lib/business";
 
 /** The seller details as label/value rows (전자상거래법 제10조). */
@@ -64,9 +65,11 @@ export function BusinessFooter() {
         <Link href="/privacy/" className="text-gold-300 hover:text-gold-200">
           {t("privacyTitle")}
         </Link>
-        <Link href="/store/" className="hover:text-white">
-          {t("storeTitle")}
-        </Link>
+        {CREDITS_ENABLED && (
+          <Link href="/store/" className="hover:text-white">
+            {t("storeTitle")}
+          </Link>
+        )}
       </nav>
       <p>
         {rows.map(([k, v], i) => (

@@ -12,7 +12,11 @@ const seed = (extra: number) => {
   return JSON.stringify({ state: { entries, accountId: null, token: null, trials: {} }, version: 1 });
 };
 
+// Credits are off at launch: run these on a build made with NEXT_PUBLIC_CREDITS_ENABLED=1.
+const CREDITS = process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1";
+
 test("first visit: welcome credits, hold'em free, Omaha locked with one free showdown a day", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
   await page.clock.install();
   await page.goto("/");
   await expect(page.getByRole("link", { name: /크레딧 상점: 30 크레딧/ })).toBeVisible();
@@ -42,6 +46,7 @@ test("first visit: welcome credits, hold'em free, Omaha locked with one free sho
 });
 
 test("open a pack with credits, a day pass from the store, history and terms", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
   await page.addInitScript((v) => {
     if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
   }, seed(100));
@@ -65,10 +70,26 @@ test("open a pack with credits, a day pass from the store, history and terms", a
 });
 
 test("payment pages: a canceled payment says so and leads back to the store", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
   await page.goto("/store/fail/?code=PAY_PROCESS_CANCELED&message=x&orderId=dm_x");
   await expect(page.getByText("결제를 취소했습니다")).toBeVisible();
   await page.getByRole("link", { name: "다시 시도" }).click();
   await expect(page).toHaveURL(/\/store\/$/);
+});
+
+test("credits off: every game is open, no balance or store, terms sell nothing", async ({ page }) => {
+  test.skip(CREDITS, "credits are on");
+  await page.goto("/");
+  await expect(page.locator('a[href="/games/plo/"]')).toBeVisible();
+  await expect(page.getByRole("img", { name: "잠김" })).toHaveCount(0);
+  await expect(page.locator('a[href="/store/"]')).toHaveCount(0);
+  await page.goto("/games/plo/potLimit/");
+  await expect(page.getByRole("button", { name: "시작", exact: true })).toBeVisible();
+  await page.goto("/terms/");
+  await expect(page.getByRole("heading", { name: "광고", exact: true })).toBeVisible();
+  await expect(page.getByText(/크레딧|환불/)).toHaveCount(0);
+  await page.goto("/privacy/");
+  await expect(page.getByText(/크레딧|토스페이먼츠|복구 코드/)).toHaveCount(0);
 });
 
 test("seller details in the home footer; privacy policy and terms carry them too", async ({ page }) => {

@@ -2,12 +2,13 @@
 
 import { useI18n } from "@/i18n/useI18n";
 import { privacySections, termsSections } from "@/i18n/messages";
+import { CREDITS_ENABLED } from "@/credits/enabled";
 import Link from "next/link";
 import { PageShell } from "../Shell";
 import { BusinessPanel } from "../BusinessInfo";
 
-export const TERMS_DATE = "2026-12-12";
-export const PRIVACY_DATE = "2026-12-12";
+export const TERMS_DATE = "2026-12-13";
+export const PRIVACY_DATE = "2026-12-13";
 
 export function Terms() {
   return <PolicyPage kind="terms" />;
@@ -23,8 +24,8 @@ function PolicyPage({ kind }: { kind: "terms" | "privacy" }) {
   const sections = (kind === "terms" ? termsSections : privacySections)[lang];
   return (
     <PageShell
-      title={t(kind === "terms" ? "termsTitle" : "privacyTitle")}
-      backHref={kind === "terms" ? "/store/" : "/"}
+      title={t(kind === "privacy" ? "privacyTitle" : CREDITS_ENABLED ? "termsTitle" : "footerTerms")}
+      backHref={kind === "terms" && CREDITS_ENABLED ? "/store/" : "/"}
     >
       <article className="flex flex-col gap-4">
         <p className="tabular px-1 text-xs text-white/55">

@@ -128,6 +128,16 @@ function Recovery() {
   );
 }
 
+/** /store/ while credits are off: nothing links here, but old links and bookmarks may. */
+export function StoreClosed() {
+  const { t } = useI18n();
+  return (
+    <PageShell title={t("storeTitle")}>
+      <p className="panel p-4 text-sm leading-relaxed text-white/85">{t("storeClosed")}</p>
+    </PageShell>
+  );
+}
+
 /** S13: the credit store — balance, packs, buying credits, ways to earn, history and recovery. */
 export function Store() {
   const { lang, t } = useI18n();

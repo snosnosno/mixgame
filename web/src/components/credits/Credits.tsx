@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, AD_GAP_MS, COSTS, EARN, PACKS, packFor, type PackId } from "@/credits/catalog";
+import { CREDITS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
 import { useToday } from "@/lib/useToday";
 import { useCredits, useCreditState, useTrialLeft } from "@/stores/credits";
@@ -26,6 +27,7 @@ export function useCreditError() {
 export function CreditChip() {
   const { t } = useI18n();
   const { total } = useCreditState();
+  if (!CREDITS_ENABLED) return null;
   return (
     <Link
       href="/store/"
