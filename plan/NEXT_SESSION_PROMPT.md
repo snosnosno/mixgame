@@ -1,75 +1,68 @@
-# 다음 세션 프롬프트 (3.1.0 이후)
+# 다음 세션 프롬프트 (3.7.1 이후)
 
-Phase 0~9가 끝났고 웹 앱은 **3.1.0**입니다(출시 노트: [RELEASE_NOTES_3.1.0.md](RELEASE_NOTES_3.1.0.md), 이전 [3.0.0](RELEASE_NOTES_3.0.0.md)). 3.1 작업 브랜치는 `claude/busy-franklin-s92m8a`입니다. 다음 세션은 아래 "사용자 결정"을 먼저 확인한 뒤, "붙여 넣을 프롬프트"를 새 세션에 붙여 넣어 시작합니다.
+웹 앱은 **3.7.1**이고 main에 머지됐습니다(PR #37, 2026-12-12). 출시 노트는 [3.5.0](RELEASE_NOTES_3.5.0.md), [3.6.0](RELEASE_NOTES_3.6.0.md), [3.7.0](RELEASE_NOTES_3.7.0.md), [3.7.1](RELEASE_NOTES_3.7.1.md)입니다. 아래 "붙여 넣을 프롬프트"를 새 세션에 붙여 넣어 시작합니다.
 
-- **작업 기준:** 3.0.0 PR이 머지됐다면 `main`, 아니면 그 PR 브랜치(`claude/upbeat-cerf-hr5ppx` 계열)입니다.
+## 지금 상태 요약
+- **3.5.0** 딜러 등급 8단계, 배지 14종, 판별 등급, 연속 정답 연출, 오늘의 믹스 연속 출석
+- **사업 기획** `plan/08-business.md`: 수익 모델은 크레딧 + 광고. §9에 구현 현황이 있습니다.
+- **3.6.0** 크레딧·결제
+  - 홀덤(NLH·숏덱)만 무료입니다. 나머지 5묶음(오마하, 오마하 하이로, 스터드, 2-7, 바두기)은 100크레딧 영구 해제, 10크레딧 오늘만, 쇼다운 하루 1판 무료 체험입니다.
+  - 원장 `web/src/credits`, 상점 `/store/`, 약관 `/terms/`
+  - 크레딧 서버 `web/server`: Cloudflare Worker + D1, 토스페이먼츠 승인·환불. 설계는 ADR 0005, 배포 방법은 `web/server/README.md`
+- **3.7.0** 보상형 광고(Google Ad Manager GPT): +2크레딧, 하루 5번, 30초 간격. 상점과 잠금 화면에 버튼이 있습니다.
+- **3.7.1** 출시 준비
+  - 사업자 정보(`web/src/lib/business.ts`)를 홈 푸터와 약관에 표시합니다. 상호 스노스튜디오, 사업자등록번호 107-37-40217, 통신판매업 제2026-인천부평-0255호. 주민등록번호와 생년월일은 절대 넣지 않습니다.
+  - 개인정보 처리방침 `/privacy/`
+  - main에 합치면 Cloudflare Pages(`dealer-master`)로 배포하는 작업(`.github/workflows/web.yml`의 `deploy`). GitHub 시크릿이 없으면 건너뜁니다.
+  - 배포 방법은 `web/DEPLOY.md`에 있습니다.
+- **배포 현황:** 아직 새 앱은 공개되지 않았습니다.
+  - Netlify(`plomaha`)는 PR 미리보기만 새 앱이고, 프로덕션은 예전 Flutter 앱(`docs/`)입니다.
+  - Cloudflare는 아직 연결하지 않았습니다. 클라우드 세션에서는 `api.cloudflare.com`이 네트워크 정책에 막혀 있고, 사용자는 토큰을 채팅이나 카드로 주지 않기로 했습니다. **사용자 컴퓨터에서 진행하기로 했습니다.**
 
-## 붙여 넣기 전에 사용자가 할 일 / 결정할 것
-
-1. **PR 머지**: 3.0.0 PR(Phase 6~8)을 머지합니다. main 보호 규칙의 필수 체크는 `check`, `e2e`입니다.
-2. **Cloudflare Pages 연결 (이슈 #4)**: Workers & Pages → Pages → Connect to Git → `snosnosno/mixgame`, 프로덕션 브랜치 `main`, Root `web`, Build `npm run build`, Output `out`, 환경 변수 `NODE_VERSION=22`. 첫 배포 주소(`*.pages.dev`)를 알려 주세요.
-3. **사이트 주소**: Pages 주소나 도메인이 정해지면 Pages 환경 변수 `NEXT_PUBLIC_SITE_URL`에 넣습니다. 비워 두면 canonical·OG·사이트맵이 기본값 `https://dealer-master.pages.dev`를 가리킵니다.
-4. **분석 사용 여부**: GoatCounter는 예전처럼 `mixgame` 코드로 기본 동작합니다. 다른 코드는 `NEXT_PUBLIC_GOATCOUNTER`로 바꾸고, 끄려면 `off`로 둡니다.
-5. **프로덕션 전환**: Netlify 프로덕션은 아직 예전 Flutter 빌드(`docs/`)입니다. Cloudflare로 옮길지, Netlify 프로덕션도 `web/`으로 바꿀지 정해 주세요.
-6. **남은 규칙 결정**
-   - 배드에이시 홀수 칩: APT 원문은 "2-7 쪽"인데 배드에이시에는 2-7이 없습니다. 지금은 A-5 쪽으로 해석합니다(06-house-rules §2). 확인해 주세요.
-   - 숏덱 하우스 룰을 바꿔서 푼 기록을 APT 기록과 따로 저장할지(지금은 합쳐짐).
-7. **이후 항목(D6, D7)**: 로그인·결제 재검토 시점, Flutter 코드(`lib/`, `docs/`)를 별도 브랜치로 보관하고 main에서 지울 시점.
-
-## 다음에 할 만한 일 (우선순위 제안)
-
-- **3.1 플레이 테스트에서 남은 것(낮음)**: 로우 비교는 "속도 연습"임을 더 드러내기, 드로우 쇼다운의 교체 장수 칩 정리 여부. (공개 순서 단조로움·홀덤 핸드 이름 난이도는 3.1에서 해결)
-
-- **P2 종목**: 배드듀시·배드에이시(엔진에 분배 규칙 `splitSides`·`oddChipSideFor`는 있음: 종목 스펙·딜·쇼다운·분배 드릴 연결), A-5 트리플 드로우, 5카드 드로우, 스터드 하이로 레귤러.
-- **배포 후 점검**: 실제 호스트에서 `_headers`(CSP) 적용 확인, Lighthouse PWA·성능·접근성 점수, 설치·오프라인 동작(안드로이드 크롬, iOS 사파리).
-- **유지보수 아이디어**
-  - 서비스 워커 업데이트 알림("새 버전이 있습니다 · 새로고침") — 지금은 다음 방문 때 조용히 바뀝니다.
-  - 기록 내보내기/가져오기(JSON) — 로그인 전까지 기기 이동 수단.
-  - 기록 히트맵 모바일 보기: 지금은 표 안에서 가로 스크롤(첫 열 고정). 종목별 카드형 보기도 검토.
-  - 카드 SVG 최적화(J·Q·K가 장당 22~28KB gzip): SVGO로 줄이면 첫 드릴 로딩이 가벼워집니다.
-  - Next.js·의존성 업데이트(eslint 10 피어 충돌 해소 시 `.npmrc`의 `legacy-peer-deps` 제거).
-  - e2e에 접근성 자동 검사(axe) 추가.
+## 사용자가 할 일 / 정할 것
+1. **Cloudflare 배포는 사용자 컴퓨터에서:** Windows의 `C:\Users\user\Desktop\random_card`를 Claude 데스크톱 앱 → 설정 → Claude Code → Remote Control에 추가합니다. 이 폴더에 mixgame이 클론되어 있는지 확인해야 합니다.
+2. **문의 이메일·전화번호 (전자상거래법상 표시 의무):** 정해서 알려 주면 GitHub Actions Variables `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_SUPPORT_PHONE`에 넣습니다.
+3. **Netlify 프로덕션:** 예전 앱을 둘지, 새 앱으로 바꿀지, Cloudflare로 옮긴 뒤 끌지 정합니다.
+4. **토스페이먼츠:** 가맹 심사와 키 발급. 사업자 등록과 통신판매업 신고는 끝났습니다.
+5. **광고 계정:** 카카오 애드핏 광고 단위, Google Ad Manager 보상형 광고 단위.
+6. **법률 검토:** 판매 전에 약관, 환불, 크레딧 유효기간, 사행성을 검토합니다.
 
 ---
 
 ## 붙여 넣을 프롬프트
 
 ```
-딜러 마스터(Dealer Master) 3.0.0 이후 작업을 이어서 진행해줘. 한국어로 대화하고, 내가 자리에 없어도 끝까지 진행해.
+딜러 마스터(Dealer Master) 3.7.1 이후 작업을 이어서 해줘. 한국어로 대화해.
+먼저 CLAUDE.md, plan/NEXT_SESSION_PROMPT.md, plan/08-business.md §9, web/DEPLOY.md, web/server/README.md를 읽어.
 
-## 시작
-1. 저장소 루트 CLAUDE.md → plan/README.md → plan/04-roadmap.md(진행 기록 마지막 줄) → plan/NEXT_SESSION_PROMPT.md(사용자 결정 목록) → plan/RELEASE_NOTES_3.0.0.md 를 읽어. 규칙의 단일 기준은 plan/06-house-rules.md, 엔진 API는 plan/07-engine-spec.md, 드릴 구조는 plan/02-architecture.md §4야.
-2. 브랜치: 3.0.0 PR이 머지됐으면 main에서 새 브랜치를 만들어. main에는 직접 push하지 마.
-3. 작업 목록(Task)을 먼저 만들고 진행 상황을 계속 갱신해.
+## 지금 상태
+- 3.7.1이 main에 머지됨(PR #37). 크레딧(홀덤만 무료, 나머지 5묶음 크레딧), 토스 결제 서버(web/server, Cloudflare Worker+D1), 애드핏 배너, Google Ad Manager 보상형 광고, 사업자 정보 표시, 개인정보 처리방침, Cloudflare Pages 자동 배포 워크플로까지 코드 완료.
+- 아직 아무 데도 새 앱이 공개되지 않음. Netlify(plomaha) 프로덕션은 예전 Flutter 앱(docs/), PR 미리보기만 새 앱.
+- 클라우드 세션에서는 api.cloudflare.com이 막혀 있고, 나는 토큰을 채팅이나 카드로 주지 않기로 했음. 그래서 Cloudflare 작업은 내 컴퓨터(Windows, C:\Users\user\Desktop\random_card)에서 Remote Control로 진행하기로 함.
 
-## 이번 세션 목표: (내가 고른 항목을 여기에 적어)
-예) P2 종목 배드듀시·배드에이시 추가
-- poker/variants/registry.ts에 종목 스펙(바두기 + 2-7 / A-5 스플릿, FL, 드로우 3회), 쇼다운 판정(반쪽별 승자), 팟 분배 드릴(splitSides, oddChipSideFor), 로우 비교·핸드 이름 연결.
-- APT 원문 badeucey / badacey 페이지와 대조하고 ADR-0003 "원문 대조 기록"에 남겨.
-
-## 참고
-- 드릴 추가 = src/drills/<id>/ 순수 로직 + 테스트, src/drills/registry.ts의 DRILLS, src/components/drills/index.ts의 DRILL_UI. 경로·사이트맵·메타데이터(src/lib/seo.ts)는 레지스트리에서 자동 생성돼.
-- 오프라인: npm run build가 scripts/build-sw.mjs로 out/sw.js에 파일 목록을 넣어. 새 정적 파일 종류를 추가하면 src/lib/pwa/precache.ts 분류를 확인해.
-- 저장 데이터는 stores/records.ts의 sanitizePersisted가 검증해. 저장 구조를 바꾸면 여기와 테스트를 함께 고쳐.
-- 분석 이벤트는 src/lib/analytics.ts의 track(). NEXT_PUBLIC_GOATCOUNTER가 없으면 아무것도 안 해.
-- CSP는 public/_headers(e2e 서버도 적용). 외부 스크립트·이미지를 추가하면 여기에 허용해야 해.
-
-## 활용할 도구
-- 서브에이전트 허용(Explore, Plan, general-purpose 병렬·worktree). 결과는 직접 검토하고 테스트로 확인한 뒤 합쳐.
-- 스킬: design:*(design-critique, accessibility-review), simplify, code-review(커밋 전), security-review(PR 전).
-- UI를 바꾸면 Playwright로 390px / 1280px 스크린샷을 찍어 확인하고, e2e(web/e2e)에 시나리오를 추가해.
+## 할 일 (순서대로)
+1. 내 컴퓨터 폴더 연결: list_computer_folders → request_computer_folder. 목록에 없으면 데스크톱 앱 Remote Control에 폴더를 추가하라고 안내해 줘. 연결되면 그 폴더에 mixgame(snosnosno/mixgame) main이 있는지 확인하고, 없으면 클론해.
+2. Cloudflare Pages 배포 (내 컴퓨터에서)
+   - web/에서 npm ci → npx wrangler login(브라우저 로그인은 내가 함) → npm run build
+   - npx wrangler pages project create dealer-master --production-branch=main
+   - npx wrangler pages deploy out --project-name=dealer-master --branch=main
+   - https://dealer-master.pages.dev 에서 홈, 잠금 화면, 상점, /privacy/, /terms/와 CSP(콘솔 오류) 확인.
+   - 자동 배포가 필요하면 GitHub 시크릿 CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID를 내가 직접 넣도록 안내해 줘. 값은 채팅에 쓰지 않음.
+3. 문의 이메일·전화번호를 물어보고, GitHub Actions Variables(NEXT_PUBLIC_SUPPORT_EMAIL, NEXT_PUBLIC_SUPPORT_PHONE)에 넣는 방법을 안내하거나 로컬 빌드에 넣어 다시 배포해.
+4. Netlify 프로덕션을 어떻게 할지 물어봐(새 앱으로 전환 / 그대로 / 끄기).
+5. 크레딧 서버 배포는 토스 키가 준비되면 진행: web/server/README.md 순서대로(d1 create → database_id → migrations apply → secret put TOSS_SECRET_KEY·ADMIN_TOKEN → ALLOWED_ORIGINS에 실제 주소 → deploy). 시크릿은 내가 터미널에 직접 입력하고, 채팅이나 저장소에는 넣지 않음. 그다음 NEXT_PUBLIC_CREDITS_API, NEXT_PUBLIC_TOSS_CLIENT_KEY를 넣고 다시 배포한 뒤, 테스트 키로 충전 → 잔액 → 관리자 환불까지 확인.
+6. 광고 단위(NEXT_PUBLIC_ADFIT_UNIT, NEXT_PUBLIC_REWARDED_AD_UNIT)가 생기면 넣고 다시 배포한 뒤, 실제 광고와 적립을 휴대폰과 PC에서 확인.
 
 ## 규칙
-- 판정·계산 로직은 React와 분리된 순수 TS + 테스트. 판정 오류는 가장 치명적인 버그야. 엔진(web/src/poker) 변경 시 ORACLE_SCALE=5 npm test 로 교차검증도 돌려.
-- 사용자 문구는 web/src/i18n/messages.ts에 한/영 함께(핸드 이름은 poker/eval/describe.ts). 용어는 plan/glossary.md.
-- 커밋은 작은 단위, "web: / plan: / ci:" 형식.
-- PR을 만들면 PR 활동을 구독하고 CI·리뷰에 대응해. 머지는 내가 해.
-- 끝날 때 lint · typecheck · test · build · e2e 통과, plan/04-roadmap.md "진행 기록" 갱신, push.
-- 내 결정이 필요한 건 문서 기본값으로 진행하고 마지막에 따로 물어봐.
+- 작업 브랜치에서 커밋·push하고, PR은 내가 요청할 때만 만들어.
+- 사업자 서류의 주민등록번호와 생년월일은 절대 코드, 커밋, 로그에 넣지 마.
+- 시크릿(토스 시크릿 키, ADMIN_TOKEN, Cloudflare 토큰)은 저장소, 채팅, 앱 코드에 넣지 마.
+- UI를 바꾸면 390px와 1280px 스크린샷으로 확인하고, lint·typecheck·test·build·e2e를 통과시켜.
 
-## 마지막 보고 (한국어)
-1. 완료한 항목과 PR·이슈 링크
-2. 테스트 결과(단위·속성·오라클·e2e)와 스크린샷 확인 내역
-3. 내가 해야 할 일
-4. 다음 세션 프롬프트 (plan/NEXT_SESSION_PROMPT.md 갱신본)
+## 알려진 한계 (필요하면 개선)
+- 로컬 모드 크레딧은 기기에서 고칠 수 있음. 익명 계정을 새로 만들면 첫 방문 보너스를 반복해서 받을 수 있음.
+- 크레딧 유효기간은 약관에만 있고 아직 적용하지 않음. 로그인 없음(복구 코드로 대신함).
+- 웹 보상형 광고는 시청을 서버가 검증할 수 없음(상한으로 제한). GPT CSP는 도메인 허용 목록 방식(Google 공식 방식은 nonce).
+- Permissions-Policy가 payment=()임(토스 결제창은 리다이렉트 방식이라 지금은 문제없음. 배포 후 확인 필요).
+- M4 후보: 모의 시험·수료증, 테마, 연속 기록 보호권, 초대·오류 신고 보상, 매장 해제 코드, 결과 공유 카드.
 ```
