@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { COSTS, PACKS, packFor, type PackId } from "@/credits/catalog";
+import { AD_CAP, AD_GAP_MS, COSTS, EARN, PACKS, packFor, type PackId } from "@/credits/catalog";
+import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
+import { useToday } from "@/lib/useToday";
 import { useCredits, useCreditState, useTrialLeft } from "@/stores/credits";
 import { GROUPS } from "@/lib/groups";
 import { getVariant } from "@/poker/variants/registry";
@@ -16,7 +18,7 @@ export function useCreditError() {
   const { t } = useI18n();
   return (code: string) => {
     const key = `creditError_${code}` as MessageKey;
-    return t(["insufficient", "already", "offline", "unauthorized"].includes(code) ? key : "creditError_generic");
+    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon"].includes(code) ? key : "creditError_generic");
   };
 }
 
@@ -90,6 +92,7 @@ export function LockGate({ variant, trialDrill, today, onTrial }: { variant: str
         )}
       </div>
       {need > 0 && <p className="text-xs text-white/60">{t("lockNeed").replace("{n}", String(need))}</p>}
+      {need > 0 && <RewardedAdButton />}
       {message && (
         <p role="alert" className="text-sm font-bold text-red-200">
           {message}
@@ -147,5 +150,57 @@ export function AdBanner() {
       <span className="self-start text-[10px] font-bold uppercase tracking-wider text-white/40">{t("adLabel")}</span>
       <div ref={ref} className="min-h-[50px] w-[320px]" />
     </aside>
+  );
+}
+
+const AD_MESSAGE: Record<Exclude<RewardedOutcome, "granted">, MessageKey> = {
+  closed: "adClosed",
+  unfilled: "adUnfilled",
+  unsupported: "adUnsupported",
+  failed: "adFailed",
+};
+
+/**
+ * "Watch an ad for credits" (Google Ad Manager rewarded ad). Only where the player chooses it: the
+ * store and the lock screen, never during a practice. Stays available after "no ads" (that hides
+ * banners only).
+ */
+export function RewardedAdButton() {
+  const { t } = useI18n();
+  const today = useToday();
+  const entries = useCredits((s) => s.entries);
+  const ready = useCredits((s) => s.ready);
+  const earn = useCredits((s) => s.earn);
+  const errorText = useCreditError();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  if (!REWARDED_ENABLED) return null;
+  const used = today ? entries.filter((e) => e.reason === "ad" && e.ref.startsWith(`${today}#`)).length : 0;
+  const left = AD_CAP - used;
+  const watch = async () => {
+    // Don't make the player sit through an ad the ledger would refuse.
+    const last = Math.max(0, ...entries.filter((e) => e.reason === "ad").map((e) => Date.parse(e.at) || 0));
+    if (Date.now() - last < AD_GAP_MS) return setMessage(t("creditError_tooSoon"));
+    setBusy(true);
+    setMessage(t("adLoading"));
+    const outcome = await showRewardedAd();
+    if (outcome === "granted") {
+      const r = await earn("ad");
+      setMessage(r.ok ? t("adGranted").replace("{n}", String(EARN.ad)) : errorText(r.error));
+    } else setMessage(t(AD_MESSAGE[outcome]));
+    setBusy(false);
+  };
+  return (
+    <div className="flex w-full flex-col items-center gap-1.5">
+      <button type="button" className="btn-ghost w-full" disabled={busy || !ready || !today || left <= 0} onClick={watch}>
+        <span aria-hidden>📺</span> {left > 0 ? t("adWatch").replace("{n}", String(EARN.ad)) : t("adDone")}
+        <span className="tabular ml-1 text-xs font-bold text-white/60">{t("adLeft").replace("{used}", String(used)).replace("{cap}", String(AD_CAP))}</span>
+      </button>
+      {message && (
+        <p role="status" className="text-xs font-bold text-gold-200">
+          {message}
+        </p>
+      )}
+    </div>
   );
 }

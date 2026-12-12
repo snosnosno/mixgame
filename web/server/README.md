@@ -42,7 +42,8 @@ npx wrangler deploy -c server/wrangler.jsonc
 |---|---|---|
 | `NEXT_PUBLIC_CREDITS_API` | Worker 주소 (예: `https://dealer-master-credits.<계정>.workers.dev`) | 로컬 모드(구매 불가) |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 `test_ck_…` / `live_ck_…` | 구매 버튼 비활성 |
-| `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 광고 없음 |
+| `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 배너 광고 없음 |
+| `NEXT_PUBLIC_REWARDED_AD_UNIT` | Google Ad Manager 보상형 광고 단위 경로 (예: `/12345678/dealer-master-rewarded`) | 보상형 광고 없음. 설정하면 빌드가 GPT 도메인을 CSP에 넣습니다 |
 | `NEXT_PUBLIC_BUSINESS_INFO` | 사업자 정보, 줄마다 `\|`로 구분 (상호·대표·사업자번호·통신판매업 신고번호·주소) | 약관에 "결제 시작 전 표시" |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 | 문의 줄 없음 |
 

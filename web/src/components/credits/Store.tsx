@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { COSTS, DRILL_CAP, EARN, PACK_IDS, PACKS, PRODUCTS, type PackId } from "@/credits/catalog";
+import { AD_CAP, COSTS, DRILL_CAP, EARN, PACK_IDS, PACKS, PRODUCTS, type PackId } from "@/credits/catalog";
 import { accessFor } from "@/credits/ledger";
 import { canBuy, remoteMode } from "@/credits/client";
 import { useCredits, useCreditState } from "@/stores/credits";
 import { useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
 import { PageShell } from "../Shell";
-import { ADS_ENABLED, packName, useCreditError } from "./Credits";
+import { ADS_ENABLED, packName, RewardedAdButton, useCreditError } from "./Credits";
+import { REWARDED_ENABLED } from "@/ads/rewarded";
 
 const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLocaleString("ko-KR")}원` : `₩${n.toLocaleString("en-US")}`);
 
@@ -141,6 +142,7 @@ export function Store() {
   const [busy, setBusy] = useState(false);
   const base = PRODUCTS[0].price / PRODUCTS[0].credits;
   const earnList: { label: string; n: string }[] = [
+    ...(REWARDED_ENABLED ? [{ label: t("earn_ad").replace("{cap}", String(AD_CAP)), n: `+${EARN.ad}` }] : []),
     { label: t("earn_drill").replace("{cap}", String(DRILL_CAP)), n: `+${EARN.drill}` },
     { label: t("earn_daily"), n: `+${EARN.daily}` },
     { label: t("earn_daily7"), n: `+${EARN.daily7}` },
@@ -251,6 +253,11 @@ export function Store() {
               </li>
             ))}
           </ul>
+          {REWARDED_ENABLED && (
+            <div className="mt-3">
+              <RewardedAdButton />
+            </div>
+          )}
         </section>
 
         <section className="panel p-4" aria-labelledby="history-title">

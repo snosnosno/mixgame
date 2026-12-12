@@ -84,9 +84,14 @@ export const EARN = {
   daily7: 10,
   /** Each badge, once. */
   badge: 10,
+  /** A rewarded ad watched to the end, up to AD_CAP a day, AD_GAP_MS apart. */
+  ad: 2,
 } as const;
 
 export const DRILL_CAP = 5;
+export const AD_CAP = 5;
+/** Shortest time between two ad rewards (a rewarded ad runs ~15–30 s). */
+export const AD_GAP_MS = 30_000;
 
 /** Credits for reaching rank `index` (0-based; index 0 is where everyone starts and pays nothing). */
 export const rankReward = (index: number) => 10 * (index + 1);

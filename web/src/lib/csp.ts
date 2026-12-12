@@ -3,7 +3,7 @@
  * the build to allow the credits API, whose address is only known from NEXT_PUBLIC_CREDITS_API.
  */
 export function addCspSource(headers: string, directive: string, origins: readonly string[]): string {
-  const add = origins.filter((o) => /^https?:\/\/[\w.-]+(:\d+)?$/.test(o));
+  const add = origins.filter((o) => /^https?:\/\/(\*\.)?[\w.-]+(:\d+)?$/.test(o));
   if (add.length === 0) return headers;
   return headers.replace(/^(\s*Content-Security-Policy:\s*)(.*)$/gm, (_, head: string, policy: string) => {
     const parts = policy.split(";").map((p) => p.trim());
@@ -25,3 +25,20 @@ export function originOf(url: string): string | null {
     return null;
   }
 }
+
+/**
+ * Google Publisher Tag hosts for rewarded ads, added only when NEXT_PUBLIC_REWARDED_AD_UNIT is set.
+ * Google supports only nonce-based CSP for GPT, which a static site cannot issue; this allowlist is
+ * the workable fallback (creatives render in SafeFrame on Google's own domain, src/ads/rewarded.ts).
+ * If GPT moves hosts, the ad fails to load and the button says so; nothing else breaks.
+ */
+export const GPT_CSP: Record<string, readonly string[]> = {
+  "script-src": ["https://securepubads.g.doubleclick.net", "https://*.googlesyndication.com", "https://*.doubleclick.net"],
+  "connect-src": ["https://*.doubleclick.net", "https://*.googlesyndication.com", "https://*.google.com"],
+  "img-src": ["https://*.doubleclick.net", "https://*.googlesyndication.com", "https://*.google.com", "https://*.gstatic.com"],
+  "frame-src": ["https://*.doubleclick.net", "https://*.googlesyndication.com", "https://*.google.com"],
+};
+
+/** Every directive of `sources` added to the _headers text. */
+export const addCspSources = (headers: string, sources: Record<string, readonly string[]>) =>
+  Object.entries(sources).reduce((h, [directive, origins]) => addCspSource(h, directive, origins), headers);

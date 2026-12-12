@@ -84,6 +84,15 @@ describe("earning and spending", () => {
     expect((await call("POST", "/v1/earn", { token: a.token, body: { source: "daily", key: "2026-12-10" } })).json.error).toBe("badKey");
     expect((await call("POST", "/v1/earn", { token: a.token, body: { source: "daily", key: "2026-12-13" } })).status).toBe(200);
   });
+  it("ad rewards follow the server's clock: a second one within 30 s is refused", async () => {
+    const a = await newAccount();
+    expect((await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } })).status).toBe(200);
+    const again = await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } });
+    expect([again.status, again.json.error]).toEqual([409, "tooSoon"]);
+    now = new Date(now.getTime() + 30_000);
+    expect(balance(await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } })).free).toBe(4);
+  });
+
   it("cannot spend credits it does not have; a day pass with enough", async () => {
     const a = await newAccount();
     expect((await call("POST", "/v1/spend", { token: a.token, body: { sink: "unlock", target: "stud" } })).json.error).toBe("insufficient");

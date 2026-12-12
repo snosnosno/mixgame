@@ -3,7 +3,7 @@
  * replayed from it. The app (local mode) and the credits server run these same functions, so a rule
  * is written and tested once. Entries are never edited; a refund is a new negative entry.
  */
-import { BADGE_IDS, COSTS, DRILL_CAP, EARN, isPackId, PACK_IDS, rankReward, RANK_COUNT, type EarnSource, type PackId, type SinkId } from "./catalog";
+import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, DRILL_CAP, EARN, isPackId, PACK_IDS, rankReward, RANK_COUNT, type EarnSource, type PackId, type SinkId } from "./catalog";
 
 /** Bought credits ("paid", refundable) are kept apart from earned ones ("free"). */
 export type CreditKind = "free" | "paid";
@@ -79,6 +79,14 @@ export function earn(entries: readonly Entry[], source: string, key: string, tod
       const used = entries.filter((e) => e.reason === "drill" && e.ref.startsWith(`${today}#`)).length;
       if (used >= DRILL_CAP) return fail("cap");
       return earned("drill", `${today}#${used + 1}`, EARN.drill, at);
+    }
+    case "ad": {
+      const ads = entries.filter((e) => e.reason === "ad");
+      const used = ads.filter((e) => e.ref.startsWith(`${today}#`)).length;
+      if (used >= AD_CAP) return fail("cap");
+      const last = Math.max(-Infinity, ...ads.map((e) => Date.parse(e.at)).filter(Number.isFinite));
+      if (Date.parse(at) - last < AD_GAP_MS) return fail("tooSoon");
+      return earned("ad", `${today}#${used + 1}`, EARN.ad, at);
     }
     case "daily": {
       // The device's date may be a day off Korea time (time zones, midnight).

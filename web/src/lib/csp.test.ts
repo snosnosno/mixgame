@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCspSource, originOf } from "./csp";
+import { addCspSource, addCspSources, GPT_CSP, originOf } from "./csp";
 
 const H = "/*\n  Content-Security-Policy: default-src 'self'; connect-src 'self' https://a.example; img-src 'self'\n  X-Content-Type-Options: nosniff\n";
 
@@ -18,5 +18,12 @@ describe("CSP at build time", () => {
     expect(originOf("http://localhost:8787")).toBe("http://localhost:8787");
     expect(originOf("http://evil.example")).toBeNull();
     expect(originOf("not a url")).toBeNull();
+  });
+  it("rewarded ads add the GPT hosts to each directive, wildcards included", () => {
+    const h = addCspSources(H, GPT_CSP);
+    expect(h).toContain("connect-src 'self' https://a.example https://*.doubleclick.net");
+    expect(h).toMatch(/script-src 'self' https:\/\/securepubads\.g\.doubleclick\.net/);
+    expect(h).toContain("frame-src 'self' https://*.doubleclick.net");
+    expect(addCspSource(H, "img-src", ["https://*"])).toBe(H);
   });
 });

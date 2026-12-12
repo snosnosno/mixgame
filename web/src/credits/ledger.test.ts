@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GROUPS } from "@/lib/groups";
 import { VARIANTS } from "@/poker/variants/registry";
 import { BADGES, RANKS } from "@/stores/progress";
-import { BADGE_IDS, COSTS, DRILL_CAP, EARN, FREE_VARIANTS, PACK_IDS, PACKS, packFor, PRODUCTS, RANK_COUNT, rankReward } from "./catalog";
+import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, DRILL_CAP, EARN, FREE_VARIANTS, PACK_IDS, PACKS, packFor, PRODUCTS, RANK_COUNT, rankReward } from "./catalog";
 import { accessFor, earn, mergeEntries, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
 
 const AT = "2026-12-12T03:00:00.000Z";
@@ -45,6 +45,18 @@ describe("earning", () => {
     e = ok(e, earn(e, "drill", "", "2026-12-13", AT));
     expect(replay(e).free).toBe((DRILL_CAP + 1) * EARN.drill);
   });
+  it("rewarded ads: fixed amount, daily cap, a gap between two, again the next day", () => {
+    const time = (ms: number) => new Date(Date.parse(AT) + ms).toISOString();
+    let e: Entry[] = [];
+    for (let i = 0; i < AD_CAP; i++) e = ok(e, earn(e, "ad", "", T, time(i * AD_GAP_MS)));
+    expect(replay(e).free).toBe(AD_CAP * EARN.ad);
+    expect(earn(e, "ad", "", T, time(AD_CAP * AD_GAP_MS))).toEqual({ ok: false, error: "cap" });
+    // Next day: the cap resets, but not within the gap of the last one.
+    const lastAt = time((AD_CAP - 1) * AD_GAP_MS);
+    expect(earn(e, "ad", "", "2026-12-13", new Date(Date.parse(lastAt) + AD_GAP_MS - 1).toISOString())).toEqual({ ok: false, error: "tooSoon" });
+    expect(earn(e, "ad", "", "2026-12-13", "2026-12-13T03:00:00.000Z").ok).toBe(true);
+  });
+
   it("today's mix: once per date, a day off allowed, not further", () => {
     let e = ok([], earn([], "daily", T, T, AT));
     expect(errorOf(earn(e, "daily", T, T, AT))).toBe("already");
