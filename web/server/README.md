@@ -36,7 +36,7 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 npx wrangler deploy -c server/wrangler.jsonc
 ```
 
-시크릿 키와 ADMIN_TOKEN은 저장소나 앱 코드에 넣지 않습니다. 앱(Cloudflare Pages)의 빌드 환경 변수:
+시크릿 키와 ADMIN_TOKEN은 저장소나 앱 코드에 넣지 않습니다. 앱 빌드 설정은 GitHub 저장소의 Actions **Variables**에 넣습니다(배포 워크플로가 읽음, `web/DEPLOY.md`):
 
 | 변수 | 값 | 없으면 |
 |---|---|---|
@@ -44,8 +44,10 @@ npx wrangler deploy -c server/wrangler.jsonc
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 `test_ck_…` / `live_ck_…` | 구매 버튼 비활성 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 배너 광고 없음 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Google Ad Manager 보상형 광고 단위 경로 (예: `/12345678/dealer-master-rewarded`) | 보상형 광고 없음. 설정하면 빌드가 GPT 도메인을 CSP에 넣습니다 |
-| `NEXT_PUBLIC_BUSINESS_INFO` | 사업자 정보, 줄마다 `\|`로 구분 (상호·대표·사업자번호·통신판매업 신고번호·주소) | 약관에 "결제 시작 전 표시" |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 | 문의 줄 없음 |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 (전자상거래법상 표시 의무) | 사업자 정보에 이메일 줄 없음 |
+| `NEXT_PUBLIC_SUPPORT_PHONE` | 문의 전화 (전자상거래법상 표시 의무) | 사업자 정보에 전화 줄 없음 |
+
+사업자 정보(상호·대표자·사업자등록번호·통신판매업 신고번호·주소)는 `src/lib/business.ts`에 있습니다.
 
 `NEXT_PUBLIC_CREDITS_API`를 넣으면 빌드가 그 출처를 CSP `connect-src`에 자동으로 넣습니다(`scripts/build-sw.mjs`).
 

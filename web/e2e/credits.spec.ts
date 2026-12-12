@@ -70,3 +70,16 @@ test("payment pages: a canceled payment says so and leads back to the store", as
   await page.getByRole("link", { name: "다시 시도" }).click();
   await expect(page).toHaveURL(/\/store\/$/);
 });
+
+test("seller details in the home footer; privacy policy and terms carry them too", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toContainText("107-37-40217");
+  await expect(footer).toContainText("제2026-인천부평-0255호");
+  await footer.getByRole("link", { name: "개인정보 처리방침" }).click();
+  await expect(page.getByRole("heading", { name: "개인정보 처리방침", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "4. 처리 위탁과 국외 이전" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "사업자 정보" })).toContainText("스노스튜디오");
+  await page.goto("/terms/");
+  await expect(page.getByRole("region", { name: "사업자 정보" })).toContainText("김승호");
+});

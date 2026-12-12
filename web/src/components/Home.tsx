@@ -12,6 +12,7 @@ import { IconCalculator, IconChevron, IconHeart, IconSidePots, IconStats } from 
 import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip } from "./credits/Credits";
+import { BusinessFooter } from "./BusinessInfo";
 import { useCreditState } from "@/stores/credits";
 import { isPackId } from "@/credits/catalog";
 
@@ -145,8 +146,9 @@ export function Home({ version }: { version: string }) {
         </section>
         <AdBanner />
       </main>
-
-      <footer className="flex items-center justify-center gap-3 text-xs font-medium text-white/55">
+      <footer className="flex flex-col gap-1">
+        <BusinessFooter />
+        <div className="flex items-center justify-center gap-3 text-xs font-medium text-white/55">
         <span>{t("madeBy")}</span>
         <span className="tabular">v{version}</span>
         <a
@@ -158,6 +160,7 @@ export function Home({ version }: { version: string }) {
           <IconHeart className="h-3.5 w-3.5" />
           {t("donate")}
         </a>
+        </div>
       </footer>
     </div>
   );

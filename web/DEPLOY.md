@@ -1,0 +1,48 @@
+# 배포 (Cloudflare Pages)
+
+main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 실행합니다.
+
+1. 검사(lint·타입·테스트·빌드)와 e2e
+2. 둘 다 통과하면 `deploy` 작업이 사이트를 빌드해 Cloudflare Pages 프로젝트 `dealer-master`에 올립니다.
+   - 주소: `https://dealer-master.pages.dev`
+   - 프로젝트가 없으면 처음 배포 때 만듭니다.
+
+시크릿이 없으면 `deploy` 작업은 건너뜁니다(실패로 표시되지 않음).
+
+## 처음 한 번 (5분)
+
+### 1. Cloudflare에서 값 두 개 준비
+1. https://dash.cloudflare.com 에 가입하거나 로그인합니다(무료).
+2. **계정 ID**: 대시보드 오른쪽 아래 "Account ID"를 복사합니다(Workers & Pages 화면에도 있음).
+3. **API 토큰**: 오른쪽 위 프로필 → My Profile → API Tokens → Create Token → "Custom token"에서
+   - 권한: `Account` · `Cloudflare Pages` · `Edit`
+   - (크레딧 서버도 이 토큰으로 배포하려면) `Account` · `Workers Scripts` · `Edit`, `Account` · `D1` · `Edit`
+   - Create → 표시된 토큰을 복사합니다. 이 값은 한 번만 보입니다.
+
+### 2. GitHub 저장소에 넣기
+저장소 → Settings → Secrets and variables → Actions
+
+- **Secrets** 탭 → New repository secret:
+  - `CLOUDFLARE_API_TOKEN` = 위 토큰
+  - `CLOUDFLARE_ACCOUNT_ID` = 계정 ID
+- **Variables** 탭 → New repository variable. 필요한 것만 넣고, 넣지 않으면 그 기능이 꺼집니다. 값은 페이지에 그대로 실리므로 공개해도 되는 값만 넣습니다.
+
+| 변수 | 값 | 언제 |
+|---|---|---|
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 | **지금** (전자상거래법상 표시 의무) |
+| `NEXT_PUBLIC_SUPPORT_PHONE` | 문의 전화 | **지금** (같은 이유) |
+| `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
+| `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 | 토스 키 발급 뒤 |
+| `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
+| `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
+
+### 3. 배포
+- Actions 탭 → "Web (Next.js)" → 마지막 main 실행 → "Re-run all jobs"를 누릅니다.
+- 다음부터는 main에 합칠 때마다 자동으로 배포됩니다.
+
+## 도메인 (선택)
+Cloudflare → Workers & Pages → dealer-master → Custom domains에서 연결합니다.
+도메인을 바꾸면 `server/wrangler.jsonc`의 `ALLOWED_ORIGINS`에도 새 주소를 넣고 서버를 다시 배포합니다.
+
+## 예전 GitHub Pages
+저장소의 GitHub Pages(`docs/`, 이전 Flutter 앱)는 그대로 남아 있습니다. 새 주소가 자리 잡으면 Settings → Pages에서 끄거나, 새 주소로 안내합니다.

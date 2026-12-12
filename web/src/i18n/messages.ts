@@ -641,7 +641,17 @@ export const ko = {
   termsBusiness: "사업자 정보",
   termsContact: "문의",
   termsUpdated: "시행일 {date}",
-  termsBusinessPending: "사업자 정보는 결제 시작 전에 표시됩니다.",
+  bizName: "상호",
+  bizOwner: "대표자",
+  bizRegNo: "사업자등록번호",
+  bizMailOrder: "통신판매업 신고",
+  bizAddress: "주소",
+  bizPhone: "전화",
+  bizEmail: "이메일",
+  bizHosting: "호스팅 제공",
+  bizCheck: "사업자 정보 확인",
+  privacyTitle: "개인정보 처리방침",
+  footerTerms: "이용약관",
   storeAccount: "계정 번호",
   adLabel: "광고",
   adWatch: "광고 보고 +{n} 크레딧",
@@ -1297,7 +1307,17 @@ export const en: Record<MessageKey, string> = {
   termsBusiness: "Business details",
   termsContact: "Contact",
   termsUpdated: "Effective {date}",
-  termsBusinessPending: "Business details appear before payments open.",
+  bizName: "Business",
+  bizOwner: "Owner",
+  bizRegNo: "Business reg. no.",
+  bizMailOrder: "Mail-order reg.",
+  bizAddress: "Address",
+  bizPhone: "Phone",
+  bizEmail: "Email",
+  bizHosting: "Hosting",
+  bizCheck: "Check business details",
+  privacyTitle: "Privacy policy",
+  footerTerms: "Terms",
   storeAccount: "Account number",
   adLabel: "Ad",
   adWatch: "Watch an ad: +{n} credits",
@@ -1490,6 +1510,161 @@ export const termsSections: Record<"ko" | "en", GuideSection[]> = {
         "Changes to prices or rewards are announced in the app first. Credits already bought and games opened are not affected.",
         "If the service closes, it is announced 30 days ahead and unused bought credits are refunded.",
       ],
+    },
+  ],
+};
+
+/**
+ * Privacy policy (개인정보 처리방침, 개인정보 보호법 제30조). Keep in step with what the app actually
+ * stores and sends: src/stores, server/migrations, src/ads, src/components/Analytics.tsx.
+ */
+export const privacySections: Record<"ko" | "en", GuideSection[]> = {
+  ko: [
+    {
+      title: "1. 처리하는 개인정보와 목적",
+      points: [
+        "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
+        "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다.",
+        "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
+        "결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 토스페이먼츠가 처리하며 이 앱은 받지 않습니다.",
+        "자동 수집: 접속 IP, 브라우저 정보, 접속 기록. 서비스 운영과 보안(호스팅 사업자 기록), 방문 통계(쿠키 없이 집계), 광고 제공(광고 사업자의 쿠키·광고 식별자)에 씁니다.",
+      ],
+    },
+    {
+      title: "2. 보유 기간과 파기",
+      points: [
+        "계정과 크레딧 내역: 삭제를 요청하거나 서비스가 끝날 때까지 보관합니다.",
+        "결제·환불 기록은 「전자상거래 등에서의 소비자보호에 관한 법률」에 따라 5년, 소비자 불만·분쟁 처리 기록은 3년 보관합니다.",
+        "기기에 저장된 정보는 브라우저 데이터를 지우면 바로 사라집니다.",
+        "기간이 끝난 정보는 다시 살릴 수 없게 지웁니다.",
+      ],
+    },
+    {
+      title: "3. 제3자 제공",
+      points: ["개인정보를 다른 곳에 제공하지 않습니다. 법령에 따라 수사기관 등이 요구하는 경우만 예외입니다."],
+    },
+    {
+      title: "4. 처리 위탁과 국외 이전",
+      points: [
+        "Cloudflare, Inc.(미국): 웹사이트 호스팅, 크레딧 서버·데이터베이스 운영. 계정 번호·크레딧 내역·결제 기록·접속 기록을 이용할 때마다 네트워크로 전송하며, 위탁 계약이 끝날 때까지 보관합니다.",
+        "토스페이먼츠(주)(국내): 결제 처리와 결제 취소.",
+        "Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다.",
+        "(주)카카오(국내): 배너 광고(카카오 애드핏).",
+        "GoatCounter(유럽연합): 방문 통계. 방문한 페이지, 브라우저 종류, 화면 크기, 국가를 쿠키 없이 집계하며 IP는 저장하지 않습니다.",
+        "국외 이전을 원하지 않으면 브라우저 설정으로 광고·통계를 막을 수 있습니다. 크레딧 서버를 거치지 않으면 크레딧 충전은 할 수 없습니다.",
+      ],
+    },
+    {
+      title: "5. 쿠키와 거부 방법",
+      points: [
+        "이 앱은 쿠키 대신 브라우저 저장소를 씁니다. 광고 사업자는 광고를 보여 주려고 쿠키를 쓸 수 있습니다.",
+        "브라우저 설정에서 제3자 쿠키를 막거나, Google 광고 설정(adssettings.google.com)에서 맞춤 광고를 끌 수 있습니다. 막아도 연습은 그대로 할 수 있고, 광고가 나오지 않거나 맞춤이 아닌 광고가 나옵니다.",
+      ],
+    },
+    {
+      title: "6. 이용자의 권리",
+      points: [
+        "언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 상점의 계정 번호와 함께 아래 연락처로 보내 주세요. 10일 안에 처리합니다.",
+        "기기에 저장된 정보는 브라우저 데이터를 지워 직접 삭제할 수 있습니다.",
+      ],
+    },
+    {
+      title: "7. 안전성 확보 조치",
+      points: [
+        "복구 코드는 해시값으로만 저장해 운영자도 원래 코드를 알 수 없습니다.",
+        "모든 통신은 HTTPS로 암호화하고, 관리자 기능은 별도 비밀 키로만 접근합니다.",
+      ],
+    },
+    {
+      title: "8. 개인정보 보호책임자",
+      points: ["김승호(대표). 연락처는 아래 사업자 정보에 있습니다."],
+    },
+    {
+      title: "9. 권익침해 구제",
+      points: [
+        "개인정보침해신고센터 privacy.kisa.or.kr (국번 없이 118)",
+        "개인정보분쟁조정위원회 kopico.go.kr (1833-6972)",
+        "대검찰청 사이버수사과 spo.go.kr (국번 없이 1301)",
+        "경찰청 사이버수사국 ecrm.police.go.kr (국번 없이 182)",
+      ],
+    },
+    {
+      title: "10. 변경",
+      points: ["이 방침을 바꾸면 시행 7일 전에 앱에 알립니다."],
+    },
+  ],
+  en: [
+    {
+      title: "1. What we process and why",
+      points: [
+        "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
+        "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used.",
+        "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
+        "Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by Toss Payments; this app never receives them.",
+        "Collected automatically: IP address, browser details and access logs, for running and securing the service (hosting logs), visit counts (cookieless) and ads (the ad networks' cookies and ad identifiers).",
+      ],
+    },
+    {
+      title: "2. How long we keep it",
+      points: [
+        "Account and credit history: until you ask us to delete it or the service closes.",
+        "Payment and refund records: 5 years, and complaint and dispute records 3 years, as the Korean e-commerce consumer protection act requires.",
+        "Data on your device disappears when you clear the browser's data.",
+        "Data past its period is deleted so it cannot be recovered.",
+      ],
+    },
+    {
+      title: "3. Sharing",
+      points: ["We do not share personal data, except when the law requires it (for example, an investigation)."],
+    },
+    {
+      title: "4. Processors and transfers abroad",
+      points: [
+        "Cloudflare, Inc. (USA): website hosting and the credits server and database. Account number, credit history, payment records and access logs are sent over the network on each use and kept until the contract ends.",
+        "Toss Payments (Korea): payments and cancellations.",
+        "Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad.",
+        "Kakao Corp. (Korea): banner ads (Kakao AdFit).",
+        "GoatCounter (EU): visit counts. Pages, browser type, screen size and country are counted without cookies; IP addresses are not stored.",
+        "To avoid transfers abroad, block ads and analytics in your browser. Buying credits needs the credits server.",
+      ],
+    },
+    {
+      title: "5. Cookies",
+      points: [
+        "This app uses browser storage, not cookies. Ad networks may use cookies to show ads.",
+        "Block third-party cookies in your browser, or turn off personalised ads at adssettings.google.com. Practice works the same; you'll see no ads or non-personalised ones.",
+      ],
+    },
+    {
+      title: "6. Your rights",
+      points: [
+        "You can ask to see, correct, delete or stop processing your data at any time: send your account number from the store to the contact below. We answer within 10 days.",
+        "Data on your device can be deleted by clearing the browser's data.",
+      ],
+    },
+    {
+      title: "7. Security",
+      points: [
+        "Recovery codes are stored only as hashes; not even the operator can read them.",
+        "All traffic is encrypted (HTTPS), and operator functions need a separate secret key.",
+      ],
+    },
+    {
+      title: "8. Privacy officer",
+      points: ["Kim Seungho (owner). Contact details are in the business information below."],
+    },
+    {
+      title: "9. Getting help (Korea)",
+      points: [
+        "Personal Information Infringement Report Center privacy.kisa.or.kr (118)",
+        "Personal Information Dispute Mediation Committee kopico.go.kr (1833-6972)",
+        "Supreme Prosecutors' Office cyber crime spo.go.kr (1301)",
+        "Korean National Police Agency cyber bureau ecrm.police.go.kr (182)",
+      ],
+    },
+    {
+      title: "10. Changes",
+      points: ["Changes are announced in the app 7 days before they take effect."],
     },
   ],
 };
