@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { buildPrecache, injectPrecache } from "../src/lib/pwa/precache.ts";
+import { addCspSource, originOf } from "../src/lib/csp.ts";
 
 const out = process.argv[2] ?? join(import.meta.dirname, "..", "out");
 const sha = (data) => createHash("sha256").update(data).digest("hex");
@@ -15,6 +16,14 @@ async function* walk(dir) {
     if (entry.isDirectory()) yield* walk(path);
     else if (entry.isFile()) yield path;
   }
+}
+
+// The credits server's origin joins connect-src (its address is only known at build time).
+const api = originOf(process.env.NEXT_PUBLIC_CREDITS_API ?? "");
+if (api) {
+  const headersPath = join(out, "_headers");
+  await writeFile(headersPath, addCspSource(await readFile(headersPath, "utf8"), "connect-src", [api]));
+  console.log(`_headers: connect-src allows ${api}`);
 }
 
 const files = [];

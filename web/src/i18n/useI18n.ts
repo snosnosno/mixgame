@@ -1,5 +1,6 @@
 "use client";
 
+import { useCredits } from "@/stores/credits";
 import { useEffect } from "react";
 import { STORAGE_VERSION, useSettings, type Lang } from "@/stores/settings";
 import { migrateStorage } from "@/stores/records";
@@ -21,8 +22,10 @@ export function useHydrateSettings() {
       // Storage blocked (private mode): start fresh.
     }
     void Promise.resolve(useSettings.persist.rehydrate()).then(() => {
-      const { lang, setLang } = useSettings.getState();
+      const { lang, setLang, records } = useSettings.getState();
       if (lang === null) setLang(navigator.language.toLowerCase().startsWith("ko") ? "ko" : "en");
+      // Credits load after the records: players who already practised get the thank-you bonus.
+      return Promise.resolve(useCredits.persist.rehydrate()).then(() => useCredits.getState().init(Object.keys(records).length > 0));
     });
   }, []);
 }

@@ -21,7 +21,11 @@ import { IconChevron, IconHiLow, IconPlay } from "../Icons";
 import { AutoExplain, DrillPause, ExplainNext, usePauseHolders } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
-import { newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
+import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
+import { packFor } from "@/credits/catalog";
+import { claimProgress, earnCredits, useAccess, useCredits } from "@/stores/credits";
+import { useToday } from "@/lib/useToday";
+import { AdBanner, CreditsGained, LockGate } from "../credits/Credits";
 import { DRILL_UI } from "./index";
 
 type Phase = "start" | "playing" | "over" | "review";
@@ -68,6 +72,14 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [rewards, setRewards] = useState<{ before: ProgressStats; after: ProgressStats } | null>(null);
   // A streak milestone banner (3, 5, 10 … in a row), cleared after a moment.
   const [milestone, setMilestone] = useState<number | null>(null);
+  const [creditsGained, setCreditsGained] = useState(0);
+  // Locked games (every game but hold'em) open with credits; showdowns allow one free game a day.
+  const today = useToday();
+  const pack = packFor(variant);
+  const creditsReady = useCredits((s) => s.ready);
+  const access = useAccess(variant, today);
+  const locked = pack !== null && access === "locked";
+  const takeTrial = useCredits((s) => s.takeTrial);
   const milestoneRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [reviewIndex, setReviewIndex] = useState(0);
   const phaseRef = useRef<Phase>("start");
@@ -122,6 +134,10 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const after = progressNow();
     setIsNewBest(newBest);
     setRewards({ before, after });
+    void (async () => {
+      const n = (await earnCredits("drill")) + (await claimProgress(badgeStates(after).filter((b) => b.earned).map((b) => b.id), rankFor(after.xp).index));
+      setCreditsGained(n);
+    })();
     if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
     track("drill-finish", variant, drill);
   });
@@ -131,8 +147,14 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     return { n, q, a: ui.begin(q) };
   };
 
-  const start = () => {
+  const start = (trial = false) => {
     clearTimeout(nextRef.current);
+    if (locked && !trial) {
+      go("start");
+      return;
+    }
+    if (locked && pack) takeTrial(pack);
+    setCreditsGained(0);
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
     rulesRef.current = urlRules.current ?? savedRules;
@@ -220,14 +242,18 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
       backHref={common ? "/" : `/games/${variant}/`}
     >
-      {phase === "start" && (
+      {phase === "start" && pack !== null && (!creditsReady || !today) && <div className="min-h-[50dvh]" aria-busy="true" />}
+
+      {phase === "start" && locked && creditsReady && today && <LockGate variant={variant} trialDrill={drill === "showdown"} today={today} onTrial={() => start(true)} />}
+
+      {phase === "start" && (pack === null || (creditsReady && today && !locked)) && (
         <StartScreen
           icon={<IconHiLow className="h-9 w-9" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
           description={`${t(ui.description)} ${t(ui.pointRule)} ${t("startHowto")}`}
           highScore={best}
           actions={
-            <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={start}>
+            <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={() => start()}>
               <IconPlay className="h-4 w-4" /> {t("startGame")}
             </button>
           }
@@ -274,10 +300,11 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           attempts={total}
           highScore={record?.best[players] ?? 0}
           isNewHigh={isNewBest}
-          onPlayAgain={start}
+          onPlayAgain={() => start()}
           onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
           {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
+          <CreditsGained n={creditsGained} />
           {results.length > 0 && (
             <div className="w-full">
               <p className="eyebrow mb-1.5">
@@ -303,6 +330,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             </div>
           )}
           <MissedTags drill={drill} answers={tags} />
+          <AdBanner />
         </GameOverPanel>
       )}
 

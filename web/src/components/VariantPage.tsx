@@ -15,6 +15,35 @@ import { VariantBadges } from "./VariantBadges";
 import { BoardReadingGuide } from "./BoardReadingGuide";
 import { IconChevron, IconInfo } from "./Icons";
 import { groupFor, groupVariants, isCommonDrill } from "@/lib/groups";
+import { useToday } from "@/lib/useToday";
+import { useAccess, useCredits } from "@/stores/credits";
+import { COSTS, packFor } from "@/credits/catalog";
+import { packName } from "./credits/Credits";
+
+/** A locked pack's notice on its game pages: what it costs and where to get credits. */
+function PackNotice({ id }: { id: string }) {
+  const { lang, t } = useI18n();
+  const today = useToday();
+  const ready = useCredits((s) => s.ready);
+  const access = useAccess(id, today);
+  const pack = packFor(id);
+  if (!pack || !ready || !today || (access !== "locked" && access !== "dayPass")) return null;
+  return (
+    <Link
+      href="/store/"
+      className="mb-3 flex items-center gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-3 py-2.5 text-sm transition hover:bg-gold-400/20"
+    >
+      <span aria-hidden className="text-xl">
+        {access === "dayPass" ? "🎟️" : "🔒"}
+      </span>
+      <span className="flex-1">
+        <b className="block">{access === "dayPass" ? t("packDayActive") : t("lockTitle").replace("{pack}", packName(pack, lang))}</b>
+        <span className="text-xs text-white/70">{t("packUnlock").replace("{n}", String(COSTS.unlock))} · {t("lockGoStore")}</span>
+      </span>
+      <IconChevron className="h-5 w-5 text-white/50" />
+    </Link>
+  );
+}
 
 /** Sibling games of the same group (NLH · LH · 6+): one tap switches the whole page. */
 function GroupSwitch({ id }: { id: string }) {
@@ -105,6 +134,7 @@ export function VariantPage({ id }: { id: string }) {
   return (
     <PageShell title={spec.name[lang]}>
       <GroupSwitch id={id} />
+      <PackNotice id={id} />
       <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
       <ul className="flex flex-col gap-2">
         {spec.drills.filter((d) => !isCommonDrill(d)).map((d) => {

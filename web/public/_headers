@@ -1,8 +1,10 @@
 # Response headers for Cloudflare Pages and Netlify (both read _headers from the output folder).
 # e2e/serve.mjs applies the same file, so the tests run under this policy.
 # script-src needs 'unsafe-inline': the static export inlines its RSC payload in <script> tags.
+# Toss Payments (payment window) and Kakao AdFit (banner) are allowed; the credits API origin is
+# added to connect-src at build time from NEXT_PUBLIC_CREDITS_API (scripts/build-sw.mjs, src/lib/csp.ts).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.goatcounter.com; font-src 'self'; connect-src 'self' https://*.goatcounter.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at https://js.tosspayments.com https://t1.daumcdn.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.goatcounter.com https://*.daumcdn.net https://*.kakao.com https://*.daum.net; font-src 'self'; connect-src 'self' https://*.goatcounter.com https://*.tosspayments.com https://*.daum.net; frame-src https://*.tosspayments.com https://*.daum.net https://*.kakao.com https://*.daumcdn.net; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://*.tosspayments.com; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()

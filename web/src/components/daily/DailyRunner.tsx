@@ -20,7 +20,9 @@ import { VariantBadges } from "../VariantBadges";
 import { IconCalendar, IconHistory, IconPlay } from "../Icons";
 import { DRILL_UI } from "../drills/index";
 import { progressNow, ResultRewards } from "../Progress";
-import { dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
+import { badgeStates, dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
+import { claimProgress, earnCredits } from "@/stores/credits";
+import { AdBanner, CreditsGained } from "../credits/Credits";
 
 type Phase = "start" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
@@ -77,6 +79,7 @@ export function DailyRunner() {
   const [finalMs, setFinalMs] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
   const [rewards, setRewards] = useState<{ before: ProgressStats; after: ProgressStats; streak: number } | null>(null);
+  const [creditsGained, setCreditsGained] = useState(0);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [announce, setAnnounce] = useState("");
   const phaseRef = useRef<Phase>("start");
@@ -121,6 +124,7 @@ export function DailyRunner() {
     setAnnounce("");
     setIsNewBest(false);
     setRewards(null);
+    setCreditsGained(0);
     setStartedAt(Date.now());
     track("daily-start", p.mix);
     enter(p, 0);
@@ -135,7 +139,14 @@ export function DailyRunner() {
     const newBest = submitDaily({ date: p.date, mix: p.mix, score, total, ms });
     const after = progressNow();
     setIsNewBest(newBest);
-    setRewards({ before, after, streak: dailyStreak(useSettings.getState().daily, p.date) });
+    const streak = dailyStreak(useSettings.getState().daily, p.date);
+    setRewards({ before, after, streak });
+    void (async () => {
+      let n = await earnCredits("daily", p.date);
+      if (streak > 0 && streak % 7 === 0) n += await earnCredits("daily7", p.date);
+      n += await claimProgress(badgeStates(after).filter((b) => b.earned).map((b) => b.id), rankFor(after.xp).index);
+      setCreditsGained(n);
+    })();
     if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
     track("daily-finish", p.mix);
     go("over");
@@ -205,6 +216,7 @@ export function DailyRunner() {
           ms={finalMs}
           isNewBest={isNewBest}
           rewards={rewards}
+          creditsGained={creditsGained}
           best={record ? { score: record.score, total: record.total, ms: record.ms } : null}
           onReview={() => {
             setReviewIndex(0);
@@ -366,6 +378,7 @@ function DailyResult({
   ms,
   isNewBest,
   rewards,
+  creditsGained,
   best,
   onReview,
   onPlayAgain,
@@ -375,6 +388,7 @@ function DailyResult({
   ms: number;
   isNewBest: boolean;
   rewards: { before: ProgressStats; after: ProgressStats; streak: number } | null;
+  creditsGained: number;
   best: { score: number; total: number; ms: number } | null;
   onReview: () => void;
   onPlayAgain: () => void;
@@ -422,6 +436,7 @@ function DailyResult({
         </div>
       </dl>
       {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
+      <CreditsGained n={creditsGained} />
       <section className="w-full text-left" aria-label={t("dailyByGame")}>
         <h3 className="eyebrow mb-1.5">{t("dailyByGame")}</h3>
         <ol className="space-y-1">
@@ -454,6 +469,7 @@ function DailyResult({
       <Link href="/stats/" className="text-sm font-bold text-white/60 underline underline-offset-4 hover:text-white">
         {t("statsTitle")}
       </Link>
+      <AdBanner />
     </div>
   );
 }

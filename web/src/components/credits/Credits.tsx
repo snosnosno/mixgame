@@ -1,0 +1,151 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/i18n/useI18n";
+import type { MessageKey } from "@/i18n/messages";
+import { COSTS, PACKS, packFor, type PackId } from "@/credits/catalog";
+import { useCredits, useCreditState, useTrialLeft } from "@/stores/credits";
+import { GROUPS } from "@/lib/groups";
+import { getVariant } from "@/poker/variants/registry";
+
+export const packName = (pack: PackId, lang: "ko" | "en") => GROUPS.find((g) => g.id === pack)?.name[lang] ?? pack;
+
+/** Message for a failed credit action. */
+export function useCreditError() {
+  const { t } = useI18n();
+  return (code: string) => {
+    const key = `creditError_${code}` as MessageKey;
+    return t(["insufficient", "already", "offline", "unauthorized"].includes(code) ? key : "creditError_generic");
+  };
+}
+
+/** Header chip: balance, links to the store. */
+export function CreditChip() {
+  const { t } = useI18n();
+  const { total } = useCreditState();
+  return (
+    <Link
+      href="/store/"
+      aria-label={`${t("storeTitle")}: ${t("creditsN").replace("{n}", String(total))}`}
+      className="inline-flex h-11 items-center gap-1 rounded-full border border-gold-400/35 bg-gold-400/10 px-3 text-sm font-extrabold text-gold-200 transition hover:bg-gold-400/20 active:scale-95"
+    >
+      <span aria-hidden>🪙</span>
+      <span className="tabular">{total}</span>
+    </Link>
+  );
+}
+
+/**
+ * Shown instead of a locked game's start screen: open the pack for good, for today, or (showdowns)
+ * play one free game.
+ */
+export function LockGate({ variant, trialDrill, today, onTrial }: { variant: string; trialDrill: boolean; today: string | null; onTrial: () => void }) {
+  const { lang, t } = useI18n();
+  const pack = packFor(variant)!;
+  const state = useCreditState();
+  const spend = useCredits((s) => s.spend);
+  const trialLeft = useTrialLeft(variant, today);
+  const errorText = useCreditError();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const act = async (sink: "unlock" | "day") => {
+    setBusy(true);
+    setMessage("");
+    const r = await spend(sink, pack);
+    setBusy(false);
+    if (!r.ok) setMessage(errorText(r.error));
+  };
+  const need = Math.max(0, COSTS.unlock - state.total);
+  return (
+    <div className="panel mx-auto mt-6 flex w-full max-w-md animate-pop flex-col items-center gap-4 px-5 pb-5 pt-6 text-center" role="region" aria-label={t("lockBadge")}>
+      <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gold-400/15 text-3xl ring-1 ring-gold-400/40">
+        🔒
+      </span>
+      <h2 className="text-xl font-black tracking-tight">{t("lockTitle").replace("{pack}", packName(pack, lang))}</h2>
+      <p className="text-sm leading-snug text-white/75">{t("lockBody")}</p>
+      <p className="flex flex-wrap items-center justify-center gap-1 text-xs text-white/60">
+        <span className="eyebrow mr-1">{t("lockIncludes")}</span>
+        {PACKS[pack].map((v) => (
+          <span key={v} className="rounded-md bg-white/10 px-1.5 py-0.5 font-bold text-white/85">
+            {getVariant(v).short}
+          </span>
+        ))}
+      </p>
+      <p className="tabular text-sm">
+        <span className="eyebrow mr-2">{t("storeBalance")}</span>
+        <b className="text-gold-300">🪙 {state.total}</b>
+      </p>
+      <div className="flex w-full flex-col gap-2">
+        <button type="button" className="btn-primary" disabled={busy || state.total < COSTS.unlock} onClick={() => act("unlock")}>
+          {t("packUnlock").replace("{n}", String(COSTS.unlock))}
+        </button>
+        <button type="button" className="btn-ghost" disabled={busy || state.total < COSTS.day} onClick={() => act("day")}>
+          {t("packDay").replace("{n}", String(COSTS.day))}
+        </button>
+        {trialDrill && (
+          <button type="button" className="btn-ghost" disabled={!trialLeft} onClick={onTrial}>
+            {trialLeft ? t("lockTrial") : t("lockTrialUsed")}
+          </button>
+        )}
+      </div>
+      {need > 0 && <p className="text-xs text-white/60">{t("lockNeed").replace("{n}", String(need))}</p>}
+      {message && (
+        <p role="alert" className="text-sm font-bold text-red-200">
+          {message}
+        </p>
+      )}
+      <Link href="/store/" className="text-sm font-bold text-gold-300 underline-offset-4 hover:underline">
+        {t("lockGoStore")} →
+      </Link>
+    </div>
+  );
+}
+
+/** "+N credits" after a game. */
+export function CreditsGained({ n }: { n: number }) {
+  const { t } = useI18n();
+  if (n <= 0) return null;
+  return (
+    <p className="tabular animate-pop rounded-full border border-gold-400/40 bg-gold-400/10 px-4 py-1 text-sm font-extrabold text-gold-200">
+      🪙 {t("creditsGained").replace("{n}", String(n))}
+    </p>
+  );
+}
+
+/** Kakao AdFit unit id (DAN-…); no id → no ads. */
+const ADFIT_UNIT = process.env.NEXT_PUBLIC_ADFIT_UNIT ?? "";
+export const ADS_ENABLED = ADFIT_UNIT !== "";
+
+/**
+ * One 320×50 banner (Kakao AdFit). Only on the home and results screens, never during a practice;
+ * hidden for players who removed ads, and when no ad unit is configured.
+ */
+export function AdBanner() {
+  const { t } = useI18n();
+  const { noAds } = useCreditState();
+  const ref = useRef<HTMLDivElement>(null);
+  const show = ADS_ENABLED && !noAds;
+  useEffect(() => {
+    const box = ref.current;
+    if (!show || !box) return;
+    const ins = document.createElement("ins");
+    ins.className = "kakao_ad_area";
+    ins.style.display = "none";
+    ins.setAttribute("data-ad-unit", ADFIT_UNIT);
+    ins.setAttribute("data-ad-width", "320");
+    ins.setAttribute("data-ad-height", "50");
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = "https://t1.daumcdn.net/kas/static/ba.min.js";
+    box.append(ins, script);
+    return () => box.replaceChildren();
+  }, [show]);
+  if (!show) return null;
+  return (
+    <aside aria-label={t("adLabel")} className="mx-auto flex w-full max-w-[320px] flex-col items-center gap-0.5">
+      <span className="self-start text-[10px] font-bold uppercase tracking-wider text-white/40">{t("adLabel")}</span>
+      <div ref={ref} className="min-h-[50px] w-[320px]" />
+    </aside>
+  );
+}
