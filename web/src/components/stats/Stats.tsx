@@ -13,6 +13,8 @@ import { formatDuration } from "@/lib/useToday";
 import { PageShell } from "../Shell";
 import { IconStats } from "../Icons";
 import { useTagLabel } from "../Weakness";
+import { BadgeGrid } from "../Progress";
+import { progressStats } from "@/stores/progress";
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
 const pct = (x: number) => `${Math.round(x * 100)}`;
@@ -58,6 +60,8 @@ export function Stats() {
         </dl>
 
         {sum.plays === 0 && <p className="panel px-4 py-3 text-center text-sm text-white/75">{t("statsEmpty")}</p>}
+
+        <BadgeGrid stats={progressStats({ records, daily: daily ?? {} })} />
 
         <section aria-labelledby="weak-title" className="panel p-4">
           <h2 id="weak-title" className="mb-2 text-lg font-extrabold">

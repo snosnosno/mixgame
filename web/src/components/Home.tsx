@@ -10,6 +10,11 @@ import { useSettings } from "@/stores/settings";
 import { SettingsButtons } from "./Shell";
 import { IconCalculator, IconChevron, IconHeart, IconSidePots, IconStats } from "./Icons";
 import { DailyCard } from "./daily/DailyCard";
+import { RankCard, useProgressStats } from "./Progress";
+import { AdBanner, CreditChip } from "./credits/Credits";
+import { BusinessFooter } from "./BusinessInfo";
+import { useCreditState } from "@/stores/credits";
+import { isPackId } from "@/credits/catalog";
 
 const FAMILY_TONE = {
   board: "bg-gold-400 text-felt-950",
@@ -42,22 +47,27 @@ function groupAccuracy(g: GameGroup, records: Record<string, DrillRecord>): numb
 export function Home({ version }: { version: string }) {
   const { lang, t } = useI18n();
   const records = useSettings((s) => s.records);
+  const progress = useProgressStats();
+  const credits = useCreditState();
+  const lockedGroup = (id: string) => isPackId(id) && !credits.unlocked.includes(id);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-5 pt-3">
       <header className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- static svg logo */}
-          <img src="/logo.svg" alt="" width={36} height={36} className="h-9 w-9" />
-          <h1 className="text-xl font-black tracking-tight">{t("appTitle")}</h1>
+          <img src="/logo.svg" alt="" width={36} height={36} className="h-8 w-8 shrink-0 max-[379px]:hidden sm:h-9 sm:w-9" />
+          <h1 className="text-lg font-black leading-tight tracking-tight sm:text-xl">{t("appTitle")}</h1>
         </span>
-        <div className="flex gap-1.5">
+        <div className="flex shrink-0 gap-1 sm:gap-1.5">
+          <CreditChip />
           <Link
             href="/stats/"
-            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95"
+            aria-label={t("statsTitle")}
+            className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95"
           >
             <IconStats className="h-[18px] w-[18px]" />
-            <span className="text-xs font-bold">{t("statsTitle")}</span>
+            <span className="hidden text-xs font-bold sm:inline">{t("statsTitle")}</span>
           </Link>
           <SettingsButtons />
         </div>
@@ -65,6 +75,11 @@ export function Home({ version }: { version: string }) {
 
       <main className="flex flex-1 flex-col gap-6 py-5">
         <p className="-mb-2 px-1 text-sm leading-snug text-white/75">{t("homeIntro")}</p>
+        {progress.plays > 0 && (
+          <Link href="/stats/" className="-mb-2 block animate-fade-up transition hover:opacity-90 active:scale-[0.99]">
+            <RankCard stats={progress} />
+          </Link>
+        )}
         <section aria-label={t("dailyTitle")} className="animate-fade-up">
           <DailyCard />
         </section>
@@ -82,7 +97,14 @@ export function Home({ version }: { version: string }) {
                     className="group flex h-full min-h-[104px] flex-col justify-between gap-2 rounded-[20px] border border-white/[0.08] bg-gradient-to-b from-white/[0.08] to-white/[0.02] p-3.5 shadow-lift transition hover:border-gold-400/40 active:scale-[0.985]"
                   >
                     <span className="flex items-start justify-between gap-1">
-                      <span className="text-lg font-extrabold leading-tight tracking-tight">{g.name[lang]}</span>
+                      <span className="text-lg font-extrabold leading-tight tracking-tight">
+                        {g.name[lang]}
+                        {lockedGroup(g.id) && (
+                          <span className="ml-1 align-middle text-sm" role="img" aria-label={t("lockBadge")}>
+                            🔒
+                          </span>
+                        )}
+                      </span>
                       <IconChevron className="mt-0.5 h-5 w-5 shrink-0 text-white/35 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
                     </span>
                     <span className="flex flex-wrap items-center gap-1">
@@ -122,9 +144,11 @@ export function Home({ version }: { version: string }) {
             ))}
           </ul>
         </section>
+        <AdBanner />
       </main>
-
-      <footer className="flex items-center justify-center gap-3 text-xs font-medium text-white/55">
+      <footer className="flex flex-col gap-1">
+        <BusinessFooter />
+        <div className="flex items-center justify-center gap-3 text-xs font-medium text-white/55">
         <span>{t("madeBy")}</span>
         <span className="tabular">v{version}</span>
         <a
@@ -136,6 +160,7 @@ export function Home({ version }: { version: string }) {
           <IconHeart className="h-3.5 w-3.5" />
           {t("donate")}
         </a>
+        </div>
       </footer>
     </div>
   );

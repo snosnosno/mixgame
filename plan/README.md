@@ -12,6 +12,7 @@
 | [05-tooling.md](05-tooling.md) | 사용할 스킬·도구·GitHub 워크플로우, 세션 운영 방식 |
 | [06-house-rules.md](06-house-rules.md) | 하우스 룰 기준 (APT 룰 요약, 홀수 칩·브링인·리밋 캡) |
 | [07-engine-spec.md](07-engine-spec.md) | Phase 1 포커 코어 엔진 스펙 |
+| [08-business.md](08-business.md) | 사업 기획: 수익 모델(무료·Pro·팀), 결제·계정 설계, 규제 위험, 홍보·마케팅 채널, 실행 로드맵 M0~M5, **사용자 결정(B1~B8)** |
 | [adr/](adr/README.md) | 설계 결정 기록 (평가기, 라우팅, 하우스 룰, 테스트 전략) |
 | [NEXT_SESSION_PROMPT.md](NEXT_SESSION_PROMPT.md) | 다음 세션에 붙여 넣을 프롬프트 |
 

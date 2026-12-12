@@ -6,5 +6,6 @@
 | [0002](0002-routing.md) | 라우팅: `games/[variant]/[drill]` + 정적 생성 | Accepted |
 | [0003](0003-house-rules.md) | 하우스 룰: APT 1순위 + TDA/Robert's, `HouseRules` 객체 주입 | Accepted |
 | [0004](0004-testing-strategy.md) | 포커 코어 테스트 전략 | Accepted |
+| [0005](0005-credits-server.md) | 크레딧 원장과 결제 서버: 공유 TS 원장 + Cloudflare Worker·D1 + 토스페이먼츠 | Accepted |
 
 형식: 상태 · 날짜 · 결정자 → 배경 → 결정 → 검토한 대안 → 트레이드오프 → 결과 → 후속 작업.

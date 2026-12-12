@@ -13,13 +13,19 @@ import { createRng, randomSeed } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
 import type { DrillId } from "@/poker/variants/spec";
 import { drillFor, parseSeed } from "@/drills/registry";
-import { BlindPicker, PageShell, PlayerCountPicker, StartScreen, StatusBar } from "../Shell";
+import { BlindPicker, PageShell, PlayerCountPicker, StartScreen, StatusBar, StreakBanner } from "../Shell";
 import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconChevron, IconHiLow, IconPlay } from "../Icons";
 import { AutoExplain, DrillPause, ExplainNext, usePauseHolders } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
+import { progressNow, ResultRewards } from "../Progress";
+import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
+import { packFor } from "@/credits/catalog";
+import { claimProgress, earnCredits, useAccess, useCredits } from "@/stores/credits";
+import { useToday } from "@/lib/useToday";
+import { AdBanner, CreditsGained, LockGate } from "../credits/Credits";
 import { DRILL_UI } from "./index";
 
 type Phase = "start" | "playing" | "over" | "review";
@@ -62,6 +68,19 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [current, setCurrent] = useState<Played | null>(null);
   const [log, setLog] = useState<Played[]>([]);
   const [isNewBest, setIsNewBest] = useState(false);
+  // Progress around saving the result: experience, rank and badges gained by this game.
+  const [rewards, setRewards] = useState<{ before: ProgressStats; after: ProgressStats } | null>(null);
+  // A streak milestone banner (3, 5, 10 … in a row), cleared after a moment.
+  const [milestone, setMilestone] = useState<number | null>(null);
+  const [creditsGained, setCreditsGained] = useState(0);
+  // Locked games (every game but hold'em) open with credits; showdowns allow one free game a day.
+  const today = useToday();
+  const pack = packFor(variant);
+  const creditsReady = useCredits((s) => s.ready);
+  const access = useAccess(variant, today);
+  const locked = pack !== null && access === "locked";
+  const takeTrial = useCredits((s) => s.takeTrial);
+  const milestoneRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [reviewIndex, setReviewIndex] = useState(0);
   const phaseRef = useRef<Phase>("start");
   const nextRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -70,7 +89,13 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const savedRules = useHouseRules();
   const urlRules = useRef<HouseRules | null>(null);
   const rulesRef = useRef<HouseRules>(savedRules);
-  useEffect(() => () => clearTimeout(nextRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(nextRef.current);
+      clearTimeout(milestoneRef.current);
+    },
+    [],
+  );
 
   // Static export: read the query on the client (no server, no Suspense boundary needed).
   useEffect(() => {
@@ -95,10 +120,25 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   // Question types for the weakness analysis (drills that tag their questions).
   const tags = ui.tag ? log.map((p) => ({ tag: ui.tag!(p.q), correct: ui.points(p.q, p.a) === ui.possible(p.q) })) : [];
 
+  const results = log.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
+  const streaks = results.reduce<number[]>((acc, ok) => [...acc, ok ? (acc.at(-1) ?? 0) + 1 : 0], []);
+  const streak = streaks.at(-1) ?? 0;
+  const bestStreak = Math.max(0, ...streaks);
+
   // useCountdown keeps the latest callback, so this sees the final score.
   const timer = useCountdown(phase === "playing" && !waiting && !replaying, () => {
     go("over");
-    setIsNewBest(submitResult(variant, drill, { players, score, total, tags }));
+    setMilestone(null);
+    const before = progressNow();
+    const newBest = submitResult(variant, drill, { players, score, total, tags, streak: bestStreak, questions: log.length });
+    const after = progressNow();
+    setIsNewBest(newBest);
+    setRewards({ before, after });
+    void (async () => {
+      const n = (await earnCredits("drill")) + (await claimProgress(badgeStates(after).filter((b) => b.earned).map((b) => b.id), rankFor(after.xp).index));
+      setCreditsGained(n);
+    })();
+    if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
     track("drill-finish", variant, drill);
   });
 
@@ -107,8 +147,14 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     return { n, q, a: ui.begin(q) };
   };
 
-  const start = () => {
+  const start = (trial = false) => {
     clearTimeout(nextRef.current);
+    if (locked && !trial) {
+      go("start");
+      return;
+    }
+    if (locked && pack) takeTrial(pack);
+    setCreditsGained(0);
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
     rulesRef.current = urlRules.current ?? savedRules;
@@ -123,6 +169,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setWaiting(false);
     setExplain(false);
     setIsNewBest(false);
+    setRewards(null);
+    setMilestone(null);
     setCurrent(question(s, 1));
     timer.reset();
     track("drill-start", variant, drill);
@@ -136,7 +184,14 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     if (!ui.isDone(next.q, a)) return;
     setLog((l) => [...l, next]);
     const right = ui.points(next.q, a) === ui.possible(next.q);
-    playSound(right ? "correct" : "wrong");
+    const run = right ? streak + 1 : 0;
+    const hit = (STREAK_MILESTONES as readonly number[]).includes(run) || (run > 30 && run % 10 === 0);
+    playSound(hit ? "combo" : right ? "correct" : "wrong");
+    if (hit) {
+      setMilestone(run);
+      clearTimeout(milestoneRef.current);
+      milestoneRef.current = setTimeout(() => setMilestone(null), 1400);
+    }
     setAnnounce(`${next.n}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     if (!right) {
       setWaiting(true);
@@ -169,10 +224,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     return () => cancelAnimationFrame(id);
   }, [waiting]);
 
-  const results = log.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
-  const streaks = results.reduce<number[]>((acc, ok) => [...acc, ok ? (acc.at(-1) ?? 0) + 1 : 0], []);
-  const streak = streaks.at(-1) ?? 0;
-  const bestStreak = Math.max(0, ...streaks);
   const openReview = (i: number) => {
     setReviewIndex(i);
     go("review");
@@ -191,14 +242,18 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
       backHref={common ? "/" : `/games/${variant}/`}
     >
-      {phase === "start" && (
+      {phase === "start" && pack !== null && (!creditsReady || !today) && <div className="min-h-[50dvh]" aria-busy="true" />}
+
+      {phase === "start" && locked && creditsReady && today && <LockGate variant={variant} trialDrill={drill === "showdown"} today={today} onTrial={() => start(true)} />}
+
+      {phase === "start" && (pack === null || (creditsReady && today && !locked)) && (
         <StartScreen
           icon={<IconHiLow className="h-9 w-9" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
           description={`${t(ui.description)} ${t(ui.pointRule)} ${t("startHowto")}`}
           highScore={best}
           actions={
-            <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={start}>
+            <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={() => start()}>
               <IconPlay className="h-4 w-4" /> {t("startGame")}
             </button>
           }
@@ -211,6 +266,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       {phase === "playing" && current && (
         <DrillPause.Provider value={pauseClock}>
           <StatusBar score={score} remaining={timer.remaining} streak={streak} />
+          {milestone !== null && <StreakBanner key={milestone} streak={milestone} />}
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
@@ -244,9 +300,11 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           attempts={total}
           highScore={record?.best[players] ?? 0}
           isNewHigh={isNewBest}
-          onPlayAgain={start}
+          onPlayAgain={() => start()}
           onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
+          {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
+          <CreditsGained n={creditsGained} />
           {results.length > 0 && (
             <div className="w-full">
               <p className="eyebrow mb-1.5">
@@ -272,6 +330,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             </div>
           )}
           <MissedTags drill={drill} answers={tags} />
+          <AdBanner />
         </GameOverPanel>
       )}
 

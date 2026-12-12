@@ -3,7 +3,7 @@
 import { useSettings } from "@/stores/settings";
 
 /** Short synthesized sound effects (no audio files to download). */
-export type SoundName = "correct" | "wrong" | "pot" | "tick";
+export type SoundName = "correct" | "wrong" | "pot" | "tick" | "combo" | "fanfare";
 
 let ctx: AudioContext | null = null;
 
@@ -22,6 +22,20 @@ const patterns: Record<SoundName, [freq: number, start: number, dur: number][]> 
     [784, 0.14, 0.12],
   ],
   tick: [[1000, 0, 0.03]],
+  // A streak milestone (3, 5, 10 … right in a row).
+  combo: [
+    [784, 0, 0.07],
+    [988, 0.07, 0.07],
+    [1175, 0.14, 0.07],
+    [1568, 0.21, 0.16],
+  ],
+  // Results with a new best, a rank up or a new badge.
+  fanfare: [
+    [523, 0, 0.1],
+    [659, 0.1, 0.1],
+    [784, 0.2, 0.1],
+    [1047, 0.3, 0.28],
+  ],
 };
 
 export function playSound(name: SoundName) {

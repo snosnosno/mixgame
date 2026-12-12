@@ -54,3 +54,50 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
+
+  # Production deploy to Cloudflare Pages after the checks pass on main (web/DEPLOY.md).
+  # Skipped until the repository has the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    env:
+      HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - if: env.HAS_CLOUDFLARE != 'true'
+        run: echo "::notice::Cloudflare secrets not set; skipping deploy (web/DEPLOY.md)"
+      - if: env.HAS_CLOUDFLARE == 'true'
+        uses: actions/checkout@v4
+      - if: env.HAS_CLOUDFLARE == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - if: env.HAS_CLOUDFLARE == 'true'
+        run: npm ci
+      # Public build settings come from the repository's Actions variables (never secrets: they end up in the page).
+      - if: env.HAS_CLOUDFLARE == 'true'
+        run: npm run build
+        env:
+          NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
+          NEXT_PUBLIC_TOSS_CLIENT_KEY: ${{ vars.NEXT_PUBLIC_TOSS_CLIENT_KEY }}
+          NEXT_PUBLIC_ADFIT_UNIT: ${{ vars.NEXT_PUBLIC_ADFIT_UNIT }}
+          NEXT_PUBLIC_REWARDED_AD_UNIT: ${{ vars.NEXT_PUBLIC_REWARDED_AD_UNIT }}
+          NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.NEXT_PUBLIC_SUPPORT_EMAIL }}
+          NEXT_PUBLIC_SUPPORT_PHONE: ${{ vars.NEXT_PUBLIC_SUPPORT_PHONE }}
+      - if: env.HAS_CLOUDFLARE == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: web
+          preCommands: npx wrangler pages project create dealer-master --production-branch=main || true
+          command: pages deploy out --project-name=dealer-master --branch=main
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}

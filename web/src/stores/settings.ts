@@ -16,7 +16,7 @@ interface SettingsState extends PersistedV2 {
   setShortDeck: (ranking: ShortDeckRanking | null) => void;
   setSound: (on: boolean) => void;
   /** Records a finished drill; returns true when it is a new best for that player count. */
-  submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[] }) => boolean;
+  submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number }) => boolean;
   /** Records a finished daily mix run; returns true when it is the best of that date and rotation. */
   submitDaily: (run: { date: string; mix: string; score: number; total: number; ms: number }) => boolean;
 }

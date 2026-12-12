@@ -10,6 +10,7 @@
 ## 구조
 - `web/src/drills/`: 드릴의 순수 로직(문제 생성·채점·해설, 시드 RNG). 화면은 `web/src/components/drills/`(`DrillRunner` 셸 + 드릴별 View), 라우트는 `app/games/[variant]/[drill]/`
 - `web/src/stores/records.ts`: 저장 구조 `mixgame-v2`와 이전 키 `plo-practice` 마이그레이션(순수 함수)
+- `web/src/credits/`: 크레딧 원장·가격표(순수 TS, 앱과 서버가 공유). 상태 `web/src/stores/credits.ts`, 화면 `web/src/components/credits/`, 광고 `web/src/ads/`, 서버 `web/server/`(Cloudflare Worker+D1, 토스페이먼츠, `web/server/README.md`), 결정 `plan/adr/0005-credits-server.md`. 홀덤 외 종목은 잠김이므로 e2e는 `e2e/unlocked.json` 저장 상태로 돈다
 - `web/src/poker/`: 순수 TS 포커 엔진 (core, eval, variants, rules, betting, showdown). 스펙 `plan/07-engine-spec.md`, 결정 `plan/adr/`
 - `web/`: 현재 앱 (Next.js 16 정적 export, React 19, TypeScript, Tailwind 4, zustand, Vitest)
 - `lib/`, `docs/`: 이전 Flutter 앱과 그 빌드 결과. 참고용이며 수정하지 않습니다.
@@ -27,7 +28,8 @@ ORACLE_SCALE=10 npm test   # 오라클 교차검증 판 수 10배
 
 ## 규칙
 - 게임 판정·계산 로직은 React와 분리된 순수 TS로 쓰고, 반드시 테스트를 붙입니다. 판정 오류는 이 앱에서 가장 치명적인 버그입니다.
-- 정적 export이므로 동적 라우트에는 `generateStaticParams()`를 쓰고 `dynamicParams = false`로 둡니다. 서버 기능(쿠키, 라우트 핸들러)은 쓰지 않습니다.
+- 크레딧 가격·보상량은 `web/src/credits/catalog.ts` 한 곳에만 둡니다. 보상은 고정값만 주고, 현금화·양도·확률형 보상은 만들지 않습니다(사행성). 결제 시크릿 키는 Worker secret에만 둡니다.
+- 정적 export이므로 동적 라우트에는 `generateStaticParams()`를 쓰고 `dynamicParams = false`로 둡니다. 서버 기능(쿠키, 라우트 핸들러)은 쓰지 않습니다(크레딧 서버는 별도 Worker, ADR 0005).
 - Tailwind 4에서 재사용 클래스는 `@utility`로 정의합니다(`globals.css`). CSS는 `next.config.ts`의 `@tailwindcss/turbopack` 로더로 처리됩니다.
 - 카드 그림은 `web/public/cards/*.svg`(Kennard 4색 덱, CC0)이고, `PlayingCard`로만 렌더합니다.
 - 사용자에게 보이는 문구는 `web/src/i18n/messages.ts`에 한/영을 함께 추가합니다. 예외: 핸드 이름(풀하우스, 7-5 로우, 3장 바두기 …)은 엔진이 만들므로 `web/src/poker/eval/describe.ts`에 한/영을 둡니다(엔진은 i18n에 의존하지 않음).

@@ -1,0 +1,22 @@
+{
+  // Credits server for Dealer Master (plan/adr/0005-credits-server.md). Setup: server/README.md.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "dealer-master-credits",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "vars": {
+    // The app's address(es), comma-separated. Change to the real site before deploying.
+    "ALLOWED_ORIGINS": "https://dealer-master.pages.dev,http://localhost:3000"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dealer-master-credits",
+      // Replace with the id printed by `npx wrangler d1 create dealer-master-credits`.
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // Secrets (not in this file): `npx wrangler secret put TOSS_SECRET_KEY` and `npx wrangler secret put ADMIN_TOKEN`.
+}

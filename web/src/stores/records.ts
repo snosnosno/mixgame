@@ -19,7 +19,14 @@ export interface DrillRecord {
    * optional, so records saved before it load unchanged.
    */
   tags?: Record<string, TagCount>;
+  /** Most right answers in a row in one play (3.5, optional: older records load unchanged). */
+  bestStreak?: number;
+  /** Plays with every question right (at least PERFECT_MIN questions). */
+  perfects?: number;
 }
+
+/** A perfect game needs at least this many questions, so one lucky answer does not count. */
+export const PERFECT_MIN = 8;
 
 export interface TagCount {
   seen: number;
@@ -74,11 +81,14 @@ export function addTags(prev: Record<string, TagCount> | undefined, answers: rea
 /** Adds one finished play. Returns the new record and whether the score beat the saved best. */
 export function applyResult(
   record: DrillRecord | undefined,
-  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[] },
+  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number },
 ): { record: DrillRecord; isNewBest: boolean } {
   const prev = record ?? emptyRecord();
   const isNewBest = play.score > (prev.best[play.players] ?? 0);
   const tags = play.tags && play.tags.length > 0 ? addTags(prev.tags, play.tags) : prev.tags;
+  const bestStreak = Math.max(prev.bestStreak ?? 0, play.streak ?? 0);
+  const perfect = (play.questions ?? 0) >= PERFECT_MIN && play.total > 0 && play.score === play.total;
+  const perfects = (prev.perfects ?? 0) + (perfect ? 1 : 0);
   return {
     isNewBest,
     record: {
@@ -88,6 +98,8 @@ export function applyResult(
       total: prev.total + play.total,
       lastPlayed: play.at.toISOString(),
       ...(tags ? { tags } : {}),
+      ...(bestStreak > 0 ? { bestStreak } : {}),
+      ...(perfects > 0 ? { perfects } : {}),
     },
   };
 }
@@ -186,6 +198,8 @@ function sanitizeRecord(v: unknown): DrillRecord | null {
     for (const [tag, c] of entries(v.tags)) if (isScoreMap(c) && isCount(c.seen) && isCount(c.wrong) && c.wrong <= c.seen) tags[tag] = { seen: c.seen, wrong: c.wrong };
     record.tags = tags;
   }
+  if (isCount(v.bestStreak) && Number.isInteger(v.bestStreak) && v.bestStreak > 0) record.bestStreak = v.bestStreak;
+  if (isCount(v.perfects) && Number.isInteger(v.perfects) && v.perfects > 0) record.perfects = v.perfects;
   return record;
 }
 
@@ -207,6 +221,8 @@ function addRecord(into: DrillRecord, r: DrillRecord): DrillRecord {
   const tags = { ...(into.tags ?? {}) };
   for (const [t, c] of Object.entries(r.tags ?? {})) tags[t] = { seen: (tags[t]?.seen ?? 0) + c.seen, wrong: (tags[t]?.wrong ?? 0) + c.wrong };
   const last = [into.lastPlayed, r.lastPlayed].filter((x): x is string => !!x).sort().at(-1) ?? null;
+  const bestStreak = Math.max(into.bestStreak ?? 0, r.bestStreak ?? 0);
+  const perfects = (into.perfects ?? 0) + (r.perfects ?? 0);
   return {
     best,
     plays: into.plays + r.plays,
@@ -214,6 +230,8 @@ function addRecord(into: DrillRecord, r: DrillRecord): DrillRecord {
     total: into.total + r.total,
     lastPlayed: last,
     ...(Object.keys(tags).length ? { tags } : {}),
+    ...(bestStreak > 0 ? { bestStreak } : {}),
+    ...(perfects > 0 ? { perfects } : {}),
   };
 }
 

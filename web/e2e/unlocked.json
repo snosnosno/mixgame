@@ -1,0 +1,14 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://127.0.0.1:4173",
+      "localStorage": [
+        {
+          "name": "mixgame-credits",
+          "value": "{\"state\":{\"entries\":[{\"reason\":\"welcome\",\"ref\":\"1\",\"kind\":\"free\",\"delta\":30,\"at\":\"2026-12-01T00:00:00.000Z\"},{\"reason\":\"admin\",\"ref\":\"e2e\",\"kind\":\"free\",\"delta\":500,\"at\":\"2026-12-01T00:00:00.000Z\"},{\"reason\":\"unlock\",\"ref\":\"omaha\",\"kind\":\"free\",\"delta\":-100,\"at\":\"2026-12-01T00:00:00.000Z\"},{\"reason\":\"unlock\",\"ref\":\"omaha8\",\"kind\":\"free\",\"delta\":-100,\"at\":\"2026-12-01T00:00:00.000Z\"},{\"reason\":\"unlock\",\"ref\":\"stud\",\"kind\":\"free\",\"delta\":-100,\"at\":\"2026-12-01T00:00:00.000Z\"},{\"reason\":\"unlock\",\"ref\":\"27\",\"kind\":\"free\",\"delta\":-100,\"at\":\"2026-12-01T00:00:00.000Z\"},{\"reason\":\"unlock\",\"ref\":\"badugi\",\"kind\":\"free\",\"delta\":-100,\"at\":\"2026-12-01T00:00:00.000Z\"}],\"accountId\":null,\"token\":null,\"trials\":{}},\"version\":1}"
+        }
+      ]
+    }
+  ]
+}
