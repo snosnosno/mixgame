@@ -15,6 +15,7 @@ import { AdBanner, CreditChip } from "./credits/Credits";
 import { BusinessFooter } from "./BusinessInfo";
 import { useCreditState } from "@/stores/credits";
 import { isPackId } from "@/credits/catalog";
+import { CREDITS_ENABLED } from "@/credits/enabled";
 
 const FAMILY_TONE = {
   board: "bg-gold-400 text-felt-950",
@@ -49,7 +50,7 @@ export function Home({ version }: { version: string }) {
   const records = useSettings((s) => s.records);
   const progress = useProgressStats();
   const credits = useCreditState();
-  const lockedGroup = (id: string) => isPackId(id) && !credits.unlocked.includes(id);
+  const lockedGroup = (id: string) => CREDITS_ENABLED && isPackId(id) && !credits.unlocked.includes(id);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-5 pt-3">

@@ -67,6 +67,8 @@ function loadGpt(): Promise<GoogleTag> {
 
 /** Ms to wait for an ad to load before giving up (slow networks, ad blockers). */
 const LOAD_TIMEOUT = 12_000;
+/** Ms an open ad may take before it counts as stuck (rewarded ads run well under a minute). */
+const SHOW_TIMEOUT = 180_000;
 
 /**
  * Requests one rewarded ad and shows it as soon as it is ready (the player already tapped "watch").
@@ -75,38 +77,50 @@ const LOAD_TIMEOUT = 12_000;
 export async function showRewardedAd(unit = REWARDED_AD_UNIT): Promise<RewardedOutcome> {
   let gt: GoogleTag;
   try {
-    gt = await loadGpt();
+    // A blocker or a stalled network can leave the script neither loaded nor failed.
+    gt = await Promise.race([loadGpt(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("gpt timeout")), LOAD_TIMEOUT))]);
   } catch {
     return "failed";
   }
   return new Promise((resolve) => {
-    gt.cmd.push(() => {
-      const slot = gt.defineOutOfPageSlot(unit, gt.enums.OutOfPageFormat.REWARDED);
+    const listeners: [string, (e: GptEvent) => void][] = [];
+    let slot: GptSlot | null = null;
+    let granted = false;
+    const finish = (outcome: RewardedOutcome) => {
+      clearTimeout(timer);
+      resolve(outcome);
+      try {
+        for (const [type, f] of listeners) gt.pubads().removeEventListener(type, f);
+        if (slot) gt.destroySlots([slot]);
+      } catch {
+        // A broken stand-in for GPT: nothing to clean up.
+      }
+    };
+    // Set before any GPT call: GPT swallows errors in queued commands, and the caller waits on this.
+    let timer = setTimeout(() => finish("unfilled"), LOAD_TIMEOUT);
+    const guard = (f: () => void) => {
+      try {
+        f();
+      } catch {
+        finish("failed");
+      }
+    };
+    const request = () => {
+      slot = gt.defineOutOfPageSlot(unit, gt.enums.OutOfPageFormat.REWARDED);
       // Null when the page or device does not support rewarded ads.
-      if (!slot) return resolve("unsupported");
-      slot.addService(gt.pubads());
+      if (!slot) return finish("unsupported");
       const pubads = gt.pubads();
-      let granted = false;
-      let shown = false;
-      const listeners: [string, (e: GptEvent) => void][] = [];
-      const finish = (outcome: RewardedOutcome) => {
-        clearTimeout(timer);
-        for (const [type, f] of listeners) pubads.removeEventListener(type, f);
-        gt.destroySlots([slot]);
-        resolve(outcome);
-      };
+      slot.addService(pubads);
       const on = (type: string, f: (e: GptEvent) => void) => {
         const g = (e: GptEvent) => {
-          if (e.slot === slot) f(e);
+          if (e.slot === slot) guard(() => f(e));
         };
         listeners.push([type, g]);
         pubads.addEventListener(type, g);
       };
-      const timer = setTimeout(() => {
-        if (!shown) finish("unfilled");
-      }, LOAD_TIMEOUT);
       on("rewardedSlotReady", (e) => {
-        shown = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(granted ? "granted" : "failed"), SHOW_TIMEOUT);
         if (e.makeRewardedVisible?.() === false) finish("failed");
       });
       on("slotRenderEnded", (e) => {
@@ -118,6 +132,7 @@ export async function showRewardedAd(unit = REWARDED_AD_UNIT): Promise<RewardedO
       on("rewardedSlotClosed", () => finish(granted ? "granted" : "closed"));
       gt.enableServices();
       gt.display(slot);
-    });
+    };
+    guard(() => gt.cmd.push(() => guard(request)));
   });
 }

@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
 import { isPackId, packFor, PRODUCTS, type PackId } from "@/credits/catalog";
 import { accessFor, earn as earnLocal, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
+import { CREDITS_ENABLED } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
 
 export const CREDITS_KEY = "mixgame-credits";
@@ -62,6 +63,10 @@ export const useCredits = create<CreditsStore>()(
         ready: false,
 
         init: async (hasRecords) => {
+          if (!CREDITS_ENABLED) {
+            set({ ready: true });
+            return;
+          }
           if (remoteMode() && !get().token) {
             try {
               const a = await api.createAccount();
@@ -175,7 +180,7 @@ export const useCreditState = (): CreditState => {
 /** How a game can be played today: free (hold'em), unlocked, day pass or locked. */
 export function useAccess(variant: string, date: string | null): Access {
   const entries = useCredits((s) => s.entries);
-  return accessFor(replay(entries), packFor(variant), date);
+  return CREDITS_ENABLED ? accessFor(replay(entries), packFor(variant), date) : "free";
 }
 
 /** Whether today's free showdown try for this game's pack is still unused. */
@@ -191,6 +196,7 @@ export function useTrialLeft(variant: string, date: string | null): boolean {
  * credits added.
  */
 export async function claimProgress(earnedBadges: readonly string[], rankIndex: number): Promise<number> {
+  if (!CREDITS_ENABLED) return 0;
   const s = useCredits.getState();
   const before = replay(s.entries).total;
   const has = (reason: string, ref: string) => useCredits.getState().entries.some((e) => e.reason === reason && e.ref === ref);
@@ -201,6 +207,7 @@ export async function claimProgress(earnedBadges: readonly string[], rankIndex: 
 
 /** Earns one source and returns the credits it added (0 when capped, already earned or offline). */
 export async function earnCredits(source: string, key = ""): Promise<number> {
+  if (!CREDITS_ENABLED) return 0;
   const before = replay(useCredits.getState().entries).total;
   await useCredits.getState().earn(source, key);
   return replay(useCredits.getState().entries).total - before;

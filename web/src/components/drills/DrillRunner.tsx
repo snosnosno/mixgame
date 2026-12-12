@@ -26,9 +26,11 @@ import { packFor } from "@/credits/catalog";
 import { claimProgress, earnCredits, useAccess, useCredits } from "@/stores/credits";
 import { useToday } from "@/lib/useToday";
 import { AdBanner, CreditsGained, LockGate } from "../credits/Credits";
+import { AdGate } from "../AdGate";
+import { adDue, countGame } from "@/ads/gate";
 import { DRILL_UI } from "./index";
 
-type Phase = "start" | "playing" | "over" | "review";
+type Phase = "start" | "ad" | "playing" | "over" | "review";
 /** A right answer stays on screen this long before the next question; a wrong one waits for "next". */
 const FEEDBACK_MS = 900;
 
@@ -132,6 +134,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const before = progressNow();
     const newBest = submitResult(variant, drill, { players, score, total, tags, streak: bestStreak, questions: log.length });
     const after = progressNow();
+    countGame();
     setIsNewBest(newBest);
     setRewards({ before, after });
     void (async () => {
@@ -153,6 +156,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       go("start");
       return;
     }
+    if (adDue()) return go("ad");
     if (locked && pack) takeTrial(pack);
     setCreditsGained(0);
     const s = urlSeed.current ?? randomSeed();
@@ -262,6 +266,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           {def.blindLevels && <BlindPicker levels={def.blindLevels} value={bigBlind} onChange={setBigBlind} />}
         </StartScreen>
       )}
+
+      {phase === "ad" && <AdGate onDone={() => start()} onLater={() => go("start")} />}
 
       {phase === "playing" && current && (
         <DrillPause.Provider value={pauseClock}>

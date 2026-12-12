@@ -31,6 +31,7 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
 |---|---|---|
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 | **지금** (전자상거래법상 표시 의무) |
 | `NEXT_PUBLIC_SUPPORT_PHONE` | 문의 전화 | **지금** (같은 이유) |
+| `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 3판마다 보상형 광고를 봅니다 |
 | `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 | 토스 키 발급 뒤 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |

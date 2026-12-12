@@ -18,13 +18,15 @@ import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCalendar, IconHistory, IconPlay } from "../Icons";
+import { AdGate } from "../AdGate";
+import { adDue, countGame } from "@/ads/gate";
 import { DRILL_UI } from "../drills/index";
 import { progressNow, ResultRewards } from "../Progress";
 import { badgeStates, dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
 import { claimProgress, earnCredits } from "@/stores/credits";
 import { AdBanner, CreditsGained } from "../credits/Credits";
 
-type Phase = "start" | "intro" | "playing" | "over" | "review";
+type Phase = "start" | "ad" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
 export const INTERSTITIAL_MS = 800;
 const FEEDBACK_MS = 900;
@@ -117,6 +119,7 @@ export function DailyRunner() {
   const start = () => {
     if (!today) return;
     clearTimeout(timerRef.current);
+    if (adDue()) return go("ad");
     const p = dailyPlan(today, mix);
     setPlan(p);
     logRef.current = [];
@@ -138,6 +141,7 @@ export function DailyRunner() {
     const before = progressNow();
     const newBest = submitDaily({ date: p.date, mix: p.mix, score, total, ms });
     const after = progressNow();
+    countGame();
     setIsNewBest(newBest);
     const streak = dailyStreak(useSettings.getState().daily, p.date);
     setRewards({ before, after, streak });
@@ -182,7 +186,7 @@ export function DailyRunner() {
   const score = plan ? log.reduce((s, e) => s + scoreOf(plan, e), 0) : 0;
 
   return (
-    <PageShell title={t("dailyTitle")} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "over" ? undefined : leave}>
+    <PageShell title={t("dailyTitle")} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave}>
       {phase === "start" && (
         <DailyStart
           plan={shownPlan}
@@ -192,6 +196,8 @@ export function DailyRunner() {
           onStart={start}
         />
       )}
+
+      {phase === "ad" && <AdGate onDone={start} onLater={() => go("start")} />}
 
       {(phase === "intro" || phase === "playing") && plan && (
         <>

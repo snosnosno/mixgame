@@ -1,3 +1,6 @@
+import { GAMES_PER_AD } from "@/ads/gate";
+import { CREDITS_ENABLED } from "@/credits/enabled";
+
 /** UI strings. Keys are shared; `ko` is the reference set. */
 export const ko = {
   appTitle: "딜러 마스터",
@@ -571,6 +574,7 @@ export const ko = {
   creditsFree: "적립",
   creditsPaid: "충전",
   storeTitle: "크레딧 상점",
+  storeClosed: "지금은 모든 종목이 무료입니다. 상점은 열려 있지 않습니다.",
   storeIntro: "홀덤은 무료입니다. 다른 종목은 크레딧으로 엽니다. 크레딧은 연습하면 쌓이고, 충전할 수도 있습니다.",
   storeBalance: "보유 크레딧",
   storePacks: "종목 열기",
@@ -654,6 +658,11 @@ export const ko = {
   footerTerms: "이용약관",
   storeAccount: "계정 번호",
   adLabel: "광고",
+  adGateTitle: "광고 보고 계속하기",
+  adGateBody: "광고를 끝까지 보면 {n}판을 더 할 수 있습니다.",
+  adGateWatch: "광고 보기",
+  adGateLater: "나중에",
+  adGateClosed: "광고를 끝까지 봐야 이어서 할 수 있습니다.",
   adWatch: "광고 보고 +{n} 크레딧",
   adLeft: "오늘 {used}/{cap}",
   adLoading: "광고를 불러오는 중…",
@@ -1237,6 +1246,7 @@ export const en: Record<MessageKey, string> = {
   creditsFree: "Earned",
   creditsPaid: "Bought",
   storeTitle: "Credit store",
+  storeClosed: "Every game is free right now. The store is not open.",
   storeIntro: "Hold'em is free. Other games open with credits. You earn credits by practising, or you can buy them.",
   storeBalance: "Balance",
   storePacks: "Open games",
@@ -1320,6 +1330,11 @@ export const en: Record<MessageKey, string> = {
   footerTerms: "Terms",
   storeAccount: "Account number",
   adLabel: "Ad",
+  adGateTitle: "Watch an ad to keep going",
+  adGateBody: "Watch one ad to the end to play {n} more games.",
+  adGateWatch: "Watch the ad",
+  adGateLater: "Later",
+  adGateClosed: "Watch the ad to the end to keep going.",
   adWatch: "Watch an ad: +{n} credits",
   adLeft: "Today {used}/{cap}",
   adLoading: "Loading the ad…",
@@ -1409,7 +1424,7 @@ export const boardReadingGuide: Record<"ko" | "en", GuideSection[]> = {
  * Terms of the credit store and the refund policy (/terms/, plan/08-business.md §4.2). Have them
  * reviewed before selling (decision B8); keep in step with src/credits (amounts) and the server.
  */
-export const termsSections: Record<"ko" | "en", GuideSection[]> = {
+const creditTerms: Record<"ko" | "en", GuideSection[]> = {
   ko: [
     {
       title: "서비스",
@@ -1514,6 +1529,64 @@ export const termsSections: Record<"ko" | "en", GuideSection[]> = {
   ],
 };
 
+/** Terms while credits are off: nothing is sold, ads pay for the app. */
+const freeTerms: Record<"ko" | "en", GuideSection[]> = {
+  ko: [
+    {
+      title: "서비스",
+      points: [
+        "딜러 마스터는 포커 딜러의 판정·계산을 연습하는 교육용 앱입니다.",
+        "실제 돈이나 재화를 걸거나 따는 기능은 없습니다. 점수는 어떤 경우에도 현금 가치가 없습니다.",
+        "모든 종목을 무료로 쓸 수 있고, 지금은 앱 안에서 파는 상품이 없습니다.",
+      ],
+    },
+    {
+      title: "광고",
+      points: [
+        `무료로 운영하기 위해 ${GAMES_PER_AD}판마다 광고(Google Ad Manager 제공)를 한 번 보여 줄 수 있습니다. 이 광고는 버튼을 눌렀을 때만 시작합니다.`,
+        "광고를 끝까지 보면 연습을 이어서 할 수 있습니다. 보여 줄 광고가 없으면 그대로 이어집니다.",
+        "홈과 결과 화면에는 배너 광고(카카오 애드핏)가 나올 수 있습니다. 연습 도중에는 광고가 나오지 않습니다.",
+      ],
+    },
+    {
+      title: "기록",
+      points: ["연습 기록은 이 기기의 브라우저에만 저장됩니다. 브라우저 데이터를 지우거나 기기를 바꾸면 되찾을 수 없습니다."],
+    },
+    {
+      title: "변경 · 중단",
+      points: ["유료 기능을 시작하거나 서비스를 중단할 때는 앱에 미리 알립니다."],
+    },
+  ],
+  en: [
+    {
+      title: "The service",
+      points: [
+        "Dealer Master is a training app for poker dealers' rulings and pot math.",
+        "Nothing can be wagered or won. Scores never have cash value.",
+        "Every game is free, and nothing is sold in the app for now.",
+      ],
+    },
+    {
+      title: "Ads",
+      points: [
+        `To keep the app free, an ad (served by Google Ad Manager) may come up once every ${GAMES_PER_AD} games. That ad plays only when you press the button.`,
+        "Watch it to the end to keep practising. If there is no ad to show, you go straight on.",
+        "The home and results screens may show a banner ad (Kakao AdFit). Ads never appear during a practice.",
+      ],
+    },
+    {
+      title: "Records",
+      points: ["Practice records are saved only in this device's browser. They cannot be recovered after clearing browser data or changing devices."],
+    },
+    {
+      title: "Changes and closing",
+      points: ["Paid features or closing the service are announced in the app first."],
+    },
+  ],
+};
+
+export const termsSections = CREDITS_ENABLED ? creditTerms : freeTerms;
+
 /**
  * Privacy policy (개인정보 처리방침, 개인정보 보호법 제30조). Keep in step with what the app actually
  * stores and sends: src/stores, server/migrations, src/ads, src/components/Analytics.tsx.
@@ -1524,17 +1597,27 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "1. 처리하는 개인정보와 목적",
       points: [
         "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
-        "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다.",
-        "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
-        "결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 토스페이먼츠가 처리하며 이 앱은 받지 않습니다.",
+        CREDITS_ENABLED
+          ? "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다."
+          : "기기에만 저장: 연습 기록, 설정, 마지막 광고 뒤에 한 판수는 브라우저 저장소에만 두고 서버로 보내지 않습니다.",
+        ...(CREDITS_ENABLED
+          ? [
+              "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
+              "결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 토스페이먼츠가 처리하며 이 앱은 받지 않습니다.",
+            ]
+          : []),
         "자동 수집: 접속 IP, 브라우저 정보, 접속 기록. 서비스 운영과 보안(호스팅 사업자 기록), 방문 통계(쿠키 없이 집계), 광고 제공(광고 사업자의 쿠키·광고 식별자)에 씁니다.",
       ],
     },
     {
       title: "2. 보유 기간과 파기",
       points: [
-        "계정과 크레딧 내역: 삭제를 요청하거나 서비스가 끝날 때까지 보관합니다.",
-        "결제·환불 기록은 「전자상거래 등에서의 소비자보호에 관한 법률」에 따라 5년, 소비자 불만·분쟁 처리 기록은 3년 보관합니다.",
+        ...(CREDITS_ENABLED
+          ? [
+              "계정과 크레딧 내역: 삭제를 요청하거나 서비스가 끝날 때까지 보관합니다.",
+              "결제·환불 기록은 「전자상거래 등에서의 소비자보호에 관한 법률」에 따라 5년, 소비자 불만·분쟁 처리 기록은 3년 보관합니다.",
+            ]
+          : []),
         "기기에 저장된 정보는 브라우저 데이터를 지우면 바로 사라집니다.",
         "기간이 끝난 정보는 다시 살릴 수 없게 지웁니다.",
       ],
@@ -1546,12 +1629,20 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "4. 처리 위탁과 국외 이전",
       points: [
-        "Cloudflare, Inc.(미국): 웹사이트 호스팅, 크레딧 서버·데이터베이스 운영. 계정 번호·크레딧 내역·결제 기록·접속 기록을 이용할 때마다 네트워크로 전송하며, 위탁 계약이 끝날 때까지 보관합니다.",
-        "토스페이먼츠(주)(국내): 결제 처리와 결제 취소.",
+        CREDITS_ENABLED
+          ? "Cloudflare, Inc.(미국): 웹사이트 호스팅, 크레딧 서버·데이터베이스 운영. 계정 번호·크레딧 내역·결제 기록·접속 기록을 이용할 때마다 네트워크로 전송하며, 위탁 계약이 끝날 때까지 보관합니다."
+          : "Cloudflare, Inc.(미국): 웹사이트 호스팅. 접속 기록을 이용할 때마다 네트워크로 전송하며, 위탁 계약이 끝날 때까지 보관합니다.",
+        ...(CREDITS_ENABLED
+          ? [
+              "토스페이먼츠(주)(국내): 결제 처리와 결제 취소.",
+            ]
+          : []),
         "Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다.",
         "(주)카카오(국내): 배너 광고(카카오 애드핏).",
         "GoatCounter(유럽연합): 방문 통계. 방문한 페이지, 브라우저 종류, 화면 크기, 국가를 쿠키 없이 집계하며 IP는 저장하지 않습니다.",
-        "국외 이전을 원하지 않으면 브라우저 설정으로 광고·통계를 막을 수 있습니다. 크레딧 서버를 거치지 않으면 크레딧 충전은 할 수 없습니다.",
+        CREDITS_ENABLED
+          ? "국외 이전을 원하지 않으면 브라우저 설정으로 광고·통계를 막을 수 있습니다. 크레딧 서버를 거치지 않으면 크레딧 충전은 할 수 없습니다."
+          : "국외 이전을 원하지 않으면 브라우저 설정으로 광고·통계를 막을 수 있습니다.",
       ],
     },
     {
@@ -1564,15 +1655,23 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "6. 이용자의 권리",
       points: [
-        "언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 상점의 계정 번호와 함께 아래 연락처로 보내 주세요. 10일 안에 처리합니다.",
+        CREDITS_ENABLED
+          ? "언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 상점의 계정 번호와 함께 아래 연락처로 보내 주세요. 10일 안에 처리합니다."
+          : "언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 아래 연락처로 보내 주세요. 10일 안에 처리합니다.",
         "기기에 저장된 정보는 브라우저 데이터를 지워 직접 삭제할 수 있습니다.",
       ],
     },
     {
       title: "7. 안전성 확보 조치",
       points: [
-        "복구 코드는 해시값으로만 저장해 운영자도 원래 코드를 알 수 없습니다.",
-        "모든 통신은 HTTPS로 암호화하고, 관리자 기능은 별도 비밀 키로만 접근합니다.",
+        ...(CREDITS_ENABLED
+          ? [
+              "복구 코드는 해시값으로만 저장해 운영자도 원래 코드를 알 수 없습니다.",
+            ]
+          : []),
+        CREDITS_ENABLED
+          ? "모든 통신은 HTTPS로 암호화하고, 관리자 기능은 별도 비밀 키로만 접근합니다."
+          : "모든 통신은 HTTPS로 암호화합니다.",
       ],
     },
     {
@@ -1598,17 +1697,27 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "1. What we process and why",
       points: [
         "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
-        "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used.",
-        "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
-        "Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by Toss Payments; this app never receives them.",
+        CREDITS_ENABLED
+          ? "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used."
+          : "On your device only: practice records, settings and the number of games since the last ad stay in browser storage and are not sent to us.",
+        ...(CREDITS_ENABLED
+          ? [
+              "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
+              "Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by Toss Payments; this app never receives them.",
+            ]
+          : []),
         "Collected automatically: IP address, browser details and access logs, for running and securing the service (hosting logs), visit counts (cookieless) and ads (the ad networks' cookies and ad identifiers).",
       ],
     },
     {
       title: "2. How long we keep it",
       points: [
-        "Account and credit history: until you ask us to delete it or the service closes.",
-        "Payment and refund records: 5 years, and complaint and dispute records 3 years, as the Korean e-commerce consumer protection act requires.",
+        ...(CREDITS_ENABLED
+          ? [
+              "Account and credit history: until you ask us to delete it or the service closes.",
+              "Payment and refund records: 5 years, and complaint and dispute records 3 years, as the Korean e-commerce consumer protection act requires.",
+            ]
+          : []),
         "Data on your device disappears when you clear the browser's data.",
         "Data past its period is deleted so it cannot be recovered.",
       ],
@@ -1620,12 +1729,20 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "4. Processors and transfers abroad",
       points: [
-        "Cloudflare, Inc. (USA): website hosting and the credits server and database. Account number, credit history, payment records and access logs are sent over the network on each use and kept until the contract ends.",
-        "Toss Payments (Korea): payments and cancellations.",
+        CREDITS_ENABLED
+          ? "Cloudflare, Inc. (USA): website hosting and the credits server and database. Account number, credit history, payment records and access logs are sent over the network on each use and kept until the contract ends."
+          : "Cloudflare, Inc. (USA): website hosting. Access logs are sent over the network on each use and kept until the contract ends.",
+        ...(CREDITS_ENABLED
+          ? [
+              "Toss Payments (Korea): payments and cancellations.",
+            ]
+          : []),
         "Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad.",
         "Kakao Corp. (Korea): banner ads (Kakao AdFit).",
         "GoatCounter (EU): visit counts. Pages, browser type, screen size and country are counted without cookies; IP addresses are not stored.",
-        "To avoid transfers abroad, block ads and analytics in your browser. Buying credits needs the credits server.",
+        CREDITS_ENABLED
+          ? "To avoid transfers abroad, block ads and analytics in your browser. Buying credits needs the credits server."
+          : "To avoid transfers abroad, block ads and analytics in your browser.",
       ],
     },
     {
@@ -1638,15 +1755,23 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "6. Your rights",
       points: [
-        "You can ask to see, correct, delete or stop processing your data at any time: send your account number from the store to the contact below. We answer within 10 days.",
+        CREDITS_ENABLED
+          ? "You can ask to see, correct, delete or stop processing your data at any time: send your account number from the store to the contact below. We answer within 10 days."
+          : "You can ask to see, correct, delete or stop processing your data at any time: write to the contact below. We answer within 10 days.",
         "Data on your device can be deleted by clearing the browser's data.",
       ],
     },
     {
       title: "7. Security",
       points: [
-        "Recovery codes are stored only as hashes; not even the operator can read them.",
-        "All traffic is encrypted (HTTPS), and operator functions need a separate secret key.",
+        ...(CREDITS_ENABLED
+          ? [
+              "Recovery codes are stored only as hashes; not even the operator can read them.",
+            ]
+          : []),
+        CREDITS_ENABLED
+          ? "All traffic is encrypted (HTTPS), and operator functions need a separate secret key."
+          : "All traffic is encrypted (HTTPS).",
       ],
     },
     {
