@@ -6,6 +6,12 @@ export const playerTile = (page: Page, n: number) => page.getByRole("button", { 
 export const confirmPick = (page: Page) => page.getByRole("button", { name: /^확인/ }).click();
 
 /**
+ * Stops the installed clock before a right answer: the next question comes after 0.9 s, so on a busy
+ * machine its verdict can be gone before it is read. runFor still moves the clock.
+ */
+export const holdClock = async (page: Page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+
+/**
  * Lets the drill clock run out. A miss stops the clock until "next question", and betting replays
  * stop it too, so move on first and give it more than the 60 s.
  */

@@ -16,6 +16,7 @@ import { drillFor, parseSeed } from "@/drills/registry";
 import { BlindPicker, PageShell, PlayerCountPicker, StartScreen, StatusBar, StreakBanner } from "../Shell";
 import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
+import { ShareResult } from "../ShareResult";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconChevron, IconHiLow, IconPlay } from "../Icons";
 import { AutoExplain, DrillPause, ExplainNext, usePauseHolders } from "@/lib/drillPause";
@@ -311,6 +312,21 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         >
           {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
           <CreditsGained n={creditsGained} />
+          {total > 0 && today && (
+            <ShareResult
+              eyebrow={common ? t("appTitle") : spec.name[lang]}
+              title={drillName}
+              score={score}
+              total={total}
+              facts={[
+                { label: t("accuracy"), value: `${Math.round((score / total) * 100)}%` },
+                { label: t("bestStreak"), value: String(bestStreak) },
+              ]}
+              date={today}
+              path={`/games/${variant}/${drill}/`}
+              event={[variant, drill]}
+            />
+          )}
           {results.length > 0 && (
             <div className="w-full">
               <p className="eyebrow mb-1.5">

@@ -92,7 +92,7 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 ### Phase 6 드로우 재대조 (2026-12-06, deucetoseven · badugi)
 - 2-7 순위 예시 12개(#1 7-5-4-3-2 … #12 J 하이 플러시)를 원문 순서 그대로 테스트(`drills/lowCompare/lowCompare.test.ts`). A-5-4-3-2는 "not a straight - ace-high", 7-6-5-4-3은 "a lower straight".
 - 바두기 순위 예시 18개를 원문 순서로 테스트. **원문 오기 2건**: #12 K♠ J♠ 8♣ 6♦의 설명이 "[J-T-6-x] (the Qs is ignored)"로 #11을 복사함(실제는 J-8-6, K♠ 제외). #18 "가장 좋은 바두기" 4♥ 3♣ 2♠ A♣는 클럽이 두 장이라 3장 핸드 → A♦의 오기로 보고 테스트에는 A♦로 둠(A♣ 그대로는 K-Q-J-10 바두기에 진다는 것도 테스트).
-- 드로우 순서·드로우 후 베팅: 버튼 왼쪽부터("clockwise from the button"). 스탠드 팻 허용, 말한 장수는 바꿀 수 없음. 카드가 모자라면 "the cards are reshuffled" — 앱 쇼다운 딜은 그 전까지 버린 카드(지금 버리는 사람 것 제외)를 섞어 스텁 뒤에 붙임.
+- 드로우 순서·드로우 후 베팅: 버튼 왼쪽부터("clockwise from the button"). 스탠드 팻 허용, 말한 장수는 바꿀 수 없음. 카드가 모자라면 "the cards are reshuffled" — 앱 쇼다운 딜은 그 전까지 버린 카드(지금 버리는 사람 것 제외)를 섞어 스텁 뒤에 붙임. 카드 부족 드릴의 섞는 순서(번 먼저, 그다음 머크)는 2026-12-13 사용자 결정(06 §3).
 - 동점 홀수 칩: 두 페이지 모두 "odd chip awarded to player(s) in the worst position" → 버튼 게임 규칙(버튼 왼쪽에 가장 가까운 승자, 06 §2). 쇼다운 드릴은 Player 1이 버튼 바로 왼쪽.
 - 바듀시·바데시는 아직 종목 목록에 없어 이번에는 분배를 구현하지 않음(06 §2 해석 유지). → 2026-12-13 종목 추가로 해결.
 ### Phase 7 쇼다운 공개 순서 대조 (2026-12-06, texasholdem · sevencardstud · razz · deucetoseven)

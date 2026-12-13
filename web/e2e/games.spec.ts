@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { confirmPick, endGame, playerTile } from "./helpers";
+import { confirmPick, endGame, playerTile, holdClock } from "./helpers";
 
 
 const boardOf = (page: Page) => page.getByRole("region", { name: "커뮤니티 카드" }).getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
@@ -9,7 +9,8 @@ test("showdown drill: answer, time runs out, review and explanation", async ({ p
   await page.goto("/games/plo/showdown/?seed=e2e&players=3");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
-  await playerTile(page, 1).click();
+  // Seat 1 wins this deal: a miss keeps its verdict up, a right answer moves on after 0.9 s.
+  await playerTile(page, 2).click();
   await confirmPick(page);
   await expect(page.locator("[data-verdict]")).toBeVisible();
   await endGame(page);
@@ -176,6 +177,7 @@ test("razz showdown: seven cards a hand, no board, low only", async ({ page }) =
   await expect(playerTile(page, 7).getByRole("img")).toHaveCount(7);
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
   await playerTile(page, 4).click();
+  await holdClock(page);
   await confirmPick(page);
   await expect(page.locator("[data-verdict]")).toContainText("LOW");
 });
@@ -203,6 +205,7 @@ test("limit drill: the round replays, the total is entered, the review counts th
   await page.getByRole("button", { name: "시작", exact: true }).click();
   // A later round at 1,000/2,000, nobody has bet: the SB opens for one big bet.
   await expect(page.getByText("SB 벳 총액은?")).toBeVisible();
+  await holdClock(page);
   await page.keyboard.type("2000");
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-verdict]")).toContainText("정답!");
@@ -222,6 +225,7 @@ test("card shortage quiz: eight-handed stud, 3 cards in the stub → one communi
   await expect(table).toContainText("스텁");
   await expect(table).toContainText("머크");
   await expect(table).toContainText("6구");
+  await holdClock(page);
   await page.getByRole("button", { name: /커뮤니티 카드 1장/ }).click();
   await expect(page.locator("[data-verdict]")).toContainText("정답!");
   await expect(page.locator("[data-verdict]")).toContainText("스텁 3장");

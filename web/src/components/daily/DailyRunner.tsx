@@ -15,6 +15,7 @@ import { drillFor } from "@/drills/registry";
 import { DEFAULT_MIX, dailyPlan, isMixId, MIX_IDS, subtotals, weakestSegment, type DailyPlan, type MixId } from "@/drills/daily/daily";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
+import { ShareResult } from "../ShareResult";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCalendar, IconHistory, IconPlay } from "../Icons";
@@ -443,6 +444,22 @@ function DailyResult({
       </dl>
       {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
       <CreditsGained n={creditsGained} />
+      {total > 0 && (
+        <ShareResult
+          eyebrow={t(`mix_${plan.mix}` as MessageKey)}
+          title={t("dailyTitle")}
+          score={score}
+          total={total}
+          facts={[
+            { label: t("accuracy"), value: `${Math.round((score / total) * 100)}%` },
+            { label: t("dailyTime"), value: formatDuration(ms) },
+            ...(rewards && rewards.streak >= 2 ? [{ label: t("shareDays"), value: t("dailyStreakN").replace("{n}", String(rewards.streak)) }] : []),
+          ]}
+          date={plan.date}
+          path="/daily/"
+          event={["daily", plan.mix]}
+        />
+      )}
       <section className="w-full text-left" aria-label={t("dailyByGame")}>
         <h3 className="eyebrow mb-1.5">{t("dailyByGame")}</h3>
         <ol className="space-y-1">

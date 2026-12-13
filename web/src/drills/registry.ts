@@ -2,6 +2,7 @@ import { VARIANTS } from "@/poker/variants/registry";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 import { bringInDrill } from "./bringIn/bringIn";
 import { cardShortageDrill } from "./cardShortage/cardShortage";
+import { drawShortageDrill } from "./drawShortage/drawShortage";
 import { fixedLimitDrill } from "./fixedLimit/fixedLimit";
 import { handNameDrill } from "./handName/handName";
 import { noLimitDrill } from "./noLimit/noLimit";
@@ -22,6 +23,7 @@ export const DRILLS: Partial<Record<DrillId, DrillDefinition<unknown>>> = {
   bringIn: bringInDrill as DrillDefinition<unknown>,
   fixedLimit: fixedLimitDrill as DrillDefinition<unknown>,
   cardShortage: cardShortageDrill as DrillDefinition<unknown>,
+  drawShortage: drawShortageDrill as DrillDefinition<unknown>,
   lowCompare: lowCompareDrill as DrillDefinition<unknown>,
   showdownOrder: showdownOrderDrill as DrillDefinition<unknown>,
   sidePot: sidePotDrill as DrillDefinition<unknown>,

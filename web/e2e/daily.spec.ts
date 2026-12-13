@@ -64,6 +64,9 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
   const byGame = page.getByRole("region", { name: "종목별", exact: true }).locator("li");
   await expect(byGame).toHaveCount(7);
 
+  const [picture] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "결과 공유" }).click()]);
+  expect(picture.suggestedFilename()).toBe("dealer-master-2026-12-06.png");
+
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await expect(page.getByText(/2026-12-06 · 8-Game/)).toBeVisible();
   await page.getByRole("button", { name: "닫기" }).click();

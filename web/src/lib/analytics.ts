@@ -21,7 +21,7 @@ export function resolveGoatCounter(value: string | undefined): string | null {
 
 export const GOATCOUNTER_CODE = resolveGoatCounter(process.env.NEXT_PUBLIC_GOATCOUNTER);
 
-export type DrillEvent = "drill-start" | "drill-finish" | "daily-start" | "daily-finish";
+export type DrillEvent = "drill-start" | "drill-finish" | "daily-start" | "daily-finish" | "share";
 
 /** Event path as GoatCounter lists it, e.g. "drill-finish/plo/showdown" or "daily-start/horse". */
 export function eventPath(event: DrillEvent, ...parts: string[]): string {
