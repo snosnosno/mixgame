@@ -71,6 +71,7 @@ jobs:
         working-directory: web
     steps:
       - if: env.HAS_CLOUDFLARE != 'true'
+        working-directory: . # web/ does not exist before checkout
         run: echo "::notice::Cloudflare secrets not set; skipping deploy (web/DEPLOY.md)"
       - if: env.HAS_CLOUDFLARE == 'true'
         uses: actions/checkout@v4
