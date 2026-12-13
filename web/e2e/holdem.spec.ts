@@ -29,7 +29,7 @@ test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page
     await expect(page.getByRole("status", { name: "최소 레이즈 총액" })).toHaveText("100");
     await submit.click();
   } else {
-    await page.getByRole("button", { name: "레이즈 가능" }).click();
+    await page.getByRole("button", { name: /^(레이즈 가능|콜 [\d,]+)$/ }).click();
   }
   await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
   // Review shows whether each raise was full or short.
@@ -69,6 +69,28 @@ test("NL drill: the keyboard types amounts", async ({ page }) => {
   await expect(page.getByRole("status", { name: "최소 레이즈 총액" })).toHaveText("2,500");
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-verdict]").getByText(/정답!|오답/)).toBeVisible();
+});
+
+test("NL drill: silent chips are ruled a call or a raise, with the reasons in order", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const panel = page.locator("[data-chips]");
+  // Find a chip question (a third of the questions are).
+  for (let i = 0; i < 20; i++) {
+    await page.goto(`/games/nlhe/noLimit/?seed=chip${i}&players=6`);
+    await page.getByRole("button", { name: "시작", exact: true }).click();
+    const skip = page.getByRole("button", { name: "건너뛰기" });
+    if (await skip.isVisible()) await skip.click();
+    if (await panel.isVisible()) break;
+  }
+  await expect(panel.getByRole("region", { name: "먼저 낸 칩" })).toBeVisible();
+  await expect(panel.getByRole("region", { name: "새로 낸 칩" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^레이즈 → [\d,]+$/ })).toHaveCount(2);
+  const call = page.getByRole("button", { name: /^콜 [\d,]+$/ });
+  await expect(call).toBeInViewport({ ratio: 1 });
+  await call.click();
+  await expect(page.locator("[data-verdict]")).toContainText(/정답: (콜|레이즈 →) [\d,]+/);
+  await page.getByRole("button", { name: "해설" }).first().click();
+  await expect(page.getByRole("dialog")).toContainText("TDA 2026 규칙 45");
 });
 
 test("short deck: house-rule chips change the ranking and the share link", async ({ page }) => {

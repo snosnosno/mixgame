@@ -4,12 +4,13 @@ import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { VariantSpec } from "@/poker/variants/spec";
-import { isAnswered, isCorrect, noLimitPoints, shortAllIns, startNoLimit, type NLAnswer, type NLQuestion } from "@/drills/noLimit/noLimit";
+import { answerOf, isAnswered, isCorrect, noLimitPoints, shortAllIns, startNoLimit, type NLAnswer, type NLQuestion } from "@/drills/noLimit/noLimit";
 import { formatAmount, NumPad } from "../NumPad";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
+import { ChipPanel, chipRulingLines, chipTotalText } from "./ChipPanel";
 import { ActionLog, ActionTicker, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
 
 function NLTable({ q, shown, reveal, draw }: { q: NLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
@@ -34,7 +35,7 @@ function Question({ q }: { q: NLQuestion }) {
   const name = seatName;
   return (
     <p className="mb-1 text-center text-[17px] font-bold text-gold-200">
-      {fill(t(q.kind === "minRaise" ? "nlAskMinRaise" : "nlAskReopen"), { player: name(q, q.target) })}
+      {fill(t(q.chips ? "nlAskChips" : q.kind === "minRaise" ? "nlAskMinRaise" : "nlAskReopen"), { player: name(q, q.target) })}
     </p>
   );
 }
@@ -45,17 +46,20 @@ export function NoLimitExplain({ q }: { q: NLQuestion }) {
   const name = seatName;
   const shorts = shortAllIns(q);
   const lines: string[] = [];
-  if (q.kind === "minRaise") {
+  if (q.chips) {
+    lines.push(...chipRulingLines(t, q, q.chips));
+  } else if (q.kind === "minRaise") {
     lines.push(fill(t("nlWhyMin"), { bet: q.currentBet, full: q.lastFull, min: q.minRaiseTo }));
     if (q.currentBet === 0) lines.push(fill(t("nlWhyMinBet"), { bb: q.blinds.big }));
   } else {
     lines.push(fill(t(q.canRaise ? "nlWhyReopenYes" : "nlWhyReopenNo"), { player: name(q, q.target), faced: q.faced, full: q.lastFull }));
     if (q.canRaise) lines.push(fill(t("nlWhyMin"), { bet: q.currentBet, full: q.lastFull, min: q.minRaiseTo }));
   }
-  if (shorts.length > 0) lines.push(t("nlWhyShort"));
+  if (shorts.length > 0 && !q.chips) lines.push(t("nlWhyShort"));
   return (
     <div className="space-y-3">
       <ActionLog q={q} />
+      {q.chips && <ChipPanel q={q} chips={q.chips} />}
       <ul className="space-y-2">
         {lines.map((l) => (
           <li key={l} className="flex gap-2">
@@ -64,7 +68,7 @@ export function NoLimitExplain({ q }: { q: NLQuestion }) {
           </li>
         ))}
       </ul>
-      <p className="text-sm text-felt-950/70">{t("nlRuleSource")}</p>
+      <p className="text-sm text-felt-950/70">{t(q.chips ? "nlChipRuleSource" : "nlRuleSource")}</p>
     </div>
   );
 }
@@ -72,15 +76,15 @@ export function NoLimitExplain({ q }: { q: NLQuestion }) {
 function Verdict({ q, a }: { q: NLQuestion; a: NLAnswer }) {
   const { t } = useI18n();
   const ok = isCorrect(q, a);
-  const right = q.kind === "minRaise" ? formatAmount(q.minRaiseTo) : t(q.canRaise ? "nlYesRaise" : "nlNoRaise");
-  const mine = typeof a.value === "number" ? formatAmount(a.value) : a.value === null ? "-" : t(a.value ? "nlYesRaise" : "nlNoRaise");
+  const say = (v: NLAnswer["value"]) =>
+    v === null ? "-" : typeof v === "boolean" ? t(v ? "nlYesRaise" : "nlNoRaise") : q.chips ? chipTotalText(t, q, v) : formatAmount(v);
   return (
     <Feedback tone={ok ? "win" : "lose"} title={ok ? t("correctTitle") : t("wrongTitle")}>
-      {t("answer")}: <b>{right}</b>
+      {t("answer")}: <b>{say(answerOf(q))}</b>
       {!ok && (
         <>
           {" "}
-          · {t("myAnswer")}: {mine}
+          · {t("myAnswer")}: {say(a.value)}
         </>
       )}
     </Feedback>
@@ -96,8 +100,13 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: N
     <>
       <NLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />
       {replay.replaying && <ActionTicker q={q} shown={replay.shown} className="mt-1" />}
-      <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
-      {!done && q.kind !== "minRaise" && !replay.replaying && <ActionTicker q={q} className="mb-1.5" />}
+      {/* The chips need the room on a small phone once the replay is over. */}
+      {(replay.replaying || !q.chips) && <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />}
+      {!done && q.kind !== "minRaise" && !replay.replaying && (
+        // Chip questions need the height for the chips; the folds are on the seats anyway.
+        <ActionTicker q={q.chips ? { ...q, actions: q.actions.filter((s) => s.kind !== "fold") } : q} className="mb-1.5" />
+      )}
+      {q.chips && !replay.replaying && <ChipPanel q={q} chips={q.chips} className="mb-2" />}
       {(done || q.kind !== "minRaise") && !replay.replaying && <Question q={q} />}
       {replay.replaying ? null : done ? (
         <div className="mt-2">
@@ -112,6 +121,14 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: N
             </>
           }
         />
+      ) : q.chips ? (
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {q.chips.options.map((to) => (
+            <button key={to} type="button" className="btn-ghost min-h-14 px-1 text-[15px] leading-tight" onClick={() => onChange({ value: to })}>
+              {chipTotalText(t, q, to)}
+            </button>
+          ))}
+        </div>
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: true })}>
@@ -132,6 +149,7 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: NLQuestion; a: NLAnswer 
   return (
     <>
       <NLTable q={q} shown={q.actions.length} reveal draw={spec.family === "draw"} />
+      {q.chips && <ChipPanel q={q} chips={q.chips} className="my-2" />}
       <Question q={q} />
       <div className="mt-2 space-y-2">
         <Verdict q={q} a={a} />

@@ -13,13 +13,15 @@ import {
 } from "@/poker/betting/noLimit";
 import type { DrillDefinition } from "../types";
 import { sceneBoard } from "../board";
+import { generateChips, type ChipQuestion } from "./chips";
 
 /**
  * NL minimum raise / re-open drill (TDA 45, 49-A; APT minimum raise example).
  * - "minRaise": after some action, what is the smallest total the next player may raise to?
  * - "reopen": after short or full all-ins, the action is back on the first bettor: may they raise?
+ * - "chips": a player with chips already out adds more without a word: call or raise (./chips)?
  */
-export type NLQuestionKind = "minRaise" | "reopen";
+export type NLQuestionKind = "minRaise" | "reopen" | "chips";
 
 export interface Blinds {
   small: number;
@@ -48,12 +50,14 @@ export interface NLQuestion {
   /** reopen: how much the bet went up since the target last acted, and the answer. */
   faced: number;
   canRaise: boolean;
+  /** chips: what the target did with their chips, and the ruling. */
+  chips?: ChipQuestion;
   /** Postflop in a board game: the flop, turn or river on the table (scenery only). */
   board?: string[];
 }
 
 export interface NLAnswer {
-  /** minRaise: the amount entered; reopen: true = "may raise". null = not answered yet. */
+  /** minRaise: the amount entered; reopen: true = "may raise"; chips: the round total chosen. null = not answered yet. */
   value: number | boolean | null;
 }
 
@@ -65,7 +69,7 @@ export const BLIND_LEVELS: readonly Blinds[] = [
   { small: 2500, big: 5000 },
 ];
 
-const pick = <T>(rng: Rng, items: readonly T[]): T => items[randomInt(rng, items.length)];
+export const pick = <T>(rng: Rng, items: readonly T[]): T => items[randomInt(rng, items.length)];
 
 /**
  * Order of action. Preflop: the player after the big blind first; heads-up the small blind (the button).
@@ -91,7 +95,7 @@ function shortAllInTo(t: NLTable, rng: Rng, unit: number, maxIncrease = t.round.
   return t.round.currentBet + unit * (1 + randomInt(rng, Math.floor(maxIncrease / unit)));
 }
 
-class Builder {
+export class Builder {
   t: NLTable;
   steps: NLStep[] = [];
   constructor(
@@ -120,7 +124,7 @@ class Builder {
   }
 }
 
-function finish(b: Builder, kind: NLQuestionKind, street: NLQuestion["street"], players: number, target: number): NLQuestion {
+export function finish(b: Builder, kind: NLQuestionKind, street: NLQuestion["street"], players: number, target: number): NLQuestion {
   const { t } = b;
   return {
     kind,
@@ -214,7 +218,7 @@ export function generateReopen(rng: Rng, players: number): NLQuestion {
 }
 
 export function generateNoLimit(rng: Rng, players: number): NLQuestion {
-  return rng() < 0.5 ? generateMinRaise(rng, players) : generateReopen(rng, players);
+  return pick(rng, [generateMinRaise, generateReopen, generateChips])(rng, players);
 }
 
 export const noLimitDrill: DrillDefinition<NLQuestion> = {
@@ -229,7 +233,9 @@ export const noLimitDrill: DrillDefinition<NLQuestion> = {
 
 export const startNoLimit = (): NLAnswer => ({ value: null });
 export const isAnswered = (a: NLAnswer) => a.value !== null;
-export const isCorrect = (q: NLQuestion, a: NLAnswer) => (q.kind === "minRaise" ? a.value === q.minRaiseTo : a.value === q.canRaise);
+/** The right answer: a total (minimum raise, chip ruling) or yes / no (reopen). */
+export const answerOf = (q: NLQuestion): number | boolean => (q.chips ? q.chips.ruling.to : q.kind === "minRaise" ? q.minRaiseTo : q.canRaise);
+export const isCorrect = (q: NLQuestion, a: NLAnswer) => a.value === answerOf(q);
 export const noLimitPoints = (q: NLQuestion, a: NLAnswer) => (isAnswered(a) && isCorrect(q, a) ? 1 : 0);
 
 /** All-ins in the question that raised by less than a full raise (the usual trap). */
