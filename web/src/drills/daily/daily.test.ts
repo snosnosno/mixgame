@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
-import { getVariant, MIXES } from "@/poker/variants/registry";
+import { GROUPS, groupFor } from "@/lib/groups";
+import { getVariant, MIXES, VARIANTS } from "@/poker/variants/registry";
 import { drillFor } from "../registry";
 import { dailyPlan, dayNumber, isDateString, isMixId, localDateString, MIX_IDS, subtotals, totalQuestions, weakestSegment } from "./daily";
 
@@ -11,8 +12,8 @@ describe("today's mix schedule", () => {
     expect(dailyPlan("2026-12-06", "horse")).toEqual(dailyPlan("2026-12-06", "horse"));
   });
 
-  it("plays every game of the mix once, in the mix's order, starting at a game set by the date", () => {
-    for (const mix of MIX_IDS) {
+  it("HORSE and 8-Game play every game once, in the mix's order, starting at a game set by the date", () => {
+    for (const mix of ["eightGame", "horse"] as const) {
       const games = MIXES[mix];
       for (let d = 0; d < 20; d++) {
         const date = `2026-12-${String(d + 1).padStart(2, "0")}`;
@@ -20,6 +21,28 @@ describe("today's mix schedule", () => {
         const start = games.indexOf(order[0] as never);
         expect(order).toEqual([...games.slice(start), ...games.slice(0, start)]);
         expect(start).toBe(dayNumber(date) % games.length);
+      }
+    }
+  });
+
+  it("dealer's choice plays eight different games with every group in it, and reaches every game within a month", () => {
+    const seen = new Set<string>();
+    for (let d = 1; d <= 30; d++) {
+      const games = dailyPlan(`2026-11-${String(d).padStart(2, "0")}`, "dealersChoice").segments.map((s) => s.variant);
+      expect(new Set(games).size).toBe(8);
+      expect(new Set(games.map((g) => groupFor(g).id)).size).toBe(GROUPS.length);
+      games.forEach((g) => seen.add(g));
+    }
+    expect(seen.size).toBe(VARIANTS.length);
+  });
+
+  it("every day of every mix has a POT! and a showdown block, and few repeated drills", () => {
+    for (const mix of MIX_IDS) {
+      for (let d = 1; d <= 30; d++) {
+        const drills = dailyPlan(`2026-11-${String(d).padStart(2, "0")}`, mix).segments.map((s) => s.drill);
+        expect(drills.filter((x) => x === "potLimit").length).toBeGreaterThanOrEqual(1);
+        expect(drills.filter((x) => x === "showdown").length).toBeGreaterThanOrEqual(1);
+        expect(new Set(drills).size).toBeGreaterThanOrEqual(drills.length - 2);
       }
     }
   });
@@ -52,10 +75,10 @@ describe("today's mix schedule", () => {
     }
   });
 
-  it("uses more than one drill over a month", () => {
+  it("uses every drill of the app over a month", () => {
     const drills = new Set<string>();
     for (let d = 1; d <= 30; d++) dailyPlan(`2026-11-${String(d).padStart(2, "0")}`).segments.forEach((s) => drills.add(s.drill));
-    expect(drills.size).toBeGreaterThan(1);
+    expect(drills.size).toBe(11);
   });
 
   it("reads dates in the player's time zone and checks them", () => {

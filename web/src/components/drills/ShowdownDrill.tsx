@@ -25,7 +25,7 @@ import {
   type ShowdownAttempt,
   type ShowdownQuestion,
 } from "@/drills/showdown/showdown";
-import { Badge, Board, PlayerTile, type TileState } from "../Table";
+import { Badge, Board, PlayerTile, ROW_NAME_WIDTH, type TileState } from "../Table";
 import { seatLabel } from "../PotBreakdown";
 import { PlayingCard, rowUnits } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
@@ -66,16 +66,16 @@ export const tableColumns = (holeCards: number, players: number) => (holeCards <
 
 /** Stud hands: cards 3–6 are face up, 1–2 and 7 face down. */
 const STUD_BREAKS = [2, 6] as const;
-const STUD_OVERLAP = 0.5;
+const STUD_OVERLAP = 0.2;
 
 function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
   const { lang, t } = useI18n();
-  const columns = tableColumns(spec.holeCards, q.hands.length);
-  // Stud: down 2 · up 4 · down 1, set apart, overlapped more so seven cards fit two across.
+  // Stud: down 2 · up 4 · down 1, set apart, one hand per line so the seven cards stay large.
   const stud = spec.family === "stud";
+  const columns = stud ? 1 : tableColumns(spec.holeCards, q.hands.length);
   const breaks = stud ? STUD_BREAKS : undefined;
   const overlap = stud ? STUD_OVERLAP : 0.3;
-  const widths = useCardWidths(spec.holeCards, columns, stud ? rowUnits(spec.holeCards, overlap, STUD_BREAKS.length) : undefined);
+  const widths = useCardWidths(spec.holeCards, columns, stud ? rowUnits(spec.holeCards, overlap, STUD_BREAKS.length) : undefined, stud ? ROW_NAME_WIDTH : 0);
   // Deal-in only when the question first appears (not again after a pick is taken back).
   const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
@@ -84,11 +84,12 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
       {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />}
       {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
       {q.draws && <p className="eyebrow mb-2 text-center">{t("drawRounds").replace("{n}", String(q.draws[0]?.length ?? 0))}</p>}
-      <div className={`grid gap-3 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div className={`grid ${stud ? "grid-cols-1 gap-2" : columns === 3 ? "grid-cols-3 gap-3" : "grid-cols-2 gap-3"}`}>
         {q.hands.map((hand, seat) => (
           <PlayerTile
             key={hand.join()}
             index={seat}
+            row={stud}
             cards={hand}
             width={widths.hand}
             overlap={overlap}

@@ -236,13 +236,13 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
   const common = isCommonDrill(drill);
   const drillName = t(`drill_${drill}` as MessageKey);
-  const title = common ? drillName : `${spec.short} · ${drillName}`;
   const best = record?.best[players] ?? 0;
   const reviewed = log[reviewIndex];
 
   return (
     <PageShell
-      title={title}
+      title={drillName}
+      game={common ? undefined : { short: spec.short, name: spec.name[lang] }}
       icon={<IconHiLow className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
       backHref={common ? "/" : `/games/${variant}/`}
