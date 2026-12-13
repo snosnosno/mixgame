@@ -37,8 +37,8 @@ const communityCard = (q: ShortageQuestion) => {
   return FULL_DECK.find((c) => !held.has(c))!;
 };
 
-/** A pile in the middle: name on top, the cards (spread when they are to be counted), a count once known. */
-function Pile({ name, count, spread, show, width, children }: { name: string; count: number; spread?: boolean; show: boolean; width: number; children?: React.ReactNode }) {
+/** A pile in the middle: name on top, the cards (spread in fives when they are to be counted), a count once known. */
+export function Pile({ name, count, spread, show, width, children }: { name: string; count: number; spread?: boolean; show: boolean; width: number; children?: React.ReactNode }) {
   const { t } = useI18n();
   const scale = width / 15;
   const step = (spread ? Math.max(3, Math.min(6, 110 / Math.max(1, count))) : 1.5) * scale;
@@ -49,7 +49,7 @@ function Pile({ name, count, spread, show, width, children }: { name: string; co
       <span className="flex items-end" style={{ height: width * 1.4 }} aria-hidden>
         {children ??
           Array.from({ length: shown }, (_, k) => (
-            <CardBack key={k} width={width} style={{ marginLeft: k === 0 ? 0 : step - width, transform: spread ? undefined : `rotate(${(k % 3) * 9 - 9}deg)` }} />
+            <CardBack key={k} width={width} style={{ marginLeft: k === 0 ? 0 : (spread && k % 5 === 0 ? step * 2.2 : step) - width, transform: spread ? undefined : `rotate(${(k % 3) * 9 - 9}deg)` }} />
           ))}
       </span>
       <span className={`tabular text-[10px] font-bold ${show ? "text-gold-200" : "text-transparent"}`}>{fill(t("csCount"), { n: count })}</span>
@@ -103,16 +103,16 @@ function ShortageTable({ q, after }: { q: ShortageQuestion; after: boolean }) {
   );
 }
 
-function Choices({ q, a, onPick }: { q: ShortageQuestion; a: ShortageAnswer; onPick?: (x: ShortageAction) => void }) {
+export function ShortageChoices<A extends string>({ actions, labels, answer, pick, onPick }: { actions: readonly A[]; labels: Record<A, MessageKey>; answer: A; pick: A | null; onPick?: (x: A) => void }) {
   const { t } = useI18n();
   return (
     <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2">
-      {SHORTAGE_ACTIONS.map((x) => {
-        const done = a.pick !== null;
-        const tone = !done ? "border-white/15 hover:border-gold-400/60" : x === q.answer ? "border-win bg-win/15" : x === a.pick ? "border-lose bg-lose/15" : "border-white/10 opacity-60";
+      {actions.map((x) => {
+        const done = pick !== null;
+        const tone = !done ? "border-white/15 hover:border-gold-400/60" : x === answer ? "border-win bg-win/15" : x === pick ? "border-lose bg-lose/15" : "border-white/10 opacity-60";
         return (
-          <button key={x} type="button" disabled={!onPick} onClick={() => onPick?.(x)} className={`min-h-14 rounded-xl border-[1.5px] bg-felt-950/40 px-3 py-2 text-left text-[14px] font-semibold leading-snug transition ${tone}`}>
-            {t(ACTION_KEY[x])}
+          <button key={x} type="button" disabled={!onPick} onClick={() => onPick?.(x)} className={`min-h-14 rounded-xl last:odd:col-span-2 border-[1.5px] bg-felt-950/40 px-3 py-2 text-left text-[14px] font-semibold leading-snug transition ${tone}`}>
+            {t(labels[x])}
           </button>
         );
       })}
@@ -181,7 +181,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: ShortageQuestion; a: S
     <>
       <ShortageTable q={q} after={done} />
       <Ask />
-      <Choices q={q} a={a} onPick={done ? undefined : (pick) => onChange({ pick })} />
+      <ShortageChoices actions={SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} onPick={done ? undefined : (pick) => onChange({ pick })} />
       {done && (
         <div className="mx-auto mt-3 w-full max-w-md">
           <Verdict q={q} a={a} />
@@ -198,7 +198,7 @@ function Review({ q, a }: { spec: VariantSpec; q: ShortageQuestion; a: ShortageA
     <>
       <ShortageTable q={q} after />
       <Ask />
-      <Choices q={q} a={a} />
+      <ShortageChoices actions={SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} />
       <div className="mx-auto mt-3 w-full max-w-md space-y-2">
         <Verdict q={q} a={a} />
         <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>

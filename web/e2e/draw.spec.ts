@@ -105,3 +105,23 @@ test("badeucey game page: grouped with badugi, 2-7 / BADUGI halves, no low compa
   await expect(page.locator('a[href*="lowCompare"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Badacey|바데시/ }).first()).toBeVisible();
 });
+
+test("draw card shortage: stub and burns are not enough, so the muck goes in", async ({ page }) => {
+  await page.clock.install();
+  // Seed d1: 2nd draw, stub 9 + burn 1, 11 cards asked for (2 + 1 + 3 + 3 + 2), muck 17.
+  await page.goto("/games/27td/drawShortage/?seed=d1&players=6");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  const table = page.getByRole("region", { name: "이번 핸드" });
+  await expect(table).toContainText("2nd 드로우");
+  await expect(table).toContainText("17장");
+  await holdClock(page);
+  await page.getByRole("button", { name: "스텁 + 번 + 머크 섞어서 딜" }).click();
+  const verdict = page.locator("[data-verdict]");
+  await expect(verdict).toContainText("정답!");
+  await expect(verdict).toContainText("스텁 9장 · 교체 11장");
+  await expect(verdict).toContainText("스텁 15장 남음");
+  await endGame(page);
+  await page.getByRole("button", { name: /다시 보기/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  await expect(page.getByRole("dialog")).toContainText("스텁 + 번 + 머크: 9 + 1 + 17 = 27장");
+});

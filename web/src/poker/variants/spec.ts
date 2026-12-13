@@ -21,7 +21,8 @@ export type DrillId =
   | "payout"
   | "showdownOrder"
   | "bringIn"
-  | "cardShortage";
+  | "cardShortage"
+  | "drawShortage";
 
 export interface VariantSpec {
   id: string;
