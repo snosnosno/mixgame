@@ -9,7 +9,8 @@ test("showdown drill: answer, time runs out, review and explanation", async ({ p
   await page.goto("/games/plo/showdown/?seed=e2e&players=3");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
-  await playerTile(page, 1).click();
+  // Seat 1 wins this deal: a miss keeps its verdict up, a right answer moves on after 0.9 s.
+  await playerTile(page, 2).click();
   await confirmPick(page);
   await expect(page.locator("[data-verdict]")).toBeVisible();
   await endGame(page);
