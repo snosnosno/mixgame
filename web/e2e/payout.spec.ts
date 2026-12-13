@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { endGame } from "./helpers";
+import { endGame, holdClock } from "./helpers";
 
 /** Tap a winner's pile. */
 const pick = (page: Page, seat: number) => page.getByRole("button", { name: new RegExp(`^${seat}번 [\\d,]+$`) }).click();
@@ -29,6 +29,7 @@ test("payout drill (PLO8): a pot of mixed chips, paid by pushing chips and by ty
   await page.keyboard.type("27000");
   await page.getByRole("button", { name: "다음 승자" }).click();
   await page.keyboard.type("26000");
+  await holdClock(page);
   await page.getByRole("button", { name: "분배 확인" }).click();
   await expect(page.locator("[data-verdict]").getByText("정답!")).toBeVisible();
 

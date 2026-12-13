@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { confirmPick, endGame, playerTile } from "./helpers";
+import { confirmPick, endGame, playerTile, holdClock } from "./helpers";
 
 // Phase 6 (draw pack): draw table showdown (2-7, badugi), limit sizes on a draw game.
 
@@ -84,6 +84,7 @@ test("badacey showdown: the A-5 half, then the badugi half; the odd chip goes to
   await expect(page.getByText("바두기 승자는? (스플릿이면 모두)")).toBeVisible();
   await playerTile(page, 2).click();
   await playerTile(page, 3).click();
+  await holdClock(page);
   await confirmPick(page);
   const verdict = page.locator("[data-verdict]");
   await expect(verdict).toContainText("A-5 ✓");

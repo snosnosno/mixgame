@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { endGame } from "./helpers";
+import { endGame, holdClock } from "./helpers";
 
 test("showdown order: the final round replays, a seat is tapped, review explains, records show it", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-06T10:00:00") });
@@ -67,12 +67,14 @@ test("records page with nothing saved, then a weak drill from saved records", as
 });
 
 test("showdown order: an all-in means everyone shows at once; an earlier round's bet is shown but does not count", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/games/nlhe/showdownOrder/?seed=s0&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await page.getByRole("button", { name: "건너뛰기" }).click();
   await expect(page.getByText("턴 올인", { exact: true })).toBeVisible();
   // The table says what happened: the all-in was called and the others bet on into a side pot.
   await expect(page.getByText(/턴에 BTN 올인, 콜을 받았습니다/)).toBeVisible();
+  await holdClock(page);
   await page.getByRole("button", { name: "모두 공개" }).click();
   await expect(page.locator("[data-verdict]")).toContainText("정답!");
 

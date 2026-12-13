@@ -15,7 +15,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import type { DrillUI } from "./types";
-import { BoardCards, BurnCards, drawRoundName, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
+import { BoardCards, BurnCards, drawRoundName, fillAmounts as fill, REPLAY_MS, SkipReplay, useReplay } from "./SceneTable";
 
 type T = (key: MessageKey) => string;
 
@@ -180,7 +180,8 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: FLQuestion; a: FLAnswe
   const { t } = useI18n();
   const [entry, setEntry] = useState("");
   const done = a.value !== null;
-  const replay = useReplay(q.actions.length, done);
+  // The blinds are up before anyone acts, so the replay starts after them.
+  const replay = useReplay(q.actions.length, done, REPLAY_MS, q.actions.filter((s) => s.kind === "post").length);
   return (
     <>
       <FLTable q={q} shown={replay.shown} reveal={done} />

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { endGame } from "./helpers";
+import { endGame, holdClock } from "./helpers";
 
 async function finishGame(page: Page) {
   await page.clock.install();
@@ -42,6 +42,17 @@ test.describe("on a phone", () => {
     await expect(button).toBeEnabled();
     await expect(page.getByText("이미지를 만들지 못했습니다")).toHaveCount(0);
   });
+});
+
+test("limit drill before the draw: both blinds are up before anyone acts", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/badugi/fixedLimit/?seed=share&players=4");
+  await holdClock(page);
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  const table = page.getByRole("region", { name: "액션", exact: true });
+  await expect(table.getByText("드로우 전")).toBeVisible();
+  await expect(table.getByText("블라인드 100", { exact: true })).toBeVisible();
+  await expect(table.getByText("블라인드 200", { exact: true })).toBeVisible();
 });
 
 test("limit drill: the table posts the blinds (or stud's small bet), never the big bet", async ({ page }) => {

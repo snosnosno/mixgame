@@ -39,15 +39,15 @@ export function actionText(t: T, s: NLStep) {
 const raiseBadge = (s: NLStep) => !!s.effect && s.effect !== "call" && !(s.kind === "bet" || s.increase === s.to);
 
 /** Time between actions when the betting is replayed on the table. */
-const REPLAY_MS = 700;
+export const REPLAY_MS = 700;
 
 /**
  * Replays `all` actions one by one, `ms` apart; answering or "skip" shows the rest. The order of the
  * actions is the question itself, so this runs with reduced motion too (only the chip animations stop):
  * phones with "remove animations" on used to get the question straight away.
  */
-export function useReplay(all: number, done: boolean, ms = REPLAY_MS) {
-  const [shown, setShown] = useState(0);
+export function useReplay(all: number, done: boolean, ms = REPLAY_MS, from = 0) {
+  const [shown, setShown] = useState(from);
   const replaying = shown < all && !done;
   usePauseWhile(replaying);
   useEffect(() => {
