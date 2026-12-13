@@ -14,13 +14,16 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Badge, Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import { fillText, seatLabel } from "../PotBreakdown";
+import { halfName, halfTag } from "./halves";
 import type { DrillUI } from "./types";
 
 type T = (key: MessageKey) => string;
 
 const twoHalves = (q: PayoutQuestion) => q.sides.length === 2;
-/** "하이"/"로우" in a hi-lo game; a one-sided game just has "팟". */
-const sideName = (t: T, q: PayoutQuestion, half: PayoutSideQ["half"]) => (twoHalves(q) ? t(half === "high" ? "halfHigh" : "halfLow") : t("poPot"));
+/** Badeucey / badacey: a low half and a badugi half. */
+const splitGame = (q: PayoutQuestion) => q.sides.some((s) => s.half === "badugi");
+/** "하이"/"로우" in a hi-lo game, "2-7"/"A-5"/"바두기" in a split draw game; a one-sided game just has "팟". */
+const sideName = (t: T, q: PayoutQuestion, half: PayoutSideQ["half"]) => (twoHalves(q) ? halfName(t, q.sides.find((s) => s.half === half)!, q.sides) : t("poPot"));
 
 function StudCard({ code }: { code: string }) {
   return <span className={`rounded bg-ivory px-1 font-black ${isRed(code) ? "text-lose" : "text-felt-950"}`}>{prettyCard(code)}</span>;
@@ -35,7 +38,7 @@ function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
     <span className="mt-0.5 flex flex-wrap items-center justify-center gap-1">
       {wins.map((s) => (
         <span key={s.half} className="inline-flex items-center gap-0.5">
-          {twoHalves(q) && <Badge tone={s.half === "high" ? "gold" : "sky"}>{s.half === "high" ? "HI" : "LO"}</Badge>}
+          {twoHalves(q) && <Badge tone={s.half === "high" ? "gold" : "sky"}>{halfTag(s, q.sides)}</Badge>}
           {!twoHalves(q) && q.kind === "button" && <Badge tone="gold">{t("winBadge")}</Badge>}
           {s.cards?.[seat] && <StudCard code={s.cards[seat]!} />}
         </span>
@@ -323,7 +326,7 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
   if (twoHalves(q) && paid.length === 1) lines.push(t("poNoLowScoop"));
   if (paid.length === 2) {
     const [a, b] = paid.map((s) => s.amount);
-    lines.push(fillText(t(a === b ? "poHalves" : "poHalvesOdd"), { high: a, low: b, unit: q.unit }));
+    lines.push(fillText(t(splitGame(q) ? (a === b ? "poHalvesSplit" : "poHalvesSplitOdd") : a === b ? "poHalves" : "poHalvesOdd"), { first: sideName(t, q, paid[0].half), high: a, low: b, unit: q.unit }));
   }
   for (const s of paid) {
     const n = s.winners.length;
@@ -364,7 +367,7 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
       </section>
       <p className="text-sm">
         {t(q.kind === "button" ? "poRuleButton" : "poRuleStud")}
-        {twoHalves(q) && ` ${t("poRuleHalves")}`}
+        {twoHalves(q) && ` ${t(splitGame(q) ? "poRuleSplit" : "poRuleHalves")}`}
       </p>
       {lowStud && <p className="text-sm">{t("poRuleRazz")}</p>}
       <p className="text-sm text-felt-950/70">{t("poRuleSource")}</p>

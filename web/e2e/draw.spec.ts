@@ -69,3 +69,38 @@ test("draw tables show the round: 3rd draw with three burn cards at the showdown
   await expect(table.getByText("3rd 드로우")).toBeVisible();
   await expect(table.getByRole("img", { name: "번 카드 3장" })).toBeVisible();
 });
+
+test("badacey showdown: the A-5 half, then the badugi half; the odd chip goes to the A-5 half", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/badacey/showdown/?seed=e2e&players=4");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(playerTile(page, 1).getByRole("img")).toHaveCount(5);
+  await expect(page.getByText("A-5 승자는? (스플릿이면 모두)")).toBeVisible();
+  // No qualifier in A-5: no "no low" button.
+  await expect(page.getByRole("button", { name: "로우 없음" })).toHaveCount(0);
+  // Seed e2e, question 1: A-5 → seat 3 (6-5-4-2-A); badugi → seats 2 and 3 tie with 5-4-2-A.
+  await playerTile(page, 3).click();
+  await confirmPick(page);
+  await expect(page.getByText("바두기 승자는? (스플릿이면 모두)")).toBeVisible();
+  await playerTile(page, 2).click();
+  await playerTile(page, 3).click();
+  await confirmPick(page);
+  const verdict = page.locator("[data-verdict]");
+  await expect(verdict).toContainText("A-5 ✓");
+  await expect(verdict).toContainText("BADUGI ✓");
+  await endGame(page);
+  await page.getByRole("button", { name: /다시 보기/ }).click();
+  await page.getByRole("button", { name: "해설" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("4장 바두기");
+  await expect(sheet).toContainText("홀수 칩은 A-5 쪽으로.");
+});
+
+test("badeucey game page: grouped with badugi, 2-7 / BADUGI halves, no low compare", async ({ page }) => {
+  await page.goto("/games/badeucey/");
+  await expect(page.getByText("2-7 / BADUGI").first()).toBeVisible();
+  await expect(page.getByText("2-7 반 + 바두기 반 · 홀수 칩은 2-7로")).toBeVisible();
+  await expect(page.getByRole("link", { name: /팟 분배/ })).toBeVisible();
+  await expect(page.locator('a[href*="lowCompare"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Badacey|바데시/ }).first()).toBeVisible();
+});

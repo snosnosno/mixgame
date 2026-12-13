@@ -69,8 +69,8 @@ export function readingOrder(hand: HighHand): string[] {
 export function cardsInOrder(rule: HighRule | LowRule, hand: HighHand | LowHand | Low27Hand | BadugiHand): string[] {
   if (rule === "standard" || rule === "shortDeck") return readingOrder(hand as HighHand);
   if (rule === "27") return readingOrder((hand as Low27Hand).high);
-  // A-5 and badugi: the ace is the lowest card.
-  const value = (c: string) => (parseCard(c).rank === 12 ? -1 : parseCard(c).rank);
+  // A-5 and badugi: the ace is the lowest card (badeucey's badugi plays it high).
+  const value = (c: string) => (parseCard(c).rank === 12 && rule !== "badugiAceHigh" ? -1 : parseCard(c).rank);
   return [...hand.cards].sort((a, b) => value(b) - value(a));
 }
 

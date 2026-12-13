@@ -88,6 +88,43 @@ describe("lowball-only games report one low side", () => {
   });
 });
 
+describe("split draw games: a low half and a badugi half from the same five cards", () => {
+  it("badeucey: 7-5-4-3-2 with four suits is the best 2-7 and holds the best ace-high badugi 5-4-3-2", () => {
+    const r = showdown(v("badeucey"), { hands: [h("7S 5H 4D 3C 2S"), h("8S 6H 4C 3D 2H")] });
+    expect(r.sides.map((s) => [s.half, s.rule])).toEqual([
+      ["low", "27"],
+      ["badugi", "badugiAceHigh"],
+    ]);
+    expect(r.high).toBeUndefined();
+    expect(r.wholePot).toEqual([0]);
+    expect(r.sides[1].best!.cards).toHaveLength(4);
+    expect((r.sides[1].best as { values: number[] }).values).toEqual([5, 4, 3, 2]);
+  });
+  it("badeucey: the ace is high on both halves", () => {
+    // P1: A-6-4-3-2 is ace-high in 2-7 (loses to K-high) but its badugi plays 6-4-3-2 without the ace.
+    const r = showdown(v("badeucey"), { hands: [h("KS QH JD 9C 8S"), h("AS 6S 4C 3D 2H")] });
+    expect(r.sides[0].winners).toEqual([0]);
+    expect(r.sides[1].winners).toEqual([1]);
+    expect(r.sides[1].best!.cards).not.toContain("AS");
+    expect(r.wholePot).toBeNull();
+  });
+  it("badacey: the wheel and A-2-3-4 rainbow are both nuts; a tied badugi splits that half only", () => {
+    const r = showdown(v("badacey"), { hands: [h("AS 2H 3D 4C 5S"), h("AH 2S 3C 4D 6H")] });
+    expect(r.sides.map((s) => [s.half, s.rule])).toEqual([
+      ["low", "a5"],
+      ["badugi", "badugi"],
+    ]);
+    expect(r.sides[0].winners).toEqual([0]);
+    expect(r.sides[1].winners).toEqual([0, 1]);
+    expect(r.wholePot).toBeNull();
+  });
+  it("badacey: A-5 has no qualifier, so a paired hand can still win the low half", () => {
+    const r = showdown(v("badacey"), { hands: [h("KS KH QD JC 9S"), h("KD KC QS QH JD")] });
+    expect(r.sides[0].winners).toEqual([0]);
+    expect(r.sides[0].best).not.toBeNull();
+  });
+});
+
 describe("short deck uses the house rules", () => {
   it("with both flush and full house available, APT picks the flush", () => {
     const deal = { hands: [h("AH KH"), h("QS QD")], board: h("QH 9H 6H AS AD") };

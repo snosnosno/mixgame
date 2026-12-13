@@ -10,7 +10,7 @@ export const PACKS = {
   omaha8: ["plo8", "bigo"],
   stud: ["stud", "stud8", "razz"],
   "27": ["27td", "27sd"],
-  badugi: ["badugi"],
+  badugi: ["badugi", "badeucey", "badacey"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type PackId = keyof typeof PACKS;

@@ -6,7 +6,7 @@ Next.js 16 정적 export 앱입니다. 서버 없이 `out/` 폴더를 어디서�
 
 | 경로 | 내용 |
 |---|---|
-| `/` | 홈: 오늘의 믹스 카드, 게임 6묶음(홀덤·오마하·오마하 하이로·스터드·2-7·배두기, `src/lib/groups.ts`), 공통(사이드팟 연습·계산기) |
+| `/` | 홈: 오늘의 믹스 카드, 게임 6묶음(홀덤·오마하·오마하 하이로·스터드·2-7·바두기, `src/lib/groups.ts`), 공통(사이드팟 연습·계산기) |
 | `/games/[variant]/` | 종목 페이지: 같은 묶음 종목 전환, 연습 목록과 내 기록, 규칙 요약·하우스 룰 (15개) |
 | `/games/[variant]/[drill]/` | 드릴 (60초, 틀리면 시계가 멈추고 해설을 바로 볼 수 있음, 문제별 결과·리뷰). 사이드팟은 종목과 무관해 `/games/nlhe/sidePot/` 하나. `?seed=abc&players=4`로 같은 문제 재현, 숏덱은 `&sd=10` |
 | `/daily/` | 오늘의 믹스 (`?mix=horse`) |
@@ -19,7 +19,7 @@ Next.js 16 정적 export 앱입니다. 서버 없이 `out/` 폴더를 어디서�
 ```
 src/
   app/            라우트(page.tsx), sitemap.ts, robots.ts
-  poker/          순수 TS 포커 엔진: core, eval(하이·A-5·2-7·배두기·숏덱), variants, rules, betting, showdown
+  poker/          순수 TS 포커 엔진: core, eval(하이·A-5·2-7·바두기·숏덱), variants, rules, betting, showdown
   drills/         드릴 로직(문제 생성·채점·해설, 시드 RNG) + registry
   components/     DrillRunner 셸, 드릴별 화면(drills/), 테이블·카드·키패드
   stats/          기록 화면 계산

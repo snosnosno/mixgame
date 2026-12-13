@@ -5,7 +5,7 @@ const FAMILY_ACCENT = { board: "bg-gold-400 text-felt-950", stud: "bg-stud text-
 /** Game tag, betting (NL/PL/FL) and HI/LO badges; text labels so colour is never the only cue. */
 export function VariantBadges({ spec, size = "sm" }: { spec: VariantSpec; size?: "sm" | "md" }) {
   const cls = `inline-flex items-center rounded-md px-1.5 font-extrabold tracking-wide ${size === "md" ? "py-0.5 text-xs" : "py-px text-[10px]"}`;
-  const halves = spec.high && spec.low ? "HI / LO" : spec.high ? "HIGH" : "LOW";
+  const halves = spec.badugi ? `${spec.low === "27" ? "2-7" : "A-5"} / BADUGI` : spec.high && spec.low ? "HI / LO" : spec.high ? "HIGH" : "LOW";
   return (
     <span className="flex flex-wrap items-center gap-1">
       <span className={`${cls} ${FAMILY_ACCENT[spec.family]}`}>{spec.short}</span>

@@ -39,7 +39,7 @@
 | E4 | `poker/eval/high.ts` | 5장 하이. 옵션 `shortDeck`: A-6-7-8-9 스트레이트, 플러시/풀하우스·트립스/스트레이트 순위 교체(하우스 룰) | 기존 테스트 + 숏덱 경계 |
 | E5 | `poker/eval/lowA5.ts` | A-5 로우. `qualifier: 8 \| null`. 8/b는 페어 불가, 라즈는 페어 허용(불리) | 오라클(O8, Stud8, 라즈) 일치 |
 | E6 | `poker/eval/low27.ts` | 2-7 로우. A 하이, 휠 없음, 스트레이트·플러시 불리 | 오라클(2-7) 일치 |
-| E7 | `poker/eval/badugi.ts` | 4장(또는 5장 중 최적 4장). `aceHigh` 옵션(배드듀시) | 브루트포스 오라클 일치 |
+| E7 | `poker/eval/badugi.ts` | 4장(또는 5장 중 최적 4장). `aceHigh` 옵션(바듀시) | 브루트포스 오라클 일치 |
 | E8 | `poker/eval/describe.ts` | 핸드 이름 한/영: "K 하이 스트레이트", "7-5 로우", "3장 바두기" | 단위 테스트 |
 | E9 | `poker/variants/` | `VariantSpec` 타입 + P0 9종(nlhe, plo, o8, plo8, stud, stud8, razz, 27td, badugi) + 계열별 목록 + 믹스 로테이션(HORSE, 8-Game) | 레지스트리 무결성 테스트 |
 | E10 | `poker/rules/houseRules.ts` | `HouseRules`, `APT_HOUSE_RULES`(limitCap 5 등) | ADR-0003 |
@@ -52,7 +52,7 @@
 - 오라클 판 수를 환경 변수로 늘리기(`ORACLE_ROUNDS`).
 
 ### P2 (설계만 고려)
-- 배드듀시/배드에이시 스플릿(평가기는 이번에 준비, 종목 정의는 P2).
+- 바듀시/바데시 스플릿: `VariantSpec.badugi` + 쇼다운 `half: "badugi"` (2026-12-13 종목 추가).
 - 하우스 룰 프리셋 추가(WSOP 등).
 
 ## 핵심 API (요약)
@@ -84,7 +84,7 @@ showdown(spec, deal, rules = APT_HOUSE_RULES): ShowdownResult
 | 질문 | 누가 | 막는가 |
 |---|---|---|
 | 숏덱 순위: APT 페이지의 본문과 목록이 모순. 본문(플러시 > 풀하우스, 트립스 > 스트레이트)을 기본값으로 함 | 오너 | 아니요(옵션 제공) |
-| 배드에이시 홀수 칩 원문 오기 → A-5 쪽으로 해석 | 오너 / APT 확인 | 아니요(Phase 7) |
+| 바데시 홀수 칩 원문 오기 → A-5 쪽 | 2026-12-06 사용자 확정 | 해결 |
 | 라즈 브링인에서 A 취급(원문 미명시) → A 로우(K가 가장 높음) | 오너 | 아니요(Phase 5) |
 
 ## 일정
