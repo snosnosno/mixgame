@@ -16,6 +16,24 @@ export const CHIP_COLORS: Record<ChipDenomination, string> = {
   500000: "#db2777",
 };
 
+/** Chips light enough to need dark print. */
+const LIGHT_CHIPS = new Set<number>([1000, 25000, 100000]);
+
+/** One real chip with its value printed on it (1K, 25K), for questions about the chips themselves. */
+export function Chip({ value, pulled }: { value: number; pulled?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`tabular inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[3px] border-dashed border-white/85 text-[10px] font-black shadow-md ${
+        LIGHT_CHIPS.has(value) ? "text-felt-950" : "text-white"
+      } ${pulled ? "opacity-35 grayscale" : ""}`}
+      style={{ backgroundColor: CHIP_COLORS[value as ChipDenomination] }}
+    >
+      {value >= 1000 ? `${value / 1000}K` : value}
+    </span>
+  );
+}
+
 /**
  * A small stack of casino chips with the amount next to it (the bet in front of a seat). The stack
  * holds one chip per denomination the amount needs (largest at the bottom); an all-in gets an orange ring.

@@ -76,7 +76,7 @@ describe("noLimit drill generation", () => {
 
   it("amounts are whole small-blind units", () => {
     for (const i of seeds(300)) {
-      const q = generateNoLimit(createRng(`u:${i}`), 6);
+      const q = (i % 2 ? generateMinRaise : generateReopen)(createRng(`u:${i}`), 6);
       for (const a of q.actions) if (a.to !== undefined) expect(a.to % q.blinds.small).toBe(0);
     }
   });
