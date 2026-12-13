@@ -153,9 +153,8 @@ export function StudCards({ up, down7, width, overlap = 0.5 }: { up: string[]; d
 /**
  * A stud hand in front of a seat on a betting table: the two down cards tucked together, the
  * face-up cards overlapped so each one's index shows, and (7th street) one more down card.
- * fresh7: the 7th-street card pops in.
  */
-export function SeatStudCards({ up, down7, width, fresh7 }: { up: readonly string[]; down7: boolean; width: number; fresh7?: boolean }) {
+export function SeatStudCards({ up, down7, width }: { up: readonly string[]; down7: boolean; width: number }) {
   const { t } = useI18n();
   const tuck = -width * 0.8;
   const step = -width * 0.38;
@@ -168,7 +167,7 @@ export function SeatStudCards({ up, down7, width, fresh7 }: { up: readonly strin
           <PlayingCard code={c} width={width} />
         </span>
       ))}
-      {down7 && <CardBack width={width} style={{ marginLeft: step }} className={fresh7 ? "animate-pop" : ""} />}
+      {down7 && <CardBack width={width} style={{ marginLeft: step }} />}
     </span>
   );
 }

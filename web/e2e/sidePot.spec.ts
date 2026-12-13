@@ -38,7 +38,7 @@ test("side-pot drill: three pots built right, review lists them, explanation cou
   const sheet = page.getByRole("dialog");
   await expect(sheet).toContainText("600 × 3명");
   await expect(sheet).toContainText("폴드한 4번의 칩 300");
-  await expect(sheet).toContainText("콜 안 된");
+  await expect(sheet).toContainText("콜을 받지 못한 칩");
 });
 
 test("side-pot drill: the pot being edited stays above the keypad", async ({ page }) => {
@@ -78,6 +78,6 @@ test("side-pot calculator: pots, eligibility, dead money and the uncalled bet", 
   // Main 300 × 3 + folded 200 = 1,100 (1, 2, 3); side 700 × 2 = 1,400 (2, 3); 1,500 back to seat 3.
   await expect(result).toContainText("1,100");
   await expect(result).toContainText("1,400");
-  await expect(result).toContainText("3번의 콜 안 된 1,500");
+  await expect(result).toContainText("3번의 콜을 받지 못한 칩 1,500");
   await expect(result.getByRole("listitem").first()).toContainText("1번, 2번, 3번");
 });

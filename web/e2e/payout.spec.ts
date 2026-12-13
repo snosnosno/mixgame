@@ -57,5 +57,5 @@ test("payout drill (Stud8): highest-card note, a wrong pile is marked with the r
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog")).toContainText("최고 카드(무늬 포함");
+  await expect(page.getByRole("dialog")).toContainText("이긴 5장 중 최고 카드가 높은 승자부터");
 });

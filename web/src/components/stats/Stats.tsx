@@ -8,7 +8,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { useSettings } from "@/stores/settings";
 import { getVariant } from "@/poker/variants/registry";
 import { playableDrills } from "@/drills/registry";
-import { MIN_ATTEMPTS, heatLevel, recentPlays, statsGrid, summary, weakDrills, weakTags } from "@/stats/stats";
+import { MIN_ATTEMPTS, heatLevel, recentPlays, statsGrid, playableRecords, summary, weakDrills, weakTags } from "@/stats/stats";
 import { formatDuration } from "@/lib/useToday";
 import { PageShell } from "../Shell";
 import { IconStats } from "../Icons";
@@ -33,9 +33,10 @@ export function Stats() {
   const tagLabel = useTagLabel();
   const grid = statsGrid(records, GROUPS.flatMap(groupVariants), playableDrills);
   const sum = summary(records);
-  const weak = weakDrills(records);
-  const tags = weakTags(records);
-  const recent = recentPlays(records);
+  const playable = playableRecords(records, GROUPS.flatMap(groupVariants), playableDrills);
+  const weak = weakDrills(playable);
+  const tags = weakTags(playable);
+  const recent = recentPlays(playable);
   const days = Object.values(daily ?? {})
     .sort((a, b) => b.date.localeCompare(a.date) || a.mix.localeCompare(b.mix))
     .slice(0, 7);
