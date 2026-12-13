@@ -234,7 +234,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     go("review");
   };
 
-  const common = isCommonDrill(drill);
+  const common = isCommonDrill(variant, drill);
   const drillName = t(`drill_${drill}` as MessageKey);
   const best = record?.best[players] ?? 0;
   const reviewed = log[reviewIndex];

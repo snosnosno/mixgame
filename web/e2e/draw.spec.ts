@@ -62,8 +62,8 @@ test("limit bet sizes on 2-7 triple draw: the table names the draw", async ({ pa
   await expect(page.getByText(/드로우 전|(1st|2nd|3rd) 드로우/).first()).toBeVisible();
 });
 
-test("draw tables show the round: 3rd draw with three burn cards at the showdown", async ({ page }) => {
-  await page.goto("/games/27td/showdownOrder/?seed=e2e&players=4");
+test("draw tables show the round: 3rd draw with three burn cards", async ({ page }) => {
+  await page.goto("/games/27td/fixedLimit/?seed=d1&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const table = page.getByRole("region", { name: "액션", exact: true });
   await expect(table.getByText("3rd 드로우")).toBeVisible();

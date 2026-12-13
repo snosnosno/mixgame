@@ -32,8 +32,12 @@ export const groupVariants = (g: GameGroup): VariantSpec[] => g.variants.map(get
 
 /**
  * Drills that do not depend on the game (the side-pot split is the same everywhere) live once, on
- * the home page, under one host variant.
+ * the home page, under one host variant. Stud decides the showdown order by the cards showing, so
+ * Seven Card Stud keeps its own.
  */
-export const COMMON_DRILLS: readonly { drill: DrillId; variant: string }[] = [{ drill: "sidePot", variant: "nlhe" }];
+export const COMMON_DRILLS: readonly { drill: DrillId; variant: string }[] = [
+  { drill: "sidePot", variant: "nlhe" },
+  { drill: "showdownOrder", variant: "nlhe" },
+];
 
-export const isCommonDrill = (drill: DrillId) => COMMON_DRILLS.some((c) => c.drill === drill);
+export const isCommonDrill = (variant: string, drill: DrillId) => COMMON_DRILLS.some((c) => c.variant === variant && c.drill === drill);

@@ -137,7 +137,7 @@ export function VariantPage({ id }: { id: string }) {
       <PackNotice id={id} />
       <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
       <ul className="flex flex-col gap-2">
-        {spec.drills.filter((d) => !isCommonDrill(d)).map((d) => {
+        {spec.drills.filter((d) => !isCommonDrill(id, d)).map((d) => {
           const name = t(`drill_${d}` as MessageKey);
           if (!playable.includes(d))
             return (
