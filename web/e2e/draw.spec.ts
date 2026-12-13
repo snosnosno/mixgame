@@ -94,13 +94,13 @@ test("badacey showdown: the A-5 half, then the badugi half; the odd chip goes to
   await page.getByRole("button", { name: "해설" }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toContainText("4장 바두기");
-  await expect(sheet).toContainText("홀수 칩은 A-5 쪽으로.");
+  await expect(sheet).toContainText("홀수 칩은 A-5 쪽이 받습니다.");
 });
 
 test("badeucey game page: grouped with badugi, 2-7 / BADUGI halves, no low compare", async ({ page }) => {
   await page.goto("/games/badeucey/");
   await expect(page.getByText("2-7 / BADUGI").first()).toBeVisible();
-  await expect(page.getByText("2-7 반 + 바두기 반 · 홀수 칩은 2-7로")).toBeVisible();
+  await expect(page.getByText("2-7 반 + 바두기 반 · 홀수 칩은 2-7 쪽")).toBeVisible();
   await expect(page.getByRole("link", { name: /팟 분배/ })).toBeVisible();
   await expect(page.locator('a[href*="lowCompare"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Badacey|바데시/ }).first()).toBeVisible();
@@ -124,4 +124,10 @@ test("draw card shortage: stub and burns are not enough, so the muck goes in", a
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("dialog")).toContainText("스텁 + 번 + 머크: 9 + 1 + 17 = 27장");
+});
+
+test("drills start inside their player range (the draw card shortage needs 5–6 players)", async ({ page }) => {
+  await page.goto("/games/27td/drawShortage/");
+  const picked = page.getByRole("button", { pressed: true }).filter({ hasText: /^\d$/ });
+  await expect(picked).toHaveText(/^[56]$/);
 });

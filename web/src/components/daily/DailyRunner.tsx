@@ -184,10 +184,13 @@ export function DailyRunner() {
     go(phase === "review" ? "over" : "start");
   };
 
+  // The game on screen: the header names it large while playing and reviewing.
+  const shown = plan && (phase === "intro" || phase === "playing") ? plan.segments[segment] : plan && phase === "review" && log[reviewIndex] ? plan.segments[log[reviewIndex].segment] : null;
+  const shownSpec = shown && getVariant(shown.variant);
   const score = plan ? log.reduce((s, e) => s + scoreOf(plan, e), 0) : 0;
 
   return (
-    <PageShell title={t("dailyTitle")} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave}>
+    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave}>
       {phase === "start" && (
         <DailyStart
           plan={shownPlan}
@@ -288,7 +291,7 @@ export function MixPicker({ mix, onMix }: { mix: MixId; onMix: (m: MixId) => voi
           type="button"
           aria-pressed={mix === m}
           onClick={() => onMix(m)}
-          className={`h-11 flex-1 rounded-xl text-[15px] font-bold transition ${mix === m ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10"}`}
+          className={`h-11 flex-1 whitespace-nowrap rounded-xl px-1 text-[15px] font-bold transition ${mix === m ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10"}`}
         >
           {t(`mix_${m}` as MessageKey)}
         </button>
@@ -316,7 +319,7 @@ function DailyStart({
       <div>
         <p className="eyebrow tabular">{plan?.date ?? "…"}</p>
         <h2 className="mt-1 text-3xl font-black tracking-tight">{t("dailyTitle")}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-white/70">{fill(t("dailyDescription"), { mix: t(`mix_${mix}` as MessageKey), n: plan?.segments[0]?.questions ?? 3 })}</p>
+        <p className="mt-2 text-sm leading-relaxed text-white/70">{fill(t("dailyDescription"), { mix: t(`mix_${mix}` as MessageKey), games: plan?.segments.length ?? "…", n: plan?.segments[0]?.questions ?? 3 })}</p>
       </div>
       <MixPicker mix={mix} onMix={onMix} />
       <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-felt-950/40 px-4 py-2.5">
@@ -335,7 +338,6 @@ function DailyStart({
 function DailyStatus({ plan, segment, n, score, elapsed }: { plan: DailyPlan; segment: number; n: number; score: number; elapsed: number }) {
   const { t } = useI18n();
   const s = plan.segments[segment];
-  const spec = getVariant(s.variant);
   return (
     <div className="mb-3 flex items-center gap-3">
       <div className="panel flex items-baseline gap-2 px-4 py-2">
@@ -351,10 +353,8 @@ function DailyStatus({ plan, segment, n, score, elapsed }: { plan: DailyPlan; se
           ))}
         </div>
         <p className="mt-1 flex justify-between gap-2 text-xs font-bold text-white/70">
-          <span className="truncate">
-            {spec.short} · {drillName(t, s.drill)}
-          </span>
-          <span className="tabular shrink-0">{n > 0 ? fill(t("dailyQuestionOf"), { n, total: s.questions }) : fill(t("dailyGameOf"), { n: segment + 1, total: plan.segments.length })}</span>
+          <span className="tabular shrink-0">{fill(t("dailyGameOf"), { n: segment + 1, total: plan.segments.length })}</span>
+          {n > 0 && <span className="tabular shrink-0">{fill(t("dailyQuestionOf"), { n, total: s.questions })}</span>}
         </p>
       </div>
       <div className="tabular panel px-3 py-2 text-sm font-extrabold text-gold-200" role="timer" aria-label={t("dailyTime")}>

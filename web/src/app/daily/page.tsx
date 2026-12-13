@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "오늘의 믹스 · Today's Mix",
-  description: "매일 바뀌는 HORSE·8-Game 로테이션, 종목당 3문제. 모두 같은 문제.",
+  description: "매일 바뀌는 8종목(딜러스 초이스)과 HORSE·8-Game, 종목당 3문제. 모두 같은 문제.",
   path: "/daily/",
 });
 

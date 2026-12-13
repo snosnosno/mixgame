@@ -47,6 +47,9 @@ const tileStyles: Record<TileState, string> = {
   low: "border-low bg-low/15 shadow-[0_0_0_4px_rgb(124_199_255/0.15)]",
 };
 
+/** Pixels for the seat name in a one-hand-per-line tile. */
+export const ROW_NAME_WIDTH = 46;
+
 export function PlayerTile({
   index,
   cards,
@@ -61,6 +64,7 @@ export function PlayerTile({
   overlap = 0.3,
   breaks,
   hand,
+  row,
 }: {
   index: number;
   cards: string[];
@@ -76,8 +80,11 @@ export function PlayerTile({
   breaks?: readonly number[];
   /** Replaces the face-up card row (e.g. a stud hand with cards face down). */
   hand?: ReactNode;
+  /** Name beside the cards instead of above them: one hand per line. */
+  row?: boolean;
 }) {
   const { t } = useI18n();
+  const cardRow = hand ?? <CardRow cards={cards} width={width} overlap={overlap} breaks={breaks} highlightCards={highlightCards} dimOthers={!!highlightCards} deal={deal} />;
   return (
     <button
       type="button"
@@ -87,11 +94,23 @@ export function PlayerTile({
       className={`group relative flex flex-col items-center gap-2 rounded-2xl border-[1.5px] px-2 pb-2.5 pt-2 transition duration-200
         enabled:active:scale-[0.97] disabled:cursor-default ${tileStyles[state]}`}
     >
-      <span className="flex h-5 items-center gap-1.5 text-[13px] font-bold text-white/85">
-        {seatLabel(t, index)}
-        {badge}
-      </span>
-      {hand ?? <CardRow cards={cards} width={width} overlap={overlap} breaks={breaks} highlightCards={highlightCards} dimOthers={!!highlightCards} deal={deal} />}
+      {row ? (
+        <span className="flex items-center justify-center">
+          <span className="flex shrink-0 flex-col items-center gap-1 pr-1 text-base font-extrabold text-white/90" style={{ width: ROW_NAME_WIDTH }}>
+            {seatLabel(t, index)}
+            {badge}
+          </span>
+          {cardRow}
+        </span>
+      ) : (
+        <>
+          <span className="flex h-5 items-center gap-1.5 text-[13px] font-bold text-white/85">
+            {seatLabel(t, index)}
+            {badge}
+          </span>
+          {cardRow}
+        </>
+      )}
       {caption && <span className="w-full text-[11.5px] font-medium leading-snug text-white/80">{caption}</span>}
     </button>
   );

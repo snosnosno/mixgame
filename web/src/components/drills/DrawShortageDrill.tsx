@@ -22,11 +22,47 @@ import { CardBack } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
-import { Pile, ShortageChoices } from "./CardShortageDrill";
 import { drawRoundName, fillAmounts as fill } from "./SceneTable";
 import type { DrillUI } from "./types";
 
 const ACTION_KEY: Record<DrawShortageAction, MessageKey> = { normal: "dsNormal", burns: "dsBurns", muck: "dsMuck" };
+
+/** A pile in the middle: name on top, the cards (spread in fives when they are to be counted), a count once known. */
+function Pile({ name, count, spread, show, width, children }: { name: string; count: number; spread?: boolean; show: boolean; width: number; children?: React.ReactNode }) {
+  const { t } = useI18n();
+  const scale = width / 15;
+  const step = (spread ? Math.max(3, Math.min(6, 110 / Math.max(1, count))) : 1.5) * scale;
+  const shown = spread ? count : Math.min(count, 6);
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/75">{name}</span>
+      <span className="flex items-end" style={{ height: width * 1.4 }} aria-hidden>
+        {children ??
+          Array.from({ length: shown }, (_, k) => (
+            <CardBack key={k} width={width} style={{ marginLeft: k === 0 ? 0 : (spread && k % 5 === 0 ? step * 2.2 : step) - width, transform: spread ? undefined : `rotate(${(k % 3) * 9 - 9}deg)` }} />
+          ))}
+      </span>
+      <span className={`tabular text-[10px] font-bold ${show ? "text-gold-200" : "text-transparent"}`}>{fill(t("csCount"), { n: count })}</span>
+    </div>
+  );
+}
+
+function ShortageChoices<A extends string>({ actions, labels, answer, pick, onPick }: { actions: readonly A[]; labels: Record<A, MessageKey>; answer: A; pick: A | null; onPick?: (x: A) => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2">
+      {actions.map((x) => {
+        const done = pick !== null;
+        const tone = !done ? "border-white/15 hover:border-gold-400/60" : x === answer ? "border-win bg-win/15" : x === pick ? "border-lose bg-lose/15" : "border-white/10 opacity-60";
+        return (
+          <button key={x} type="button" disabled={!onPick} onClick={() => onPick?.(x)} className={`min-h-14 rounded-xl last:odd:col-span-2 border-[1.5px] bg-felt-950/40 px-3 py-2 text-left text-[14px] font-semibold leading-snug transition ${tone}`}>
+            {t(labels[x])}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /** The table with this draw's discards already thrown away; once answered, after the draw is dealt. */
 function ShortageTable({ q, after }: { q: DrawShortageQuestion; after: boolean }) {

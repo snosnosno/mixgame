@@ -52,6 +52,15 @@ export function statsGrid(records: Record<string, DrillRecord>, variants: readon
   return { drills, rows };
 }
 
+/**
+ * Records of drills that still have a page. A removed drill keeps its record (its points count toward
+ * the dealer rank) but must not be linked to.
+ */
+export function playableRecords(records: Record<string, DrillRecord>, variants: readonly VariantSpec[], drillsOf: (spec: VariantSpec) => DrillId[]): Record<string, DrillRecord> {
+  const keys = new Set(variants.flatMap((spec) => drillsOf(spec).map((d) => recordKey(spec.id, d))));
+  return Object.fromEntries(Object.entries(records).filter(([key]) => keys.has(key)));
+}
+
 export interface StatSummary {
   plays: number;
   correct: number;

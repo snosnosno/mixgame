@@ -172,7 +172,7 @@ test("razz showdown: seven cards a hand, no board, low only", async ({ page }) =
   await page.clock.install();
   await page.goto("/games/razz/showdown/?seed=s1&players=7");
   await page.getByRole("button", { name: "시작", exact: true }).click();
-  await expect(page.getByText("다운 2장 · 업 4장 · 7구 다운")).toBeVisible();
+  await expect(page.getByText("다운 2장 · 업 4장 · 마지막 다운 1장")).toBeVisible();
   await expect(page.getByRole("region", { name: "커뮤니티 카드" })).toHaveCount(0);
   await expect(playerTile(page, 7).getByRole("img")).toHaveCount(7);
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
@@ -186,7 +186,7 @@ test("bring-in drill: pick the seat, the review explains the rule and the hands 
   await page.clock.install();
   await page.goto("/games/stud/bringIn/?seed=b1&players=7");
   await page.getByRole("button", { name: "시작", exact: true }).click();
-  await expect(page.getByText("4구", { exact: true })).toBeVisible();
+  await expect(page.getByText("4번째 딜", { exact: true })).toBeVisible();
   await expect(page.getByText("첫 액션은?")).toBeVisible();
   // Player 5 folded earlier: its seat cannot be picked.
   await expect(playerTile(page, 5)).toBeDisabled();
@@ -217,31 +217,6 @@ test("limit drill: the round replays, the total is entered, the review counts th
   await expect(page.getByRole("region", { name: "벳 세기" })).toBeVisible();
 });
 
-test("card shortage quiz: eight-handed stud, 3 cards in the stub → one community card", async ({ page }) => {
-  await page.clock.install();
-  await page.goto("/games/stud/cardShortage/?seed=c1&players=8");
-  await page.getByRole("button", { name: "시작", exact: true }).click();
-  const table = page.getByRole("region", { name: "이번 핸드" });
-  await expect(table).toContainText("스텁");
-  await expect(table).toContainText("머크");
-  await expect(table).toContainText("6구");
-  await holdClock(page);
-  await page.getByRole("button", { name: /커뮤니티 카드 1장/ }).click();
-  await expect(page.locator("[data-verdict]")).toContainText("정답!");
-  await expect(page.locator("[data-verdict]")).toContainText("스텁 3장");
-  // The table moves on to 7th street with the community card in the middle.
-  await expect(table).toContainText("7구");
-  await expect(table).toContainText("커뮤니티");
-});
-
-test("card shortage: the muck never goes back in", async ({ page }) => {
-  await page.clock.install();
-  await page.goto("/games/stud/cardShortage/?seed=c1&players=8");
-  await page.getByRole("button", { name: "시작", exact: true }).click();
-  await page.getByRole("button", { name: /머크 섞어서 딜/ }).click();
-  await expect(page.locator("[data-verdict]")).toContainText("죽은 카드");
-});
-
 test("a miss stops the clock until 'next question', with the explanation one tap away; results list each question", async ({ page }) => {
   await page.clock.install();
   // PLO8 seed q19: the high is split between 1번 and 3번, so 1번 alone is a miss.
@@ -266,10 +241,4 @@ test("a miss stops the clock until 'next question', with the explanation one tap
   // The first question is the miss: its chip opens the review there.
   await page.getByRole("button", { name: /^문제 1:/ }).click();
   await expect(page.getByText(/문제 1 \//)).toBeVisible();
-});
-
-test("drills start inside their player range (card shortage needs 7–8 players)", async ({ page }) => {
-  await page.goto("/games/stud/cardShortage/");
-  const picked = page.getByRole("button", { pressed: true }).filter({ hasText: /^\d$/ });
-  await expect(picked).toHaveText(/^[78]$/);
 });

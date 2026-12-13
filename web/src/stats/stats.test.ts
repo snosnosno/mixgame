@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getVariant } from "@/poker/variants/registry";
+import { playableDrills } from "@/drills/registry";
+import { VARIANTS, getVariant } from "@/poker/variants/registry";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 import type { DrillRecord } from "@/stores/records";
-import { accuracyOf, bestOf, heatLevel, recentPlays, sessionMisses, splitKey, statsGrid, summary, weakDrills, weakTags } from "./stats";
+import { accuracyOf, bestOf, heatLevel, playableRecords, recentPlays, sessionMisses, splitKey, statsGrid, summary, weakDrills, weakTags } from "./stats";
 
 const rec = (correct: number, total: number, extra: Partial<DrillRecord> = {}): DrillRecord => ({ best: {}, plays: 1, correct, total, lastPlayed: null, ...extra });
 
@@ -35,6 +36,14 @@ describe("stats aggregation (S12)", () => {
     expect(g.rows[1].cells[1]).toBeNull();
     expect(g.rows[1].cells[0]).toMatchObject({ accuracy: null, plays: 0 });
     expect(statsGrid(records, specs, () => []).rows).toEqual([]);
+  });
+
+  it("a removed drill keeps counting in the totals but is never listed or linked", () => {
+    const all = { ...records, "stud/cardShortage": rec(1, 20, { lastPlayed: "2026-12-13T09:00:00.000Z" }) };
+    const open = playableRecords(all, VARIANTS, playableDrills);
+    expect(Object.keys(open).sort()).toEqual(["plo/potLimit", "plo/showdown", "razz/bringIn", "stud/bringIn"]);
+    expect(weakDrills(open).map((w) => w.drill)).not.toContain("cardShortage");
+    expect(summary(all).total).toBe(summary(records).total + 20);
   });
 
   it("adds up everything", () => {

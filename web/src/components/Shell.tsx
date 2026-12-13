@@ -14,6 +14,7 @@ const iconBtn =
 
 export function PageShell({
   title,
+  game,
   icon,
   onBack,
   backHref = "/",
@@ -21,6 +22,8 @@ export function PageShell({
   children,
 }: {
   title: string;
+  /** The poker game being played: shown large, with the title under it. */
+  game?: { short: string; name: string };
   icon?: ReactNode;
   /** Called instead of going back (e.g. to leave a running game). */
   onBack?: () => void;
@@ -33,7 +36,7 @@ export function PageShell({
   return (
     <div className="flex min-h-dvh w-full flex-col">
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-2 px-3">
+        <div className="mx-auto flex h-16 w-full max-w-3xl items-center gap-2 px-3">
           {onBack ? (
             <button type="button" onClick={onBack} className={iconBtn} aria-label={t("back")}>
               <IconBack />
@@ -44,8 +47,20 @@ export function PageShell({
             </Link>
           )}
           <h1 className="flex min-w-0 flex-1 items-center gap-2 text-[17px] font-bold tracking-tight">
-            {icon && <span className="text-gold-400">{icon}</span>}
-            <span className="truncate">{title}</span>
+            {game ? (
+              <span className="min-w-0">
+                <span className="flex items-baseline gap-1.5 leading-none">
+                  <span className="shrink-0 text-[26px] font-black text-gold-300">{game.short}</span>
+                  {game.name !== game.short && <span className="truncate text-[13px] leading-tight text-white/85">{game.name}</span>}
+                </span>
+                <span className="mt-1 block truncate text-[13px] leading-tight text-white/75">{title}</span>
+              </span>
+            ) : (
+              <>
+                {icon && <span className="text-gold-400">{icon}</span>}
+                <span className="truncate">{title}</span>
+              </>
+            )}
           </h1>
           {right ?? <SettingsButtons />}
         </div>
@@ -140,7 +155,7 @@ export function StreakBanner({ streak }: { streak: number }) {
   const { t } = useI18n();
   const heat = Math.max(1, streakHeat(streak));
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-40 flex justify-center">
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-[5.25rem] z-40 flex justify-center">
       <div className={`animate-combo rounded-full px-5 py-2 text-center text-lg font-black tracking-tight shadow-lift ${HEAT_TONE[heat]}`}>
         🔥 {t("streakN").replace("{n}", String(streak))} · {t(`streakHot_${heat}` as MessageKey)}
       </div>
