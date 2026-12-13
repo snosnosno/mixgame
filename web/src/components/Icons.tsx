@@ -17,6 +17,12 @@ export const IconBack = ({ className = "h-5 w-5" }: P) => (
   </svg>
 );
 
+export const IconShare = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M12 15V4M8 7.5L12 3.5l4 4M6 11H5v9h14v-9h-1" />
+  </svg>
+);
+
 export const IconSoundOn = ({ className = "h-5 w-5" }: P) => (
   <svg {...base} className={className}>
     <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />

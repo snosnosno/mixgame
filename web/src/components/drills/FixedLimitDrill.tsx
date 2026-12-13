@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { seatPositions } from "@/drills/noLimit/table";
-import { fixedLimitPoints, startFixedLimit, type FLAnswer, type FLQuestion, type FLStep } from "@/drills/fixedLimit/fixedLimit";
+import { blindsOf, fixedLimitPoints, startFixedLimit, type FLAnswer, type FLQuestion, type FLStep } from "@/drills/fixedLimit/fixedLimit";
 import { formatAmount, NumPad } from "../NumPad";
 import { BetTable, type BetTableSeat } from "../BetTable";
 import { SeatStudCards } from "../PlayingCard";
@@ -98,7 +98,8 @@ function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: b
           <BoardCards cards={q.board} />
           {q.family === "draw" && <BurnCards count={q.round} />}
           <span className="tabular text-sm font-black text-ivory sm:text-base">
-            {formatAmount(q.stakes.small)}/{formatAmount(q.stakes.big)}
+            {/* Only what the table posts: working out the big bet is the dealer's job. */}
+            {q.family === "stud" ? fill(t("flSmallBet"), { small: q.stakes.small }) : fill(t("flBlinds"), blindsOf(q.stakes))}
           </span>
           {q.stakes.bringIn && (
             <span className="tabular text-[10px] font-bold text-gold-200">
@@ -131,7 +132,7 @@ export function FixedLimitExplain({ q }: { q: FLQuestion }) {
   else why = fill(t("flWhyRaise"), { bet: q.currentBet, unit: q.unit, answer: q.answer, n: String(q.bets + 1) });
   return (
     <div className="space-y-3">
-      <p className="font-semibold">{fill(t(big ? "flUnitBig" : "flUnitSmall"), { round: roundName(t, q), unit: q.unit })}</p>
+      <p className="font-semibold">{fill(t(big ? "flUnitBig" : "flUnitSmall"), { round: roundName(t, q), unit: q.unit, small: q.stakes.small })}</p>
       <p className="text-sm">{t(rule)}</p>
       <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("flCountTitle")}>
         <h3 className="mb-1.5 font-bold text-felt-800">{t("flCountTitle")}</h3>
