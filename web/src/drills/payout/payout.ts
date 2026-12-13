@@ -12,6 +12,8 @@ import type { DrillDefinition, DrillOptions } from "../types";
  * mix of chip colours (the smallest of them is the odd chip); given who won each half, pay every winner,
  * by pushing chips or typing the amount.
  * - Hi-lo: half each; an odd chip between halves goes to the high. No qualifying low → high scoops.
+ * - Split draw games: half to the low (2-7 / A-5), half to the badugi; the odd chip between halves goes
+ *   to the badeucey 2-7 half / the badacey A-5 half (oddChipSideFor). Both halves always have a winner.
  * - Ties inside a half: equal parts in whole chips; odd chips one each, in order:
  *   board and draw games, the winners closest to the button's left;
  *   stud (and razz), the winner whose winning five holds the highest card, suit included
@@ -22,7 +24,7 @@ import type { DrillDefinition, DrillOptions } from "../types";
 export type PayoutKind = "button" | "stud";
 
 export interface PayoutSideQ {
-  half: "high" | "low";
+  half: "high" | "low" | "badugi";
   rule: EvalRule;
   /** Empty: nobody qualifies for this half (no low). */
   winners: number[];
@@ -101,7 +103,7 @@ function count(rng: Rng, weights: readonly number[], max: number): number {
 export const buttonOrder = (n: number, button: number) => Array.from({ length: n }, (_, i) => (button + 1 + i) % n);
 
 /** Rank index range of the highest card in a winning five: high hands 6…A; A-5 lows 5…8 (8-or-better) or 6…10 (razz). */
-function highestRanks(half: "high" | "low", rule: EvalRule): [number, number] {
+function highestRanks(half: PayoutSideQ["half"], rule: EvalRule): [number, number] {
   if (half === "high") return [4, 12];
   return rule === "a5-8" ? [3, 6] : [4, 8];
 }
@@ -149,7 +151,11 @@ function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): 
   const kind: PayoutKind = spec.family === "stud" ? "stud" : "button";
   const hiLo = spec.high !== null && spec.low !== null;
   const sides: PayoutSideQ[] = [];
-  if (hiLo) {
+  if (spec.badugi && spec.low) {
+    sides.push({ half: "low", rule: spec.low, winners: seats(rng, n, count(rng, [0.6, 0.3, 0.1], n)) });
+    sides.push({ half: "badugi", rule: spec.badugi, winners: seats(rng, n, count(rng, [0.6, 0.3, 0.1], n)) });
+    if (new Set(sides.flatMap((s) => s.winners)).size === 1) return null;
+  } else if (hiLo) {
     sides.push({ half: "high", rule: spec.high!, winners: seats(rng, n, count(rng, [0.6, 0.3, 0.1], n)) });
     // No qualifying low one time in five.
     const lows = rng() < 0.2 ? 0 : count(rng, [0.55, 0.4, 0.05], n);
