@@ -1,74 +1,48 @@
-# 다음 세션 프롬프트 (3.1.0 이후)
+# 다음 세션 프롬프트 (3.8.2 이후)
 
-Phase 0~9가 끝났고 웹 앱은 **3.1.0**입니다(출시 노트: [RELEASE_NOTES_3.1.0.md](RELEASE_NOTES_3.1.0.md), 이전 [3.0.0](RELEASE_NOTES_3.0.0.md)). 3.1 작업 브랜치는 `claude/busy-franklin-s92m8a`입니다. 다음 세션은 아래 "사용자 결정"을 먼저 확인한 뒤, "붙여 넣을 프롬프트"를 새 세션에 붙여 넣어 시작합니다.
-
-- **작업 기준:** 3.0.0 PR이 머지됐다면 `main`, 아니면 그 PR 브랜치(`claude/upbeat-cerf-hr5ppx` 계열)입니다.
-
-## 붙여 넣기 전에 사용자가 할 일 / 결정할 것
-
-1. **PR 머지**: 3.0.0 PR(Phase 6~8)을 머지합니다. main 보호 규칙의 필수 체크는 `check`, `e2e`입니다.
-2. **Cloudflare Pages 연결 (이슈 #4)**: Workers & Pages → Pages → Connect to Git → `snosnosno/mixgame`, 프로덕션 브랜치 `main`, Root `web`, Build `npm run build`, Output `out`, 환경 변수 `NODE_VERSION=22`. 첫 배포 주소(`*.pages.dev`)를 알려 주세요.
-3. **사이트 주소**: Pages 주소나 도메인이 정해지면 Pages 환경 변수 `NEXT_PUBLIC_SITE_URL`에 넣습니다. 비워 두면 canonical·OG·사이트맵이 기본값 `https://dealer-master.pages.dev`를 가리킵니다.
-4. **분석 사용 여부**: GoatCounter는 예전처럼 `mixgame` 코드로 기본 동작합니다. 다른 코드는 `NEXT_PUBLIC_GOATCOUNTER`로 바꾸고, 끄려면 `off`로 둡니다.
-5. **프로덕션 전환**: Netlify 프로덕션은 아직 예전 Flutter 빌드(`docs/`)입니다. Cloudflare로 옮길지, Netlify 프로덕션도 `web/`으로 바꿀지 정해 주세요.
-6. **남은 규칙 결정**
-   - 숏덱 하우스 룰을 바꿔서 푼 기록을 APT 기록과 따로 저장할지(지금은 합쳐짐).
-7. **이후 항목(D6, D7)**: 로그인·결제 재검토 시점, Flutter 코드(`lib/`, `docs/`)를 별도 브랜치로 보관하고 main에서 지울 시점.
-
-## 다음에 할 만한 일 (우선순위 제안)
-
-- **3.1 플레이 테스트에서 남은 것(낮음)**: 로우 비교는 "속도 연습"임을 더 드러내기, 드로우 쇼다운의 교체 장수 칩 정리 여부. (공개 순서 단조로움·홀덤 핸드 이름 난이도는 3.1에서 해결)
-
-- **P2 종목**: A-5 트리플 드로우, 5카드 드로우, 스터드 하이로 레귤러.
-- **배포 후 점검**: 실제 호스트에서 `_headers`(CSP) 적용 확인, Lighthouse PWA·성능·접근성 점수, 설치·오프라인 동작(안드로이드 크롬, iOS 사파리).
-- **유지보수 아이디어**
-  - 서비스 워커 업데이트 알림("새 버전이 있습니다 · 새로고침") — 지금은 다음 방문 때 조용히 바뀝니다.
-  - 기록 내보내기/가져오기(JSON) — 로그인 전까지 기기 이동 수단.
-  - 기록 히트맵 모바일 보기: 지금은 표 안에서 가로 스크롤(첫 열 고정). 종목별 카드형 보기도 검토.
-  - 카드 SVG 최적화(J·Q·K가 장당 22~28KB gzip): SVGO로 줄이면 첫 드릴 로딩이 가벼워집니다.
-  - Next.js·의존성 업데이트(eslint 10 피어 충돌 해소 시 `.npmrc`의 `legacy-peer-deps` 제거).
-  - e2e에 접근성 자동 검사(axe) 추가.
-
----
-
-## 붙여 넣을 프롬프트
+아래 블록을 새 세션에 그대로 붙여 넣습니다. "이번에 할 일"만 원하는 대로 바꾸면 됩니다.
 
 ```
-딜러 마스터(Dealer Master) 3.0.0 이후 작업을 이어서 진행해줘. 한국어로 대화하고, 내가 자리에 없어도 끝까지 진행해.
+mixgame(딜러 마스터) 3.8.2 다음 작업을 이어서 해 줘. 한국어로.
 
 ## 시작
-1. 저장소 루트 CLAUDE.md → plan/README.md → plan/04-roadmap.md(진행 기록 마지막 줄) → plan/NEXT_SESSION_PROMPT.md(사용자 결정 목록) → plan/RELEASE_NOTES_3.0.0.md 를 읽어. 규칙의 단일 기준은 plan/06-house-rules.md, 엔진 API는 plan/07-engine-spec.md, 드릴 구조는 plan/02-architecture.md §4야.
-2. 브랜치: 3.0.0 PR이 머지됐으면 main에서 새 브랜치를 만들어. main에는 직접 push하지 마.
-3. 작업 목록(Task)을 먼저 만들고 진행 상황을 계속 갱신해.
+1. 저장소 C:\Users\user\Desktop\random_card\mixgame (GitHub snosnosno/mixgame), 앱은 web/ 이야.
+2. CLAUDE.md → plan/04-roadmap.md(체크 안 된 항목과 진행 기록 마지막 줄) → plan/RELEASE_NOTES_3.8.2.md 순서로 읽어. 판정 규칙 기준은 plan/06-house-rules.md야.
+3. 최신 main은 `git fetch origin +refs/heads/main:refs/remotes/origin/main` 으로 받고, origin/main에서 새 브랜치를 만들어. 로컬 브랜치 docs/next-session-prompt에 있는 이 문서 커밋도 새 PR에 함께 넣어.
 
-## 이번 세션 목표: (내가 고른 항목을 여기에 적어)
-예) P2 종목 A-5 트리플 드로우 추가
-- poker/variants/registry.ts에 종목 스펙(바두기 + 2-7 / A-5 스플릿, FL, 드로우 3회), 쇼다운 판정(반쪽별 승자), 팟 분배 드릴(splitSides, oddChipSideFor), 로우 비교·핸드 이름 연결.
-- APT 원문 badeucey / badacey 페이지와 대조하고 ADR-0003 "원문 대조 기록"에 남겨.
+## 이번에 할 일
+1. 실사이트에 문의 메일이 안 보이는 문제 고치기.
+   - 원인: 직접 배포에 쓰는 web-out은 .github/workflows/web.yml의 check 작업이 만드는데, 그 빌드 단계에 NEXT_PUBLIC_* 값이 전달되지 않아. deploy 작업에만 있어.
+   - 저장소 변수 NEXT_PUBLIC_SUPPORT_EMAIL은 이미 등록돼 있어. check 빌드에 공개 변수를 넘기고, 다른 변수가 비어 있을 때 테스트와 화면이 그대로인지 확인해.
+   - 이걸 고쳐야 나중에 광고 단위(NEXT_PUBLIC_REWARDED_AD_UNIT)를 등록해도 광고가 켜져.
+2. 끝나면 로드맵에서 다음 작업 후보를 3개 이하로 추천해 줘.
 
-## 참고
-- 드릴 추가 = src/drills/<id>/ 순수 로직 + 테스트, src/drills/registry.ts의 DRILLS, src/components/drills/index.ts의 DRILL_UI. 경로·사이트맵·메타데이터(src/lib/seo.ts)는 레지스트리에서 자동 생성돼.
-- 오프라인: npm run build가 scripts/build-sw.mjs로 out/sw.js에 파일 목록을 넣어. 새 정적 파일 종류를 추가하면 src/lib/pwa/precache.ts 분류를 확인해.
-- 저장 데이터는 stores/records.ts의 sanitizePersisted가 검증해. 저장 구조를 바꾸면 여기와 테스트를 함께 고쳐.
-- 분석 이벤트는 src/lib/analytics.ts의 track(). NEXT_PUBLIC_GOATCOUNTER가 없으면 아무것도 안 해.
-- CSP는 public/_headers(e2e 서버도 적용). 외부 스크립트·이미지를 추가하면 여기에 허용해야 해.
+## 지금 상태
+- 실사이트: https://dealer-master.pages.dev (Cloudflare Pages)
+- 크레딧·결제는 꺼 놓았고 전 종목 무료야. 광고는 3판마다 1회로 구현했지만 광고 단위가 없어서 아직 안 나와.
+- 쇼다운 순서는 홈 "공통"과 세븐 카드 스터드에만 있고, 오늘의 믹스에는 안 나와.
+- 다른 종목용 쇼다운 순서 코드(드로우·라즈 분기)는 메뉴에서 안 쓰지만 남겨 뒀어.
 
-## 활용할 도구
-- 서브에이전트 허용(Explore, Plan, general-purpose 병렬·worktree). 결과는 직접 검토하고 테스트로 확인한 뒤 합쳐.
-- 스킬: design:*(design-critique, accessibility-review), simplify, code-review(커밋 전), security-review(PR 전).
-- UI를 바꾸면 Playwright로 390px / 1280px 스크린샷을 찍어 확인하고, e2e(web/e2e)에 시나리오를 추가해.
+## 이미 정한 것 (다시 묻거나 권하지 말 것)
+- 도메인은 나중에 사고, 도전 링크는 안 만들어.
+- 배포는 직접 배포로 해. GitHub Secrets 자동 배포는 안 써.
+- 스터드 카드 부족 연습은 뺐고, 드로우 카드 부족은 유지해.
 
-## 규칙
-- 판정·계산 로직은 React와 분리된 순수 TS + 테스트. 판정 오류는 가장 치명적인 버그야. 엔진(web/src/poker) 변경 시 ORACLE_SCALE=5 npm test 로 교차검증도 돌려.
-- 사용자 문구는 web/src/i18n/messages.ts에 한/영 함께(핸드 이름은 poker/eval/describe.ts). 용어는 plan/glossary.md.
-- 커밋은 작은 단위, "web: / plan: / ci:" 형식.
-- PR을 만들면 PR 활동을 구독하고 CI·리뷰에 대응해. 머지는 내가 해.
-- 끝날 때 lint · typecheck · test · build · e2e 통과, plan/04-roadmap.md "진행 기록" 갱신, push.
-- 내 결정이 필요한 건 문서 기본값으로 진행하고 마지막에 따로 물어봐.
+## 작업 규칙
+- 로컬 커밋은 물어보지 않고 해도 돼. push·PR·머지·배포는 내가 말할 때만 해.
+- 토큰·시크릿은 채팅이나 파일에 쓰지 마.
+- 화면 문구는 web/src/i18n/messages.ts에 한/영을 함께 넣고, 소스 파일의 줄바꿈(CRLF/LF)은 그대로 둬.
+- 판정·계산을 바꾸면 테스트를 붙여. 화면을 바꾸면 390px·1280px로 직접 확인해.
+- 끝낼 때 web/에서 lint · typecheck · test · build · e2e를 돌리고 결과를 알려 줘.
 
-## 마지막 보고 (한국어)
-1. 완료한 항목과 PR·이슈 링크
-2. 테스트 결과(단위·속성·오라클·e2e)와 스크린샷 확인 내역
-3. 내가 해야 할 일
-4. 다음 세션 프롬프트 (plan/NEXT_SESSION_PROMPT.md 갱신본)
+## 배포 순서 (내가 배포하라고 하면)
+1. push·PR → CI의 check·e2e 통과 확인 → 머지 → PR 커밋과 origin/main 내용이 같은지 비교
+2. `gh run download <PR의 CI 실행 번호> --repo snosnosno/mixgame -n web-out -D <새 폴더>`
+3. web/에서 `npx wrangler pages deploy <폴더> --project-name=dealer-master --branch=main`
+4. 실사이트 확인. 이 PC에서 만든 out/은 파일 이름이 달라 404가 나니 배포하지 마.
 ```
+
+## 사용자가 할 일
+
+- 광고: Google Ad Manager 계정과 보상형 광고 단위 만들기
+- 나중에: 도메인 구입, 결제를 켤 때 토스페이먼츠 가맹 심사와 크레딧 서버 배포
