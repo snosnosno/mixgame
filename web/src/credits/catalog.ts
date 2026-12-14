@@ -4,8 +4,9 @@
  * nothing outside src/credits (no "@/" paths, no React).
  */
 
-/** Hold'em is free. Every other game group is a pack opened with credits (ids = lib/groups.ts GROUPS). */
+/** Every game group is a pack opened with credits (ids = lib/groups.ts GROUPS). */
 export const PACKS = {
+  holdem: ["nlhe", "shortdeck"],
   omaha: ["plo", "plo5", "plo6"],
   omaha8: ["plo8", "bigo"],
   stud: ["stud", "stud8", "razz"],
@@ -15,12 +16,11 @@ export const PACKS = {
 
 export type PackId = keyof typeof PACKS;
 // Spelled out: Object.keys would put "27" first (integer-like keys sort ahead of the rest).
-export const PACK_IDS: PackId[] = ["omaha", "omaha8", "stud", "27", "badugi"];
-export const FREE_VARIANTS = ["nlhe", "shortdeck"] as const;
+export const PACK_IDS: PackId[] = ["holdem", "omaha", "omaha8", "stud", "27", "badugi"];
 
 const packOf = new Map<string, PackId>(PACK_IDS.flatMap((p) => PACKS[p].map((v) => [v, p] as const)));
 
-/** The pack a game belongs to, or null for the free games (hold'em). */
+/** The pack a game belongs to, or null for a game no pack sells (always open). */
 export const packFor = (variant: string): PackId | null => packOf.get(variant) ?? null;
 export const isPackId = (v: unknown): v is PackId => typeof v === "string" && (PACK_IDS as string[]).includes(v);
 
@@ -34,7 +34,7 @@ export const PRODUCTS = [
 export type ProductId = (typeof PRODUCTS)[number]["id"];
 export const productById = (id: unknown) => PRODUCTS.find((p) => p.id === id) ?? null;
 
-/** What credits buy. */
+/** What credits buy. "all" depends on the packs still closed: allPacksCost. */
 export const COSTS = {
   /** Open a pack for good. */
   unlock: 100,
@@ -44,7 +44,10 @@ export const COSTS = {
   noAds: 150,
 } as const;
 
-export type SinkId = keyof typeof COSTS;
+export type SinkId = keyof typeof COSTS | "all";
+
+/** Opening every closed pack at once: one pack free, from three packs up. null = no bundle to offer. */
+export const allPacksCost = (closed: number): number | null => (closed >= 3 ? (closed - 1) * COSTS.unlock : null);
 
 /** Badge ids that pay a reward (= stores/progress.ts BADGES; a test keeps them in step). */
 export const BADGE_IDS = [
@@ -64,7 +67,7 @@ export const BADGE_IDS = [
   "daily30",
 ] as const;
 
-/** Rank count (= stores/progress.ts RANKS). Rank index 1.. pays 10 × (index + 1) once. */
+/** Rank count (= stores/progress.ts RANKS). Reaching rank index 1.. pays EARN.rank once. */
 export const RANK_COUNT = 8;
 
 /**
@@ -74,7 +77,7 @@ export const RANK_COUNT = 8;
 export const EARN = {
   /** Once, on the first visit. */
   welcome: 30,
-  /** Once, for players who already had records before credits came (3.6). */
+  /** Once, with the welcome bonus, for players who already had records before credits came. */
   legacy: 70,
   /** Each finished practice, up to DRILL_CAP a day. */
   drill: 1,
@@ -83,7 +86,9 @@ export const EARN = {
   /** Every 7 days in a row of today's mix. */
   daily7: 10,
   /** Each badge, once. */
-  badge: 10,
+  badge: 5,
+  /** Each rank reached, once. */
+  rank: 10,
   /** A rewarded ad watched to the end, up to AD_CAP a day, AD_GAP_MS apart. */
   ad: 2,
 } as const;
@@ -93,7 +98,10 @@ export const AD_CAP = 5;
 /** Shortest time between two ad rewards (a rewarded ad runs ~15–30 s). */
 export const AD_GAP_MS = 30_000;
 
-/** Credits for reaching rank `index` (0-based; index 0 is where everyone starts and pays nothing). */
-export const rankReward = (index: number) => 10 * (index + 1);
+/**
+ * Badge and rank rewards a player can claim in 24 hours. The server cannot check the records behind
+ * them (they stay on the device), so this slows a forged claim; a real player gets the rest later.
+ */
+export const MILESTONE_CAP = 5;
 
-export type EarnSource = keyof typeof EARN | "rank";
+export type EarnSource = keyof typeof EARN;

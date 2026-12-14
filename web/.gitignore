@@ -19,6 +19,10 @@
 /.next/
 /out/
 
+# wrangler (credits server)
+.wrangler/
+.dev.vars*
+
 # production
 /build
 

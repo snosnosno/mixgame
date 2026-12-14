@@ -26,7 +26,7 @@ import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats 
 import { packFor } from "@/credits/catalog";
 import { claimProgress, earnCredits, useAccess, useCredits } from "@/stores/credits";
 import { useToday } from "@/lib/useToday";
-import { AdBanner, CreditsGained, LockGate } from "../credits/Credits";
+import { AdBanner, CreditsGained, LockGate, RewardedAdButton } from "../credits/Credits";
 import { AdGate } from "../AdGate";
 import { adDue, countGame } from "@/ads/gate";
 import { DRILL_UI } from "./index";
@@ -76,7 +76,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   // A streak milestone banner (3, 5, 10 … in a row), cleared after a moment.
   const [milestone, setMilestone] = useState<number | null>(null);
   const [creditsGained, setCreditsGained] = useState(0);
-  // Locked games (every game but hold'em) open with credits; showdowns allow one free game a day.
+  // With credits on, games open with credits; showdowns allow one free game a day.
   const today = useToday();
   const pack = packFor(variant);
   const creditsReady = useCredits((s) => s.ready);
@@ -312,6 +312,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         >
           {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
           <CreditsGained n={creditsGained} />
+          <RewardedAdButton quiet />
           {total > 0 && today && (
             <ShareResult
               eyebrow={common ? t("appTitle") : spec.name[lang]}

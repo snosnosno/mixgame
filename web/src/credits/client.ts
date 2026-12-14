@@ -37,6 +37,16 @@ async function request(path: string, init: { method?: string; token?: string; bo
   return json;
 }
 
+/** One of the player's paid orders. */
+export interface PaidOrder {
+  orderId: string;
+  credits: number;
+  amount: number;
+  paidAt: string;
+  /** Won given back so far. */
+  refunded: number;
+}
+
 export const api = {
   createAccount: async () => {
     const r = await request("/v1/accounts", { method: "POST" });
@@ -48,6 +58,12 @@ export const api = {
   },
   earn: async (token: string, source: string, key: string) => sanitizeEntries((await request("/v1/earn", { method: "POST", token, body: { source, key } })).entries),
   spend: async (token: string, sink: string, target: string) => sanitizeEntries((await request("/v1/spend", { method: "POST", token, body: { sink, target } })).entries),
+  orders: async (token: string): Promise<PaidOrder[]> => {
+    const { orders } = await request("/v1/orders", { token });
+    return Array.isArray(orders)
+      ? orders.map((o) => ({ orderId: String(o?.orderId), credits: Number(o?.credits), amount: Number(o?.amount), paidAt: String(o?.paidAt ?? ""), refunded: Number(o?.refunded) }))
+      : [];
+  },
   order: async (token: string, productId: string) => {
     const r = await request("/v1/orders", { method: "POST", token, body: { productId } });
     return { orderId: String(r.orderId), amount: Number(r.amount), credits: Number(r.credits) };

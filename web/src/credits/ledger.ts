@@ -3,7 +3,7 @@
  * replayed from it. The app (local mode) and the credits server run these same functions, so a rule
  * is written and tested once. Entries are never edited; a refund is a new negative entry.
  */
-import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, DRILL_CAP, EARN, isPackId, PACK_IDS, rankReward, RANK_COUNT, type EarnSource, type PackId, type SinkId } from "./catalog";
+import { AD_CAP, AD_GAP_MS, allPacksCost, BADGE_IDS, COSTS, DRILL_CAP, EARN, isPackId, MILESTONE_CAP, PACK_IDS, RANK_COUNT, type EarnSource, type PackId, type SinkId } from "./catalog";
 
 /** Bought credits ("paid", refundable) are kept apart from earned ones ("free"). */
 export type CreditKind = "free" | "paid";
@@ -42,7 +42,8 @@ export function replay(entries: readonly Entry[]): CreditState {
   for (const e of entries) {
     if (e.kind === "free") free += e.delta;
     else paid += e.delta;
-    if (e.reason === "unlock" && isPackId(e.ref)) unlocked.add(e.ref);
+    // One pack, or the packs of a bundle ("stud+27").
+    if (e.reason === "unlock") for (const p of e.ref.split("+")) if (isPackId(p)) unlocked.add(p);
     if (e.reason === "day" && !seenPass.has(e.ref)) {
       const [pack, date] = e.ref.split(":");
       if (isPackId(pack) && date) {
@@ -63,6 +64,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const dayNumber = (date: string) => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
 const has = (entries: readonly Entry[], reason: string, ref: string) => entries.some((e) => e.reason === reason && e.ref === ref);
 const fail = (error: LedgerError): LedgerResult => ({ ok: false, error });
+/** Badge and rank rewards in the 24 hours before `at`. */
+const milestones = (entries: readonly Entry[], at: string) => entries.filter((e) => (e.reason === "badge" || e.reason === "rank") && Date.parse(at) - Date.parse(e.at) < 86_400_000).length;
 const earned = (reason: string, ref: string, delta: number, at: string): LedgerResult => ({ ok: true, entries: [{ reason, ref, kind: "free", delta, at }] });
 
 /**
@@ -106,11 +109,13 @@ export function earn(entries: readonly Entry[], source: string, key: string, tod
     }
     case "badge":
       if (!(BADGE_IDS as readonly string[]).includes(key)) return fail("badKey");
-      return has(entries, "badge", key) ? fail("already") : earned("badge", key, EARN.badge, at);
+      if (has(entries, "badge", key)) return fail("already");
+      return milestones(entries, at) >= MILESTONE_CAP ? fail("cap") : earned("badge", key, EARN.badge, at);
     case "rank": {
       const index = Number(key);
       if (!Number.isInteger(index) || index < 1 || index >= RANK_COUNT || String(index) !== key) return fail("badKey");
-      return has(entries, "rank", key) ? fail("already") : earned("rank", key, rankReward(index), at);
+      if (has(entries, "rank", key)) return fail("already");
+      return milestones(entries, at) >= MILESTONE_CAP ? fail("cap") : earned("rank", key, EARN.rank, at);
     }
     default:
       return fail("unknownSource");
@@ -134,6 +139,11 @@ export function spend(entries: readonly Entry[], sink: string, target: string, t
       if (!isPackId(target)) return fail("badTarget");
       if (state.unlocked.includes(target)) return fail("already");
       return charge(state, "unlock", target, COSTS.unlock, at);
+    case "all": {
+      const closed = PACK_IDS.filter((p) => !state.unlocked.includes(p));
+      const cost = allPacksCost(closed.length);
+      return cost === null ? fail("already") : charge(state, "unlock", closed.join("+"), cost, at);
+    }
     case "day": {
       if (!isPackId(target)) return fail("badTarget");
       if (state.unlocked.includes(target)) return fail("already");
@@ -151,17 +161,22 @@ export function spend(entries: readonly Entry[], sink: string, target: string, t
 /** Bought credits for a confirmed order (server only). */
 export const purchaseEntry = (orderId: string, credits: number, at: string): Entry => ({ reason: "purchase", ref: orderId, kind: "paid", delta: credits, at });
 
+/** Credits already taken back for an order (one refund entry per refund: "dm_x:0", "dm_x:1" …). */
+const takenBack = (entries: readonly Entry[], orderId: string) => entries.filter((e) => e.reason === "refund" && e.ref.startsWith(`${orderId}:`)).reduce((s, e) => s - e.delta, 0);
+
 /**
- * Refund of an order (plan/08-business.md §4.2): the bought credits still unspent, up to the
- * order's credits, are taken back and paid back pro rata. Already refunded → nothing.
+ * Refund of an order (plan/08-business.md §4.2): the bought credits still unspent, up to what is
+ * left of the order's credits, are taken back and paid back pro rata. `refunded`: won already given
+ * back, which Toss will not pay again.
  */
-export function refundFor(entries: readonly Entry[], order: { orderId: string; credits: number; amount: number }): { credits: number; amount: number } {
-  if (has(entries, "refund", order.orderId)) return { credits: 0, amount: 0 };
-  const credits = Math.max(0, Math.min(order.credits, replay(entries).paid));
-  return { credits, amount: Math.floor((order.amount * credits) / order.credits) };
+export function refundFor(entries: readonly Entry[], order: { orderId: string; credits: number; amount: number }, refunded = 0): { credits: number; amount: number } {
+  const left = order.amount - refunded;
+  const credits = Math.max(0, Math.min(order.credits - takenBack(entries, order.orderId), replay(entries).paid, Math.ceil((order.credits * left) / order.amount)));
+  return { credits, amount: Math.min(left, Math.floor((order.amount * credits) / order.credits)) };
 }
 
-export const refundEntry = (orderId: string, credits: number, at: string): Entry => ({ reason: "refund", ref: orderId, kind: "paid", delta: -credits, at });
+/** `ref` is the refund's own id: the order id, ":" and its number. */
+export const refundEntry = (ref: string, credits: number, at: string): Entry => ({ reason: "refund", ref, kind: "paid", delta: -credits, at });
 
 /** How a game can be played right now. */
 export type Access = "free" | "unlocked" | "dayPass" | "locked";

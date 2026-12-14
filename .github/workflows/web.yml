@@ -29,6 +29,7 @@ jobs:
       - run: npm run build
         env: &public-env
           NEXT_PUBLIC_CREDITS_ENABLED: ${{ vars.NEXT_PUBLIC_CREDITS_ENABLED }}
+          NEXT_PUBLIC_CREDITS_FROM: ${{ vars.NEXT_PUBLIC_CREDITS_FROM }}
           NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
           NEXT_PUBLIC_TOSS_CLIENT_KEY: ${{ vars.NEXT_PUBLIC_TOSS_CLIENT_KEY }}
           NEXT_PUBLIC_ADFIT_UNIT: ${{ vars.NEXT_PUBLIC_ADFIT_UNIT }}
@@ -58,6 +59,12 @@ jobs:
       - run: npm run e2e
         env:
           CI: "true"
+      # The same app with credits on (local mode): the paid build must stay releasable while it is off.
+      - run: npm run build && npx playwright test credits.spec.ts
+        env:
+          CI: "true"
+          NEXT_PUBLIC_CREDITS_ENABLED: "1"
+          NEXT_PUBLIC_REWARDED_AD_UNIT: /1/e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
