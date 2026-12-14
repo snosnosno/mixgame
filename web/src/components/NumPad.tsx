@@ -20,6 +20,7 @@ export function NumPad({
   disabled,
   compact,
   top,
+  beside,
   hideDisplay,
   submitLabel,
   pinned = true,
@@ -34,6 +35,8 @@ export function NumPad({
   compact?: boolean;
   /** Shown inside the pinned pad, above the amount: the question and any answer that is not a number. */
   top?: ReactNode;
+  /** Shares the line with the amount: an answer that is not a number, without making the pad taller. */
+  beside?: ReactNode;
   /** The amount is already shown in `top` (e.g. the row being filled), so no display line. */
   hideDisplay?: boolean;
   /** Words on the submit key (default "submit"). */
@@ -80,9 +83,12 @@ export function NumPad({
   return (
     <div ref={padRef} className={`${pinned ? "sticky bottom-0 z-30 [@media(orientation:landscape)_and_(max-height:500px)]:static" : "relative"} -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl [@media(max-height:760px)]:pt-2 sm:mx-0 sm:rounded-2xl sm:border`}>
       {top}
-      <output aria-live="polite" hidden={hideDisplay} aria-label={label} className={`mb-2.5 flex ${compact ? "h-10 sm:h-12" : "h-12"} items-center [@media(max-height:760px)]:mb-2 [@media(max-height:760px)]:h-10 justify-end rounded-xl border border-gold-400/40 bg-felt-950/60 px-4`}>
-        <span className={`tabular text-2xl font-extrabold ${amount ? "text-gold-200" : "text-white/45"}`}>{amount || "0"}</span>
-      </output>
+      <div hidden={hideDisplay} className="mb-2.5 flex items-center gap-1.5 [@media(max-height:760px)]:mb-2">
+        {beside}
+        <output aria-live="polite" aria-label={label} className={`flex min-w-0 flex-1 ${compact ? "h-10 sm:h-12" : "h-12"} items-center [@media(max-height:760px)]:h-10 justify-end rounded-xl border border-gold-400/40 bg-felt-950/60 px-4`}>
+          <span className={`tabular text-2xl font-extrabold ${amount ? "text-gold-200" : "text-white/45"}`}>{amount || "0"}</span>
+        </output>
+      </div>
       <div className="grid grid-cols-4 gap-1.5 [@media(max-height:760px)]:gap-1">
         {["1", "2", "3"].map((d) => (
           <button key={d} type="button" className={digit} disabled={disabled} onClick={() => push(d)}>

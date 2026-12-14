@@ -186,22 +186,24 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: FLQuestion; a: FLAnswe
   return (
     <>
       <Question q={q} done={done} />
-      <Split table={<FLTable q={q} shown={replay.shown} reveal={done} />}>
-        <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
+      {/* Stud seats hold cards, so they reach lower: a little less table on a short phone. */}
+      <Split table={<FLTable q={q} shown={replay.shown} reveal={done} />} fit={q.family === "stud" ? "max-sm:[&_section]:max-h-[max(25dvh,calc(100dvh-35rem))]" : undefined}>
         {done ? (
           <div className="mt-2">
             <Verdict q={q} a={a} />
           </div>
+        ) : replay.replaying ? (
+          <SkipReplay replaying onSkip={replay.skip} />
         ) : (
-          // The cap rides in the pinned pad, so the keypad never hides it.
+          // The cap rides in the pinned pad, so the keypad never hides it; beside the amount, so the pad never hides a seat.
           <NumPad
             value={entry}
             onChange={setEntry}
             label={t("flAmountLabel")}
             onSubmit={() => onChange({ value: Number(entry) })}
             compact
-            top={
-              <button type="button" className="btn-ghost mb-2 min-h-11 w-full text-[15px]" onClick={() => onChange({ value: "cap" })}>
+            beside={
+              <button type="button" className="btn-ghost min-h-11 flex-1 px-2 text-[15px]" onClick={() => onChange({ value: "cap" })}>
                 {t("flCap")}
               </button>
             }

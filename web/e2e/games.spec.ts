@@ -210,6 +210,8 @@ test("limit drill: the round replays, the total is entered, the review counts th
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-verdict]")).toContainText("정답!");
   await page.clock.runFor(1500);
+  // The keypad and the cap come up once the betting has replayed.
+  await page.getByRole("button", { name: "건너뛰기" }).click();
   await page.getByRole("button", { name: "캡 (콜만)" }).click();
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
