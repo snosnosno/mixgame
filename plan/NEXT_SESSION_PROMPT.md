@@ -6,8 +6,8 @@
 mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 
 ## 시작
-1. 저장소 C:\Users\user\Desktop\random_card\mixgame (GitHub snosnosno/mixgame), 앱은 web/, 크레딧 서버는 server/ 야.
-2. CLAUDE.md → plan/04-roadmap.md(체크 안 된 항목과 진행 기록 마지막 줄) 순서로 읽어. 판정 규칙 기준은 plan/06-house-rules.md, 배포와 공개 변수는 web/DEPLOY.md, 크레딧 서버는 server/README.md야.
+1. 저장소 C:\Users\user\Desktop\random_card\mixgame (GitHub snosnosno/mixgame), 앱은 web/, 크레딧 서버는 web/server/ 야.
+2. CLAUDE.md → plan/04-roadmap.md(체크 안 된 항목과 진행 기록 마지막 줄) 순서로 읽어. 판정 규칙 기준은 plan/06-house-rules.md, 배포와 공개 변수는 web/DEPLOY.md, 크레딧 서버는 web/server/README.md야.
 3. 최신 main은 `git fetch origin +refs/heads/main:refs/remotes/origin/main` 으로 받고, origin/main에서 새 브랜치를 만들어.
 
 ## 이번에 할 일
