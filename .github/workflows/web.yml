@@ -24,7 +24,17 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Public build settings come from the repository's Actions variables (never secrets: they end up in the page).
+      # web-out is what gets deployed by hand, so this build needs them as much as the deploy job's.
       - run: npm run build
+        env: &public-env
+          NEXT_PUBLIC_CREDITS_ENABLED: ${{ vars.NEXT_PUBLIC_CREDITS_ENABLED }}
+          NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
+          NEXT_PUBLIC_TOSS_CLIENT_KEY: ${{ vars.NEXT_PUBLIC_TOSS_CLIENT_KEY }}
+          NEXT_PUBLIC_ADFIT_UNIT: ${{ vars.NEXT_PUBLIC_ADFIT_UNIT }}
+          NEXT_PUBLIC_REWARDED_AD_UNIT: ${{ vars.NEXT_PUBLIC_REWARDED_AD_UNIT }}
+          NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.NEXT_PUBLIC_SUPPORT_EMAIL }}
+          NEXT_PUBLIC_SUPPORT_PHONE: ${{ vars.NEXT_PUBLIC_SUPPORT_PHONE }}
       - uses: actions/upload-artifact@v4
         with:
           name: web-out
@@ -83,17 +93,9 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - if: env.HAS_CLOUDFLARE == 'true'
         run: npm ci
-      # Public build settings come from the repository's Actions variables (never secrets: they end up in the page).
       - if: env.HAS_CLOUDFLARE == 'true'
         run: npm run build
-        env:
-          NEXT_PUBLIC_CREDITS_ENABLED: ${{ vars.NEXT_PUBLIC_CREDITS_ENABLED }}
-          NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
-          NEXT_PUBLIC_TOSS_CLIENT_KEY: ${{ vars.NEXT_PUBLIC_TOSS_CLIENT_KEY }}
-          NEXT_PUBLIC_ADFIT_UNIT: ${{ vars.NEXT_PUBLIC_ADFIT_UNIT }}
-          NEXT_PUBLIC_REWARDED_AD_UNIT: ${{ vars.NEXT_PUBLIC_REWARDED_AD_UNIT }}
-          NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.NEXT_PUBLIC_SUPPORT_EMAIL }}
-          NEXT_PUBLIC_SUPPORT_PHONE: ${{ vars.NEXT_PUBLIC_SUPPORT_PHONE }}
+        env: *public-env
       - if: env.HAS_CLOUDFLARE == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
