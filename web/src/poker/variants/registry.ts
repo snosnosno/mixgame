@@ -4,7 +4,7 @@ const HOLDEM_BOARD = [3, 1, 1] as const;
 const STUD_DEAL = { down: [2, 0, 0, 0, 1], up: [1, 1, 1, 1, 0] } as const;
 
 /** Showdown first, then the variant's own drills, then the drills every game has. */
-const drills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "handName", "payout", "showdownOrder"];
+const drills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "handName", "payout"];
 
 /**
  * Every variant the app knows.
@@ -14,11 +14,11 @@ const drills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "handN
  */
 export const VARIANTS: readonly VariantSpec[] = [
   // ── board games ──
-  { id: "nlhe", name: { ko: "노리밋 홀덤", en: "No-Limit Hold'em" }, short: "NLH", family: "board", priority: "P0", deck: "standard", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "standard", low: null, betting: "NL", maxPlayers: 8, drills: [...drills("noLimit"), "sidePot"] },
+  { id: "nlhe", name: { ko: "노리밋 홀덤", en: "No-Limit Hold'em" }, short: "NLH", family: "board", priority: "P0", deck: "standard", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "standard", low: null, betting: "NL", maxPlayers: 8, drills: [...drills("noLimit"), "sidePot", "showdownOrder"] },
   { id: "plo", name: { ko: "팟 리밋 오마하", en: "Pot-Limit Omaha" }, short: "PLO", family: "board", priority: "P0", deck: "standard", holeCards: 4, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: null, betting: "PL", maxPlayers: 8, drills: drills("potLimit") },
   { id: "plo8", name: { ko: "팟 리밋 오마하 하이로", en: "Pot-Limit Omaha Hi-Lo" }, short: "PLO8", family: "board", priority: "P0", deck: "standard", holeCards: 4, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: "a5-8", betting: "PL", maxPlayers: 8, drills: drills("lowCompare", "potLimit") },
   // ── stud ──
-  { id: "stud", name: { ko: "세븐 카드 스터드", en: "Seven Card Stud" }, short: "Stud", family: "stud", priority: "P0", deck: "standard", holeCards: 7, stud: STUD_DEAL, use: "any", high: "standard", low: null, betting: "FL", maxPlayers: 7, drills: drills("fixedLimit", "bringIn") },
+  { id: "stud", name: { ko: "세븐 카드 스터드", en: "Seven Card Stud" }, short: "Stud", family: "stud", priority: "P0", deck: "standard", holeCards: 7, stud: STUD_DEAL, use: "any", high: "standard", low: null, betting: "FL", maxPlayers: 7, drills: [...drills("fixedLimit", "bringIn"), "showdownOrder"] },
   { id: "stud8", name: { ko: "스터드 하이로", en: "Stud Hi-Lo" }, short: "Stud8", family: "stud", priority: "P0", deck: "standard", holeCards: 7, stud: STUD_DEAL, use: "any", high: "standard", low: "a5-8", betting: "FL", maxPlayers: 7, drills: drills("lowCompare", "fixedLimit", "bringIn") },
   { id: "razz", name: { ko: "라즈", en: "Razz" }, short: "Razz", family: "stud", priority: "P0", deck: "standard", holeCards: 7, stud: STUD_DEAL, use: "any", high: null, low: "a5", betting: "FL", maxPlayers: 7, drills: drills("lowCompare", "fixedLimit", "bringIn") },
   // ── draw ──

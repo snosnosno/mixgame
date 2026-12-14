@@ -23,6 +23,8 @@ export const QUESTIONS_PER_GAME = 3;
 export const DAILY_PLAYERS = 4;
 /** Drills every day has. POT! first: only the pot-limit games have it, and HORSE has just one of those. */
 const DAILY_MUSTS: readonly DrillId[] = ["potLimit", "showdown"];
+/** Drills no day has: the showdown order asks much the same question in every game. */
+const DAILY_SKIPS: readonly DrillId[] = ["showdownOrder"];
 
 export interface DailySegment {
   variant: string;
@@ -73,7 +75,7 @@ function gamesFor(date: string, mix: MixId, rng: Rng): string[] {
 
 /** One drill per game: one POT! and one showdown for sure, the rest from drills not used yet today where possible. */
 function pickDrills(games: readonly string[], rng: Rng): DrillId[] {
-  const options = games.map((id) => playableDrills(getVariant(id)));
+  const options = games.map((id) => playableDrills(getVariant(id)).filter((d) => !DAILY_SKIPS.includes(d)));
   const picked = new Map<number, DrillId>();
   const open = (d: DrillId) => options.map((_, i) => i).filter((i) => !picked.has(i) && options[i].includes(d));
   for (const d of DAILY_MUSTS) {

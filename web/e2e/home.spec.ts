@@ -39,6 +39,23 @@ test("side pots are one drill for every game, reached from home", async ({ page 
   await expect(page.getByRole("link", { name: /사이드팟/ })).toHaveCount(0);
 });
 
+test("the showdown order is one drill for every game, and stud has its own", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^쇼다운 순서/ }).click();
+  await expect(page).toHaveURL(/\/games\/nlhe\/showdownOrder\/$/);
+  await page.getByRole("link", { name: "뒤로" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  for (const id of ["nlhe", "plo", "razz", "27td"]) {
+    await page.goto(`/games/${id}/`);
+    await expect(page.getByRole("link", { name: /^쇼다운 판정/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^쇼다운 순서/ })).toHaveCount(0);
+  }
+  await page.goto("/games/stud/");
+  await page.getByRole("link", { name: /^쇼다운 순서/ }).click();
+  await page.getByRole("link", { name: "뒤로" }).click();
+  await expect(page).toHaveURL(/\/games\/stud\/$/);
+});
+
 test("old URLs forward to the new drills", async ({ page }) => {
   await page.goto("/board-reading/");
   await expect(page).toHaveURL(/\/games\/plo\/showdown\/$/, { timeout: 10_000 });

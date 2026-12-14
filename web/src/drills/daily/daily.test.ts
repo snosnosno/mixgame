@@ -75,10 +75,11 @@ describe("today's mix schedule", () => {
     }
   });
 
-  it("uses every drill of the app over a month", () => {
+  it("uses every drill of the app but the showdown order over a month", () => {
     const drills = new Set<string>();
     for (let d = 1; d <= 30; d++) dailyPlan(`2026-11-${String(d).padStart(2, "0")}`).segments.forEach((s) => drills.add(s.drill));
-    expect(drills.size).toBe(11);
+    expect(drills.size).toBe(10);
+    expect(drills).not.toContain("showdownOrder");
   });
 
   it("reads dates in the player's time zone and checks them", () => {
