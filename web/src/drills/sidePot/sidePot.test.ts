@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
-import { generateSidePot, matchRows, sidePotDrill, sidePotPoints, sidePotPossible, startSidePot, type SidePotQuestion } from "./sidePot";
+import { generateSidePot, matchRows, seatsWithChips, sidePotDrill, sidePotPoints, sidePotPossible, startSidePot, type SidePotQuestion } from "./sidePot";
 
 const q = (n: number, seed = "sp") => generateSidePot("nlhe", createRng(seed), { players: n });
 
@@ -90,5 +90,17 @@ describe("side-pot drill", () => {
       expect(sidePotPoints(x, withExcess)).toBe(sidePotPossible(x) - 1);
     }
     expect(seen).toBe(10);
+  });
+
+  it("the chips left for a pot: seats whose whole stack went into the pots before it have none", () => {
+    const seats = [300, 1000, 2500, 200].map((amount) => ({ amount, role: "call" as const }));
+    const rows = [
+      { amount: "", eligible: [0, 1, 2] },
+      { amount: "", eligible: [1, 2] },
+      { amount: "", eligible: [] },
+    ];
+    expect(seatsWithChips({ seats }, rows, 0)).toEqual([true, true, true, true]);
+    expect(seatsWithChips({ seats }, rows, 1)).toEqual([false, true, true, false]);
+    expect(seatsWithChips({ seats }, rows, 2)).toEqual([false, false, true, false]);
   });
 });

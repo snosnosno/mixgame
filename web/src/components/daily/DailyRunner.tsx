@@ -214,7 +214,11 @@ export function DailyRunner() {
             current &&
             (() => {
               const ui = uiOf(plan, current.segment);
-              return <ui.Play key={`${current.segment}:${current.n}`} spec={getVariant(plan.segments[current.segment].variant)} q={current.q} a={current.a} onChange={answer} />;
+              return (
+                <div data-first={current.n === 1 || undefined}>
+                  <ui.Play key={`${current.segment}:${current.n}`} spec={getVariant(plan.segments[current.segment].variant)} q={current.q} a={current.a} onChange={answer} />
+                </div>
+              );
             })()}
         </>
       )}

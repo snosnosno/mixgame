@@ -15,6 +15,7 @@ import { seatLabel } from "../PotBreakdown";
 import { rowUnits, StudCards } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
 const STREET_KEYS: Record<BringInQuestion["street"], MessageKey> = { 3: "street3", 4: "street4", 5: "street5", 6: "street6", 7: "street7" };
@@ -56,14 +57,9 @@ function Seats({ q, a, onPick }: { q: BringInQuestion; a: BringInAnswer; onPick?
   );
 }
 
-function Ask({ q }: { q: BringInQuestion }) {
+function Ask({ q, done }: { q: BringInQuestion; done: boolean }) {
   const { t } = useI18n();
-  return (
-    <div className="mb-3 text-center">
-      <p className="eyebrow">{t(STREET_KEYS[q.street])}</p>
-      <p className="text-[17px] font-bold text-gold-200">{t(q.street === 3 ? "biAskBringIn" : "biAskFirst")}</p>
-    </div>
-  );
+  return <Task note={t(STREET_KEYS[q.street])} ask={t(q.street === 3 ? "biAskBringIn" : "biAskFirst")} how={done ? undefined : t("howBringIn")} />;
 }
 
 function Verdict({ q, a }: { q: BringInQuestion; a: BringInAnswer }) {
@@ -129,7 +125,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: BringInQuestion; a: Br
   const done = a.pick !== null;
   return (
     <>
-      <Ask q={q} />
+      <Ask q={q} done={a.pick !== null} />
       <Seats q={q} a={a} onPick={done ? undefined : (seat) => onChange({ pick: seat })} />
       {done && (
         <div className="mt-3">
@@ -145,7 +141,7 @@ function Review({ q, a }: { spec: VariantSpec; q: BringInQuestion; a: BringInAns
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
-      <Ask q={q} />
+      <Ask q={q} done />
       <Seats q={q} a={a} />
       <div className="mt-3 space-y-2">
         <Verdict q={q} a={a} />
@@ -161,7 +157,6 @@ function Review({ q, a }: { spec: VariantSpec; q: BringInQuestion; a: BringInAns
 }
 
 export const bringInUI: DrillUI<BringInQuestion, BringInAnswer> = {
-  description: "bringInDrillDescription",
   pointRule: "onePointEach",
   begin: startBringIn,
   isDone: (_q, a) => a.pick !== null,

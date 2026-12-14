@@ -1,70 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { chipBreakdown, isChipAmount, MIN_CHIP, type ChipDenomination } from "@/poker/core/chips";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { playSound } from "@/lib/sound";
+import { BetChips } from "./Chips";
 import { formatAmount } from "./NumPad";
 import { useI18n } from "@/i18n/useI18n";
-
-/** Chip colours by denomination (poker/core/chips.ts), so a stack shows what it is made of. */
-export const CHIP_COLORS: Record<ChipDenomination, string> = {
-  100: "#26303b",
-  500: "#7c3aed",
-  1000: "#eab308",
-  5000: "#dc2626",
-  25000: "#16a34a",
-  100000: "#0ea5e9",
-  500000: "#db2777",
-};
-
-/** Chips light enough to need dark print. */
-const LIGHT_CHIPS = new Set<number>([1000, 25000, 100000]);
-
-/** One real chip with its value printed on it (1K, 25K), for questions about the chips themselves. */
-export function Chip({ value, pulled }: { value: number; pulled?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={`tabular inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[3px] border-dashed border-white/85 text-[10px] font-black shadow-md ${
-        LIGHT_CHIPS.has(value) ? "text-felt-950" : "text-white"
-      } ${pulled ? "opacity-35 grayscale" : ""}`}
-      style={{ backgroundColor: CHIP_COLORS[value as ChipDenomination] }}
-    >
-      {value >= 1000 ? `${value / 1000}K` : value}
-    </span>
-  );
-}
-
-/**
- * A small stack of casino chips with the amount next to it (the bet in front of a seat). The stack
- * holds one chip per denomination the amount needs (largest at the bottom); an all-in gets an orange ring.
- */
-export function ChipStack({
-  amount,
-  tone = "red",
-}: {
-  amount: number;
-  tone?: "red" | "orange";
-}) {
-  const chips = isChipAmount(amount) ? chipBreakdown(amount).map((c) => c.denomination) : [MIN_CHIP];
-  return (
-    <span
-      className={`inline-flex animate-pop items-center gap-1 whitespace-nowrap rounded-full bg-felt-950/75 py-0.5 pl-1 pr-2 shadow-md ring-1 ${tone === "orange" ? "ring-orange-400" : "ring-white/10"}`}
-    >
-      <span className="relative h-4 w-4" style={{ marginTop: (chips.length - 1) * 2.5 }} aria-hidden>
-        {chips.map((d, k) => (
-          <span
-            key={d}
-            className="absolute left-0 h-4 w-4 rounded-full border-2 border-dashed border-white/80 shadow-[0_1px_0_rgb(0_0_0/0.4)]"
-            style={{ top: -k * 2.5, backgroundColor: CHIP_COLORS[d] }}
-          />
-        ))}
-      </span>
-      <span className="tabular text-[11px] font-extrabold">
-        {formatAmount(amount)}
-      </span>
-    </span>
-  );
-}
 
 export interface BetTableSeat {
   position: string;
@@ -72,6 +12,13 @@ export interface BetTableSeat {
   bet: number;
   folded?: boolean;
   allIn?: boolean;
+  /** The seat's chips stand back (they are not part of what the question is about now). */
+  dimBet?: boolean;
+  /** Seats picked on and off (several at once), folded ones too: whether this one is in. */
+  picked?: boolean;
+  /** Chips can be dropped on this seat: its target id (data-drop), and whether they hover over it. */
+  drop?: string;
+  hot?: boolean;
   /** Short text under the position, e.g. the seat's last action. */
   status?: ReactNode;
   /** Cards in front of the seat (stud: the face-up cards), between the position and the status. */
@@ -158,6 +105,7 @@ export function BetTable({
   center,
   onSeatClick,
   large,
+  gather,
 }: {
   seats: BetTableSeat[];
   /** Seat with the dealer button; none in stud. */
@@ -169,6 +117,8 @@ export function BetTable({
   onSeatClick?: (seat: number) => void;
   /** A wider table on larger screens, for a drill with nothing pinned under it (e.g. cards to count). */
   large?: boolean;
+  /** The betting is over: the bets slide into the middle. */
+  gather?: boolean;
 }) {
   const n = seats.length;
   const { t } = useI18n();
@@ -177,6 +127,13 @@ export function BetTable({
   const size = useSeatSize(box, { w: 24, h: withCards ? 15 : 11 });
   const at = useMemo(() => seatTrack(n, size.w, size.h), [n, size.w, size.h]);
   const chipsLabel = t("seatChipsSr");
+  // Chips hitting the felt: whenever the bets on the table grow (not for those already there).
+  const total = seats.reduce((s, x) => s + x.bet, 0);
+  const heard = useRef(total);
+  useEffect(() => {
+    if (total > heard.current) playSound("chip");
+    heard.current = total;
+  }, [total]);
   return (
     <section
       ref={box}
@@ -202,12 +159,13 @@ export function BetTable({
       {seats.map((s, i) =>
         s.bet > 0 ? (
           <div
-            key={`bet-${i}`}
+            // A new amount is a new pile: it slides out from its seat again.
+            key={`bet-${i}-${s.bet}`}
             aria-hidden
-            className="absolute z-[21] -translate-x-1/2 -translate-y-1/2"
-            style={at(i + 1, 0.52)}
+            className={`absolute z-[21] -translate-x-1/2 -translate-y-1/2 animate-bet-out transition-all duration-500 ${gather ? "opacity-0" : s.dimBet ? "opacity-30" : ""}`}
+            style={{ ...(gather ? { left: "50%", top: "50%" } : at(i + 1, 0.54)), "--seat-left": at(i + 1, 0.85).left, "--seat-top": at(i + 1, 0.85).top } as React.CSSProperties}
           >
-            <ChipStack amount={s.bet} tone={s.allIn ? "orange" : "red"} />
+            <BetChips amount={s.bet} allIn={s.allIn} />
           </div>
         ) : null,
       )}
@@ -224,15 +182,20 @@ export function BetTable({
 
       {seats.map((s, i) => {
         const Seat = onSeatClick ? "button" : "div";
+        const canTap = onSeatClick !== undefined && (!s.folded || s.picked !== undefined);
         return (
           <Seat
             key={s.position}
             data-seat
+            data-drop={s.drop}
+            data-tap={(canTap && !s.mark && !s.picked) || undefined}
             style={at(i + 1)}
             aria-current={s.mark === "target" ? "true" : undefined}
-            {...(onSeatClick ? { type: "button" as const, disabled: s.folded, onClick: () => onSeatClick(i) } : {})}
+            {...(onSeatClick ? { type: "button" as const, disabled: !canTap, "aria-pressed": s.picked, onClick: () => onSeatClick(i) } : {})}
             className={`absolute z-20 w-[24%] -translate-x-1/2 ${withCards ? "max-w-36" : "max-w-28"} -translate-y-1/2 rounded-xl border-[1.5px] bg-felt-950/90 px-1 py-1 text-center shadow-lift backdrop-blur transition ${
-              s.mark === "target" || s.mark === "answer"
+              s.hot
+                ? "scale-110 border-gold-200 bg-gold-400/30 ring-4 ring-gold-400/60"
+                : s.mark === "target" || s.mark === "answer" || s.picked
                 ? "border-gold-400 ring-2 ring-gold-400/40"
                 : s.mark === "correct"
                   ? "border-win bg-win/20 ring-2 ring-win/40"
@@ -240,8 +203,10 @@ export function BetTable({
                     ? "animate-shake border-lose bg-lose/20 ring-2 ring-lose/40"
                     : s.mark === "turn"
                       ? "border-white/70"
-                      : "border-white/10"
-            } ${s.folded ? "opacity-40" : ""} ${onSeatClick && !s.folded ? "cursor-pointer hover:border-gold-400/70 active:scale-95 disabled:cursor-default" : ""}`}
+                      : canTap
+                        ? "border-gold-400/50"
+                        : "border-white/10"
+            } ${s.folded ? "opacity-40" : ""} ${canTap ? "cursor-pointer hover:border-gold-400 active:scale-95 disabled:cursor-default" : ""}`}
           >
             <div className="flex items-center justify-center gap-1">
               <span

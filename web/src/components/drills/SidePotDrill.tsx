@@ -5,13 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { VariantSpec } from "@/poker/variants/spec";
-import { filledRows, matchRows, sidePotPoints, sidePotPossible, startSidePot, type SidePotAnswer, type SidePotQuestion, type SPRole, type SPRow } from "@/drills/sidePot/sidePot";
+import { filledRows, matchRows, seatsWithChips, sidePotPoints, sidePotPossible, startSidePot, type SidePotAnswer, type SidePotQuestion, type SPRole, type SPRow } from "@/drills/sidePot/sidePot";
 import { formatAmount, NumPad } from "../NumPad";
 import { BetTable, type BetTableSeat } from "../BetTable";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconClose, IconInfo, IconPlus } from "../Icons";
 import { fillText, PotBreakdown, potName, seatLabel } from "../PotBreakdown";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
 type T = (key: MessageKey) => string;
@@ -31,22 +32,30 @@ const ROLE_TONE: Record<SPRole, string> = {
 /** More pots than any scene needs (4 all-ins → 5 pots), with room for one mistake. */
 const MAX_ROWS = 6;
 
-/** S8 chip stacks: every seat's chips for the hand in front of it, all-ins in orange. */
-function SPTable({ q }: { q: SidePotQuestion }) {
+/**
+ * S8 chip stacks: every seat's chips for the hand in front of it, all-ins in orange. While building a
+ * pot (`rows`, `active`): its players are lit, seats with nothing left for it stand back, and tapping
+ * a seat puts it in or out.
+ */
+function SPTable({ q, rows, active = 0, onToggle }: { q: SidePotQuestion; rows?: SPRow[]; active?: number; onToggle?: (seat: number) => void }) {
   const { t } = useI18n();
   const total = q.seats.reduce((s, x) => s + x.amount, 0);
+  const inPot = rows && seatsWithChips(q, rows, active);
   const seats: BetTableSeat[] = q.seats.map((s, seat) => ({
     position: seatLabel(t, seat),
     bet: s.amount,
     allIn: s.role === "allIn",
     folded: s.role === "fold",
+    picked: rows?.[active].eligible.includes(seat),
+    dimBet: inPot && !inPot[seat],
     status: <span className={ROLE_TONE[s.role]}>{t(ROLE[s.role])}</span>,
   }));
   // Shorter on phones so the answer rows show above the keypad.
   return (
-    <div className="max-sm:[&>section]:max-h-[28dvh]">
+    <div className="max-sm:[&>section]:max-h-[33dvh]">
       <BetTable
         seats={seats}
+        onSeatClick={onToggle}
         label={t("spTableLabel")}
         dealerLabel={t("dealer")}
         center={
@@ -183,8 +192,8 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
   if (a.submitted)
     return (
       <>
+        <Task ask={t("spAsk")} />
         <SPTable q={q} />
-        <p className="mb-1 text-center text-[17px] font-bold text-gold-200">{t("spAsk")}</p>
         <div className="mt-2 space-y-2">
           <Verdict q={q} a={a} />
           <Compare q={q} a={a} />
@@ -198,36 +207,37 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
     else onChange({ ...a, submitted: true });
   };
   return (
-    // Wide screens: the table on the left, the pot builder and keypad on the right (both stay in view).
-    <div className="md:grid md:grid-cols-2 md:items-start md:gap-5">
-      <div className="md:sticky md:top-16">
-        <SPTable q={q} />
-        <p className="mb-1 text-center text-[17px] font-bold text-gold-200">{t("spAsk")}</p>
-        <p className="mb-2 text-center text-xs text-white/55">{t("spHint")}</p>
+    <>
+      <Task still ask={t("spAsk")} how={t("spHint")} />
+      {/* Wide screens: the table on the left, the pot builder and keypad on the right (both stay in view). */}
+      <div className="md:grid md:grid-cols-2 md:items-start md:gap-5">
+        <div className="md:sticky md:top-40">
+          <SPTable q={q} rows={rows} active={cur} onToggle={(s) => toggle(cur, s)} />
+        </div>
+        <div>
+          <ol ref={listRef} className="space-y-2">
+            {rows.map((row, k) => (
+              <PotRow key={k} q={q} index={k} row={row} active={k === cur} onSelect={() => setActive(k)} onToggle={(s) => toggle(k, s)} onRemove={rows.length > 1 ? () => remove(k) : undefined} />
+            ))}
+          </ol>
+          {rows.length < MAX_ROWS && (
+            <button type="button" className="btn-ghost mx-auto mt-2 flex min-h-11" onClick={add}>
+              <IconPlus className="h-4 w-4" /> {t("spAddPot")}
+            </button>
+          )}
+          <NumPad
+            value={rows[cur].amount}
+            onChange={(v) => setRow(cur, { ...rows[cur], amount: v })}
+            label={fillText(t("spAmountLabel"), { pot: potName(t, cur) })}
+            onSubmit={submit}
+            submitLabel={t("spCheck")}
+            // The pot rows above grow as pots are added: a pinned pad would cover them.
+            pinned={false}
+            compact
+          />
+        </div>
       </div>
-      <div>
-        <ol ref={listRef} className="space-y-2">
-          {rows.map((row, k) => (
-            <PotRow key={k} q={q} index={k} row={row} active={k === cur} onSelect={() => setActive(k)} onToggle={(s) => toggle(k, s)} onRemove={rows.length > 1 ? () => remove(k) : undefined} />
-          ))}
-        </ol>
-        {rows.length < MAX_ROWS && (
-          <button type="button" className="btn-ghost mx-auto mt-2 flex min-h-11" onClick={add}>
-            <IconPlus className="h-4 w-4" /> {t("spAddPot")}
-          </button>
-        )}
-        <NumPad
-          value={rows[cur].amount}
-          onChange={(v) => setRow(cur, { ...rows[cur], amount: v })}
-          label={fillText(t("spAmountLabel"), { pot: potName(t, cur) })}
-          onSubmit={submit}
-          submitLabel={t("spCheck")}
-          // The pot rows above grow as pots are added: a pinned pad would cover them.
-          pinned={false}
-          compact
-        />
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -288,8 +298,8 @@ function Review({ q, a }: { spec: VariantSpec; q: SidePotQuestion; a: SidePotAns
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
+      <Task ask={t("spAsk")} />
       <SPTable q={q} />
-      <p className="mb-1 text-center text-[17px] font-bold text-gold-200">{t("spAsk")}</p>
       <div className="mt-2 space-y-2">
         <Verdict q={q} a={a} />
         <Compare q={q} a={a} />
@@ -305,7 +315,6 @@ function Review({ q, a }: { spec: VariantSpec; q: SidePotQuestion; a: SidePotAns
 }
 
 export const sidePotUI: DrillUI<SidePotQuestion, SidePotAnswer> = {
-  description: "sidePotDrillDescription",
   pointRule: "sidePotPointRule",
   begin: startSidePot,
   isDone: (_q, a) => a.submitted,

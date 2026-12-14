@@ -112,6 +112,15 @@ export function matchRows(q: SidePotQuestion, a: SidePotAnswer): (number | null)
   });
 }
 
+/**
+ * Which seats still have chips for pot `k`, going by the pots entered before it: a pot reaches up to
+ * its shortest eligible stack, and a seat with no more than that in front of it has nothing left.
+ */
+export function seatsWithChips(q: Pick<SidePotQuestion, "seats">, rows: readonly SPRow[], k: number): boolean[] {
+  const level = Math.max(0, ...rows.slice(0, k).flatMap((r) => (r.eligible.length ? [Math.min(...r.eligible.map((s) => q.seats[s].amount))] : [])));
+  return q.seats.map((s) => s.amount > level);
+}
+
 /** Rows that are not blank (a blank row the player added and left is ignored). */
 export const filledRows = (a: SidePotAnswer) => a.rows.filter((r) => r.amount !== "" || r.eligible.length > 0);
 
