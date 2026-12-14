@@ -25,7 +25,7 @@ import { DRILL_UI } from "../drills/index";
 import { progressNow, ResultRewards } from "../Progress";
 import { badgeStates, dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
 import { claimProgress, earnCredits } from "@/stores/credits";
-import { AdBanner, CreditsGained } from "../credits/Credits";
+import { AdBanner, CreditsGained, RewardedAdButton } from "../credits/Credits";
 
 type Phase = "start" | "ad" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
@@ -444,6 +444,7 @@ function DailyResult({
       </dl>
       {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
       <CreditsGained n={creditsGained} />
+      <RewardedAdButton quiet />
       {total > 0 && (
         <ShareResult
           eyebrow={t(`mix_${plan.mix}` as MessageKey)}

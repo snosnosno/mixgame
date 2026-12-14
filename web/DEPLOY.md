@@ -31,13 +31,22 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
 |---|---|---|
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 | **지금** (전자상거래법상 표시 의무) |
 | `NEXT_PUBLIC_SUPPORT_PHONE` | 문의 전화 | **지금** (같은 이유) |
-| `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 3판마다 보상형 광고를 봅니다 |
+| `NEXT_PUBLIC_CREDITS_FROM` | 시작일(`2027-01-15`) | 크레딧을 켜기 7일 전까지. 홈에 안내가 나옴 |
+| `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·전 종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 3판마다 보상형 광고를 봅니다 |
 | `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 | 토스 키 발급 뒤 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
 
 변수는 빌드할 때 들어갑니다. 값을 바꾸면 CI를 다시 실행하고, 그 실행의 `web-out`을 배포해야 사이트에 반영됩니다.
+
+크레딧을 켜는 순서:
+1. 서버를 테스트 키로 배포하고 웹훅을 등록합니다(`server/README.md`).
+2. `NEXT_PUBLIC_CREDITS_FROM`에 시작일을 넣어 배포합니다. 시작일은 7일 뒤보다 늦게 잡습니다.
+3. 테스트 결제 → 충전 확인 → `/admin`에서 환불까지 해 봅니다.
+4. 시작일에 서버의 `TOSS_SECRET_KEY`와 `NEXT_PUBLIC_TOSS_CLIENT_KEY`를 라이브 키로 바꾸고, `NEXT_PUBLIC_CREDITS_ENABLED=1`로 빌드해 배포합니다.
+
+`NEXT_PUBLIC_CREDITS_API` 없이 켜면 구매는 막히고 기기 안에서만 적립되므로, 판매하려면 서버를 먼저 배포합니다.
 
 ### 3. 배포
 - Actions 탭 → "Web (Next.js)" → 마지막 main 실행 → "Re-run all jobs"를 누릅니다.

@@ -1,20 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, COSTS, DRILL_CAP, EARN, PACK_IDS, PACKS, PRODUCTS, type PackId } from "@/credits/catalog";
+import { AD_CAP, allPacksCost, COSTS, DRILL_CAP, EARN, PACK_IDS, PACKS, PRODUCTS, type PackId } from "@/credits/catalog";
 import { accessFor } from "@/credits/ledger";
-import { canBuy, remoteMode } from "@/credits/client";
+import { api, canBuy, remoteMode, type PaidOrder } from "@/credits/client";
+import { BUSINESS } from "@/lib/business";
 import { useCredits, useCreditState } from "@/stores/credits";
 import { useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
 import { PageShell } from "../Shell";
-import { ADS_ENABLED, packName, RewardedAdButton, useCreditError } from "./Credits";
+import { ADS_ENABLED, BuyNotice, packName, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
-
-const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLocaleString("ko-KR")}원` : `₩${n.toLocaleString("en-US")}`);
 
 function PackRow({ pack, today, onMessage }: { pack: PackId; today: string | null; onMessage: (m: string) => void }) {
   const { lang, t } = useI18n();
@@ -61,6 +60,93 @@ function PackRow({ pack, today, onMessage }: { pack: PackId; today: string | nul
         </span>
       )}
     </li>
+  );
+}
+
+/** Every closed pack at once, for one pack less. Shown while it saves something (three packs up). */
+function AllPacks({ onMessage }: { onMessage: (m: string) => void }) {
+  const { t } = useI18n();
+  const state = useCreditState();
+  const spend = useCredits((s) => s.spend);
+  const errorText = useCreditError();
+  const [busy, setBusy] = useState(false);
+  const closed = PACK_IDS.length - state.unlocked.length;
+  const cost = allPacksCost(closed);
+  if (cost === null) return null;
+  return (
+    <li className="flex flex-col gap-2 rounded-2xl border border-gold-400/45 bg-gold-400/10 px-3 py-3 sm:flex-row sm:items-center">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-extrabold">{t(closed === PACK_IDS.length ? "allPacks" : "allPacksRest")}</span>
+        <span className="text-xs text-white/75">{t("allPacksHint").replace("{n}", String(closed)).replace("{full}", String(closed * COSTS.unlock))}</span>
+      </span>
+      <button
+        type="button"
+        className="btn-primary h-10 px-3 py-0 text-sm"
+        disabled={busy || state.total < cost}
+        onClick={async () => {
+          setBusy(true);
+          const r = await spend("all");
+          setBusy(false);
+          onMessage(r.ok ? "" : errorText(r.error));
+        }}
+      >
+        {t("packUnlock").replace("{n}", String(cost))}
+      </button>
+    </li>
+  );
+}
+
+/** The player's payments with their order numbers, and how to ask for a refund. */
+function Orders() {
+  const { lang, t } = useI18n();
+  const token = useCredits((s) => s.token);
+  const accountId = useCredits((s) => s.accountId);
+  const [orders, setOrders] = useState<PaidOrder[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!remoteMode() || !token) return;
+    let here = true;
+    api.orders(token).then(
+      (o) => here && (setOrders(o), setFailed(false)),
+      () => here && setFailed(true),
+    );
+    return () => {
+      here = false;
+    };
+  }, [token]);
+  if (!remoteMode() || (!failed && !orders?.length)) return null;
+  const mail = (o: PaidOrder) =>
+    `mailto:${BUSINESS.email}?subject=${encodeURIComponent(`${t("refundMailTitle")} ${o.orderId}`)}&body=${encodeURIComponent(`${t("orderNo")}: ${o.orderId}\n${t("storeAccount")}: ${accountId ?? ""}\n`)}`;
+  return (
+    <section className="panel p-4" aria-labelledby="orders-title">
+      <h2 id="orders-title" className="mb-2 text-lg font-extrabold">
+        {t("storeOrders")}
+      </h2>
+      {failed && <p className="text-sm text-white/75">{t("ordersFailed")}</p>}
+      <ul className="divide-y divide-white/10">
+        {orders?.map((o) => (
+          <li key={o.orderId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
+            <span className="flex min-w-0 flex-col">
+              <span className="tabular font-bold">
+                {t("creditsN").replace("{n}", String(o.credits))} · {won(o.amount, lang)}
+              </span>
+              <span className="tabular text-xs text-white/65">
+                {new Date(o.paidAt).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US")} · {t("orderNo")} <code className="break-all font-mono">{o.orderId}</code>
+              </span>
+            </span>
+            {o.refunded > 0 ? (
+              <span className="tabular font-bold text-white/75">{t("orderRefunded").replace("{price}", won(o.refunded, lang))}</span>
+            ) : (
+              BUSINESS.email && (
+                <a href={mail(o)} className="inline-flex min-h-11 items-center font-bold text-gold-300 underline underline-offset-4">
+                  {t("refundAsk")}
+                </a>
+              )
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -144,7 +230,7 @@ export function Store() {
   const state = useCreditState();
   const entries = useCredits((s) => s.entries);
   const online = useCredits((s) => s.online);
-  const buy = useCredits((s) => s.buy);
+  const buy = useBuy();
   const spend = useCredits((s) => s.spend);
   const errorText = useCreditError();
   const today = useToday();
@@ -157,7 +243,7 @@ export function Store() {
     { label: t("earn_daily"), n: `+${EARN.daily}` },
     { label: t("earn_daily7"), n: `+${EARN.daily7}` },
     { label: t("earn_badge"), n: `+${EARN.badge}` },
-    { label: t("earn_rank"), n: "+20~80" },
+    { label: t("earn_rank"), n: `+${EARN.rank}` },
   ];
 
   return (
@@ -192,6 +278,7 @@ export function Store() {
             {t("storePacks")}
           </h2>
           <ul className="flex flex-col gap-2">
+            <AllPacks onMessage={setMessage} />
             {PACK_IDS.map((p) => (
               <PackRow key={p} pack={p} today={today} onMessage={setMessage} />
             ))}
@@ -214,9 +301,8 @@ export function Store() {
                     onClick={async () => {
                       setBusy(true);
                       setMessage("");
-                      const r = await buy(p.id, `${t("appTitle")} ${t("creditsN").replace("{n}", String(p.credits))}`);
+                      setMessage(await buy(p));
                       setBusy(false);
-                      if (!r.ok) setMessage(errorText(r.error));
                     }}
                     className="flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-gold-400/30 bg-gradient-to-b from-gold-400/15 to-transparent px-2 py-3 transition hover:border-gold-300 active:scale-[0.98] disabled:opacity-50"
                   >
@@ -228,6 +314,9 @@ export function Store() {
               );
             })}
           </ul>
+          <div className="mt-2">
+            <BuyNotice />
+          </div>
         </section>
 
         {ADS_ENABLED && (
@@ -296,6 +385,8 @@ export function Store() {
             </ol>
           )}
         </section>
+
+        <Orders />
 
         <Recovery />
 

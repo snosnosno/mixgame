@@ -6,9 +6,15 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
   "vars": {
-    // The app's address(es), comma-separated. Change to the real site before deploying.
-    "ALLOWED_ORIGINS": "https://dealer-master.pages.dev,http://localhost:3000"
+    // The app's address(es), comma-separated. For local work: wrangler dev --var ALLOWED_ORIGINS:http://localhost:3000
+    "ALLOWED_ORIGINS": "https://dealer-master.pages.dev"
   },
+  // Per Cloudflare location. Accounts are counted per address: a whole class may start on one Wi-Fi.
+  "ratelimits": [
+    { "name": "LIMIT_ACCOUNTS", "namespace_id": "3901", "simple": { "limit": 30, "period": 60 } },
+    { "name": "LIMIT_IP", "namespace_id": "3903", "simple": { "limit": 600, "period": 60 } },
+    { "name": "LIMIT_API", "namespace_id": "3902", "simple": { "limit": 60, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

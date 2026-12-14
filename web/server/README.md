@@ -1,13 +1,15 @@
 # 크레딧 서버 (Cloudflare Worker + D1)
 
-딜러 마스터의 크레딧 원장과 결제 승인을 맡습니다. 설계: `plan/adr/0005-credits-server.md`.
+딜러 마스터의 크레딧 원장, 결제 승인, 환불, 운영자 화면을 맡습니다. 설계: `plan/adr/0005-credits-server.md`, `0006-full-paid-operations.md`.
 앱은 이 서버 없이도 동작합니다(로컬 모드: 기기 원장, 구매 불가).
 
 ## 구조
 - `src/index.ts`: 라우트(`handle`). 원장 규칙은 `../src/credits/`의 앱 코드를 그대로 씁니다.
-- `src/store.ts`: D1 접근(계정·원장·주문)
-- `src/toss.ts`: 토스페이먼츠 승인·취소
-- `migrations/0001_init.sql`: 테이블
+- `src/store.ts`: D1 접근(계정·원장·주문·환불)
+- `src/toss.ts`: 토스페이먼츠 승인·취소·조회
+- `src/payments.ts`: 환불과, 토스의 결제 상태에 원장 맞추기
+- `src/admin.ts`, `src/adminPage.ts`: 운영자 API와 화면
+- `migrations/`: 테이블. 적용한 파일은 고치지 않고 새 번호로 추가합니다
 - 테스트: `web/`에서 `npm test`(node:sqlite로 실제 마이그레이션을 실행하고, 토스는 모킹)
 
 ## API
@@ -20,8 +22,15 @@
 | POST | `/v1/spend` | Bearer 토큰 | `{sink, target}` 묶음 열기·오늘만·광고 제거 |
 | POST | `/v1/orders` | Bearer 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준) |
 | POST | `/v1/payments/confirm` | Bearer 토큰 | `{paymentKey, orderId, amount}` 금액을 대조하고 토스에 승인을 요청합니다. 같은 주문은 한 번만 충전합니다 |
-| POST | `/v1/admin/refund` | Bearer ADMIN_TOKEN | `{orderId, reason?}` 남은 충전분 비율로 토스 취소 + 원장 환불 |
-| POST | `/v1/admin/grant` | Bearer ADMIN_TOKEN | `{accountId, ref, credits}` 수동 지급(초대·오류 신고 보상, 1~1000) |
+| GET | `/v1/orders` | Bearer 토큰 | 내 결제 내역(주문 번호, 환불액) |
+| POST | `/v1/webhooks/toss` | - | 토스 결제 상태 알림. 본문의 주문 번호로 토스에 다시 조회해 반영합니다 |
+| GET | `/admin` | - | 운영자 화면(토큰은 화면에서 입력) |
+| POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문 |
+| POST | `/v1/admin/account` | Bearer ADMIN_TOKEN | `{q}` 계정 번호나 주문 번호로 잔액·주문·내역 조회 |
+| POST | `/v1/admin/refund` | Bearer ADMIN_TOKEN | `{orderId, reason?}` 크레딧을 먼저 회수하고 남은 충전분 비율로 토스 취소 |
+| POST | `/v1/admin/sync` | Bearer ADMIN_TOKEN | `{orderId}` 토스의 결제 상태와 맞추기 |
+| POST | `/v1/admin/delete-account` | Bearer ADMIN_TOKEN | `{accountId}` 크레딧 내역 삭제(주문·환불 기록은 보관) |
+| POST | `/v1/admin/grant` | Bearer ADMIN_TOKEN | `{accountId, ref, credits}` 수동 지급(오류 신고 보상 등, 1~1000. 같은 ref는 한 번만) |
 
 ## 배포 순서
 `web/`에서 실행합니다.
@@ -30,18 +39,22 @@
 npx wrangler login
 npx wrangler d1 create dealer-master-credits        # 출력된 database_id를 server/wrangler.jsonc에 넣기
 npx wrangler d1 migrations apply dealer-master-credits --remote -c server/wrangler.jsonc
-npx wrangler secret put TOSS_SECRET_KEY -c server/wrangler.jsonc   # test_sk_… 로 시작, 심사 후 live_sk_…
-npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작위 문자열 (예: openssl rand -hex 32)
 # server/wrangler.jsonc의 ALLOWED_ORIGINS를 실제 앱 주소로 바꾼 뒤
 npx wrangler deploy -c server/wrangler.jsonc
+npx wrangler secret put TOSS_SECRET_KEY -c server/wrangler.jsonc   # API 개별 연동 키 test_sk_…, 심사 후 live_sk_…
+npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작위 문자열 (예: openssl rand -hex 32). 16자보다 짧으면 운영자 기능이 열리지 않습니다
 ```
+
+배포한 뒤 토스페이먼츠 개발자센터 → 웹훅에서 `https://<Worker 주소>/v1/webhooks/toss`를 `PAYMENT_STATUS_CHANGED` 이벤트로 등록합니다. 등록하지 않으면 토스에서 직접 취소한 건이 크레딧에 반영되지 않습니다.
+
+서버 코드를 고쳐 다시 배포할 때는 `d1 migrations apply`를 먼저 실행합니다.
 
 시크릿 키와 ADMIN_TOKEN은 저장소나 앱 코드에 넣지 않습니다. 앱 빌드 설정은 GitHub 저장소의 Actions **Variables**에 넣습니다(배포 워크플로가 읽음, `web/DEPLOY.md`):
 
 | 변수 | 값 | 없으면 |
 |---|---|---|
 | `NEXT_PUBLIC_CREDITS_API` | Worker 주소 (예: `https://dealer-master-credits.<계정>.workers.dev`) | 로컬 모드(구매 불가) |
-| `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 `test_ck_…` / `live_ck_…` | 구매 버튼 비활성 |
+| `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 `test_ck_…` / `live_ck_…`(시크릿 키와 같은 API 개별 연동 키 쌍) | 구매 버튼 비활성 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 배너 광고 없음 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Google Ad Manager 보상형 광고 단위 경로 (예: `/12345678/dealer-master-rewarded`) | 보상형 광고 없음. 설정하면 빌드가 GPT 도메인을 CSP에 넣습니다 |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 (전자상거래법상 표시 의무) | 사업자 정보에 이메일 줄 없음 |
@@ -53,11 +66,11 @@ npx wrangler deploy -c server/wrangler.jsonc
 
 ## 운영
 - **테스트 결제**: 토스 테스트 키(`test_ck`/`test_sk`)로 실제 결제창을 띄우면 돈이 나가지 않습니다. 상점 → 충전 → 성공 화면 → 잔액 확인 → 관리자 환불까지 한 번 해 봅니다.
-- **환불**: 
-  ```bash
-  curl -X POST "$API/v1/admin/refund" -H "Authorization: Bearer $ADMIN_TOKEN" \
-    -H "Content-Type: application/json" -d '{"orderId":"dm_…","reason":"고객 요청"}'
-  ```
-  주문 번호는 사용자 상점의 "최근 내역"이나 토스 상점관리자에서 찾습니다. 계정 번호(`a_…`)는 상점의 복구 코드 칸에 보입니다.
-- **원장 조회**: `npx wrangler d1 execute dealer-master-credits --remote -c server/wrangler.jsonc --command "SELECT * FROM ledger WHERE account_id='a_…'"`
+- **운영자 화면**: `https://<Worker 주소>/admin`을 열고 ADMIN_TOKEN을 넣습니다. 토큰은 그 탭을 닫으면 사라집니다.
+- **환불**: 문의 메일의 주문 번호(`dm_…`)로 찾아 "환불"을 누릅니다. 남은 충전 크레딧만큼 계산해 토스 취소까지 한 번에 합니다.
+  - "토스의 답을 받지 못했습니다"가 나오면 "환불 다시 요청"을 누릅니다. 같은 요청으로 처리되어 두 번 환불되지 않습니다. 멱등키는 15일 동안 유효하므로 그 안에 누릅니다.
+  - 토스 상점관리자에서 직접 취소하면 웹훅이 크레딧을 회수합니다. 반영되지 않았으면 "토스와 맞추기"를 누릅니다.
+- **결제했는데 크레딧이 없다는 문의**: 토스 상점관리자에서 주문 번호를 찾아 검색하고 "토스와 맞추기"를 누릅니다.
+- **삭제 요청**: 계정 번호(`a_…`)로 찾아 "계정 삭제"를 누릅니다. 충전 크레딧이 남아 있으면 먼저 환불합니다.
+- **원장 조회(직접)**: `npx wrangler d1 execute dealer-master-credits --remote -c server/wrangler.jsonc --command "SELECT * FROM ledger WHERE account_id='a_…'"`
 - **가격·보상 변경**: `src/credits/catalog.ts` 한 곳만 바꾸고 앱과 서버를 함께 배포합니다. 서버가 먼저 나가야 옛 앱이 새 가격으로 주문해도 문제가 없습니다(가격은 언제나 서버 기준).

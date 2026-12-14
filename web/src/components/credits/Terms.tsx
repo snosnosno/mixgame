@@ -7,7 +7,8 @@ import Link from "next/link";
 import { PageShell } from "../Shell";
 import { BusinessPanel } from "../BusinessInfo";
 
-export const TERMS_DATE = "2026-12-13";
+/** The credit terms changed with the paid launch; the free terms did not. */
+export const TERMS_DATE = CREDITS_ENABLED ? "2026-12-14" : "2026-12-13";
 export const PRIVACY_DATE = "2026-12-13";
 
 export function Terms() {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GROUPS } from "@/lib/groups";
 import { VARIANTS } from "@/poker/variants/registry";
 import { BADGES, RANKS } from "@/stores/progress";
-import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, DRILL_CAP, EARN, FREE_VARIANTS, PACK_IDS, PACKS, packFor, PRODUCTS, RANK_COUNT, rankReward } from "./catalog";
+import { AD_CAP, AD_GAP_MS, allPacksCost, BADGE_IDS, COSTS, DRILL_CAP, EARN, MILESTONE_CAP, PACK_IDS, PACKS, packFor, PRODUCTS, RANK_COUNT } from "./catalog";
 import { accessFor, earn, mergeEntries, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
 
 const AT = "2026-12-12T03:00:00.000Z";
@@ -16,14 +16,19 @@ function ok(entries: Entry[], r: ReturnType<typeof earn>): Entry[] {
 const errorOf = (r: ReturnType<typeof earn>) => (r.ok ? "ok" : r.error);
 
 describe("catalogue", () => {
-  it("packs are the game groups except hold'em, and cover every other game once", () => {
-    expect(PACK_IDS).toEqual(GROUPS.filter((g) => g.id !== "holdem").map((g) => g.id)); // same order as home
+  it("packs are the game groups, and cover every game once", () => {
+    expect(PACK_IDS).toEqual(GROUPS.map((g) => g.id)); // same order as home
     for (const id of PACK_IDS) expect([...PACKS[id]]).toEqual([...GROUPS.find((g) => g.id === id)!.variants]);
-    for (const v of VARIANTS) expect(packFor(v.id) === null).toBe((FREE_VARIANTS as readonly string[]).includes(v.id));
+    for (const v of VARIANTS) expect(packFor(v.id)).not.toBeNull();
   });
   it("badges and ranks match the progress module", () => {
     expect([...BADGE_IDS]).toEqual(BADGES.map((b) => b.id));
     expect(RANK_COUNT).toBe(RANKS.length);
+  });
+  it("one-time rewards open at most two packs, so they can never open everything", () => {
+    const once = EARN.welcome + EARN.legacy + BADGE_IDS.length * EARN.badge + (RANK_COUNT - 1) * EARN.rank;
+    expect(once).toBe(240);
+    expect(once).toBeLessThan(3 * COSTS.unlock);
   });
   it("100 credits cost 3,900 won and bigger packs never cost more per credit", () => {
     expect(PRODUCTS[0]).toMatchObject({ credits: 100, price: 3900 });
@@ -83,9 +88,21 @@ describe("earning", () => {
     expect(errorOf(earn(e, "badge", "perfect", T, AT))).toBe("already");
     expect(errorOf(earn(e, "badge", "made-up", T, AT))).toBe("badKey");
     e = ok(e, earn(e, "rank", "3", T, AT));
-    expect(replay(e).free).toBe(EARN.badge + rankReward(3));
+    expect(replay(e).free).toBe(EARN.badge + EARN.rank);
     for (const bad of ["0", "8", "1.5", "01", "x"]) expect(errorOf(earn(e, "rank", bad, T, AT))).toBe("badKey");
     expect(errorOf(earn(e, "purchase", "o1", T, AT))).toBe("unknownSource");
+  });
+});
+
+describe("badge and rank rewards are paced", () => {
+  it("five in 24 hours, the rest after that", () => {
+    let e: Entry[] = [];
+    for (const id of BADGE_IDS.slice(0, MILESTONE_CAP - 1)) e = ok(e, earn(e, "badge", id, T, AT));
+    e = ok(e, earn(e, "rank", "1", T, AT));
+    expect(errorOf(earn(e, "badge", BADGE_IDS[6], T, AT))).toBe("cap");
+    expect(errorOf(earn(e, "rank", "2", T, AT))).toBe("cap");
+    expect(errorOf(earn(e, "badge", BADGE_IDS[0], T, AT))).toBe("already");
+    expect(earn(e, "badge", BADGE_IDS[6], "2026-12-13", "2026-12-13T03:00:00.000Z").ok).toBe(true);
   });
 });
 
@@ -115,16 +132,28 @@ describe("spending", () => {
   });
   it("not enough credits, unknown packs and sinks are refused", () => {
     expect(errorOf(spend([], "unlock", "stud", T, AT))).toBe("insufficient");
-    expect(errorOf(spend(rich, "unlock", "holdem", T, AT))).toBe("badTarget");
+    expect(errorOf(spend(rich, "unlock", "plo", T, AT))).toBe("badTarget");
     expect(errorOf(spend(rich, "gift", "x", T, AT))).toBe("unknownSink");
+  });
+  it("every closed pack at once costs one pack less, from three packs up", () => {
+    expect([6, 5, 3, 2, 0].map(allPacksCost)).toEqual([500, 400, 200, null, null]);
+    const buyer = [purchaseEntry("o1", 600, AT)];
+    const all = ok(buyer, spend(buyer, "all", "", T, AT));
+    expect(replay(all)).toMatchObject({ total: 100, unlocked: PACK_IDS });
+    expect(errorOf(spend(all, "all", "", T, AT))).toBe("already");
+    const one = ok(buyer, spend(buyer, "unlock", "stud", T, AT));
+    const rest = ok(one, spend(one, "all", "", T, AT));
+    expect(replay(rest)).toMatchObject({ total: 100, unlocked: PACK_IDS });
+    expect(sanitizeEntries(rest)).toEqual(rest);
+    expect(errorOf(spend(rich.slice(0, 1), "all", "", T, AT))).toBe("insufficient");
   });
   it("no ads once", () => {
     const e = ok(rich, spend(rich, "noAds", "", T, AT));
     expect(replay(e).noAds).toBe(true);
     expect(errorOf(spend(e, "noAds", "", T, AT))).toBe("already");
   });
-  it("access: hold'em free, others locked until opened", () => {
-    expect(accessFor(replay([]), packFor("nlhe"), T)).toBe("free");
+  it("access: every game is locked until opened", () => {
+    expect(accessFor(replay([]), packFor("nlhe"), T)).toBe("locked");
     expect(accessFor(replay([]), packFor("plo"), T)).toBe("locked");
   });
 });
@@ -136,10 +165,13 @@ describe("refunds", () => {
     expect(refundFor(e, order)).toEqual({ credits: 270, amount: 9900 });
     e = ok(e, spend(e, "unlock", "stud", T, AT)); // 30 free + 70 paid
     expect(refundFor(e, order)).toEqual({ credits: 200, amount: Math.floor((9900 * 200) / 270) });
-    e = [...e, refundEntry("o1", 200, AT)];
+    e = [...e, refundEntry("o1:0", 200, AT)];
     expect(replay(e).paid).toBe(0);
     expect(refundFor(e, order)).toEqual({ credits: 0, amount: 0 });
     expect(replay(e).unlocked).toEqual(["stud"]);
+    // Credits bought later do not bring the refunded part of the order back.
+    e = [...e, purchaseEntry("o2", 100, AT)];
+    expect(refundFor(e, order).credits).toBe(70);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Entry } from "../../src/credits/ledger";
+import { purchaseEntry, refundEntry, type Entry } from "../../src/credits/ledger";
 
 /** The part of Cloudflare's D1 binding this server uses (also implemented over node:sqlite in tests). */
 export interface D1Statement {
@@ -9,6 +9,8 @@ export interface D1Statement {
 }
 export interface D1Like {
   prepare(sql: string): D1Statement;
+  /** Runs the statements in one transaction: all of them or none. */
+  batch(statements: D1Statement[]): Promise<{ meta: { changes: number } }[]>;
 }
 
 export interface Order {
@@ -19,14 +21,49 @@ export interface Order {
   amount: number;
   status: "created" | "paid" | "refunded";
   paymentKey: string | null;
+  createdAt: string;
+  paidAt: string | null;
 }
 
-type OrderRow = { order_id: string; account_id: string; product_id: string; credits: number; amount: number; status: Order["status"]; payment_key: string | null };
-const toOrder = (r: OrderRow): Order => ({ orderId: r.order_id, accountId: r.account_id, productId: r.product_id, credits: r.credits, amount: r.amount, status: r.status, paymentKey: r.payment_key });
+export interface Refund {
+  ref: string;
+  orderId: string;
+  credits: number;
+  amount: number;
+  reason: string;
+  status: "pending" | "done";
+  at: string;
+}
 
-/** Storage for accounts, the ledger and orders. */
+/** One Korean day on the operator page. */
+export interface DayStats {
+  day: string;
+  orders: number;
+  sales: number;
+  refunds: number;
+  earned: number;
+  spent: number;
+  ads: number;
+  accounts: number;
+}
+type DayRow = Partial<DayStats> & { day: string };
+
+const ORDER = "order_id AS orderId, account_id AS accountId, product_id AS productId, credits, amount, status, payment_key AS paymentKey, created_at AS createdAt, paid_at AS paidAt";
+const REFUND = "ref, order_id AS orderId, credits, amount, reason, status, at";
+/** Timestamps are UTC; the service's day is Korea's. */
+const DAY = (column: string) => `date(${column}, '+9 hours')`;
+
+/** Storage for accounts, the ledger, orders and refunds. */
 export class Store {
   constructor(private db: D1Like) {}
+
+  private async all<T>(sql: string, ...values: unknown[]): Promise<T[]> {
+    return (await this.db.prepare(sql).bind(...values).all<T>()).results;
+  }
+
+  private insertEntry(accountId: string, e: Entry) {
+    return this.db.prepare("INSERT OR IGNORE INTO ledger (account_id, reason, ref, kind, delta, at) VALUES (?, ?, ?, ?, ?, ?)").bind(accountId, e.reason, e.ref, e.kind, e.delta, e.at);
+  }
 
   async createAccount(id: string, tokenHash: string, at: string) {
     await this.db.prepare("INSERT INTO accounts (id, token_hash, created_at) VALUES (?, ?, ?)").bind(id, tokenHash, at).run();
@@ -37,50 +74,128 @@ export class Store {
     return row?.id ?? null;
   }
 
-  async accountExists(id: string): Promise<boolean> {
-    return (await this.db.prepare("SELECT 1 AS x FROM accounts WHERE id = ?").bind(id).first()) !== null;
+  async account(id: string): Promise<{ id: string; createdAt: string; deleted: boolean } | null> {
+    const row = await this.db.prepare("SELECT id, created_at AS createdAt, token_hash AS hash FROM accounts WHERE id = ?").bind(id).first<{ id: string; createdAt: string; hash: string }>();
+    return row ? { id: row.id, createdAt: row.createdAt, deleted: row.hash.startsWith("deleted:") } : null;
   }
 
-  async entries(accountId: string): Promise<Entry[]> {
-    const { results } = await this.db.prepare("SELECT reason, ref, kind, delta, at FROM ledger WHERE account_id = ? ORDER BY id").bind(accountId).all<Entry>();
-    return results;
+  /**
+   * Deletes a player's data on request: the recovery code stops working and the credit history goes.
+   * Orders and refunds stay for the period the e-commerce act requires.
+   */
+  async deleteAccount(id: string) {
+    await this.db.batch([
+      this.db.prepare("UPDATE accounts SET token_hash = ? WHERE id = ?").bind(`deleted:${id}`, id),
+      this.db.prepare("DELETE FROM ledger WHERE account_id = ?").bind(id),
+    ]);
   }
 
-  /** Adds entries; ones already there (same reason, ref, kind) are skipped. Returns how many were new. */
-  async addEntries(accountId: string, entries: readonly Entry[]): Promise<number> {
-    let n = 0;
-    for (const e of entries) {
-      const r = await this.db
-        .prepare("INSERT OR IGNORE INTO ledger (account_id, reason, ref, kind, delta, at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(accountId, e.reason, e.ref, e.kind, e.delta, e.at)
-        .run();
-      n += r.meta.changes;
-    }
-    return n;
+  entries(accountId: string): Promise<Entry[]> {
+    return this.all<Entry>("SELECT reason, ref, kind, delta, at FROM ledger WHERE account_id = ? ORDER BY id", accountId);
+  }
+
+  /** Adds entries; ones already there (same reason, ref, kind) are skipped. Returns the new ones. */
+  async addEntries(accountId: string, entries: readonly Entry[]): Promise<Entry[]> {
+    const done = await this.db.batch(entries.map((e) => this.insertEntry(accountId, e)));
+    return entries.filter((_, i) => done[i].meta.changes > 0);
   }
 
   /** Takes entries back (undoing a spend that raced another one into a negative balance). */
   async removeEntries(accountId: string, entries: readonly Entry[]) {
-    for (const e of entries) await this.db.prepare("DELETE FROM ledger WHERE account_id = ? AND reason = ? AND ref = ? AND kind = ?").bind(accountId, e.reason, e.ref, e.kind).run();
+    await this.db.batch(entries.map((e) => this.db.prepare("DELETE FROM ledger WHERE account_id = ? AND reason = ? AND ref = ? AND kind = ?").bind(accountId, e.reason, e.ref, e.kind)));
   }
 
-  async createOrder(o: Omit<Order, "status" | "paymentKey">, at: string) {
+  async createOrder(o: Pick<Order, "orderId" | "accountId" | "productId" | "credits" | "amount">, at: string) {
     await this.db
       .prepare("INSERT INTO orders (order_id, account_id, product_id, credits, amount, status, created_at) VALUES (?, ?, ?, ?, ?, 'created', ?)")
       .bind(o.orderId, o.accountId, o.productId, o.credits, o.amount, at)
       .run();
   }
 
-  async order(orderId: string): Promise<Order | null> {
-    const r = await this.db.prepare("SELECT order_id, account_id, product_id, credits, amount, status, payment_key FROM orders WHERE order_id = ?").bind(orderId).first<OrderRow>();
-    return r ? toOrder(r) : null;
+  order(orderId: string): Promise<Order | null> {
+    return this.db.prepare(`SELECT ${ORDER} FROM orders WHERE order_id = ?`).bind(orderId).first<Order>();
   }
 
-  async markPaid(orderId: string, paymentKey: string, at: string) {
-    await this.db.prepare("UPDATE orders SET status = 'paid', payment_key = ?, paid_at = ? WHERE order_id = ?").bind(paymentKey, at, orderId).run();
+  /** An account's orders that were paid, newest first. */
+  ordersOf(accountId: string): Promise<Order[]> {
+    return this.all<Order>(`SELECT ${ORDER} FROM orders WHERE account_id = ? AND status <> 'created' ORDER BY created_at DESC LIMIT 50`, accountId);
   }
 
-  async markRefunded(orderId: string) {
-    await this.db.prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?").bind(orderId).run();
+  recentOrders(limit: number): Promise<Order[]> {
+    return this.all<Order>(`SELECT ${ORDER} FROM orders WHERE status <> 'created' ORDER BY paid_at DESC LIMIT ?`, limit);
+  }
+
+  /** Records a payment Toss approved together with its credits, once. */
+  async markPaid(order: Order, paymentKey: string, at: string) {
+    await this.db.batch([
+      this.db.prepare("UPDATE orders SET status = 'paid', payment_key = ?, paid_at = ? WHERE order_id = ? AND status = 'created'").bind(paymentKey, at, order.orderId),
+      this.insertEntry(order.accountId, purchaseEntry(order.orderId, order.credits, at)),
+    ]);
+  }
+
+  refunds(orderId: string): Promise<Refund[]> {
+    return this.all<Refund>(`SELECT ${REFUND} FROM refunds WHERE order_id = ? ORDER BY at, ref`, orderId);
+  }
+
+  refundsOf(accountId: string): Promise<Refund[]> {
+    return this.all<Refund>(`SELECT ${REFUND} FROM refunds WHERE order_id IN (SELECT order_id FROM orders WHERE account_id = ?) ORDER BY at`, accountId);
+  }
+
+  /** Takes the credits back and writes the refund down, together. False when that refund already exists. */
+  async addRefund(order: Order, r: Refund): Promise<boolean> {
+    try {
+      await this.db.batch([
+        this.db.prepare("INSERT INTO refunds (ref, order_id, credits, amount, reason, status, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(r.ref, r.orderId, r.credits, r.amount, r.reason, r.status, r.at),
+        ...(r.credits > 0 ? [this.insertEntry(order.accountId, refundEntry(r.ref, r.credits, r.at))] : []),
+      ]);
+      return true;
+    } catch (e) {
+      if ((await this.refunds(order.orderId)).some((x) => x.ref === r.ref)) return false;
+      throw e;
+    }
+  }
+
+  /** Gives the held credits back: Toss refused the refund. Only this very try (`at`), and only while pending. */
+  async dropRefund(order: Order, { ref, at }: Refund) {
+    await this.db.batch([
+      this.db
+        .prepare("DELETE FROM ledger WHERE account_id = ? AND reason = 'refund' AND ref = ? AND EXISTS (SELECT 1 FROM refunds WHERE ref = ? AND at = ? AND status = 'pending')")
+        .bind(order.accountId, ref, ref, at),
+      this.db.prepare("DELETE FROM refunds WHERE ref = ? AND at = ? AND status = 'pending'").bind(ref, at),
+    ]);
+  }
+
+  /** The money went back: the order's pending refunds are done. `closed`: nothing more to refund. */
+  async settleRefunds(orderId: string, closed: boolean) {
+    await this.db.batch([
+      this.db.prepare("UPDATE refunds SET status = 'done' WHERE order_id = ?").bind(orderId),
+      ...(closed ? [this.db.prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ? AND status = 'paid'").bind(orderId)] : []),
+    ]);
+  }
+
+  /** Per Korean day since `from` ("2026-12-01"), newest first; days with nothing are left out. */
+  async stats(from: string): Promise<DayStats[]> {
+    const since = new Date(Date.parse(`${from}T00:00:00Z`) - 9 * 3_600_000).toISOString();
+    const rows = await Promise.all([
+      this.all<DayRow>(`SELECT ${DAY("paid_at")} AS day, COUNT(*) AS orders, SUM(amount) AS sales FROM orders WHERE paid_at >= ? GROUP BY day`, since),
+      this.all<DayRow>(`SELECT ${DAY("at")} AS day, SUM(amount) AS refunds FROM refunds WHERE status = 'done' AND at >= ? GROUP BY day`, since),
+      this.all<DayRow>(
+        `SELECT ${DAY("at")} AS day, SUM(CASE WHEN kind = 'free' AND delta > 0 THEN delta ELSE 0 END) AS earned,
+                SUM(CASE WHEN reason IN ('unlock', 'day', 'noAds') THEN -delta ELSE 0 END) AS spent, SUM(reason = 'ad') AS ads
+         FROM ledger WHERE at >= ? GROUP BY day`,
+        since,
+      ),
+      this.all<DayRow>(`SELECT ${DAY("created_at")} AS day, COUNT(*) AS accounts FROM accounts WHERE created_at >= ? GROUP BY day`, since),
+    ]);
+    const days = new Map<string, DayStats>();
+    for (const row of rows.flat())
+      days.set(row.day, { ...(days.get(row.day) ?? { day: row.day, orders: 0, sales: 0, refunds: 0, earned: 0, spent: 0, ads: 0, accounts: 0 }), ...row });
+    return [...days.values()].sort((a, b) => b.day.localeCompare(a.day));
+  }
+
+  /** Bought credits players still hold: what the service owes. */
+  async unspentPaid(): Promise<number> {
+    const [row] = await this.all<{ n: number }>("SELECT COALESCE(SUM(delta), 0) AS n FROM ledger WHERE kind = 'paid'");
+    return row.n;
   }
 }

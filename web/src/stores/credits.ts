@@ -77,9 +77,11 @@ export const useCredits = create<CreditsStore>()(
             }
           }
           if (remoteMode()) await get().refresh();
-          const { entries } = get();
-          if (!entries.some((e) => e.reason === "welcome")) await get().earn("welcome");
-          if (hasRecords && !get().entries.some((e) => e.reason === "legacy")) await get().earn("legacy");
+          // Records on the very first visit with credits are from before credits; later ones are not.
+          if (!get().entries.some((e) => e.reason === "welcome")) {
+            if (hasRecords) await get().earn("legacy");
+            await get().earn("welcome");
+          }
           // Keep only this week's trial dates.
           const keep = Object.keys(get().trials).sort().slice(-7);
           set({ ready: true, trials: Object.fromEntries(keep.map((d) => [d, get().trials[d]])) });
@@ -177,7 +179,7 @@ export const useCreditState = (): CreditState => {
   return replay(entries);
 };
 
-/** How a game can be played today: free (hold'em), unlocked, day pass or locked. */
+/** How a game can be played today: free (credits off), unlocked, day pass or locked. */
 export function useAccess(variant: string, date: string | null): Access {
   const entries = useCredits((s) => s.entries);
   return CREDITS_ENABLED ? accessFor(replay(entries), packFor(variant), date) : "free";
@@ -200,8 +202,12 @@ export async function claimProgress(earnedBadges: readonly string[], rankIndex: 
   const s = useCredits.getState();
   const before = replay(s.entries).total;
   const has = (reason: string, ref: string) => useCredits.getState().entries.some((e) => e.reason === reason && e.ref === ref);
-  for (const id of earnedBadges) if (!has("badge", id)) await s.earn("badge", id);
-  for (let i = 1; i <= rankIndex; i++) if (!has("rank", String(i))) await s.earn("rank", String(i));
+  const due = [...earnedBadges.map((id) => ["badge", id]), ...Array.from({ length: rankIndex }, (_, i) => ["rank", String(i + 1)])];
+  for (const [reason, ref] of due) {
+    if (has(reason, ref)) continue;
+    const r = await s.earn(reason, ref);
+    if (!r.ok && r.error !== "already") break; // today's cap or offline: the next game claims the rest
+  }
   return replay(useCredits.getState().entries).total - before;
 }
 
