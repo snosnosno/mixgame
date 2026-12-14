@@ -103,13 +103,13 @@ export function ChipPile({ stacks, size = 18, fresh, tight }: { stacks: readonly
   );
 }
 
-/** The bet in front of a seat: the chips it is made of, with the amount under them. All-ins get an orange ring. */
-export function BetChips({ amount, allIn }: { amount: number; allIn?: boolean }) {
+/** The bet in front of a seat: the chips it is made of, with the amount under them (`row`: beside them). All-ins get an orange ring. */
+export function BetChips({ amount, allIn, row }: { amount: number; allIn?: boolean; row?: boolean }) {
   const stacks = isChipAmount(amount) ? chipBreakdown(amount) : [{ denomination: MIN_CHIP, count: 1 }];
   return (
-    <span className="flex flex-col items-center">
-      <ChipPile stacks={stacks} size={17} tight />
-      <span className={`tabular -mt-0.5 whitespace-nowrap rounded-full bg-felt-950/85 px-1.5 text-[11px] font-extrabold leading-4 shadow-md ring-1 ${allIn ? "ring-orange-400" : "ring-white/10"}`}>{formatAmount(amount)}</span>
+    <span className={`flex items-center ${row ? "gap-0.5" : "flex-col"}`}>
+      <ChipPile stacks={stacks} size={row ? 13 : 17} tight />
+      <span className={`tabular ${row ? "" : "-mt-0.5"} whitespace-nowrap rounded-full bg-felt-950/85 px-1.5 text-[11px] font-extrabold leading-4 shadow-md ring-1 ${allIn ? "ring-orange-400" : "ring-white/10"}`}>{formatAmount(amount)}</span>
     </span>
   );
 }

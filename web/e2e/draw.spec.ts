@@ -131,3 +131,18 @@ test("drills start inside their player range (the draw card shortage needs 5–6
   const picked = page.getByRole("button", { pressed: true }).filter({ hasText: /^\d$/ });
   await expect(picked).toHaveText(/^[56]$/);
 });
+
+test("fixed limit: no seat hides behind the keypad on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  for (const url of ["/games/27td/fixedLimit/?seed=ov0&players=6", "/games/stud/fixedLimit/?seed=ov0&players=6"]) {
+    await page.goto(url);
+    await page.getByRole("button", { name: "시작", exact: true }).click();
+    const skip = page.getByRole("button", { name: "건너뛰기" });
+    if (await skip.isVisible()) await skip.click();
+    const cap = page.getByRole("button", { name: /^캡/ });
+    await expect(cap).toBeVisible();
+    const padTop = await cap.evaluate((e) => e.closest(".sticky")!.getBoundingClientRect().top);
+    const seats = await page.locator("[data-seat]").evaluateAll((all) => all.map((e) => e.getBoundingClientRect().bottom));
+    expect(Math.max(...seats), url).toBeLessThanOrEqual(padTop + 1);
+  }
+});

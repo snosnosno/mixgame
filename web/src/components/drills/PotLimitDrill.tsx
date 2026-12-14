@@ -41,7 +41,9 @@ function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; rev
         <SceneCenter street={q.street} board={q.board} draw={draw}>
           {q.deadPot > 0 && (
             <span className="tabular flex items-end gap-1.5 text-sm font-black text-ivory sm:text-base">
-              <ChipPile stacks={chipBreakdown(q.deadPot)} size={16} tight />
+              <span className="[@container(max-height:220px)]:hidden">
+                <ChipPile stacks={chipBreakdown(q.deadPot)} size={16} tight />
+              </span>
               {t("plPot")} {formatAmount(q.deadPot)}
             </span>
           )}
