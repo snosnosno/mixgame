@@ -93,6 +93,32 @@ test("NL drill: silent chips are ruled a call or a raise, with the reasons in or
   await expect(page.getByRole("dialog")).toContainText("TDA 2026 규칙 45");
 });
 
+test("bets leave the blinds and the board readable, on a small phone too", async ({ page }) => {
+  for (const size of [{ width: 360, height: 640 }, page.viewportSize()!]) {
+    await page.setViewportSize(size);
+    // Seeds where the chips used to lie on the middle.
+    for (const seed of ["ov1", "ov8"]) {
+      await page.goto(`/games/nlhe/noLimit/?seed=${seed}&players=6`);
+      await page.getByRole("button", { name: "시작", exact: true }).click();
+      const skip = page.getByRole("button", { name: "건너뛰기" });
+      if (await skip.isVisible()) await skip.click();
+      await expect(skip).toBeHidden();
+      await expect(page.locator("[data-bet]").first()).toBeVisible();
+      const covered = await page.evaluate(async () => {
+        const table = document.querySelector("[data-bet]")!.closest("section")!;
+        // The bets slide out from their seats first: measure where they come to rest.
+        await Promise.all([...table.querySelectorAll("[data-bet]")].flatMap((e) => e.getAnimations()).map((a) => a.finished.catch(() => {})));
+        const middle = [...table.firstElementChild!.querySelectorAll("span, [role=img]")].filter((e) => e.matches("[role=img]") || !e.querySelector("*")).map((e) => e.getBoundingClientRect());
+        const bets = [...table.querySelectorAll("[data-bet]")].map((e) => e.getBoundingClientRect());
+        const overlap = (a: DOMRect, b: DOMRect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        return Math.max(...bets.flatMap((b) => middle.map((m) => overlap(b, m))));
+      });
+      // A corner may touch by a pixel or two.
+      expect(covered, `${seed} ${size.width}px`).toBeLessThan(40);
+    }
+  }
+});
+
 test("short deck: house-rule chips change the ranking and the share link", async ({ page }) => {
   await page.goto("/games/shortdeck/");
   await expect(page.getByText("하우스 룰: APT")).toBeVisible();

@@ -126,7 +126,7 @@ function SOTable({ q, a, shown, onPick }: { q: ShowdownOrderQuestion; a: SOAnswe
       gather={onPick !== undefined && done}
       onSeatClick={onPick && done ? (seat) => live.has(seat) && onPick(seat) : undefined}
       center={
-        <div className="flex flex-col items-center gap-0.5">
+        <div className="table-middle">
           <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{finalRoundName(t, q)}</span>
           <BoardCards cards={q.board} />
           {q.family === "draw" && <BurnCards count={q.draws ?? 1} />}

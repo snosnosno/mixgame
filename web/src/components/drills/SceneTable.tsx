@@ -213,7 +213,7 @@ export function SceneCenter({ street, board, draw, children }: { street: "preflo
   const name: MessageKey =
     street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : cards.length === 3 ? "roundFlop" : cards.length === 4 ? "roundTurn" : cards.length === 5 ? "roundRiver" : "postflop";
   return (
-    <div className="flex flex-col items-center gap-0.5">
+    <div className="table-middle">
       <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{t(name)}</span>
       <BoardCards cards={cards} />
       {draw && <BurnCards count={street === "preflop" ? 0 : 1} />}
@@ -222,12 +222,16 @@ export function SceneCenter({ street, board, draw, children }: { street: "preflo
   );
 }
 
-/** The board in the middle of a betting table (small cards, read out as community cards). */
+/** The board in the middle of a betting table (small cards, read out as community cards), fanned on a narrow table. */
 export function BoardCards({ cards }: { cards?: readonly string[] }) {
   const { t } = useI18n();
   if (!cards?.length) return null;
   return (
-    <span className="my-0.5 flex gap-0.5" role="group" aria-label={t("communityCards")}>
+    <span
+      className="my-0.5 flex justify-center gap-0.5 [@container(max-height:220px)]:order-last [@container(max-height:220px)]:basis-full [@container(max-width:420px)]:gap-0 [@container(max-width:420px)]:[&>*+*]:-ml-2"
+      role="group"
+      aria-label={t("communityCards")}
+    >
       {cards.map((c) => (
         <PlayingCard key={c} code={c} width={26} />
       ))}

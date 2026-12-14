@@ -94,7 +94,7 @@ function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: b
       label={t("nlActions")}
       dealerLabel={t("dealer")}
       center={
-        <div className="flex flex-col items-center gap-0.5">
+        <div className="table-middle">
           <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{roundName(t, q)}</span>
           <BoardCards cards={q.board} />
           {q.family === "draw" && <BurnCards count={q.round} />}

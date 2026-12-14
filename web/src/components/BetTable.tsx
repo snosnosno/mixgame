@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { playSound } from "@/lib/sound";
 import { BetChips } from "./Chips";
+import { placeBets, type Box } from "./placeBets";
 import { formatAmount } from "./NumPad";
 import { useI18n } from "@/i18n/useI18n";
 
@@ -67,25 +68,39 @@ export function seatTrack(n: number, w: number, h: number) {
   };
 }
 
-/** A seat's size in % of the table box, measured (the table's width and the seats' text vary). */
-function useSeatSize(box: React.RefObject<HTMLElement | null>, fallback: { w: number; h: number }) {
-  const [size, setSize] = useState(fallback);
+/** What is on the table, measured in px of the table box: the text of the seats and the middle varies. */
+interface Layout {
+  w: number;
+  h: number;
+  /** The largest seat, in % of the box. */
+  seat: { w: number; h: number };
+  seats: Box[];
+  /** The text and cards in the middle, and the dealer's sign. */
+  ink: Box[];
+}
+
+/** Text and pictures, not the boxes that lay them out. */
+const isInk = (e: Element) => e.matches("img, svg, [role=img]") || [...e.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.textContent?.trim());
+
+function useLayout(box: React.RefObject<HTMLElement | null>, middle: React.RefObject<HTMLElement | null>) {
+  const [layout, setLayout] = useState<Layout | null>(null);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const measure = () => {
-      const bw = el.clientWidth;
-      const bh = el.clientHeight;
-      if (!bw || !bh) return;
-      let sw = 0;
-      let sh = 0;
-      el.querySelectorAll<HTMLElement>("[data-seat]").forEach((s) => {
-        sw = Math.max(sw, s.offsetWidth);
-        sh = Math.max(sh, s.offsetHeight);
-      });
-      if (!sw || !sh) return;
-      const next = { w: (sw / bw) * 100, h: (sh / bh) * 100 };
-      setSize((cur) => (Math.abs(cur.w - next.w) < 0.5 && Math.abs(cur.h - next.h) < 0.5 ? cur : next));
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (!w || !h) return;
+      // left/top place a seat by its centre.
+      const seats = [...el.querySelectorAll<HTMLElement>("[data-seat]")].map((s) => ({ x: s.offsetLeft, y: s.offsetTop, w: s.offsetWidth, h: s.offsetHeight }));
+      const o = el.getBoundingClientRect();
+      const ink = [...(middle.current?.querySelectorAll("*") ?? []), ...el.querySelectorAll("[data-dealer]")].filter(isInk).map((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2 - o.left), y: Math.round(r.top + r.height / 2 - o.top), w: Math.round(r.width), h: Math.round(r.height) };
+      }).filter((b) => b.w > 0);
+      const seat = { w: (Math.max(...seats.map((s) => s.w)) / w) * 100, h: (Math.max(...seats.map((s) => s.h)) / h) * 100 };
+      const next = { w, h, seat, seats, ink };
+      setLayout((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -93,7 +108,7 @@ function useSeatSize(box: React.RefObject<HTMLElement | null>, fallback: { w: nu
     el.querySelectorAll("[data-seat]").forEach((s) => ro.observe(s));
     return () => ro.disconnect();
   });
-  return size;
+  return layout;
 }
 
 /** S3 table (dealer's view): seats round an oval felt, each seat's bet in chips in front of it, the button on its seat. */
@@ -124,8 +139,14 @@ export function BetTable({
   const { t } = useI18n();
   const withCards = seats.some((s) => s.cards);
   const box = useRef<HTMLElement>(null);
-  const size = useSeatSize(box, { w: 24, h: withCards ? 15 : 11 });
+  const middle = useRef<HTMLDivElement>(null);
+  const layout = useLayout(box, middle);
+  const size = layout?.seat ?? { w: 24, h: withCards ? 15 : 11 };
   const at = useMemo(() => seatTrack(n, size.w, size.h), [n, size.w, size.h]);
+  const buttonAt = button === undefined ? undefined : at(button + 1.42, 0.74);
+  const ink = layout?.ink ?? [];
+  const avoid = layout && buttonAt ? [...ink, { x: (parseFloat(buttonAt.left) / 100) * layout.w, y: (parseFloat(buttonAt.top) / 100) * layout.h, w: 20, h: 20 }] : ink;
+  const spots = layout && placeBets(layout, seats.map((s) => s.bet), avoid);
   const chipsLabel = t("seatChipsSr");
   // Chips hitting the felt: whenever the bets on the table grow (not for those already there).
   const total = seats.reduce((s, x) => s + x.bet, 0);
@@ -138,21 +159,21 @@ export function BetTable({
     <section
       ref={box}
       aria-label={label}
-      className={`relative mx-auto aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] sm:aspect-[16/11] sm:max-h-[56dvh] ${
+      className={`relative mx-auto [container-type:size] aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] sm:aspect-[16/11] sm:max-h-[56dvh] ${
         large ? "max-w-2xl" : "max-w-lg"
       }`}
     >
       {/* rail + felt */}
       <div className="absolute inset-[11%_7%] rounded-[50%] bg-gradient-to-b from-[#6b3f1f] via-[#4a2a13] to-[#2e190a] p-[2.5%] shadow-[0_20px_50px_-10px_rgb(0_0_0/0.7),inset_0_2px_0_rgb(255_255_255/0.15)]">
         <div className="h-full w-full rounded-[50%] ring-2 ring-gold-500/50">
-          <div className="flex h-full w-full items-center justify-center rounded-[50%] bg-[radial-gradient(ellipse_at_center,var(--color-felt-500),var(--color-felt-700)_70%)] px-[18%] text-center shadow-[inset_0_0_40px_rgb(0_0_0/0.5)]">
+          <div ref={middle} className="flex h-full w-full items-center justify-center rounded-[50%] bg-[radial-gradient(ellipse_at_center,var(--color-felt-500),var(--color-felt-700)_70%)] px-[18%] text-center shadow-[inset_0_0_40px_rgb(0_0_0/0.5)]">
             {center}
           </div>
         </div>
       </div>
 
       {/* the dealer's place */}
-      <div className="absolute left-1/2 top-[3%] z-20 -translate-x-1/2 rounded-full border border-white/15 bg-ivory px-2.5 py-0.5 text-[10px] font-black tracking-wider text-felt-950 shadow-md">
+      <div data-dealer className="absolute left-1/2 top-[3%] z-20 -translate-x-1/2 rounded-full border border-white/15 bg-ivory px-2.5 py-0.5 text-[10px] font-black tracking-wider text-felt-950 shadow-md">
         {dealerLabel}
       </div>
 
@@ -162,10 +183,11 @@ export function BetTable({
             // A new amount is a new pile: it slides out from its seat again.
             key={`bet-${i}-${s.bet}`}
             aria-hidden
+            data-bet
             className={`absolute z-[21] -translate-x-1/2 -translate-y-1/2 animate-bet-out transition-all duration-500 ${gather ? "opacity-0" : s.dimBet ? "opacity-30" : ""}`}
-            style={{ ...(gather ? { left: "50%", top: "50%" } : at(i + 1, 0.54)), "--seat-left": at(i + 1, 0.85).left, "--seat-top": at(i + 1, 0.85).top } as React.CSSProperties}
+            style={{ ...(gather ? { left: "50%", top: "50%" } : spots?.[i] ? { left: `${spots[i].x}px`, top: `${spots[i].y}px` } : at(i + 1, 0.54)), "--seat-left": at(i + 1, 0.85).left, "--seat-top": at(i + 1, 0.85).top } as React.CSSProperties}
           >
-            <BetChips amount={s.bet} allIn={s.allIn} />
+            <BetChips amount={s.bet} allIn={s.allIn} row={spots?.[i]?.row} />
           </div>
         ) : null,
       )}
@@ -174,7 +196,7 @@ export function BetTable({
         <div
           aria-hidden
           className="absolute z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-ivory text-[10px] font-black text-felt-950 shadow-md ring-2 ring-black/10 transition-all"
-          style={at(button + 1.42, 0.74)}
+          style={buttonAt}
         >
           D
         </div>
