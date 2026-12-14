@@ -255,7 +255,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         <StartScreen
           icon={<IconHiLow className="h-9 w-9" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
-          description={`${t(ui.description)} ${t(ui.pointRule)} ${t("startHowto")}`}
+          steps={t(`steps_${drill}` as MessageKey).split("|")}
+          note={`${t(ui.pointRule)} · ${t("startHowto")}`}
           highScore={best}
           actions={
             <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={() => start()}>
@@ -277,7 +278,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          <div ref={questionRef} tabIndex={-1} className="scroll-mb-28 outline-none">
+          <div ref={questionRef} tabIndex={-1} data-first={current.n === 1 || undefined} className="scroll-mb-28 outline-none">
           {explain ? (
             <AutoExplain.Provider value>
               <ExplainNext.Provider value={nextQuestion}>

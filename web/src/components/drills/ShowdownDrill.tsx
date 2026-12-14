@@ -30,6 +30,7 @@ import { seatLabel } from "../PotBreakdown";
 import { PlayingCard, rowUnits } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
 import { useRuleText } from "../useRuleText";
 import { RANK_LABELS } from "@/poker/core/cards";
@@ -176,26 +177,44 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   );
 }
 
+/** The half being answered (the last one once everything is). */
+const sideAt = (q: ShowdownQuestion, a: ShowdownAttempt) => q.result.sides[Math.min(a.stage, q.result.sides.length - 1)];
+
+function Ask({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
+  const { t } = useI18n();
+  const sides = q.result.sides;
+  const side = sideAt(q, a);
+  const noWinner = canHaveNoWinner(side.rule);
+  const key: MessageKey = sides.length === 1 ? "selectWinner" : side.half === "high" ? "selectHighAll" : noWinner ? "selectLowAll" : "selectHalfAll";
+  return (
+    <Task
+      ask={
+        <>
+          {sides.length > 1 && halfBadge(side, sides)} <span className={side.half === "high" ? undefined : "text-low"}>{t(key).replace("{half}", halfName(t, side, sides))}</span>
+        </>
+      }
+      how={a.stage >= sides.length ? undefined : t(noWinner ? "howShowdownLow" : "howShowdown")}
+    />
+  );
+}
+
 function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: ShowdownAttempt; onNoWinner: () => void; onConfirm: () => void }) {
   const { t } = useI18n();
   const sides = q.result.sides;
-  const side = sides[a.stage];
+  const side = sideAt(q, a);
   const ans = a.answers[a.stage];
-  const key: MessageKey = sides.length === 1 ? "selectWinner" : side.half === "high" ? "selectHighAll" : canHaveNoWinner(side.rule) ? "selectLowAll" : "selectHalfAll";
   const prev = a.stage > 0 ? a.answers[a.stage - 1] : null;
   return (
-    <div className="space-y-2 py-2 text-center text-sm">
+    // Pinned: on a long table the button stays in reach.
+    <div className="sticky bottom-0 z-30 -mx-3 space-y-2 [@media(orientation:landscape)_and_(max-height:500px)]:static border-t border-white/[0.08] bg-felt-950/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 text-center text-sm sm:mx-0 sm:rounded-2xl sm:border">
       {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>{halfTag(sides[a.stage - 1], sides)} {prev.status === "correct" ? "✓" : "✗"}</p>}
-      <p className={`flex items-center justify-center gap-2 font-bold ${side.half === "high" ? "text-gold-300" : "text-low"}`}>
-        {sides.length > 1 && halfBadge(side, sides)} {t(key).replace("{half}", halfName(t, side, sides))}
-      </p>
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      <div className="flex items-center justify-center gap-2">
         {canHaveNoWinner(side.rule) && (
-          <button type="button" className="btn-ghost min-h-11 border-low/40 text-low" onClick={onNoWinner}>
+          <button type="button" className="btn-ghost min-h-12 border-low/40 text-low" onClick={onNoWinner}>
             {t("noLow")}
           </button>
         )}
-        <button type="button" className="btn-primary min-h-11 min-w-40 disabled:opacity-40" disabled={ans.picks.length === 0} onClick={onConfirm}>
+        <button type="button" className="btn-primary min-h-12 min-w-40 flex-1 disabled:opacity-40 sm:max-w-64" disabled={ans.picks.length === 0} onClick={onConfirm}>
           {t("confirm")}
           {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>
@@ -321,6 +340,7 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: ShowdownQuestion
   const done = isDone(q, a);
   return (
     <>
+      <Ask q={q} a={a} />
       <Table spec={spec} q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
       <div className="mt-3">{done ? <Result q={q} a={a} /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}</div>
     </>
@@ -347,7 +367,6 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: ShowdownQuestion; a: Sho
 }
 
 export const showdownUI: DrillUI<ShowdownQuestion, ShowdownAttempt> = {
-  description: "showdownDrillDescription",
   pointRule: "showdownPointRule",
   begin: startAttempt,
   isDone,

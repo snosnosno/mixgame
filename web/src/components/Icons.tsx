@@ -156,3 +156,24 @@ export const IconSidePots = ({ className = "h-9 w-9" }: P) => (
     <rect x="15.5" y="5" width="4.5" height="15" rx="1" />
   </svg>
 );
+
+export const IconEye = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+export const IconTap = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M9.5 14V6.5a1.75 1.75 0 013.5 0V12l4.6.9a2 2 0 011.6 2.3L18.5 20.5h-8L6 15.2a1.5 1.5 0 012.2-2z" />
+    <path d="M6.5 8.5a4.9 4.9 0 019.6 0" />
+  </svg>
+);
+
+export const IconCheck = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M8 12.2l2.8 2.8L16 9.5" />
+  </svg>
+);

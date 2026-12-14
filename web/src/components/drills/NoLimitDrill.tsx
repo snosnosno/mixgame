@@ -9,6 +9,7 @@ import { formatAmount, NumPad } from "../NumPad";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
+import { Split, Task } from "./Task";
 import type { DrillUI } from "./types";
 import { ChipPanel, chipRulingLines, chipTotalText } from "./ChipPanel";
 import { ActionLog, ActionTicker, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
@@ -30,14 +31,12 @@ function NLTable({ q, shown, reveal, draw }: { q: NLQuestion; shown: number; rev
   );
 }
 
-function Question({ q }: { q: NLQuestion }) {
+/** During the replay: what will be asked, so the eye knows what to follow. */
+function Question({ q, watching, done }: { q: NLQuestion; watching?: boolean; done?: boolean }) {
   const { t } = useI18n();
-  const name = seatName;
-  return (
-    <p className="mb-1 text-center text-[17px] font-bold text-gold-200">
-      {fill(t(q.chips ? "nlAskChips" : q.kind === "minRaise" ? "nlAskMinRaise" : "nlAskReopen"), { player: name(q, q.target) })}
-    </p>
-  );
+  const number = q.kind === "minRaise" && !q.chips;
+  if (watching) return <Task ask={t("watchBetting")} how={t(q.chips ? "watchChips" : number ? "watchMinRaise" : "watchReopen")} />;
+  return <Task ask={fill(t(q.chips ? "nlAskChips" : number ? "nlAskMinRaise" : "nlAskReopen"), { player: seatName(q, q.target) })} how={done ? undefined : t(number ? "howAmount" : "howOption")} />;
 }
 
 /** Why the answer is what it is, as short sentences (the sheet and the feedback strip share these). */
@@ -98,47 +97,41 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: N
   const replay = useReplay(q.actions.length, done);
   return (
     <>
-      <NLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />
-      {replay.replaying && <ActionTicker q={q} shown={replay.shown} className="mt-1" />}
-      {/* The chips need the room on a small phone once the replay is over. */}
-      {(replay.replaying || !q.chips) && <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />}
-      {!done && q.kind !== "minRaise" && !replay.replaying && (
-        // Chip questions need the height for the chips; the folds are on the seats anyway.
-        <ActionTicker q={q.chips ? { ...q, actions: q.actions.filter((s) => s.kind !== "fold") } : q} className="mb-1.5" />
-      )}
-      {q.chips && !replay.replaying && <ChipPanel q={q} chips={q.chips} className="mb-2" />}
-      {(done || q.kind !== "minRaise") && !replay.replaying && <Question q={q} />}
-      {replay.replaying ? null : done ? (
-        <div className="mt-2">
-          <Verdict q={q} a={a} />
-        </div>
-      ) : q.kind === "minRaise" ? (
-        // The question rides in the pinned pad, so the keypad never hides it.
-        <NumPad value={entry} onChange={setEntry} label={t("nlMinRaiseLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={
-            <>
-              <ActionTicker q={q} className="mb-1.5" />
-              <Question q={q} />
-            </>
-          }
-        />
-      ) : q.chips ? (
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {q.chips.options.map((to) => (
-            <button key={to} type="button" className="btn-ghost min-h-14 px-1 text-[15px] leading-tight" onClick={() => onChange({ value: to })}>
-              {chipTotalText(t, q, to)}
+      <Question q={q} watching={replay.replaying} done={done} />
+      <Split table={<NLTable q={q} shown={replay.shown} reveal={done} draw={spec.family === "draw"} />}>
+        {replay.replaying && <ActionTicker q={q} shown={replay.shown} className="mt-1" />}
+        {/* The chips need the room on a small phone once the replay is over. */}
+        {(replay.replaying || !q.chips) && <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />}
+        {!done && q.kind !== "minRaise" && !replay.replaying && (
+          // Chip questions need the height for the chips; the folds are on the seats anyway.
+          <ActionTicker q={q.chips ? { ...q, actions: q.actions.filter((s) => s.kind !== "fold") } : q} className="mb-1.5" />
+        )}
+        {q.chips && !replay.replaying && <ChipPanel q={q} chips={q.chips} className="mb-2" />}
+        {replay.replaying ? null : done ? (
+          <div className="mt-2">
+            <Verdict q={q} a={a} />
+          </div>
+        ) : q.kind === "minRaise" ? (
+          <NumPad value={entry} onChange={setEntry} label={t("nlMinRaiseLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={<ActionTicker q={q} className="mb-1.5" />} />
+        ) : q.chips ? (
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {q.chips.options.map((to) => (
+              <button key={to} type="button" className="btn-ghost min-h-14 px-1 text-[15px] leading-tight" onClick={() => onChange({ value: to })}>
+                {chipTotalText(t, q, to)}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: true })}>
+              {t("nlYesRaise")}
             </button>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: true })}>
-            {t("nlYesRaise")}
-          </button>
-          <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: false })}>
-            {t("nlNoRaise")}
-          </button>
-        </div>
-      )}
+            <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: false })}>
+              {t("nlNoRaise")}
+            </button>
+          </div>
+        )}
+      </Split>
     </>
   );
 }
@@ -148,9 +141,9 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: NLQuestion; a: NLAnswer 
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
+      <Question q={q} done />
       <NLTable q={q} shown={q.actions.length} reveal draw={spec.family === "draw"} />
       {q.chips && <ChipPanel q={q} chips={q.chips} className="my-2" />}
-      <Question q={q} />
       <div className="mt-2 space-y-2">
         <Verdict q={q} a={a} />
         <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
@@ -165,7 +158,6 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: NLQuestion; a: NLAnswer 
 }
 
 export const noLimitUI: DrillUI<NLQuestion, NLAnswer> = {
-  description: "noLimitDrillDescription",
   pointRule: "onePointEach",
   begin: startNoLimit,
   isDone: (_q, a) => isAnswered(a),

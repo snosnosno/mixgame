@@ -4,7 +4,6 @@ import type { VariantSpec } from "@/poker/variants/spec";
 
 /** React side of a drill: how the runner starts, scores and shows one question. */
 export interface DrillUI<Q, A> {
-  description: MessageKey;
   pointRule: MessageKey;
   begin(q: Q): A;
   isDone(q: Q, a: A): boolean;

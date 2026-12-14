@@ -7,7 +7,7 @@ import type { ChipQuestion } from "@/drills/noLimit/chips";
 import type { NLQuestion } from "@/drills/noLimit/noLimit";
 import { tableView } from "@/drills/noLimit/table";
 import { formatAmount } from "../NumPad";
-import { Chip } from "../BetTable";
+import { Chip } from "../Chips";
 import { fillAmounts as fill } from "./SceneTable";
 
 type T = (key: MessageKey) => string;

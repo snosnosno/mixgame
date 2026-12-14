@@ -23,6 +23,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
 import { useRuleText } from "../useRuleText";
 import { LowWhy } from "./LowWhy";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
 /** Seat tile colour once answered: the right hand lights up, a wrong pick shakes. */
@@ -87,12 +88,17 @@ function Choices({ q, a, onChoose }: { q: LowCompareQuestion; a: LowCompareAnswe
   );
 }
 
-function Prompt({ spec }: { spec: VariantSpec }) {
+function Prompt({ spec, done }: { spec: VariantSpec; done: boolean }) {
   const { t } = useI18n();
   return (
-    <p className="mb-3 flex items-center justify-center gap-2 text-center text-[17px] font-bold text-gold-200">
-      <Badge tone="sky">{spec.short}</Badge> {t("askLowCompare")}
-    </p>
+    <Task
+      ask={
+        <>
+          <Badge tone="sky">{spec.short}</Badge> {t("askLowCompare")}
+        </>
+      }
+      how={done ? undefined : t("howLowCompare")}
+    />
   );
 }
 
@@ -100,7 +106,7 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: LowCompareQuesti
   const choose = a.choice === null ? (choice: LowChoice) => onChange({ choice }) : undefined;
   return (
     <>
-      <Prompt spec={spec} />
+      <Prompt spec={spec} done={a.choice !== null} />
       <Hands q={q} a={a} onChoose={choose} />
       <Choices q={q} a={a} onChoose={choose} />
     </>
@@ -144,7 +150,7 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: LowCompareQuestion; a: L
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
-      <Prompt spec={spec} />
+      <Prompt spec={spec} done />
       <Hands q={q} a={a} />
       <Choices q={q} a={a} />
       <button type="button" className="btn-gold mx-auto mt-4 flex min-h-11" onClick={() => setOpen(true)}>
@@ -158,7 +164,6 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: LowCompareQuestion; a: L
 }
 
 export const lowCompareUI: DrillUI<LowCompareQuestion, LowCompareAnswer> = {
-  description: "lowCompareDrillDescription",
   pointRule: "onePointEach",
   begin: startLowCompare,
   isDone: (_q, a) => a.choice !== null,

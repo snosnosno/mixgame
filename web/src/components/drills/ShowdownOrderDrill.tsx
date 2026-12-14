@@ -14,6 +14,7 @@ import { BetTable, type BetTableSeat } from "../BetTable";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
 import { BoardCards, BurnCards, drawRoundName, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
 
@@ -122,6 +123,7 @@ function SOTable({ q, a, shown, onPick }: { q: ShowdownOrderQuestion; a: SOAnswe
       button={q.button ?? undefined}
       label={t("nlActions")}
       dealerLabel={t("dealer")}
+      gather={onPick !== undefined && done}
       onSeatClick={onPick && done ? (seat) => live.has(seat) && onPick(seat) : undefined}
       center={
         <div className="flex flex-col items-center gap-0.5">
@@ -210,7 +212,7 @@ export function ShowdownOrderExplain({ q }: { q: ShowdownOrderQuestion }) {
   );
 }
 
-function Ask({ q }: { q: ShowdownOrderQuestion }) {
+function Earlier({ q }: { q: ShowdownOrderQuestion }) {
   const { t } = useI18n();
   return (
     <>
@@ -225,8 +227,6 @@ function Ask({ q }: { q: ShowdownOrderQuestion }) {
           {fill(t("soEarlier"), { round: previousRoundName(t, q), player: soSeatName(t, q, q.earlier.seat), action: stepText(t, q.earlier) })}
         </p>
       )}
-      <p className="mb-1 text-center text-[17px] font-bold text-gold-200">{t("soAsk")}</p>
-      <p className="mb-1.5 text-center text-xs text-white/70">{t("soTapHint")}</p>
     </>
   );
 }
@@ -248,13 +248,15 @@ function AllFaceUp({ q, a, ready, onPick }: { q: ShowdownOrderQuestion; a: SOAns
 }
 
 function Play({ q, a, onChange }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAnswer; onChange: (a: SOAnswer) => void }) {
+  const { t } = useI18n();
   const done = a.pick !== null;
   const replay = useReplay(q.actions.length, done);
   return (
     <>
+      <Task ask={t("soAsk")} how={done ? undefined : t(replay.replaying ? "watchShowdown" : "soTapHint")} />
       <SOTable q={q} a={a} shown={replay.shown} onPick={done ? undefined : (seat) => onChange({ pick: seat })} />
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
-      <Ask q={q} />
+      <Earlier q={q} />
       <AllFaceUp q={q} a={a} ready={!replay.replaying} onPick={done ? undefined : () => onChange({ pick: ALL_FACE_UP })} />
       {done && (
         <div className="mt-2">
@@ -270,8 +272,9 @@ function Review({ q, a }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAn
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
+      <Task ask={t("soAsk")} />
       <SOTable q={q} a={a} shown={q.actions.length} />
-      <Ask q={q} />
+      <Earlier q={q} />
       <AllFaceUp q={q} a={a} ready />
       <div className="mt-2 space-y-2">
         <Verdict q={q} a={a} />
@@ -287,7 +290,6 @@ function Review({ q, a }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAn
 }
 
 export const showdownOrderUI: DrillUI<ShowdownOrderQuestion, SOAnswer> = {
-  description: "showdownOrderDrillDescription",
   pointRule: "onePointEach",
   begin: startShowdownOrder,
   isDone: (_q, a) => a.pick !== null,

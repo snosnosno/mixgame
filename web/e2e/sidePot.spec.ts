@@ -52,6 +52,19 @@ test("side-pot drill: the pot being edited stays above the keypad", async ({ pag
   }
 });
 
+test("side-pot drill: tap seats on the table, then type the amount without touching the pad", async ({ page }) => {
+  await page.goto("/games/nlhe/sidePot/?seed=shot2&players=6");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  const seats = page.locator("[data-seat]");
+  await seats.nth(1).click();
+  await page.keyboard.type("6600");
+  await expect(potGroup(page, 0).getByRole("button", { name: "2번", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("6,600").first()).toBeVisible();
+  // Enter goes to the pad, not to the seat tapped last.
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("오답", { exact: true })).toBeVisible();
+});
+
 test("side-pot drill: a wrong pot scores nothing for it", async ({ page }) => {
   await page.clock.install();
   await page.goto("/games/nlhe/sidePot/?seed=shot&players=5");

@@ -15,6 +15,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Badge } from "../Table";
 import { IconInfo } from "../Icons";
 import { useRuleText } from "../useRuleText";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
@@ -126,9 +127,14 @@ function HandNamePlay({ spec, q, a, onChange }: { spec: VariantSpec; q: HandName
   const done = a.choice !== null;
   return (
     <>
-      <p className="mb-3 flex items-center justify-center gap-2 text-center text-[17px] font-bold text-gold-200">
-        {spec.low && <HalfBadge q={q} />} {t("askHandName")}
-      </p>
+      <Task
+        ask={
+          <>
+            {spec.low && <HalfBadge q={q} />} {t("askHandName")}
+          </>
+        }
+        how={done ? undefined : t("howOption")}
+      />
       <HandCards q={q} reveal={done} />
       <Options q={q} a={a} onChoose={done ? undefined : (choice) => onChange({ choice })} />
     </>
@@ -151,7 +157,6 @@ function HandNameReview({ spec, q, a }: { spec: VariantSpec; q: HandNameQuestion
 }
 
 export const handNameUI: DrillUI<HandNameQuestion, HandNameAnswer> = {
-  description: "handNameDrillDescription",
   pointRule: "onePointEach",
   begin: startHandName,
   isDone: (_q, a) => a.choice !== null,

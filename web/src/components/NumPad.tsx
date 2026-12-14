@@ -55,9 +55,14 @@ export function NumPad({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      // Leave keys to other focused controls (header buttons, links, inputs) outside the pad.
+      // Leave keys to other focused controls outside the pad. Digits and Backspace mean nothing to a button, so after
+      // tapping a seat the amount can be typed right away (and Enter then submits, not taps it again).
       const target = e.target as HTMLElement | null;
-      if (target && target !== document.body && !padRef.current?.contains(target) && target.closest("button, a, input, select, textarea")) return;
+      if (target && target !== document.body && !padRef.current?.contains(target)) {
+        const amountKey = /^\d$|^Backspace$/.test(e.key);
+        if (target.closest(amountKey ? "input, select, textarea" : "button, a, input, select, textarea")) return;
+        if (amountKey) target.blur();
+      }
       if (/^\d$/.test(e.key)) push(e.key);
       else if (e.key === "Backspace") back();
       else if (e.key === "Enter") submit();

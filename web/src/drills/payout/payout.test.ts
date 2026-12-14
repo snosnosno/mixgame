@@ -5,7 +5,7 @@ import { splitSides, oddChipSideFor } from "@/poker/betting/payout";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
 import { CHIP_DENOMINATIONS } from "@/poker/core/chips";
-import { amountLeft, buttonOrder, chipsFor, denominations, generatePayout, payoutDrill, payoutMarks, payoutPoints, payoutPossible, potStacks, pushChip, pushRest, startPayout, studOrder, typeAmount, type PayoutQuestion } from "./payout";
+import { amountLeft, buttonOrder, chipsFor, denominations, generatePayout, moveChips, movePile, payoutDrill, payoutMarks, payoutPoints, payoutPossible, pilesFor, potStacks, startPayout, studOrder, takeChips, typeAmount, type PayoutQuestion } from "./payout";
 
 const gen = (id: string, seed: string, players = 5) => generatePayout(getVariant(id), createRng(seed), { players });
 const right = (q: PayoutQuestion) => ({ values: q.winners.map((w) => String(q.split.amounts[w])), submitted: true });
@@ -164,18 +164,62 @@ describe("paying the winners", () => {
   const q = generatePayout(getVariant("plo8"), createRng("push"), { players: 5 });
   it("chips move from the pot to a winner and back, never more than the pot holds", () => {
     let a = startPayout(q);
-    a = pushChip(q, a, 0, q.unit);
+    a = moveChips(q, a, "pot", 0, q.unit);
     expect(a.values[0]).toBe(String(q.unit));
-    a = pushChip(q, a, 0, -q.unit);
+    a = moveChips(q, a, 0, "pot", q.unit);
     expect(a.values[0]).toBe("");
-    expect(pushChip(q, a, 0, -q.unit)).toBe(a);
-    a = pushRest(q, a, 0);
+    expect(moveChips(q, a, 0, "pot", q.unit)).toBe(a);
+    a = moveChips(q, a, "pot", 0, q.pot);
     expect(amountLeft(q, a)).toBe(0);
-    expect(pushChip(q, a, 1, q.unit)).toBe(a);
+    expect(moveChips(q, a, "pot", 1, q.unit)).toBe(a);
+  });
+  it("chips move between winners without touching the pot; dropping them where they were does nothing", () => {
+    let a = moveChips(q, startPayout(q), "pot", 0, q.unit * 2);
+    const left = amountLeft(q, a);
+    a = moveChips(q, a, 0, 1, q.unit);
+    expect(a.values.slice(0, 2)).toEqual([String(q.unit), String(q.unit)]);
+    expect(amountLeft(q, a)).toBe(left);
+    expect(moveChips(q, a, 0, 0, q.unit)).toBe(a);
+    expect(moveChips(q, a, "pot", "pot", q.unit)).toBe(a);
+    expect(moveChips(q, a, 0, 1, q.unit * 2)).toBe(a);
+  });
+  const pile = (...xs: [number, number][]) => xs.map(([denomination, count]) => ({ denomination, count }));
+  it("a pile keeps the colours it was given; change is made only when a colour runs out", () => {
+    const pot = pile([25000, 3], [5000, 6], [1000, 1]);
+    expect(takeChips(pot, 5000, 5)).toEqual(pile([25000, 3], [5000, 1], [1000, 1]));
+    // Four 1,000s with one there: a 5,000 is broken, not a 25,000.
+    expect(takeChips(pot, 1000, 4)).toEqual(pile([25000, 3], [5000, 5], [1000, 2]));
+    // A 25,000 from a pile of small chips: smaller ones are handed over.
+    expect(takeChips(pile([5000, 6], [1000, 1]), 25000, 1)).toEqual(pile([5000, 1], [1000, 1]));
+    expect(takeChips(pile([25000, 1], [5000, 4], [1000, 7]), 25000, 2)).toEqual(pile([1000, 2]));
+    expect(movePile([pot, [], []], "pot", 1, 5000, 5)).toEqual([pile([25000, 3], [5000, 1], [1000, 1]), [], pile([5000, 5])]);
+  });
+  it("after any run of moves every pile is worth its amount, in whole chips", () => {
+    const rng = createRng("piles");
+    const pick = (n: number) => Math.floor(rng() * n);
+    for (let g = 0; g < 60; g++) {
+      const x = gen("plo8", `piles${g}`);
+      const places = ["pot", ...x.winners.keys()] as const;
+      let a = startPayout(x);
+      let piles: ReturnType<typeof pilesFor> = [x.stacks, ...x.winners.map(() => [])];
+      for (let m = 0; m < 40; m++) {
+        const [from, to] = [places[pick(places.length)], places[pick(places.length)]];
+        const d = denominations(x)[pick(denominations(x).length)];
+        const n = 1 + pick(6);
+        const next = moveChips(x, a, from, to, d * n);
+        if (next === a) continue;
+        piles = movePile(piles, from, to, d, n);
+        a = next;
+        expect(piles.flat().every((s) => Number.isInteger(s.count) && s.count > 0)).toBe(true);
+        // Piles worth their amounts come back as they are.
+        pilesFor(x, a, piles).forEach((p, i) => expect(p).toBe(piles[i]));
+      }
+    }
   });
   it("typed amounts count like pushed ones; typing past the pot leaves a negative remainder", () => {
     let a = typeAmount(startPayout(q), 0, String(q.pot + q.unit));
     expect(amountLeft(q, a)).toBe(-q.unit);
+    expect(pilesFor(q, typeAmount(a, 0, "999999999"), [])[1]).toEqual(chipsFor(q.pot, denominations(q)).stacks);
     a = typeAmount(a, 0, "");
     expect(amountLeft(q, a)).toBe(q.pot);
   });
@@ -184,7 +228,7 @@ describe("paying the winners", () => {
     let pushed = startPayout(q);
     q.winners.forEach((w, k) => {
       typed = typeAmount(typed, k, String(q.split.amounts[w]));
-      for (const s of chipsFor(q.split.amounts[w], denominations(q)).stacks) for (let c = 0; c < s.count; c++) pushed = pushChip(q, pushed, k, s.denomination);
+      for (const s of chipsFor(q.split.amounts[w], denominations(q)).stacks) for (let c = 0; c < s.count; c++) pushed = moveChips(q, pushed, "pot", k, s.denomination);
     });
     expect(amountLeft(q, typed)).toBe(0);
     expect(payoutPoints(q, typed)).toBe(q.winners.length);

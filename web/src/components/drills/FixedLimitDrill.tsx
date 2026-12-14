@@ -14,6 +14,7 @@ import { useSeatCardWidth } from "@/lib/useCardWidth";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
+import { Split, Task } from "./Task";
 import type { DrillUI } from "./types";
 import { BoardCards, BurnCards, drawRoundName, fillAmounts as fill, REPLAY_MS, SkipReplay, useReplay } from "./SceneTable";
 
@@ -112,9 +113,9 @@ function FLTable({ q, shown, reveal }: { q: FLQuestion; shown: number; reveal: b
   );
 }
 
-function Question({ q }: { q: FLQuestion }) {
+function Question({ q, done }: { q: FLQuestion; done: boolean }) {
   const { t } = useI18n();
-  return <p className="mb-1 text-center text-[17px] font-bold text-gold-200">{fill(t("flAsk"), { player: flSeatName(t, q, q.target), ask: t(askKey[q.ask]) })}</p>;
+  return <Task ask={fill(t("flAsk"), { player: flSeatName(t, q, q.target), ask: t(askKey[q.ask]) })} how={done ? undefined : t("howFixedLimit")} />;
 }
 
 const answerText = (t: T, v: number | "cap" | null) => (v === null ? "-" : v === "cap" ? t("flCapShort") : formatAmount(v));
@@ -184,33 +185,29 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: FLQuestion; a: FLAnswe
   const replay = useReplay(q.actions.length, done, REPLAY_MS, q.actions.filter((s) => s.kind === "post").length);
   return (
     <>
-      <FLTable q={q} shown={replay.shown} reveal={done} />
-      <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
-      {done ? (
-        <>
-          <Question q={q} />
+      <Question q={q} done={done} />
+      <Split table={<FLTable q={q} shown={replay.shown} reveal={done} />}>
+        <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
+        {done ? (
           <div className="mt-2">
             <Verdict q={q} a={a} />
           </div>
-        </>
-      ) : (
-        // The question and the cap ride in the pinned pad, so the keypad never hides them.
-        <NumPad
-          value={entry}
-          onChange={setEntry}
-          label={t("flAmountLabel")}
-          onSubmit={() => onChange({ value: Number(entry) })}
-          compact
-          top={
-            <div className="mb-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 [&>p]:mb-0">
-              <Question q={q} />
-              <button type="button" className="btn-ghost min-h-11 px-4 text-sm" onClick={() => onChange({ value: "cap" })}>
+        ) : (
+          // The cap rides in the pinned pad, so the keypad never hides it.
+          <NumPad
+            value={entry}
+            onChange={setEntry}
+            label={t("flAmountLabel")}
+            onSubmit={() => onChange({ value: Number(entry) })}
+            compact
+            top={
+              <button type="button" className="btn-ghost mb-2 min-h-11 w-full text-[15px]" onClick={() => onChange({ value: "cap" })}>
                 {t("flCap")}
               </button>
-            </div>
-          }
-        />
-      )}
+            }
+          />
+        )}
+      </Split>
     </>
   );
 }
@@ -220,8 +217,8 @@ function Review({ q, a }: { spec: VariantSpec; q: FLQuestion; a: FLAnswer }) {
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
+      <Question q={q} done />
       <FLTable q={q} shown={q.actions.length} reveal />
-      <Question q={q} />
       <div className="mt-2 space-y-2">
         <Verdict q={q} a={a} />
         <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
@@ -236,7 +233,6 @@ function Review({ q, a }: { spec: VariantSpec; q: FLQuestion; a: FLAnswer }) {
 }
 
 export const fixedLimitUI: DrillUI<FLQuestion, FLAnswer> = {
-  description: "fixedLimitDrillDescription",
   pointRule: "onePointEach",
   begin: startFixedLimit,
   isDone: (_q, a) => a.value !== null,

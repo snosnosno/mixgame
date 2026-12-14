@@ -23,6 +23,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import { drawRoundName, fillAmounts as fill } from "./SceneTable";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
 const ACTION_KEY: Record<DrawShortageAction, MessageKey> = { normal: "dsNormal", burns: "dsBurns", muck: "dsMuck" };
@@ -150,22 +151,17 @@ function Verdict({ q, a }: { q: DrawShortageQuestion; a: DrawShortageAnswer }) {
   );
 }
 
-function Ask({ q }: { q: DrawShortageQuestion }) {
+function Ask({ q, done }: { q: DrawShortageQuestion; done: boolean }) {
   const { t } = useI18n();
-  return (
-    <div className="mb-3 text-center">
-      <p className="text-[17px] font-bold text-gold-200">{fill(t("dsAsk"), { round: drawRoundName(t, q.draw) })}</p>
-      <p className="text-sm text-white/70">{t("dsLook")}</p>
-    </div>
-  );
+  return <Task ask={fill(t("dsAsk"), { round: drawRoundName(t, q.draw) })} how={done ? undefined : t("dsLook")} />;
 }
 
 function Play({ q, a, onChange }: { spec: VariantSpec; q: DrawShortageQuestion; a: DrawShortageAnswer; onChange: (a: DrawShortageAnswer) => void }) {
   const done = a.pick !== null;
   return (
     <>
+      <Ask q={q} done={a.pick !== null} />
       <ShortageTable q={q} after={done} />
-      <Ask q={q} />
       <ShortageChoices actions={DRAW_SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} onPick={done ? undefined : (pick) => onChange({ pick })} />
       {done && (
         <div className="mx-auto mt-3 w-full max-w-md">
@@ -181,8 +177,8 @@ function Review({ q, a }: { spec: VariantSpec; q: DrawShortageQuestion; a: DrawS
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
+      <Ask q={q} done />
       <ShortageTable q={q} after={false} />
-      <Ask q={q} />
       <ShortageChoices actions={DRAW_SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} />
       <div className="mx-auto mt-3 w-full max-w-md space-y-2">
         <Verdict q={q} a={a} />
@@ -198,7 +194,6 @@ function Review({ q, a }: { spec: VariantSpec; q: DrawShortageQuestion; a: DrawS
 }
 
 export const drawShortageUI: DrillUI<DrawShortageQuestion, DrawShortageAnswer> = {
-  description: "drawShortageDrillDescription",
   pointRule: "onePointEach",
   begin: startDrawShortage,
   isDone: (_q, a) => a.pick !== null,

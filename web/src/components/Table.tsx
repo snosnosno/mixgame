@@ -39,7 +39,7 @@ export function Board({
 export type TileState = "idle" | "picked" | "correct" | "wrong" | "answer" | "low";
 
 const tileStyles: Record<TileState, string> = {
-  idle: "border-white/[0.08] bg-felt-950/30 enabled:hover:border-gold-400/50 enabled:hover:bg-felt-950/45",
+  idle: "border-white/[0.08] bg-felt-950/30 enabled:border-gold-400/45 enabled:hover:border-gold-400/50 enabled:hover:bg-felt-950/45",
   picked: "border-gold-300 bg-gold-400/15",
   correct: "border-win bg-win/15 shadow-[0_0_0_4px_rgb(52_211_153/0.15)]",
   wrong: "border-lose bg-lose/15 animate-shake",
@@ -91,6 +91,7 @@ export function PlayerTile({
       onClick={onClick}
       disabled={disabled || !onClick}
       aria-pressed={onClick ? state === "picked" : undefined}
+      data-tap={(onClick && !disabled && state === "idle") || undefined}
       className={`group relative flex flex-col items-center gap-2 rounded-2xl border-[1.5px] px-2 pb-2.5 pt-2 transition duration-200
         enabled:active:scale-[0.97] disabled:cursor-default ${tileStyles[state]}`}
     >

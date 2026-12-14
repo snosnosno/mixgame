@@ -3,7 +3,7 @@
 import { useSettings } from "@/stores/settings";
 
 /** Short synthesized sound effects (no audio files to download). */
-export type SoundName = "correct" | "wrong" | "pot" | "tick" | "combo" | "fanfare";
+export type SoundName = "correct" | "wrong" | "pot" | "tick" | "chip" | "combo" | "fanfare";
 
 let ctx: AudioContext | null = null;
 
@@ -22,6 +22,12 @@ const patterns: Record<SoundName, [freq: number, start: number, dur: number][]> 
     [784, 0.14, 0.12],
   ],
   tick: [[1000, 0, 0.03]],
+  // Clay chips clacking: a few high, very short, out-of-tune notes.
+  chip: [
+    [3100, 0, 0.025],
+    [4650, 0.006, 0.02],
+    [2450, 0.035, 0.03],
+  ],
   // A streak milestone (3, 5, 10 … right in a row).
   combo: [
     [784, 0, 0.07],
