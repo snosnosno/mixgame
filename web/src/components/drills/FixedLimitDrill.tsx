@@ -186,8 +186,8 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: FLQuestion; a: FLAnswe
   return (
     <>
       <Question q={q} done={done} />
-      {/* Stud seats hold cards, so they reach lower: a little less table on a short phone. */}
-      <Split table={<FLTable q={q} shown={replay.shown} reveal={done} />} fit={q.family === "stud" ? "max-sm:[&_section]:max-h-[max(25dvh,calc(100dvh-35rem))]" : undefined}>
+      {/* Every seat keeps a line for its action, and stud seats hold cards: a little less table on a short phone, so the keypad hides no seat. */}
+      <Split table={<FLTable q={q} shown={replay.shown} reveal={done} />} fit={q.family === "stud" ? "max-sm:[&_section]:max-h-[max(25dvh,calc(100dvh-35rem))]" : "max-sm:[&_section]:max-h-[max(27dvh,calc(100dvh-35rem))]"}>
         {done ? (
           <div className="mt-2">
             <Verdict q={q} a={a} />

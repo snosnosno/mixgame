@@ -230,8 +230,12 @@ test("a miss stops the clock until 'next question', with the explanation one tap
   await confirmPick(page);
   const next = page.getByRole("button", { name: /다음 문제/ });
   await expect(next).toBeVisible();
+  // The clock runs until the miss (a second may pass on a busy machine), then stands still.
+  const timer = page.getByRole("timer");
+  const atMiss = await timer.getAttribute("aria-label");
+  expect(atMiss).toBeTruthy();
   await page.clock.runFor(5_000);
-  await expect(page.getByText("60", { exact: true })).toBeVisible();
+  await expect(timer).toHaveAttribute("aria-label", atMiss!);
   await page.getByRole("button", { name: "해설", exact: true }).click();
   // One tap opens the explanation sheet itself.
   await expect(page.getByRole("dialog")).toBeVisible();
