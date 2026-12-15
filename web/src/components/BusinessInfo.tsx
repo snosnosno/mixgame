@@ -66,6 +66,11 @@ export function BusinessFooter() {
           {t("privacyTitle")}
         </Link>
         {CREDITS_ENABLED && (
+          <Link href="/refund/" className="hover:text-white">
+            {t("refundTitle")}
+          </Link>
+        )}
+        {CREDITS_ENABLED && (
           <Link href="/store/" className="hover:text-white">
             {t("storeTitle")}
           </Link>
