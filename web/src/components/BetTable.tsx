@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { playSound } from "@/lib/sound";
 import { BetChips } from "./Chips";
-import { placeBets, type Box } from "./placeBets";
+import { placeBets, type BetSpot, type Box } from "./placeBets";
 import { formatAmount } from "./NumPad";
 import { useI18n } from "@/i18n/useI18n";
 
@@ -146,7 +146,16 @@ export function BetTable({
   const buttonAt = button === undefined ? undefined : at(button + 1.42, 0.74);
   const ink = layout?.ink ?? [];
   const avoid = layout && buttonAt ? [...ink, { x: (parseFloat(buttonAt.left) / 100) * layout.w, y: (parseFloat(buttonAt.top) / 100) * layout.h, w: 20, h: 20 }] : ink;
-  const spots = layout && placeBets(layout, seats.map((s) => s.bet), avoid);
+  // Bets already down keep their place while the table keeps its size (placeBets says which may still move).
+  const [placed, setPlaced] = useState<{ key: string; frame: string; spots: (BetSpot | null)[] } | null>(null);
+  const frame = layout ? `${layout.w}x${layout.h}` : "";
+  // The seats are in the key too: one grown by a line (the answer shown) may now cover a bet beside it.
+  const key = `${frame}|${JSON.stringify(layout?.seats)}|${seats.map((s) => s.bet).join()}|${JSON.stringify(avoid)}`;
+  let spots = placed?.key === key ? placed.spots : null;
+  if (layout && !spots) {
+    spots = placeBets(layout, seats.map((s) => s.bet), avoid, placed?.frame === frame ? placed.spots : undefined);
+    setPlaced({ key, frame, spots });
+  }
   const chipsLabel = t("seatChipsSr");
   // Chips hitting the felt: whenever the bets on the table grow (not for those already there).
   const total = seats.reduce((s, x) => s + x.bet, 0);
@@ -244,11 +253,8 @@ export function BetTable({
               )}
             </div>
             {s.cards}
-            {s.status && (
-              <div className="tabular text-[10.5px] font-bold leading-tight">
-                {s.status}
-              </div>
-            )}
+            {/* A line kept for the status from the start: a seat that acts does not grow, so the chips around it stay put. */}
+            <div className="tabular min-h-[1lh] text-[10.5px] font-bold leading-tight">{s.status}</div>
             {s.bet > 0 && <span className="sr-only">{chipsLabel.replace("{n}", formatAmount(s.bet))}</span>}
           </Seat>
         );
