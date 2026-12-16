@@ -150,6 +150,9 @@ describe("earning and spending", () => {
     expect(balance(await call("GET", "/v1/state", { token: a.token })).total).toBe(29);
     const again = await play(a.token, "play-0004");
     expect([again.status, balance(again).total]).toEqual([200, 29]);
+    // A free round sent again after the free rounds ran out is not charged as a paid one.
+    const free = await play(a.token, "play-0001");
+    expect([free.status, balance(free).total]).toEqual([200, 29]);
   });
   it("two plays at once with one credit: one goes through", async () => {
     const a = await newAccount();
@@ -389,7 +392,7 @@ describe("buying credits", () => {
     await order(a.token); // never paid
     await refund(a.orderId);
     expect((await call("GET", "/v1/orders", { token: a.token })).json).toEqual({
-      orders: [{ orderId: a.orderId, credits: 100, amount: 3900, paidAt: "2026-12-12T03:00:00.000Z", refunded: 3900 }],
+      orders: [{ orderId: a.orderId, credits: 100, amount: 3900, paidAt: "2026-12-12T03:00:00.000Z", productId: "c100", refunded: 3900 }],
     });
     expect((await call("GET", "/v1/orders", { token: b.token })).json).toEqual({ orders: [] });
     expect((await call("GET", "/v1/orders")).status).toBe(401);
@@ -428,8 +431,37 @@ describe("buying credits", () => {
     const twice = await call("POST", "/v1/orders", { token: a.token, body: { productId: "noads" } });
     expect([twice.status, twice.json.error]).toEqual([409, "already"]);
     const p = await order(a.token, "pass30");
+    tossReply = () => payment(p.orderId, { totalAmount: 6900, balanceAmount: 6900 });
     const r = await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: p.orderId, paymentKey: "pk_p", amount: 6900 } });
     expect(balance(r)).toMatchObject({ total: 0, passUntil: new Date(now.getTime() + 30 * 86_400_000).toISOString() });
+  });
+
+  it("a second no-ads order made in advance is refused before Toss confirms it", async () => {
+    const a = await newAccount();
+    const first = await order(a.token, "noads");
+    const second = await order(a.token, "noads");
+    await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: first.orderId, paymentKey: "pk_1", amount: 4900 } });
+    const before = tossCalls.length;
+    const r = await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: second.orderId, paymentKey: "pk_2", amount: 4900 } });
+    expect([r.status, r.json.error]).toEqual([409, "already"]);
+    expect(tossCalls).toHaveLength(before);
+    const entries = (await call("GET", "/v1/state", { token: a.token })).json.entries as Entry[];
+    expect(entries.filter((e) => e.reason === "noAds")).toHaveLength(1);
+  });
+
+  it("an account with a running pass or a refundable no-ads cannot be deleted", async () => {
+    const del = (accountId: string) => call("POST", "/v1/admin/delete-account", { admin: true, body: { accountId } });
+    const a = await passHolder();
+    expect((await del(a.id)).json.error).toBe("hasPurchase");
+    now = new Date(now.getTime() + 31 * 86_400_000); // the pass has ended
+    expect((await del(a.id)).json).toEqual({ ok: true });
+
+    const b = await newAccount();
+    const n = await order(b.token, "noads");
+    await call("POST", "/v1/payments/confirm", { token: b.token, body: { orderId: n.orderId, paymentKey: "pk_n", amount: 4900 } });
+    expect((await del(b.id)).json.error).toBe("hasPurchase");
+    now = new Date(now.getTime() + 8 * 86_400_000); // past the 7 refund days
+    expect((await del(b.id)).json).toEqual({ ok: true });
   });
 
   /** An account with one paid 30-day pass. */

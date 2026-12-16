@@ -35,6 +35,7 @@ const ERRORS = {
   refundPending: "토스의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
   cancelFailed: "토스가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", tossUnavailable: "토스에서 결제를 조회하지 못했습니다.",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
+  hasPurchase: "이용 중인 이용권이나 환불할 수 있는 광고 제거가 있습니다. 환불한 뒤 삭제해 주세요.",
 };
 const REASONS = { welcome: "첫 방문", daily: "오늘의 믹스", daily7: "7일 연속", badge: "배지", rank: "승급", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", noAds: "광고 제거", pass: "이용권" };
 const STATUS = { paid: "결제 완료", refunded: "환불 완료" };

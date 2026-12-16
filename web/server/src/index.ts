@@ -167,6 +167,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     return json({
       orders: orders.map((o) => ({
         orderId: o.orderId,
+        productId: o.productId,
         credits: o.credits,
         amount: o.amount,
         paidAt: o.paidAt,
@@ -193,6 +194,8 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     // The amount in the success URL can be edited: it must be the order's own amount.
     if (Number(b.amount) !== order.amount) return error("amountMismatch");
     if (order.status === "created") {
+      // Two no-ads orders made in advance: the second is refused before any money is taken.
+      if (productById(order.productId)?.kind === "noAds" && replay(await entries()).noAds) return error("already", 409);
       const r = await confirmPayment(env.TOSS_SECRET_KEY, { paymentKey, orderId, amount: order.amount }, fetcher);
       // Approved is not paid: a virtual account is approved while it still waits for the deposit.
       if (r.ok && r.body.status === "DONE") await store.markPaid(order, paymentKey, at);
