@@ -1,6 +1,6 @@
 # ADR-0006: 전 종목 크레딧화와 운영 장치
 
-**Status:** Accepted
+**Status:** 부분 대체 — §1은 ADR-0007
 **Date:** 2026-12-14
 **Deciders:** 프로젝트 오너(snosnosno), Claude (구현)
 
