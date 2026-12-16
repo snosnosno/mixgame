@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BADGES, RANKS } from "@/stores/progress";
 import * as catalog from "./catalog";
 import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, EARN, FREE_PLAYS, MILESTONE_CAP, PRODUCTS, RANK_COUNT } from "./catalog";
-import { accessFor, earn, freePlaysLeft, mergeEntries, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
+import { accessFor, earn, freePlaysLeft, mergeEntries, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
 
 const AT = "2026-12-12T03:00:00.000Z";
 const T = "2026-12-12";
@@ -120,6 +120,12 @@ describe("playing", () => {
     expect(accessFor(e, T, AT)).toBe("locked");
     expect(errorOf(spend(e, "play", "p7654321", T, AT))).toBe("insufficient");
     expect(freePlaysLeft(e, "2026-12-13")).toBe(3);
+    const next = spend(e, "play", "p7654321", "2026-12-13", AT);
+    expect(next).toMatchObject({ ok: true });
+    expect(ok(e, next).at(-1)).toMatchObject({ reason: "freePlay", ref: "2026-12-13#p7654321" });
+  });
+  it("a malformed date is refused", () => {
+    expect(errorOf(spend([], "play", PID, "12/12", AT))).toBe("badKey");
   });
   it("a free play writes a zero entry; a paid play spends earned credits first", () => {
     const free = spend([], "play", PID, T, AT);
@@ -152,19 +158,57 @@ describe("playing", () => {
   });
 });
 
+describe("passes and no-ads", () => {
+  const P1 = paidEntry({ orderId: "o1", productId: "pass30", credits: 0 }, "2026-12-01T00:00:00.000Z");
+  const P2 = paidEntry({ orderId: "o2", productId: "pass30", credits: 0 }, "2026-12-10T00:00:00.000Z");
+  it("passes chain, end is exclusive, and pass plays leave the free plays alone", () => {
+    expect(passWindows([P1, P2]).map((w) => w.end)).toEqual(["2026-12-31T00:00:00.000Z", "2027-01-30T00:00:00.000Z"]);
+    expect(replay([P1, P2]).passUntil).toBe("2027-01-30T00:00:00.000Z");
+    expect(accessFor([P1], T, "2026-12-30T23:59:59.000Z")).toBe("pass");
+    expect(accessFor([P1], "2026-12-31", "2026-12-31T00:00:00.000Z")).toBe("freePlay");
+    const e = ok([P1], spend([P1], "play", "p1234567", T, AT));
+    expect(e.at(-1)).toMatchObject({ reason: "passPlay", ref: `${T}#p1234567@o1`, delta: 0 });
+    expect(freePlaysLeft(e, T)).toBe(3);
+  });
+  it("refunding the first pass pulls the next one forward and ends its effect", () => {
+    const e = [P1, P2, refundEntry("o1:0", 0, AT)];
+    expect(passWindows(e)).toEqual([{ orderId: "o2", start: "2026-12-10T00:00:00.000Z", end: "2027-01-09T00:00:00.000Z" }]);
+    expect(replay([P1, refundEntry("o1:0", 0, AT)]).passUntil).toBeNull();
+  });
+  it("pass refunds: full within 7 days if unused, else the unused days", () => {
+    const o = { orderId: "o1", productId: "pass30", credits: 0, amount: 6900 };
+    expect(refundFor([P1], o, 0, "2026-12-05T00:00:00.000Z")).toEqual({ credits: 0, amount: 6900 });
+    const used = ok([P1], spend([P1], "play", "p1234567", "2026-12-02", "2026-12-02T00:00:00.000Z"));
+    expect(refundFor(used, o, 0, "2026-12-05T00:00:00.000Z")).toEqual({ credits: 0, amount: 5980 }); // 26 days
+    expect(refundFor([P1], o, 0, "2026-12-21T00:00:00.000Z")).toEqual({ credits: 0, amount: 2300 }); // 10 days
+    expect(refundFor([P1, refundEntry("o1:0", 0, AT)], o, 0, "2026-12-05T00:00:00.000Z")).toEqual({ credits: 0, amount: 0 });
+  });
+  it("no-ads: refunded in full within 7 days, not after; a refund turns it off", () => {
+    const N = paidEntry({ orderId: "n1", productId: "noads", credits: 0 }, AT);
+    const o = { orderId: "n1", productId: "noads", credits: 0, amount: 4900 };
+    expect(replay([N]).noAds).toBe(true);
+    expect(refundFor([N], o, 0, "2026-12-19T03:00:00.000Z")).toEqual({ credits: 0, amount: 4900 });
+    expect(refundFor([N], o, 0, "2026-12-19T03:00:01.000Z").amount).toBe(0);
+    expect(replay([N, refundEntry("n1:0", 0, AT)]).noAds).toBe(false);
+  });
+  it("paidEntry: credit packs become purchases", () => {
+    expect(paidEntry({ orderId: "o9", productId: "c100", credits: 100 }, AT)).toEqual(purchaseEntry("o9", 100, AT));
+  });
+});
+
 describe("refunds", () => {
   it("unspent bought credits come back pro rata, once", () => {
-    const order = { orderId: "o1", credits: 270, amount: 9900 };
+    const order = { orderId: "o1", productId: "c270", credits: 270, amount: 9900 };
     let e: Entry[] = [{ reason: "welcome", ref: "1", kind: "free", delta: 30, at: AT }, purchaseEntry("o1", 270, AT)];
-    expect(refundFor(e, order)).toEqual({ credits: 270, amount: 9900 });
+    expect(refundFor(e, order, 0, AT)).toEqual({ credits: 270, amount: 9900 });
     e = [...e, { reason: "play", ref: `${T}#pa000001`, kind: "paid", delta: -70, at: AT }];
-    expect(refundFor(e, order)).toEqual({ credits: 200, amount: Math.floor((9900 * 200) / 270) });
+    expect(refundFor(e, order, 0, AT)).toEqual({ credits: 200, amount: Math.floor((9900 * 200) / 270) });
     e = [...e, refundEntry("o1:0", 200, AT)];
     expect(replay(e).paid).toBe(0);
-    expect(refundFor(e, order)).toEqual({ credits: 0, amount: 0 });
+    expect(refundFor(e, order, 0, AT)).toEqual({ credits: 0, amount: 0 });
     // Credits bought later do not bring the refunded part of the order back.
     e = [...e, purchaseEntry("o2", 100, AT)];
-    expect(refundFor(e, order).credits).toBe(70);
+    expect(refundFor(e, order, 0, AT).credits).toBe(70);
   });
 });
 

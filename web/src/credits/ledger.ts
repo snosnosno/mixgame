@@ -1,9 +1,9 @@
 /**
- * The credit ledger: an append-only list of entries; balances, unlocks and passes are always
+ * The credit ledger: an append-only list of entries; balances, the no-ads flag and passes are always
  * replayed from it. The app (local mode) and the credits server run these same functions, so a rule
  * is written and tested once. Entries are never edited; a refund is a new negative entry.
  */
-import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, EARN, FREE_PLAYS, MILESTONE_CAP, RANK_COUNT, type EarnSource } from "./catalog";
+import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, EARN, FREE_PLAYS, MILESTONE_CAP, PASS_DAYS, RANK_COUNT, REFUND_DAYS, productById, type EarnSource } from "./catalog";
 
 /** Bought credits ("paid", refundable) are kept apart from earned ones ("free"). */
 export type CreditKind = "free" | "paid";
@@ -25,7 +25,7 @@ export interface CreditState {
   paid: number;
   total: number;
   noAds: boolean;
-  /** ISO end of the latest pass, or null. Filled in once passes exist (Task 2). */
+  /** ISO end of the latest pass, or null. */
   passUntil: string | null;
 }
 
@@ -34,14 +34,40 @@ export const entryKey = (e: Pick<Entry, "reason" | "ref" | "kind">) => `${e.reas
 export function replay(entries: readonly Entry[]): CreditState {
   let free = 0;
   let paid = 0;
-  let noAds = false;
   for (const e of entries) {
     if (e.kind === "free") free += e.delta;
     else paid += e.delta;
-    if (e.reason === "noAds") noAds = true;
   }
-  return { free, paid, total: free + paid, noAds, passUntil: null };
+  const noAds = entries.some((e) => e.reason === "noAds" && !refunded(entries, e.ref));
+  const windows = passWindows(entries);
+  return { free, paid, total: free + paid, noAds, passUntil: windows.at(-1)?.end ?? null };
 }
+
+const DAY_MS = 86_400_000;
+const addDays = (iso: string, days: number) => new Date(Date.parse(iso) + days * DAY_MS).toISOString();
+/** Whether any refund entry ("{orderId}:{n}") exists for the order. */
+const refunded = (entries: readonly Entry[], orderId: string) => entries.some((e) => e.reason === "refund" && e.ref.startsWith(`${orderId}:`));
+
+export interface PassWindow {
+  orderId: string;
+  start: string;
+  end: string;
+}
+
+/** Unrefunded passes in payment order, each starting when the one before it ends. */
+export function passWindows(entries: readonly Entry[]): PassWindow[] {
+  const passes = entries.filter((e) => e.reason === "pass" && !refunded(entries, e.ref)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const out: PassWindow[] = [];
+  for (const p of passes) {
+    const prevEnd = out.at(-1)?.end;
+    const start = prevEnd && Date.parse(prevEnd) > Date.parse(p.at) ? prevEnd : p.at;
+    out.push({ orderId: p.ref, start, end: addDays(start, PASS_DAYS) });
+  }
+  return out;
+}
+
+/** The pass running at `at`: start included, end excluded. */
+const activePass = (entries: readonly Entry[], at: string) => passWindows(entries).find((w) => Date.parse(w.start) <= Date.parse(at) && Date.parse(at) < Date.parse(w.end));
 
 /** How the next round can be played right now. */
 export type Access = "pass" | "freePlay" | "credit" | "locked";
@@ -130,8 +156,8 @@ export function freePlaysLeft(entries: readonly Entry[], today: string): number 
 }
 
 /** How the next round would be paid: pass, then today's free rounds, then a credit. */
-export function accessFor(entries: readonly Entry[], today: string, _at: string): Access {
-  // Pass windows come with Task 2: until then no account has a pass.
+export function accessFor(entries: readonly Entry[], today: string, at: string): Access {
+  if (activePass(entries, at)) return "pass";
   if (freePlaysLeft(entries, today) > 0) return "freePlay";
   return replay(entries).total >= COSTS.play ? "credit" : "locked";
 }
@@ -140,9 +166,12 @@ export function accessFor(entries: readonly Entry[], today: string, _at: string)
 export function spend(entries: readonly Entry[], sink: string, playId: string, today: string, at: string): LedgerResult {
   if (sink !== "play") return fail("unknownSink");
   if (!isPlayId(playId)) return fail("badTarget");
+  if (!DATE.test(today)) return fail("badKey");
   if (played(entries, playId)) return { ok: true, entries: [] };
   const ref = `${today}#${playId}`;
   switch (accessFor(entries, today, at)) {
+    case "pass":
+      return { ok: true, entries: [{ reason: "passPlay", ref: `${ref}@${activePass(entries, at)?.orderId}`, kind: "free", delta: 0, at }] };
     case "freePlay":
       return { ok: true, entries: [{ reason: "freePlay", ref, kind: "free", delta: 0, at }] };
     case "credit":
@@ -155,16 +184,41 @@ export function spend(entries: readonly Entry[], sink: string, playId: string, t
 /** Bought credits for a confirmed order (server only). */
 export const purchaseEntry = (orderId: string, credits: number, at: string): Entry => ({ reason: "purchase", ref: orderId, kind: "paid", delta: credits, at });
 
+/** An entry for a confirmed order (server only): bought credits, or a delta-0 record of no-ads / a pass. */
+export function paidEntry(order: { orderId: string; productId: string; credits: number }, at: string): Entry {
+  const kind = productById(order.productId)?.kind;
+  if (kind === "noAds" || kind === "pass") return { reason: kind, ref: order.orderId, kind: "paid", delta: 0, at };
+  return purchaseEntry(order.orderId, order.credits, at);
+}
+
 /** Credits already taken back for an order (one refund entry per refund: "dm_x:0", "dm_x:1" …). */
 const takenBack = (entries: readonly Entry[], orderId: string) => entries.filter((e) => e.reason === "refund" && e.ref.startsWith(`${orderId}:`)).reduce((s, e) => s - e.delta, 0);
 
 /**
- * Refund of an order (plan/08-business.md §4.2): the bought credits still unspent, up to what is
- * left of the order's credits, are taken back and paid back pro rata. `refunded`: won already given
- * back, which Toss will not pay again.
+ * Refund of an order (plan/08-business.md §4.2). Credits: the bought credits still unspent are taken
+ * back and paid back pro rata. No-ads: in full within REFUND_DAYS. Pass: in full within REFUND_DAYS
+ * if never used, else the unused whole days. `refunded`: won already given back, which Toss will
+ * not pay again.
  */
-export function refundFor(entries: readonly Entry[], order: { orderId: string; credits: number; amount: number }, refunded = 0): { credits: number; amount: number } {
-  const left = order.amount - refunded;
+export function refundFor(
+  entries: readonly Entry[],
+  order: { orderId: string; productId: string; credits: number; amount: number },
+  refundedAmount: number,
+  at: string,
+): { credits: number; amount: number } {
+  const kind = productById(order.productId)?.kind;
+  const bought = entries.find((e) => e.reason === (kind === "pass" ? "pass" : "noAds") && e.ref === order.orderId);
+  const withinWeek = !!bought && Date.parse(at) - Date.parse(bought.at) <= REFUND_DAYS * DAY_MS;
+  if (kind === "noAds") return { credits: 0, amount: withinWeek && !refunded(entries, order.orderId) ? order.amount : 0 };
+  if (kind === "pass") {
+    const w = passWindows(entries).find((x) => x.orderId === order.orderId);
+    if (!w) return { credits: 0, amount: 0 };
+    if (withinWeek && !entries.some((e) => e.reason === "passPlay" && e.ref.endsWith(`@${order.orderId}`))) return { credits: 0, amount: order.amount };
+    const unusedMs = Math.max(0, Date.parse(w.end) - Math.max(Date.parse(at), Date.parse(w.start)));
+    return { credits: 0, amount: Math.floor((order.amount * Math.floor(unusedMs / DAY_MS)) / PASS_DAYS) };
+  }
+  if (kind !== "credits") return { credits: 0, amount: 0 };
+  const left = order.amount - refundedAmount;
   const credits = Math.max(0, Math.min(order.credits - takenBack(entries, order.orderId), replay(entries).paid, Math.ceil((order.credits * left) / order.amount)));
   return { credits, amount: Math.min(left, Math.floor((order.amount * credits) / order.credits)) };
 }
