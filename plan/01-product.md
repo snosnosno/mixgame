@@ -92,6 +92,6 @@
 | D2 | 주 대상 | **딜러 우선** (플레이어도 사용 가능) |
 | D3 | 종목 개발 순서 | 홀덤 → 오마하(기존 확장) → 스터드 → 드로우 → 믹스 |
 | D4 | 하우스 룰 | 종목 규칙은 **APT 공개 룰**(대표 종목 위주), 절차 규칙은 TDA / Robert's Rules. 리밋 캡 = **1벳 + 4레이즈(5벳)**. 상세: [06-house-rules.md](06-house-rules.md) |
-| D5 | 배포 | Cloudflare Pages (`*.pages.dev`), 도메인은 나중에 |
+| D5 | 배포 | Cloudflare Pages `dealer-master`, 도메인 `dealermaster.site`(2026-12-16 가비아 등록, Cloudflare DNS) |
 | D6 | 로그인·결제 | 전 종목 출시 이후 |
 | D7 | 기존 Flutter 코드 | 웹 출시 후 별도 브랜치로 보관하고 main에서 제거 |

@@ -23,7 +23,7 @@ export interface Env {
   TOSS_SECRET_KEY: string;
   /** Bearer token for /v1/admin/*, set with `wrangler secret put`. */
   ADMIN_TOKEN: string;
-  /** Comma-separated origins allowed to call the API, e.g. "https://dealer-master.pages.dev". */
+  /** Comma-separated origins allowed to call the API, e.g. "https://dealermaster.site". */
   ALLOWED_ORIGINS: string;
   /** New accounts per address: each one gets a welcome bonus. */
   LIMIT_ACCOUNTS?: RateLimiter;
