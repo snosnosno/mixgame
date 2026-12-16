@@ -109,9 +109,11 @@
 - **광고 제거**: 결제가 승인되면 `reason: "noAds"`, `ref: {orderId}`, `kind: "paid"`, `delta: 0` 항목을 넣는다.
 - **이용권**: 결제가 승인되면 `reason: "pass"`, `ref: {orderId}`, `delta: 0` 항목을 넣는다.
   - `replay`는 환불되지 않은 이용권을 결제 순서대로 이어 붙여 `passUntil`을 계산한다. 각 이용권은 "결제 시각"과 "앞 이용권이 끝나는 시각" 중 늦은 쪽에서 시작해 30일 동안 간다.
-  - 그래서 앞 이용권을 환불하면, 뒤 이용권은 원래 결제 시각부터 다시 이어지도록 앞당겨진다 (Claude 결정).
-- **`CreditState`**: `unlocked`·`dayPasses`를 빼고 `passUntil: string | null`, `playsToday`(날짜를 인자로)를 더한다. `noAds`는 유지한다.
-- **`accessFor`**: `"free" | "pass" | "freePlay" | "credit" | "locked"`로 바꾼다. 화면은 이 값만 보고 잠금 화면과 남은 무료 판 수를 그린다.
+  - 환불된 이용권은 `passUntil`에 들어가지 않지만, 시작부터 환불 시각까지는 돈 기간으로 친다(시작 전에 환불했으면 0일). 그래서 앞 이용권을 환불하면 뒤 이용권은 "자기 결제 시각"과 "앞 이용권의 환불 시각" 중 늦은 쪽부터 다시 30일을 간다 (Claude 결정, 최종 리뷰에서 고침). 예: A를 0일째, B를 10일째 사면 B는 30–60일째다. 20일째 A를 환불하면 B는 20–50일째가 된다. 이미 A가 덮은 날을 B가 잃지 않는다.
+  - 마지막 이용권을 환불해도 앞 이용권은 그대로다. 시작 전인 이어 붙인 이용권을 환불하면(전액) 앞 이용권은 그대로이고, 그 뒤 이용권이 빈 자리를 이어받는다.
+  - `refundFor`의 "쓰지 않은 날"은 이렇게 다시 계산한 기간으로 센다.
+- **`CreditState`**: `unlocked`·`dayPasses`를 빼고 `passUntil: string | null`을 더한다. `noAds`는 유지한다. 오늘 남은 무료 판은 `freePlaysLeft(entries, today)`가 따로 센다.
+- **`accessFor`**: `"pass" | "freePlay" | "credit" | "locked"`를 돌려준다. 크레딧이 꺼진 빌드의 `"free"`는 원장이 아니라 화면 쪽 `useAccess` 훅이 돌려준다. 화면은 이 값과 `freePlaysLeft`로 잠금 화면과 남은 무료 판 수를 그린다.
 
 ### 7. 주문과 결제 서버
 - `PRODUCTS`에 `kind: "credits" | "noAds" | "pass"`를 더한다. 광고 제거와 이용권은 `credits: 0`이다.

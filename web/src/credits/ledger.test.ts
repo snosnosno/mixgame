@@ -170,10 +170,37 @@ describe("passes and no-ads", () => {
     expect(e.at(-1)).toMatchObject({ reason: "passPlay", ref: `${T}#p1234567@o1`, delta: 0 });
     expect(freePlaysLeft(e, T)).toBe(3);
   });
-  it("refunding the first pass pulls the next one forward and ends its effect", () => {
+  it("refunding the first pass ends it at the refund; the next one starts there, not at its own payment", () => {
     const e = [P1, P2, refundEntry("o1:0", 0, AT)];
-    expect(passWindows(e)).toEqual([{ orderId: "o2", start: "2026-12-10T00:00:00.000Z", end: "2027-01-09T00:00:00.000Z" }]);
+    expect(passWindows(e)).toEqual([{ orderId: "o2", start: AT, end: "2027-01-11T03:00:00.000Z" }]);
     expect(replay([P1, refundEntry("o1:0", 0, AT)]).passUntil).toBeNull();
+  });
+  describe("a refunded pass keeps the days it ran for the passes chained after it", () => {
+    const day = (n: number) => new Date(Date.parse("2026-12-01T00:00:00.000Z") + n * 86_400_000).toISOString();
+    const pass = (id: string, n: number) => paidEntry({ orderId: id, productId: "pass30", credits: 0 }, day(n));
+    const A = pass("a", 0);
+    const B = pass("b", 10);
+    it("A bought day 0, B day 10 (runs 30-60), A refunded day 20: B runs 20-50", () => {
+      expect(passWindows([A, B])).toEqual([
+        { orderId: "a", start: day(0), end: day(30) },
+        { orderId: "b", start: day(30), end: day(60) },
+      ]);
+      expect(passWindows([A, B, refundEntry("a:0", 0, day(20))])).toEqual([{ orderId: "b", start: day(20), end: day(50) }]);
+      // B's unused days are counted on its new window: 30 of them on day 20.
+      expect(refundFor([A, B, refundEntry("a:0", 0, day(20))], { orderId: "b", productId: "pass30", credits: 0, amount: 6900 }, 0, day(20)).amount).toBe(6900);
+      expect(refundFor([A, B, refundEntry("a:0", 0, day(20))], { orderId: "b", productId: "pass30", credits: 0, amount: 6900 }, 0, day(35)).amount).toBe(3450);
+    });
+    it("refunding the last pass leaves the earlier ones where they were", () => {
+      expect(passWindows([A, B, refundEntry("b:0", 0, day(40))])).toEqual([{ orderId: "a", start: day(0), end: day(30) }]);
+    });
+    it("refunding a chained pass before it starts (full refund) moves no one: earlier passes stay, a later one takes its place", () => {
+      const C = pass("c", 15);
+      expect(passWindows([A, B, refundEntry("b:0", 0, day(20))])).toEqual([{ orderId: "a", start: day(0), end: day(30) }]);
+      expect(passWindows([A, B, C, refundEntry("b:0", 0, day(20))])).toEqual([
+        { orderId: "a", start: day(0), end: day(30) },
+        { orderId: "c", start: day(30), end: day(60) },
+      ]);
+    });
   });
   it("pass refunds: full within 7 days if unused, else the unused days", () => {
     const o = { orderId: "o1", productId: "pass30", credits: 0, amount: 6900 };

@@ -44,7 +44,6 @@ export function replay(entries: readonly Entry[]): CreditState {
 }
 
 const DAY_MS = 86_400_000;
-const addDays = (iso: string, days: number) => new Date(Date.parse(iso) + days * DAY_MS).toISOString();
 /** Whether any refund entry ("{orderId}:{n}") exists for the order. */
 const refunded = (entries: readonly Entry[], orderId: string) => entries.some((e) => e.reason === "refund" && e.ref.startsWith(`${orderId}:`));
 
@@ -54,14 +53,23 @@ export interface PassWindow {
   end: string;
 }
 
-/** Unrefunded passes in payment order, each starting when the one before it ends. */
+/**
+ * Unrefunded passes in payment order, each starting when the one before it ends. A refunded pass is
+ * not returned but still ran until its refund (none of it if refunded before it started), so the
+ * passes after it start no earlier than that.
+ */
 export function passWindows(entries: readonly Entry[]): PassWindow[] {
-  const passes = entries.filter((e) => e.reason === "pass" && !refunded(entries, e.ref)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const passes = entries.filter((e) => e.reason === "pass").sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const out: PassWindow[] = [];
+  let prevEnd = -Infinity;
   for (const p of passes) {
-    const prevEnd = out.at(-1)?.end;
-    const start = prevEnd && Date.parse(prevEnd) > Date.parse(p.at) ? prevEnd : p.at;
-    out.push({ orderId: p.ref, start, end: addDays(start, PASS_DAYS) });
+    const start = Math.max(prevEnd, Date.parse(p.at));
+    const end = start + PASS_DAYS * DAY_MS;
+    const refundAt = Math.min(...entries.filter((e) => e.reason === "refund" && e.ref.startsWith(`${p.ref}:`)).map((e) => Date.parse(e.at) || -Infinity));
+    if (refundAt === Infinity) {
+      out.push({ orderId: p.ref, start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+      prevEnd = end;
+    } else prevEnd = Math.min(end, Math.max(start, refundAt));
   }
   return out;
 }
