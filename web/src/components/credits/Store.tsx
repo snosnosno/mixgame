@@ -10,11 +10,13 @@ import { BUSINESS } from "@/lib/business";
 import { useAccess, useCredits, useCreditState } from "@/stores/credits";
 import { useToday } from "@/lib/useToday";
 import { PageShell } from "../Shell";
-import { BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
+import { ADS_ENABLED, BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 
 type Product = (typeof PRODUCTS)[number];
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
+/** No-ads is sold only when the build shows some ad: no banner unit and no rewarded unit means nothing to remove. */
+const NO_ADS_SOLD = ADS_ENABLED || REWARDED_ENABLED;
 
 /** One store section (a link target: /store/#credits, #noads, #pass), its refund rule under it. */
 function Section({ id, title, refund, children }: { id: string; title: string; refund: MessageKey; children: ReactNode }) {
@@ -228,7 +230,8 @@ export function Store() {
   const [noAds] = byKind("noAds");
   const [pass] = byKind("pass");
   const earnList: { label: string; n: string }[] = [
-    ...(REWARDED_ENABLED ? [{ label: t("earn_ad").replace("{cap}", String(AD_CAP)), n: `+${EARN.ad}` }] : []),
+    // A pass hides the rewarded ad button (RewardedAdButton), so its row goes too.
+    ...(REWARDED_ENABLED && !passOn ? [{ label: t("earn_ad").replace("{cap}", String(AD_CAP)), n: `+${EARN.ad}` }] : []),
     { label: t("earn_daily"), n: `+${EARN.daily}` },
     { label: t("earn_daily7"), n: `+${EARN.daily7}` },
     { label: t("earn_badge"), n: `+${EARN.badge}` },
@@ -284,17 +287,19 @@ export function Store() {
           </ul>
         </Section>
 
-        <ItemSection
-          id="noads"
-          product={noAds}
-          title={t("noAdsTitle")}
-          body={t("noAdsBody")}
-          refund="refundNoAds"
-          status={state.noAds ? t("noAdsOwned") : null}
-          action={state.noAds ? null : t("buyAt").replace("{price}", won(noAds.price, lang))}
-          busy={busy}
-          onBuy={onBuy}
-        />
+        {NO_ADS_SOLD && (
+          <ItemSection
+            id="noads"
+            product={noAds}
+            title={t("noAdsTitle")}
+            body={t("noAdsBody")}
+            refund="refundNoAds"
+            status={state.noAds ? t("noAdsOwned") : null}
+            action={state.noAds ? null : t("buyAt").replace("{price}", won(noAds.price, lang))}
+            busy={busy}
+            onBuy={onBuy}
+          />
+        )}
 
         <ItemSection
           id="pass"
