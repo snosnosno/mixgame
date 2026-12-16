@@ -1,4 +1,5 @@
-import { purchaseEntry, refundEntry, type Entry } from "../../src/credits/ledger";
+import { productById } from "../../src/credits/catalog";
+import { paidEntry, refundEntry, type Entry } from "../../src/credits/ledger";
 
 /** The part of Cloudflare's D1 binding this server uses (also implemented over node:sqlite in tests). */
 export interface D1Statement {
@@ -43,6 +44,7 @@ export interface DayStats {
   refunds: number;
   earned: number;
   spent: number;
+  plays: number;
   ads: number;
   accounts: number;
 }
@@ -125,11 +127,11 @@ export class Store {
     return this.all<Order>(`SELECT ${ORDER} FROM orders WHERE status <> 'created' ORDER BY paid_at DESC LIMIT ?`, limit);
   }
 
-  /** Records a payment Toss approved together with its credits, once. */
+  /** Records a payment Toss approved together with what it bought (credits, no-ads or a pass), once. */
   async markPaid(order: Order, paymentKey: string, at: string) {
     await this.db.batch([
       this.db.prepare("UPDATE orders SET status = 'paid', payment_key = ?, paid_at = ? WHERE order_id = ? AND status = 'created'").bind(paymentKey, at, order.orderId),
-      this.insertEntry(order.accountId, purchaseEntry(order.orderId, order.credits, at)),
+      this.insertEntry(order.accountId, paidEntry(order, at)),
     ]);
   }
 
@@ -141,12 +143,16 @@ export class Store {
     return this.all<Refund>(`SELECT ${REFUND} FROM refunds WHERE order_id IN (SELECT order_id FROM orders WHERE account_id = ?) ORDER BY at`, accountId);
   }
 
-  /** Takes the credits back and writes the refund down, together. False when that refund already exists. */
+  /**
+   * Takes the credits back and writes the refund down, together. No-ads and passes get a refund entry
+   * of 0 credits: replay ends them at once, even while the refund is pending. False when that refund
+   * already exists.
+   */
   async addRefund(order: Order, r: Refund): Promise<boolean> {
     try {
       await this.db.batch([
         this.db.prepare("INSERT INTO refunds (ref, order_id, credits, amount, reason, status, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(r.ref, r.orderId, r.credits, r.amount, r.reason, r.status, r.at),
-        ...(r.credits > 0 ? [this.insertEntry(order.accountId, refundEntry(r.ref, r.credits, r.at))] : []),
+        ...(r.credits > 0 || productById(order.productId)?.kind !== "credits" ? [this.insertEntry(order.accountId, refundEntry(r.ref, r.credits, r.at))] : []),
       ]);
       return true;
     } catch (e) {
@@ -155,7 +161,7 @@ export class Store {
     }
   }
 
-  /** Gives the held credits back: Toss refused the refund. Only this very try (`at`), and only while pending. */
+  /** Gives the held credits (or the no-ads / pass) back: Toss refused the refund. Only this very try (`at`), and only while pending. */
   async dropRefund(order: Order, { ref, at }: Refund) {
     await this.db.batch([
       this.db
@@ -181,7 +187,8 @@ export class Store {
       this.all<DayRow>(`SELECT ${DAY("at")} AS day, SUM(amount) AS refunds FROM refunds WHERE status = 'done' AND at >= ? GROUP BY day`, since),
       this.all<DayRow>(
         `SELECT ${DAY("at")} AS day, SUM(CASE WHEN kind = 'free' AND delta > 0 THEN delta ELSE 0 END) AS earned,
-                SUM(CASE WHEN reason IN ('unlock', 'day', 'noAds') THEN -delta ELSE 0 END) AS spent, SUM(reason = 'ad') AS ads
+                SUM(CASE WHEN reason IN ('play') THEN -delta ELSE 0 END) AS spent,
+                SUM(reason IN ('freePlay', 'passPlay', 'play')) AS plays, SUM(reason = 'ad') AS ads
          FROM ledger WHERE at >= ? GROUP BY day`,
         since,
       ),
@@ -189,7 +196,7 @@ export class Store {
     ]);
     const days = new Map<string, DayStats>();
     for (const row of rows.flat())
-      days.set(row.day, { ...(days.get(row.day) ?? { day: row.day, orders: 0, sales: 0, refunds: 0, earned: 0, spent: 0, ads: 0, accounts: 0 }), ...row });
+      days.set(row.day, { ...(days.get(row.day) ?? { day: row.day, orders: 0, sales: 0, refunds: 0, earned: 0, spent: 0, plays: 0, ads: 0, accounts: 0 }), ...row });
     return [...days.values()].sort((a, b) => b.day.localeCompare(a.day));
   }
 

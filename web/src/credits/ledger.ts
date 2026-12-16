@@ -169,16 +169,11 @@ export function spend(entries: readonly Entry[], sink: string, playId: string, t
   if (!DATE.test(today)) return fail("badKey");
   if (played(entries, playId)) return { ok: true, entries: [] };
   const ref = `${today}#${playId}`;
-  switch (accessFor(entries, today, at)) {
-    case "pass":
-      return { ok: true, entries: [{ reason: "passPlay", ref: `${ref}@${activePass(entries, at)?.orderId}`, kind: "free", delta: 0, at }] };
-    case "freePlay":
-      return { ok: true, entries: [{ reason: "freePlay", ref, kind: "free", delta: 0, at }] };
-    case "credit":
-      return charge(replay(entries), "play", ref, COSTS.play, at);
-    default:
-      return fail("insufficient");
-  }
+  const pass = activePass(entries, at);
+  // The order of accessFor, with the pass looked up once.
+  if (pass) return { ok: true, entries: [{ reason: "passPlay", ref: `${ref}@${pass.orderId}`, kind: "free", delta: 0, at }] };
+  if (freePlaysLeft(entries, today) > 0) return { ok: true, entries: [{ reason: "freePlay", ref, kind: "free", delta: 0, at }] };
+  return charge(replay(entries), "play", ref, COSTS.play, at);
 }
 
 /** Bought credits for a confirmed order (server only). */
@@ -207,7 +202,7 @@ export function refundFor(
   at: string,
 ): { credits: number; amount: number } {
   const kind = productById(order.productId)?.kind;
-  const bought = entries.find((e) => e.reason === (kind === "pass" ? "pass" : "noAds") && e.ref === order.orderId);
+  const bought = entries.find((e) => e.reason === kind && e.ref === order.orderId);
   const withinWeek = !!bought && Date.parse(at) - Date.parse(bought.at) <= REFUND_DAYS * DAY_MS;
   if (kind === "noAds") return { credits: 0, amount: withinWeek && !refunded(entries, order.orderId) ? order.amount : 0 };
   if (kind === "pass") {

@@ -157,7 +157,8 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const b = await body(req);
     const rule = (before: readonly Entry[]) => spend(before, str(b.sink, 16), str(b.target, 40), today, at);
     const r = rule(await entries());
-    const failed = r.ok ? await record(store, accountId, r.entries, rule) : r.error;
+    // No entries: this round was already paid for (the answer was lost and the app sent it again).
+    const failed = !r.ok ? r.error : r.entries.length > 0 ? await record(store, accountId, r.entries, rule) : null;
     return failed ? json({ error: failed, entries: await entries() }, 409) : json({ entries: await entries() });
   }
 
@@ -177,6 +178,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   if (path === "/v1/orders" && post) {
     const product = productById((await body(req)).productId);
     if (!product) return error("badProduct");
+    if (product.kind === "noAds" && replay(await entries()).noAds) return error("already", 409);
     const orderId = `dm_${randomId(18)}`;
     await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price }, at);
     return json({ orderId, amount: product.price, credits: product.credits, productId: product.id }, 201);

@@ -65,6 +65,11 @@ async function newAccount() {
 }
 
 const balance = (r: { json: Record<string, unknown> }) => replay(r.json.entries as Entry[]);
+const play = (token: string, id: string) => call("POST", "/v1/spend", { token, body: { sink: "play", target: id } });
+/** `n` rounds one after another; the first three of the day are free. */
+async function plays(token: string, n: number, prefix = "round") {
+  for (let i = 0; i < n; i++) expect((await play(token, `${prefix}${String(i).padStart(4, "0")}`)).status).toBe(200);
+}
 
 beforeEach(() => {
   env = { DB: sqliteD1(), TOSS_SECRET_KEY: "test_sk_dummy", ADMIN_TOKEN: "admin-secret-token", ALLOWED_ORIGINS: ORIGIN };
@@ -138,31 +143,28 @@ describe("earning and spending", () => {
     expect(balance(await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } })).free).toBe(4);
   });
 
-  it("cannot spend credits it does not have; a day pass with enough", async () => {
+  it("plays: three free, then credits; the same play twice is charged once", async () => {
     const a = await newAccount();
-    expect((await call("POST", "/v1/spend", { token: a.token, body: { sink: "unlock", target: "stud" } })).json.error).toBe("insufficient");
     await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } });
-    const r = await call("POST", "/v1/spend", { token: a.token, body: { sink: "day", target: "stud" } });
-    expect(balance(r)).toMatchObject({ total: 20, dayPasses: [{ pack: "stud", date: "2026-12-12" }] });
+    for (const id of ["play-0001", "play-0002", "play-0003", "play-0004"]) await play(a.token, id);
+    expect(balance(await call("GET", "/v1/state", { token: a.token })).total).toBe(29);
+    const again = await play(a.token, "play-0004");
+    expect([again.status, balance(again).total]).toEqual([200, 29]);
   });
-  it("requests at the same moment cannot pass a cap or pay twice for a pack", async () => {
+  it("two plays at once with one credit: one goes through", async () => {
+    const a = await newAccount();
+    await plays(a.token, 3);
+    await call("POST", "/v1/admin/grant", { admin: true, body: { accountId: a.id, credits: 1, ref: "x" } });
+    const rs = await Promise.all([play(a.token, "both-0001"), play(a.token, "both-0002")]);
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(rs.find((r) => r.status === 409)!.json.error).toBe("insufficient");
+    expect(balance(await call("GET", "/v1/state", { token: a.token })).total).toBe(0);
+  });
+  it("requests at the same moment cannot pass a cap", async () => {
     const a = await newAccount();
     const { BADGE_IDS } = await import("../../src/credits/catalog");
     await Promise.all(BADGE_IDS.map((key) => call("POST", "/v1/earn", { token: a.token, body: { source: "badge", key } })));
     expect(balance(await call("GET", "/v1/state", { token: a.token })).free).toBe(25); // 5 badges
-    await call("POST", "/v1/admin/grant", { admin: true, body: { accountId: a.id, credits: 775, ref: "x" } });
-    await Promise.all(["all", "unlock"].map((sink) => call("POST", "/v1/spend", { token: a.token, body: { sink, target: "holdem" } })));
-    const s = balance(await call("GET", "/v1/state", { token: a.token }));
-    expect([700, 300]).toContain(s.free); // one of the two, never both
-  });
-  it("spends at the same moment never overdraw either kind of credit", async () => {
-    const a = await newAccount();
-    await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } });
-    const packs = ["holdem", "omaha", "omaha8", "stud", "27"];
-    await Promise.all(packs.map((target) => call("POST", "/v1/spend", { token: a.token, body: { sink: "day", target } })));
-    const s = balance(await call("GET", "/v1/state", { token: a.token }));
-    expect(s.free).toBeGreaterThanOrEqual(0);
-    expect(s.free).toBe(30 - 10 * s.dayPasses.length);
   });
 });
 
@@ -215,14 +217,14 @@ describe("buying credits", () => {
     const o = await order(a.token);
     await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: o.orderId, paymentKey: "pk_9", amount: 3900 } });
     await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } });
-    await call("POST", "/v1/spend", { token: a.token, body: { sink: "unlock", target: "omaha" } }); // 30 free + 70 paid
+    await plays(a.token, 103); // 3 free rounds, then 30 free + 70 paid credits
     expect((await call("POST", "/v1/admin/refund", { body: { orderId: o.orderId } })).status).toBe(401);
     const r = await call("POST", "/v1/admin/refund", { admin: true, body: { orderId: o.orderId, reason: "test" } });
     expect(r.json).toEqual({ credits: 30, amount: 1170 });
     expect(tossCalls.at(-1)!.url).toBe("https://api.tosspayments.com/v1/payments/pk_9/cancel");
     expect(tossCalls.at(-1)!.body).toEqual({ cancelReason: "test", cancelAmount: 1170, refundableAmount: 3900 });
     const s = balance(await call("GET", "/v1/state", { token: a.token }));
-    expect(s).toMatchObject({ paid: 0, unlocked: ["omaha"] });
+    expect(s).toMatchObject({ free: 0, paid: 0 });
     expect((await call("POST", "/v1/admin/refund", { admin: true, body: { orderId: o.orderId } })).status).toBe(404);
   });
 
@@ -308,7 +310,7 @@ describe("buying credits", () => {
 
   it("a full cancel at Toss during our partial refund takes back everything", async () => {
     const a = await buyer();
-    await call("POST", "/v1/spend", { token: a.token, body: { sink: "day", target: "stud" } });
+    await plays(a.token, 13); // 10 paid credits spent
     tossReply = (url) => (url.includes("/cancel") ? Response.json({ code: "ALREADY_CANCELED_PAYMENT" }, { status: 400 }) : payment(a.orderId, { status: "CANCELED", balanceAmount: 0 }));
     await refund(a.orderId);
     expect((await a.state()).paid).toBe(0);
@@ -325,7 +327,7 @@ describe("buying credits", () => {
 
   it("never offers more than Toss still holds for the order", async () => {
     const a = await buyer();
-    for (const target of ["stud", "omaha", "27"]) await call("POST", "/v1/spend", { token: a.token, body: { sink: "day", target } });
+    await plays(a.token, 33); // 30 paid credits spent
     tossReply = () => payment(a.orderId, { status: "PARTIAL_CANCELED", balanceAmount: 900 });
     await webhook(a.orderId);
     const o = await order(a.token);
@@ -346,7 +348,7 @@ describe("buying credits", () => {
 
   it("webhook: canceling spent credits never leaves a negative balance", async () => {
     const a = await buyer();
-    await call("POST", "/v1/spend", { token: a.token, body: { sink: "unlock", target: "stud" } });
+    await plays(a.token, 13);
     tossReply = () => payment(a.orderId, { status: "CANCELED", balanceAmount: 0 });
     await webhook(a.orderId);
     expect(await a.state()).toMatchObject({ paid: 0, total: 0 });
@@ -398,13 +400,13 @@ describe("buying credits", () => {
     now = new Date("2026-12-12T15:30:00Z"); // the 13th in Korea
     const a = await buyer();
     await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } });
-    await call("POST", "/v1/spend", { token: a.token, body: { sink: "day", target: "stud" } }); // 2 free + 8 paid
+    await plays(a.token, 13); // 3 free rounds, then 2 free + 8 paid credits
     const found = (await admin("account", { q: a.orderId })).json as { account: { id: string }; orders: { refundable: unknown }[] };
     expect(found.account.id).toBe(a.id);
     expect(found.orders[0].refundable).toEqual({ credits: 92, amount: 3588 });
     expect((await admin("account", { q: "nobody" })).status).toBe(404);
     const stats = (await admin("stats")).json;
-    expect(stats).toMatchObject({ unspentPaid: 92, days: [{ day: "2026-12-13", orders: 1, sales: 3900, refunds: 0, earned: 2, spent: 10, ads: 1, accounts: 1 }] });
+    expect(stats).toMatchObject({ unspentPaid: 92, days: [{ day: "2026-12-13", orders: 1, sales: 3900, refunds: 0, earned: 2, spent: 10, plays: 13, ads: 1, accounts: 1 }] });
 
     expect((await admin("delete-account", { accountId: a.id })).json.error).toBe("hasPaidCredits");
     await refund(a.orderId);
@@ -414,6 +416,50 @@ describe("buying credits", () => {
     const gone = (await admin("account", { q: a.id })).json;
     expect(gone).toMatchObject({ account: { deleted: true }, entries: [], orders: [{ orderId: a.orderId }] });
     expect((await admin("grant", { accountId: a.id, credits: 1, ref: "x" })).status).toBe(400);
+  });
+
+  it("no-ads and pass orders add their entry, not credits; no-ads cannot be bought twice", async () => {
+    const a = await newAccount();
+    const n = await order(a.token, "noads");
+    expect(n).toMatchObject({ amount: 4900, credits: 0 });
+    tossReply = () => payment(n.orderId, { totalAmount: 4900, balanceAmount: 4900 });
+    const ok = await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: n.orderId, paymentKey: "pk_9", amount: 4900 } });
+    expect(balance(ok)).toMatchObject({ noAds: true, total: 0 });
+    const twice = await call("POST", "/v1/orders", { token: a.token, body: { productId: "noads" } });
+    expect([twice.status, twice.json.error]).toEqual([409, "already"]);
+    const p = await order(a.token, "pass30");
+    const r = await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: p.orderId, paymentKey: "pk_p", amount: 6900 } });
+    expect(balance(r)).toMatchObject({ total: 0, passUntil: new Date(now.getTime() + 30 * 86_400_000).toISOString() });
+  });
+
+  /** An account with one paid 30-day pass. */
+  async function passHolder() {
+    const a = await newAccount();
+    const o = await order(a.token, "pass30");
+    await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: o.orderId, paymentKey: "pk_9", amount: 6900 } });
+    const state = async () => balance(await call("GET", "/v1/state", { token: a.token }));
+    expect((await state()).passUntil).not.toBeNull();
+    return { ...a, orderId: o.orderId, state };
+  }
+
+  it("refunding a pass ends it; a refusal from Toss brings it back", async () => {
+    const a = await passHolder();
+    expect((await refund(a.orderId)).json).toEqual({ credits: 0, amount: 6900 });
+    expect(tossCalls.at(-1)!.body).toMatchObject({ cancelAmount: 6900 });
+    expect((await a.state()).passUntil).toBeNull();
+
+    const b = await passHolder();
+    const until = (await b.state()).passUntil;
+    tossReply = (url) => (url.includes("/cancel") ? Response.json({ code: "NOT_CANCELABLE_PAYMENT", message: "취소 불가" }, { status: 403 }) : payment(b.orderId, { totalAmount: 6900, balanceAmount: 6900 }));
+    expect((await refund(b.orderId)).json.error).toBe("cancelFailed");
+    expect((await b.state()).passUntil).toBe(until);
+  });
+
+  it("a partial cancel at Toss ends a pass", async () => {
+    const a = await passHolder();
+    tossReply = () => payment(a.orderId, { status: "PARTIAL_CANCELED", totalAmount: 6900, balanceAmount: 3450 });
+    expect((await webhook(a.orderId)).status).toBe(200);
+    expect((await a.state()).passUntil).toBeNull();
   });
 
   it("the operator API stays shut without a long token", async () => {
