@@ -24,7 +24,7 @@ import { adDue, countGame } from "@/ads/gate";
 import { DRILL_UI } from "../drills/index";
 import { progressNow, ResultRewards } from "../Progress";
 import { badgeStates, dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
-import { claimProgress, earnCredits } from "@/stores/credits";
+import { claimProgress, earnCredits, useAdFree } from "@/stores/credits";
 import { AdBanner, CreditsGained, RewardedAdButton } from "../credits/Credits";
 
 type Phase = "start" | "ad" | "intro" | "playing" | "over" | "review";
@@ -72,6 +72,7 @@ export function DailyRunner() {
   const { lang, t } = useI18n();
   usePreloadDeck();
   const today = useToday();
+  const adFree = useAdFree();
   const [mix, setMix] = useState<MixId>(DEFAULT_MIX);
   const [phase, setPhase] = useState<Phase>("start");
   const [plan, setPlan] = useState<DailyPlan | null>(null);
@@ -120,7 +121,7 @@ export function DailyRunner() {
   const start = () => {
     if (!today) return;
     clearTimeout(timerRef.current);
-    if (adDue()) return go("ad");
+    if (adDue(adFree)) return go("ad");
     const p = dailyPlan(today, mix);
     setPlan(p);
     logRef.current = [];

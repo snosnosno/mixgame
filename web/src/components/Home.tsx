@@ -13,9 +13,7 @@ import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip } from "./credits/Credits";
 import { BusinessFooter } from "./BusinessInfo";
-import { useCreditState } from "@/stores/credits";
-import { packFor } from "@/credits/catalog";
-import { accessFor } from "@/credits/ledger";
+import { useAccess, useFreePlaysLeft } from "@/stores/credits";
 import { CREDITS_ENABLED, CREDITS_FROM } from "@/credits/enabled";
 import { useToday } from "@/lib/useToday";
 
@@ -25,8 +23,8 @@ const FAMILY_TONE = {
   draw: "bg-draw text-white",
 } as const;
 
-const extras: { href: string; title: MessageKey; hint: MessageKey; variant?: string; Icon: ComponentType<{ className?: string }> }[] = [
-  ...COMMON_DRILLS.map((c) => ({ href: `/games/${c.variant}/${c.drill}/`, variant: c.variant, title: `drill_${c.drill}` as MessageKey, hint: `homeHint_${c.drill}` as MessageKey, Icon: c.drill === "showdownOrder" ? IconHiLow : IconSidePots })),
+const extras: { href: string; title: MessageKey; hint: MessageKey; Icon: ComponentType<{ className?: string }> }[] = [
+  ...COMMON_DRILLS.map((c) => ({ href: `/games/${c.variant}/${c.drill}/`, title: `drill_${c.drill}` as MessageKey, hint: `homeHint_${c.drill}` as MessageKey, Icon: c.drill === "showdownOrder" ? IconHiLow : IconSidePots })),
   { href: "/tools/pot-calculator/", title: "potLimitCalculator", hint: "homeHint_potCalc", Icon: IconCalculator },
   { href: "/tools/side-pot-calculator/", title: "sidePotCalculator", hint: "homeHint_sidePotCalc", Icon: IconCalculator },
 ];
@@ -46,23 +44,14 @@ function groupAccuracy(g: GameGroup, records: Record<string, DrillRecord>): numb
   return total > 0 ? Math.round((correct / total) * 100) : null;
 }
 
-function LockMark() {
-  const { t } = useI18n();
-  return (
-    <span className="ml-1 align-middle text-sm" role="img" aria-label={t("lockBadge")}>
-      🔒
-    </span>
-  );
-}
-
 /** S1: today's mix, the six game groups, then the drills and tools every game shares. */
 export function Home({ version }: { version: string }) {
   const { lang, t } = useI18n();
   const records = useSettings((s) => s.records);
   const progress = useProgressStats();
-  const credits = useCreditState();
   const today = useToday();
-  const locked = (variant: string) => CREDITS_ENABLED && accessFor(credits, packFor(variant), today) === "locked";
+  const access = useAccess(today);
+  const freeLeft = useFreePlaysLeft(today);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-5 pt-3">
@@ -85,6 +74,9 @@ export function Home({ version }: { version: string }) {
           <SettingsButtons />
         </div>
       </header>
+      {CREDITS_ENABLED && access !== null && access !== "pass" && (
+        <p className="tabular mt-1 text-right text-xs font-bold text-gold-200/90">{t("playFree").replace("{n}", String(freeLeft))}</p>
+      )}
 
       <main className="flex flex-1 flex-col gap-6 py-5">
         <p className="-mb-2 px-1 text-sm leading-snug text-white/75">{t("homeIntro")}</p>
@@ -117,7 +109,6 @@ export function Home({ version }: { version: string }) {
                     <span className="flex items-start justify-between gap-1">
                       <span className="text-lg font-extrabold leading-tight tracking-tight">
                         {g.name[lang]}
-                        {locked(g.variants[0]) && <LockMark />}
                       </span>
                       <IconChevron className="mt-0.5 h-5 w-5 shrink-0 text-white/35 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
                     </span>
@@ -151,7 +142,6 @@ export function Home({ version }: { version: string }) {
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-extrabold tracking-tight">
                       {t(x.title)}
-                      {x.variant && locked(x.variant) && <LockMark />}
                     </span>
                     <span className="truncate text-xs text-white/60">{t(x.hint)}</span>
                   </span>

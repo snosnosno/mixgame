@@ -105,7 +105,14 @@ export const useCredits = create<CreditsStore>()(
           return { ok: true };
         },
 
-        play: (playId) => get().spend("play", playId),
+        play: async (playId) => {
+          // The first visit was offline, so there is no account yet: try once more before giving up.
+          if (remoteMode() && !get().token) {
+            await get().init();
+            if (!get().token) return { ok: false, error: "offline" };
+          }
+          return get().spend("play", playId);
+        },
 
         buy: async (productId, orderName) => {
           const token = get().token;
@@ -147,7 +154,8 @@ export const useCredits = create<CreditsStore>()(
       name: CREDITS_KEY,
       version: 2,
       // Version 1 also saved pack trials; merge keeps only what version 2 knows.
-      migrate: (persisted) => persisted as never,
+      // Unchecked here on purpose: merge below sanitizes whatever was saved.
+      migrate: (persisted) => persisted as Pick<CreditsStore, "entries" | "accountId" | "token">,
       skipHydration: true,
       partialize: ({ entries, accountId, token }) => ({ entries, accountId, token }),
       // Saved data is untrusted: keep well-formed parts only.
@@ -167,9 +175,12 @@ export const useCreditState = (): CreditState => {
 };
 
 /** A new round's id: the server charges each id once, so a resent start costs nothing more. */
-export const newPlayId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+// getRandomValues, not randomUUID: that one needs a secure context (plain-http LAN dev would throw).
+const PLAY_ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+export const newPlayId = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => PLAY_ID_CHARS[b & 63]).join("");
 
 /** How the next round would be paid; "free" with credits off, null while the date is unknown (not locked). */
+// shortcut: decided at render time, so the screen doesn't flip at the exact moment a pass ends (play re-checks the time, so nothing is charged wrongly); add a timer at passUntil if players notice.
 export function useAccess(today: string | null): Access | "free" | null {
   const entries = useCredits((s) => s.entries);
   if (!CREDITS_ENABLED) return "free";
@@ -184,11 +195,12 @@ export function useFreePlaysLeft(today: string | null): number {
 }
 
 /** Bought ad removal, or a pass running now: no banner and no forced ad. */
+// shortcut: decided at render time, so ads don't come back at the exact moment a pass ends; add a timer at passUntil if that matters.
 export function useAdFree(): boolean {
   const entries = useCredits((s) => s.entries);
   if (!CREDITS_ENABLED) return false;
   const { noAds, passUntil } = replay(entries);
-  return noAds || (passUntil !== null && Date.parse(passUntil) > Date.now());
+  return noAds || (passUntil !== null && Date.parse(passUntil) > new Date().getTime());
 }
 
 /**

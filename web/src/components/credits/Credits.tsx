@@ -4,16 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, AD_GAP_MS, COSTS, EARN, PACKS, packFor, PRODUCTS, type PackId } from "@/credits/catalog";
-import { canBuy } from "@/credits/client";
+import { AD_CAP, AD_GAP_MS, EARN, PRODUCTS } from "@/credits/catalog";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
 import { useToday } from "@/lib/useToday";
-import { useCredits, useCreditState, useTrialLeft } from "@/stores/credits";
-import { COMMON_DRILLS, GROUPS } from "@/lib/groups";
-import { getVariant } from "@/poker/variants/registry";
-
-export const packName = (pack: PackId, lang: "ko" | "en") => GROUPS.find((g) => g.id === pack)?.name[lang] ?? pack;
+import { useAccess, useAdFree, useCredits, useCreditState, useFreePlaysLeft } from "@/stores/credits";
 
 export const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLocaleString("ko-KR")}원` : `₩${n.toLocaleString("en-US")}`);
 
@@ -67,93 +62,44 @@ export function CreditChip() {
   );
 }
 
-/**
- * Shown instead of a locked game's start screen: open the pack for good, for today, or (showdowns)
- * play one free game. Short of credits: buy them or watch an ad right here.
- */
-export function LockGate({ variant, trialDrill, today, onTrial }: { variant: string; trialDrill: boolean; today: string | null; onTrial: () => void }) {
+/** What the next round costs, next to the start button: pass, free rounds left, a credit, or nothing left. */
+export function PlayCost({ today }: { today: string | null }) {
   const { lang, t } = useI18n();
-  const pack = packFor(variant)!;
-  const state = useCreditState();
-  const spend = useCredits((s) => s.spend);
-  const trialLeft = useTrialLeft(variant, today);
-  const errorText = useCreditError();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const act = async (sink: "unlock" | "day") => {
-    setBusy(true);
-    setMessage("");
-    const r = await spend(sink, pack);
-    setBusy(false);
-    if (!r.ok) setMessage(errorText(r.error));
-  };
-  const need = Math.max(0, COSTS.unlock - state.total);
-  const product = PRODUCTS.find((p) => p.credits >= need);
-  const buy = useBuy();
+  const access = useAccess(today);
+  const freeLeft = useFreePlaysLeft(today);
+  const { total, passUntil } = useCreditState();
+  if (access === "pass" && passUntil) {
+    const date = new Date(passUntil).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { month: "long", day: "numeric" });
+    return <p className="tabular text-sm font-bold text-gold-200">{t("playPass").replace("{date}", date)}</p>;
+  }
+  if (access === "freePlay") return <p className="tabular text-sm font-bold text-gold-200">{t("playFree").replace("{n}", String(freeLeft))}</p>;
+  if (access === "credit") return <p className="tabular text-sm font-bold text-gold-200">{t("playCredit").replace("{n}", String(total))}</p>;
+  if (access === "locked") return <p className="text-sm font-bold text-white/70">{t("lockOutTitle")}</p>;
+  return null;
+}
+
+/**
+ * Shown instead of the start screen when today's free rounds are used and no credit or pass is
+ * left: watch an ad (the start screen comes back with the credits) or go buy credits or a pass.
+ */
+export function LockGate() {
+  const { t } = useI18n();
   return (
     <div className="panel mx-auto mt-6 flex w-full max-w-md animate-pop flex-col items-center gap-4 px-5 pb-5 pt-6 text-center" role="region" aria-label={t("lockBadge")}>
       <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gold-400/15 text-3xl ring-1 ring-gold-400/40">
         🔒
       </span>
-      <h2 className="text-xl font-black tracking-tight">{t("lockTitle").replace("{pack}", packName(pack, lang))}</h2>
-      <p className="text-sm leading-snug text-white/75">{t("lockBody")}</p>
-      <p className="flex flex-wrap items-center justify-center gap-1 text-xs text-white/60">
-        <span className="eyebrow mr-1">{t("lockIncludes")}</span>
-        {PACKS[pack].map((v) => (
-          <span key={v} className="rounded-md bg-white/10 px-1.5 py-0.5 font-bold text-white/85">
-            {getVariant(v).short}
-          </span>
-        ))}
-        {COMMON_DRILLS.filter((c) => packFor(c.variant) === pack).map((c) => (
-          <span key={c.drill} className="rounded-md bg-white/10 px-1.5 py-0.5 font-bold text-white/85">
-            {t(`drill_${c.drill}` as MessageKey)}
-          </span>
-        ))}
-      </p>
-      <p className="tabular text-sm">
-        <span className="eyebrow mr-2">{t("storeBalance")}</span>
-        <b className="text-gold-300">🪙 {state.total}</b>
-      </p>
+      <h2 className="text-xl font-black tracking-tight">{t("lockOutTitle")}</h2>
+      <p className="text-sm leading-snug text-white/75">{t("lockOutBody")}</p>
+      <RewardedAdButton />
       <div className="flex w-full flex-col gap-2">
-        <button type="button" className="btn-primary" disabled={busy || state.total < COSTS.unlock} onClick={() => act("unlock")}>
-          {t("packUnlock").replace("{n}", String(COSTS.unlock))}
-        </button>
-        <button type="button" className="btn-ghost" disabled={busy || state.total < COSTS.day} onClick={() => act("day")}>
-          {t("packDay").replace("{n}", String(COSTS.day))}
-        </button>
-        {trialDrill && (
-          <button type="button" className="btn-ghost" disabled={!trialLeft} onClick={onTrial}>
-            {trialLeft ? t("lockTrial") : t("lockTrialUsed")}
-          </button>
-        )}
+        <Link href="/store/#credits" className="btn-primary">
+          {t("lockBuyCredits")}
+        </Link>
+        <Link href="/store/#pass" className="btn-ghost">
+          {t("lockBuyPass")}
+        </Link>
       </div>
-      {need > 0 && <p className="text-xs text-white/60">{t("lockNeed").replace("{n}", String(need))}</p>}
-      {need > 0 && canBuy() && product && (
-        <div className="flex w-full flex-col gap-1.5">
-          <button
-            type="button"
-            className="btn-ghost w-full"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setMessage(await buy(product));
-              setBusy(false);
-            }}
-          >
-            {t("buyFor").replace("{n}", String(product.credits)).replace("{price}", won(product.price, lang))}
-          </button>
-          <BuyNotice />
-        </div>
-      )}
-      {need > 0 && <RewardedAdButton />}
-      {message && (
-        <p role="alert" className="text-sm font-bold text-red-200">
-          {message}
-        </p>
-      )}
-      <Link href="/store/" className="text-sm font-bold text-gold-300 underline-offset-4 hover:underline">
-        {t("lockGoStore")} →
-      </Link>
     </div>
   );
 }
@@ -175,13 +121,13 @@ export const ADS_ENABLED = ADFIT_UNIT !== "";
 
 /**
  * One 320×50 banner (Kakao AdFit). Only on the home and results screens, never during a practice;
- * hidden for players who removed ads, and when no ad unit is configured.
+ * hidden for players who removed ads or hold a pass, and when no ad unit is configured.
  */
 export function AdBanner() {
   const { t } = useI18n();
-  const { noAds } = useCreditState();
+  const adFree = useAdFree();
   const ref = useRef<HTMLDivElement>(null);
-  const show = ADS_ENABLED && !noAds;
+  const show = ADS_ENABLED && !adFree;
   useEffect(() => {
     const box = ref.current;
     if (!show || !box) return;
@@ -216,7 +162,8 @@ const AD_MESSAGE: Record<Exclude<RewardedOutcome, "granted">, MessageKey> = {
 /**
  * "Watch an ad for credits" (Google Ad Manager rewarded ad). Only where the player chooses it: the
  * store, the lock screen and the results, never during a practice. Stays available after "no ads"
- * (that hides banners only). `quiet`: gone once today's ads are used up (results).
+ * (that hides banners only); hidden while a pass runs (rounds cost nothing then). `quiet`: gone once
+ * today's ads are used up (results).
  */
 export function RewardedAdButton({ quiet = false }: { quiet?: boolean }) {
   const { t } = useI18n();
@@ -224,10 +171,11 @@ export function RewardedAdButton({ quiet = false }: { quiet?: boolean }) {
   const entries = useCredits((s) => s.entries);
   const ready = useCredits((s) => s.ready);
   const earn = useCredits((s) => s.earn);
+  const access = useAccess(today);
   const errorText = useCreditError();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  if (!REWARDED_ENABLED || !CREDITS_ENABLED) return null;
+  if (!REWARDED_ENABLED || !CREDITS_ENABLED || access === "pass") return null;
   const used = today ? entries.filter((e) => e.reason === "ad" && e.ref.startsWith(`${today}#`)).length : 0;
   const left = AD_CAP - used;
   if (quiet && left <= 0 && !message) return null;

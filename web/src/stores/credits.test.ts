@@ -45,19 +45,37 @@ describe("credits store", () => {
     expect(credits.useCredits.getState().online).toBe(false);
   });
 
-  it("offline before an account exists: play says offline", async () => {
-    const { credits } = await load("https://credits.test");
+  it("offline before an account exists: play tries once more, then says offline", async () => {
+    const { client, credits } = await load("https://credits.test");
     credits.useCredits.setState({ token: null, online: false });
+    const create = vi.spyOn(client.api, "createAccount").mockRejectedValue(new client.ApiError("offline", 0));
     expect(await credits.useCredits.getState().play("p1234567")).toEqual({ ok: false, error: "offline" });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("no account from an offline first visit: play makes one and starts", async () => {
+    const { client, credits } = await load("https://credits.test");
+    credits.useCredits.setState({ token: null, online: false });
+    const welcome = { reason: "welcome", ref: "", kind: "free" as const, delta: 30, at: "2026-12-16T00:00:00.000Z" };
+    const free = { reason: "freePlay", ref: "2026-12-16#p1234567", kind: "free" as const, delta: 0, at: "2026-12-16T00:00:01.000Z" };
+    vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a1", token: "tok" });
+    vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", entries: [] });
+    vi.spyOn(client.api, "earn").mockResolvedValue([welcome]);
+    const spend = vi.spyOn(client.api, "spend").mockResolvedValue([welcome, free]);
+    expect(await credits.useCredits.getState().play("p1234567")).toEqual({ ok: true });
+    expect(spend).toHaveBeenCalledWith("tok", "play", "p1234567");
+    expect(credits.useCredits.getState().entries).toEqual([welcome, free]);
   });
 
   it("keeps a version-1 save's account and ledger and drops its trials", async () => {
     const welcome = { reason: "welcome", ref: "", kind: "free", delta: 30, at: "2026-12-16T00:00:00.000Z" };
-    store.set("mixgame-credits", JSON.stringify({ version: 1, state: { entries: [welcome], accountId: "a1", token: "tok", trials: { "2026-12-16": ["stud"] } } }));
+    const broken = { reason: 5, ref: "", kind: "free", delta: "lots", at: "x" };
+    store.set("mixgame-credits", JSON.stringify({ version: 1, state: { entries: [welcome, broken], accountId: "a1", token: "tok", trials: { "2026-12-16": ["stud"] } } }));
     const { credits } = await load();
     await credits.useCredits.persist.rehydrate();
     const s = credits.useCredits.getState() as unknown as Record<string, unknown>;
     expect(s.token).toBe("tok");
+    expect(s.accountId).toBe("a1");
     expect(s.entries).toEqual([welcome]);
     expect(s.trials).toBeUndefined();
   });
