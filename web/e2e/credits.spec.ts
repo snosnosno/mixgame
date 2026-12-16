@@ -1,93 +1,103 @@
-import { expect, test } from "@playwright/test";
-import { confirmPick, endGame, playerTile } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
 
-// A first visit: no credits saved yet (the other specs start with every pack open).
+// A first visit: no credits saved yet (the other specs start with 630 credits).
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const seed = (extra: number) => {
+/** A saved ledger: the welcome credits, `spent` of them used, and `freeToday` free rounds played today (local date). */
+const seed = (spent: number, freeToday: number) => {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const entries = [
     { reason: "welcome", ref: "1", kind: "free", delta: 30, at: "2026-12-01T00:00:00.000Z" },
-    { reason: "admin", ref: "seed", kind: "free", delta: extra, at: "2026-12-01T00:00:00.000Z" },
+    { reason: "play", ref: "2026-12-01#seedplay0", kind: "free", delta: -spent, at: "2026-12-01T00:00:00.000Z" },
+    ...Array.from({ length: freeToday }, (_, i) => ({ reason: "freePlay", ref: `${today}#seedfree${i}`, kind: "free", delta: 0, at: d.toISOString() })),
   ];
-  return JSON.stringify({ state: { entries, accountId: null, token: null, trials: {} }, version: 1 });
+  return JSON.stringify({ state: { entries, accountId: null, token: null }, version: 2 });
 };
 
 // Credits are off at launch: run these on a build made with NEXT_PUBLIC_CREDITS_ENABLED=1.
 const CREDITS = process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1";
 
-test("first visit: welcome credits, every game locked with one free showdown a day, free tools stay open", async ({ page }) => {
+const DRILL = "/games/plo/potLimit/";
+const startButton = (page: Page) => page.getByRole("button", { name: "시작", exact: true });
+
+/** Opens the drill's start screen, checks what this round costs, starts it. */
+async function startRound(page: Page, cost: string) {
+  await page.goto(DRILL);
+  await expect(page.getByText(cost, { exact: true })).toBeVisible();
+  await startButton(page).click();
+  await expect(startButton(page)).toHaveCount(0);
+}
+
+test("first visit: three free plays, then one credit a game; free tools stay open", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
-  await page.clock.install();
   await page.goto("/");
   await expect(page.getByRole("link", { name: /크레딧 상점: 30 크레딧/ })).toBeVisible();
-  await expect(page.locator('a[href="/games/plo/"]').getByRole("img", { name: "잠김" })).toBeVisible();
-  await expect(page.locator('a[href="/games/nlhe/"]').getByRole("img", { name: "잠김" })).toBeVisible();
+  await expect(page.getByText("무료 3판 남음")).toBeVisible();
 
-  // Hold'em is locked too, with the common practices in its pack.
-  await page.goto("/games/nlhe/sidePot/");
-  await expect(page.getByRole("heading", { name: "홀덤 종목은 크레딧으로 엽니다" })).toBeVisible();
+  await startRound(page, "무료 3판 남음");
+  await startRound(page, "무료 2판 남음");
+  await startRound(page, "무료 1판 남음");
+  await startRound(page, "1크레딧 (잔액 30)");
+  await page.goto(DRILL);
+  await expect(page.getByText("1크레딧 (잔액 29)", { exact: true })).toBeVisible();
+
   // Today's mix and the calculators need no credits.
-  for (const path of ["/daily/", "/tools/side-pot-calculator/", "/calculator/", "/board-reading/"]) {
+  await page.goto("/daily/");
+  await page.getByRole("button", { name: /시작/ }).click();
+  for (const path of ["/tools/side-pot-calculator/", "/calculator/", "/board-reading/"]) {
     await page.goto(path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     await expect(page.getByRole("region", { name: "잠김" })).toHaveCount(0);
   }
-
-  await page.goto("/games/plo/showdown/?seed=e2e&players=3");
-  await expect(page.getByRole("heading", { name: "오마하 종목은 크레딧으로 엽니다" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "100 크레딧으로 열기" })).toBeDisabled();
-  await page.getByRole("button", { name: "무료로 1판 해 보기" }).click();
-  await playerTile(page, 1).click();
-  await confirmPick(page);
-  await endGame(page);
-  // The free game paid its reward (practice + first badge).
-  await expect(page.getByText(/🪙 \+\d+ 크레딧/)).toBeVisible();
-  if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) await expect(page.getByRole("button", { name: /광고.*\+2/ })).toBeVisible();
-  await page.getByRole("button", { name: /다시 하기/ }).click();
-  await expect(page.getByRole("button", { name: "오늘 무료 체험을 썼습니다" })).toBeDisabled();
-
-  // Other drills of a locked game have no free try.
-  await page.goto("/games/plo/potLimit/");
-  await expect(page.getByRole("heading", { name: "오마하 종목은 크레딧으로 엽니다" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /무료로 1판/ })).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /크레딧 상점: 29 크레딧/ })).toBeVisible();
+  // The free rounds are used: the header stops counting them.
+  await expect(page.getByText(/무료 \d판 남음/)).toHaveCount(0);
 });
 
-test("open a pack with credits, a day pass from the store, history and terms", async ({ page }) => {
+test("out of credits: the lock screen offers an ad and the store", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
   await page.addInitScript((v) => {
     if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
-  }, seed(100));
-  await page.goto("/games/stud/showdown/");
-  await page.getByRole("button", { name: "100 크레딧으로 열기" }).click();
-  await expect(page.getByRole("button", { name: "시작", exact: true })).toBeVisible();
-  // The whole pack is open: Razz too.
-  await page.goto("/games/razz/bringIn/");
-  await expect(page.getByRole("button", { name: "시작", exact: true })).toBeVisible();
+  }, seed(30, 3));
+  await page.goto(DRILL);
+  const lock = page.getByRole("region", { name: "잠김" });
+  await expect(lock.getByRole("heading", { name: "오늘 무료 판을 다 썼어요" })).toBeVisible();
+  await expect(startButton(page)).toHaveCount(0);
+  if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) await expect(lock.getByRole("button", { name: /광고 보고 \+2 크레딧/ })).toBeVisible();
+  else await expect(lock.getByText("광고")).toHaveCount(0);
+  await expect(lock.getByRole("link", { name: "30일 이용권" })).toHaveAttribute("href", "/store/#pass");
+  await lock.getByRole("link", { name: "크레딧 사기" }).click();
+  await expect(page).toHaveURL(/\/store\/#credits$/);
+  await expect(page.locator("#credits")).toBeVisible();
+});
 
+test("store: three packs, no-ads and the 30-day pass; buying needs the server", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
+  }, seed(5, 0));
   await page.goto("/store/");
-  await expect(page.getByRole("region", { name: "보유 크레딧" })).toContainText("30");
+  await expect(page.getByRole("region", { name: "보유 크레딧" })).toContainText("25");
+  const products = [
+    ["#credits", "100 크레딧", "3,900원"],
+    ["#credits", "270 크레딧", "9,900원"],
+    ["#credits", "600 크레딧", "19,900원"],
+    ["#noads", "광고 제거", "4,900원"],
+    ["#pass", "30일 이용권", "6,900원"],
+  ];
+  for (const [section, name, price] of products) {
+    const buy = page.locator(section).getByRole("button", { name: new RegExp(`(?=.*${name})(?=.*${price})`) });
+    await expect(buy).toBeVisible();
+    await expect(buy).toBeDisabled();
+  }
   await expect(page.getByText("결제는 준비 중입니다", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "오늘만 10 크레딧" }).first().click();
-  await expect(page.getByRole("region", { name: "보유 크레딧" })).toContainText("20");
-  await expect(page.getByText("오늘 이용 중").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "최근 내역" })).toBeVisible();
-  await expect(page.getByText("종목 열기", { exact: false }).first()).toBeVisible();
   await page.getByRole("link", { name: "이용약관 · 환불 규정" }).last().click();
   await expect(page.getByRole("heading", { name: "청약철회 · 환불" })).toBeVisible();
-});
-
-test("open every game at once for one pack less", async ({ page }) => {
-  test.skip(!CREDITS, "credits are off");
-  await page.addInitScript((v) => {
-    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
-  }, seed(500));
-  await page.goto("/store/");
-  await page.getByRole("listitem").filter({ hasText: "전 종목 한 번에 열기" }).getByRole("button", { name: "500 크레딧으로 열기" }).click();
-  await expect(page.getByRole("region", { name: "보유 크레딧" })).toContainText("30");
-  await expect(page.getByText("전 종목 한 번에 열기")).toHaveCount(0);
-  await page.goto("/");
-  await expect(page.locator('a[href="/games/plo/"]')).toBeVisible();
-  await expect(page.getByRole("img", { name: "잠김" })).toHaveCount(0);
+  await expect(page.getByText("을 시작할 때 1크레딧을 씁니다", { exact: false })).toBeVisible();
+  await expect(page.getByText("30일 이용권: 결제 후 7일 안이고", { exact: false })).toBeVisible();
 });
 
 test("payment pages: a canceled payment says so and leads back to the store", async ({ page }) => {

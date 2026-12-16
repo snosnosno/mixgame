@@ -7,8 +7,8 @@ import Link from "next/link";
 import { PageShell } from "../Shell";
 import { BusinessPanel } from "../BusinessInfo";
 
-/** The credit terms changed with the paid launch; the free terms did not. */
-export const TERMS_DATE = CREDITS_ENABLED ? "2026-12-14" : "2026-12-13";
+/** The credit terms changed with per-round credits (ADR-0007); the free terms did not. */
+export const TERMS_DATE = CREDITS_ENABLED ? "2026-12-16" : "2026-12-13";
 export const PRIVACY_DATE = "2026-12-13";
 
 export function Terms() {
@@ -28,7 +28,7 @@ function PolicyPage({ kind }: { kind: "terms" | "privacy" }) {
       title={t(kind === "privacy" ? "privacyTitle" : CREDITS_ENABLED ? "termsTitle" : "footerTerms")}
       backHref={kind === "terms" && CREDITS_ENABLED ? "/store/" : "/"}
     >
-      <article className="flex flex-col gap-4">
+      <article className="flex flex-col gap-4 break-keep">
         <p className="tabular px-1 text-xs text-white/55">
           {t("termsUpdated").replace(
             "{date}",

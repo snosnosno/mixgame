@@ -1,98 +1,74 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, allPacksCost, COSTS, DRILL_CAP, EARN, PACK_IDS, PACKS, PRODUCTS, type PackId } from "@/credits/catalog";
-import { accessFor } from "@/credits/ledger";
+import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
 import { api, canBuy, remoteMode, type PaidOrder } from "@/credits/client";
 import { BUSINESS } from "@/lib/business";
-import { useCredits, useCreditState } from "@/stores/credits";
+import { useAccess, useCredits, useCreditState } from "@/stores/credits";
 import { useToday } from "@/lib/useToday";
-import { getVariant } from "@/poker/variants/registry";
 import { PageShell } from "../Shell";
-import { ADS_ENABLED, BuyNotice, packName, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
+import { BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 
-function PackRow({ pack, today, onMessage }: { pack: PackId; today: string | null; onMessage: (m: string) => void }) {
-  const { lang, t } = useI18n();
-  const state = useCreditState();
-  const spend = useCredits((s) => s.spend);
-  const errorText = useCreditError();
-  const [busy, setBusy] = useState(false);
-  const access = accessFor(state, pack, today);
-  const act = async (sink: "unlock" | "day") => {
-    setBusy(true);
-    const r = await spend(sink, pack);
-    setBusy(false);
-    onMessage(r.ok ? "" : errorText(r.error));
-  };
+type Product = (typeof PRODUCTS)[number];
+const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
+
+/** One store section (a link target: /store/#credits, #noads, #pass), its refund rule under it. */
+function Section({ id, title, refund, children }: { id: string; title: string; refund: MessageKey; children: ReactNode }) {
+  const { t } = useI18n();
   return (
-    <li className="flex flex-col gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-3 sm:flex-row sm:items-center">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-extrabold">
-          {access === "unlocked" ? "✅" : access === "dayPass" ? "🎟️" : "🔒"} {packName(pack, lang)}
-        </span>
-        <span className="flex flex-wrap gap-1 pt-1">
-          {PACKS[pack].map((v) => (
-            <span key={v} className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-white/80">
-              {getVariant(v).short}
-            </span>
-          ))}
-        </span>
-      </span>
-      {access === "unlocked" ? (
-        <span className="text-sm font-bold text-win">{t("packOpen")}</span>
-      ) : (
-        <span className="flex gap-2">
-          {access === "dayPass" ? (
-            <span className="flex items-center px-2 text-xs font-bold text-gold-200">{t("packDayActive")}</span>
-          ) : (
-            <button type="button" className="btn-ghost h-10 px-3 py-0 text-sm" disabled={busy || state.total < COSTS.day} onClick={() => act("day")}>
-              {t("packDay").replace("{n}", String(COSTS.day))}
-            </button>
-          )}
-          <button type="button" className="btn-primary h-10 px-3 py-0 text-sm" disabled={busy || state.total < COSTS.unlock} onClick={() => act("unlock")}>
-            🪙 {COSTS.unlock}
-            <span className="sr-only"> {t("packUnlock").replace("{n}", String(COSTS.unlock))}</span>
-          </button>
-        </span>
-      )}
-    </li>
+    <section id={id} className="panel flex scroll-mt-4 flex-col gap-3 p-4" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="text-lg font-extrabold">
+        {title}
+      </h2>
+      {children}
+      <p className="text-xs leading-snug text-white/60">{t(refund)}</p>
+    </section>
   );
 }
 
-/** Every closed pack at once, for one pack less. Shown while it saves something (three packs up). */
-function AllPacks({ onMessage }: { onMessage: (m: string) => void }) {
-  const { t } = useI18n();
-  const state = useCreditState();
-  const spend = useCredits((s) => s.spend);
-  const errorText = useCreditError();
-  const [busy, setBusy] = useState(false);
-  const closed = PACK_IDS.length - state.unlocked.length;
-  const cost = allPacksCost(closed);
-  if (cost === null) return null;
+/** A one-off product (no-ads, the pass): what it does, its price, and a buy button or its status. */
+function ItemSection({
+  id,
+  product,
+  title,
+  body,
+  refund,
+  status,
+  action,
+  busy,
+  onBuy,
+}: {
+  id: string;
+  product: Product;
+  title: string;
+  body: string;
+  refund: MessageKey;
+  /** Shown in place of the button (bought already), or above the row when there is one (pass running). */
+  status: string | null;
+  /** Button text; null: no button. */
+  action: string | null;
+  busy: boolean;
+  onBuy: (p: Product) => void;
+}) {
+  const { lang } = useI18n();
   return (
-    <li className="flex flex-col gap-2 rounded-2xl border border-gold-400/45 bg-gold-400/10 px-3 py-3 sm:flex-row sm:items-center">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-extrabold">{t(closed === PACK_IDS.length ? "allPacks" : "allPacksRest")}</span>
-        <span className="text-xs text-white/75">{t("allPacksHint").replace("{n}", String(closed)).replace("{full}", String(closed * COSTS.unlock))}</span>
-      </span>
-      <button
-        type="button"
-        className="btn-primary h-10 px-3 py-0 text-sm"
-        disabled={busy || state.total < cost}
-        onClick={async () => {
-          setBusy(true);
-          const r = await spend("all");
-          setBusy(false);
-          onMessage(r.ok ? "" : errorText(r.error));
-        }}
-      >
-        {t("packUnlock").replace("{n}", String(cost))}
-      </button>
-    </li>
+    <Section id={id} title={title} refund={refund}>
+      <p className="text-sm leading-snug text-white/80">{body}</p>
+      {status && action && <p className="text-sm font-bold text-win">{status}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="tabular text-2xl font-black text-gold-200">{won(product.price, lang)}</span>
+        {status && !action && <span className="text-sm font-bold text-win">{status}</span>}
+        {action && (
+          <button type="button" className="btn-primary h-11 px-4 py-0 text-sm" aria-label={`${title} ${action}`} disabled={!canBuy() || busy} onClick={() => onBuy(product)}>
+            {action}
+          </button>
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -115,6 +91,10 @@ function Orders() {
     };
   }, [token]);
   if (!remoteMode() || (!failed && !orders?.length)) return null;
+  const orderItem = (o: PaidOrder) => {
+    const kind = productById(o.productId)?.kind;
+    return kind === "noAds" ? t("noAdsTitle") : kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(o.credits));
+  };
   const mail = (o: PaidOrder) =>
     `mailto:${BUSINESS.email}?subject=${encodeURIComponent(`${t("refundMailTitle")} ${o.orderId}`)}&body=${encodeURIComponent(`${t("orderNo")}: ${o.orderId}\n${t("storeAccount")}: ${accountId ?? ""}\n`)}`;
   return (
@@ -128,7 +108,7 @@ function Orders() {
           <li key={o.orderId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
             <span className="flex min-w-0 flex-col">
               <span className="tabular font-bold">
-                {t("creditsN").replace("{n}", String(o.credits))} · {won(o.amount, lang)}
+                {orderItem(o)} · {won(o.amount, lang)}
               </span>
               <span className="tabular text-xs text-white/65">
                 {new Date(o.paidAt).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US")} · {t("orderNo")} <code className="break-all font-mono">{o.orderId}</code>
@@ -224,31 +204,41 @@ export function StoreClosed() {
   );
 }
 
-/** S13: the credit store — balance, packs, buying credits, ways to earn, history and recovery. */
+/** Ledger entries worth listing: rounds paid by free rounds or a pass move no credits. */
+const SILENT = ["freePlay", "passPlay"];
+
+/** S13: the store — balance, credit packs, no-ads, the 30-day pass, ways to earn, history and recovery. */
 export function Store() {
   const { lang, t } = useI18n();
   const state = useCreditState();
   const entries = useCredits((s) => s.entries);
   const online = useCredits((s) => s.online);
   const buy = useBuy();
-  const spend = useCredits((s) => s.spend);
-  const errorText = useCreditError();
   const today = useToday();
+  const passOn = useAccess(today) === "pass";
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const base = PRODUCTS[0].price / PRODUCTS[0].credits;
+  const onBuy = async (p: Product) => {
+    setBusy(true);
+    setMessage("");
+    setMessage(await buy(p));
+    setBusy(false);
+  };
+  const date = (iso: string) => new Date(iso).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { year: "numeric", month: "long", day: "numeric" });
+  const [noAds] = byKind("noAds");
+  const [pass] = byKind("pass");
   const earnList: { label: string; n: string }[] = [
     ...(REWARDED_ENABLED ? [{ label: t("earn_ad").replace("{cap}", String(AD_CAP)), n: `+${EARN.ad}` }] : []),
-    { label: t("earn_drill").replace("{cap}", String(DRILL_CAP)), n: `+${EARN.drill}` },
     { label: t("earn_daily"), n: `+${EARN.daily}` },
     { label: t("earn_daily7"), n: `+${EARN.daily7}` },
     { label: t("earn_badge"), n: `+${EARN.badge}` },
     { label: t("earn_rank"), n: `+${EARN.rank}` },
   ];
+  const history = entries.filter((e) => !SILENT.includes(e.reason));
 
   return (
     <PageShell title={t("storeTitle")}>
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 break-keep">
         <p className="px-1 text-sm leading-snug text-white/75">{t("storeIntro")}</p>
 
         <section className="panel flex items-center gap-4 px-4 py-4" aria-label={t("storeBalance")}>
@@ -267,78 +257,58 @@ export function Store() {
           </dl>
         </section>
         {!online && <p className="rounded-xl bg-lose/15 px-3 py-2 text-sm text-red-100">{t("storeOffline")}</p>}
+        {!canBuy() && <p className="px-1 text-xs text-white/60">{t("storeBuyUnavailable")}</p>}
         {message && (
           <p role="alert" className="rounded-xl bg-lose/15 px-3 py-2 text-sm font-bold text-red-100">
             {message}
           </p>
         )}
 
-        <section aria-labelledby="packs-title">
-          <h2 id="packs-title" className="eyebrow mb-2 px-1">
-            {t("storePacks")}
-          </h2>
-          <ul className="flex flex-col gap-2">
-            <AllPacks onMessage={setMessage} />
-            {PACK_IDS.map((p) => (
-              <PackRow key={p} pack={p} today={today} onMessage={setMessage} />
+        <Section id="credits" title={t("storeBuy")} refund="refundCredits">
+          <ul className="grid grid-cols-3 gap-2">
+            {byKind("credits").map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  disabled={!canBuy() || busy}
+                  aria-label={t("buyFor").replace("{price}", won(p.price, lang)).replace("{n}", String(p.credits))}
+                  onClick={() => onBuy(p)}
+                  className="flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-gold-400/30 bg-gradient-to-b from-gold-400/15 to-transparent px-2 py-3 transition hover:border-gold-300 active:scale-[0.98] disabled:opacity-50"
+                >
+                  <span className="tabular text-xl font-black text-gold-200">🪙 {p.credits}</span>
+                  <span className="tabular text-sm font-bold">{won(p.price, lang)}</span>
+                  <span className="tabular text-[11px] text-white/60">{t("storePerPlay").replace("{price}", won(Math.round(p.price / p.credits), lang))}</span>
+                </button>
+              </li>
             ))}
           </ul>
-        </section>
+        </Section>
 
-        <section aria-labelledby="buy-title">
-          <h2 id="buy-title" className="eyebrow mb-2 px-1">
-            {t("storeBuy")}
-          </h2>
-          {!canBuy() && <p className="mb-2 px-1 text-xs text-white/60">{t("storeBuyUnavailable")}</p>}
-          <ul className="grid grid-cols-3 gap-2">
-            {PRODUCTS.map((p) => {
-              const bonus = Math.round((base * p.credits) / p.price * 100 - 100);
-              return (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    disabled={!canBuy() || busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      setMessage("");
-                      setMessage(await buy(p));
-                      setBusy(false);
-                    }}
-                    className="flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-gold-400/30 bg-gradient-to-b from-gold-400/15 to-transparent px-2 py-3 transition hover:border-gold-300 active:scale-[0.98] disabled:opacity-50"
-                  >
-                    <span className="tabular text-xl font-black text-gold-200">🪙 {p.credits}</span>
-                    <span className="tabular text-sm font-bold">{won(p.price, lang)}</span>
-                    {bonus > 0 && <span className="rounded-full bg-win/20 px-2 text-[11px] font-bold text-win">{t("storeBonus").replace("{n}", String(bonus))}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-2">
-            <BuyNotice />
-          </div>
-        </section>
+        <ItemSection
+          id="noads"
+          product={noAds}
+          title={t("noAdsTitle")}
+          body={t("noAdsBody")}
+          refund="refundNoAds"
+          status={state.noAds ? t("noAdsOwned") : null}
+          action={state.noAds ? null : t("buyAt").replace("{price}", won(noAds.price, lang))}
+          busy={busy}
+          onBuy={onBuy}
+        />
 
-        {ADS_ENABLED && (
-          <section className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-3">
-            <span className="font-extrabold">{t("noAdsTitle")}</span>
-            {state.noAds ? (
-              <span className="text-sm font-bold text-win">{t("noAdsOn")}</span>
-            ) : (
-              <button
-                type="button"
-                className="btn-ghost h-10 px-3 py-0 text-sm"
-                disabled={busy || state.total < COSTS.noAds}
-                onClick={async () => {
-                  const r = await spend("noAds");
-                  setMessage(r.ok ? "" : errorText(r.error));
-                }}
-              >
-                {t("noAdsBuy").replace("{n}", String(COSTS.noAds))}
-              </button>
-            )}
-          </section>
-        )}
+        <ItemSection
+          id="pass"
+          product={pass}
+          title={t("passTitle")}
+          body={t("passBody")}
+          refund="refundPass"
+          status={passOn && state.passUntil ? t("passUntil").replace("{date}", date(state.passUntil)) : null}
+          action={passOn ? t("passExtend") : t("buyAt").replace("{price}", won(pass.price, lang))}
+          busy={busy}
+          onBuy={onBuy}
+        />
+
+        <BuyNotice />
 
         <section className="panel p-4" aria-labelledby="earn-title">
           <h2 id="earn-title" className="mb-2 text-lg font-extrabold">
@@ -363,11 +333,11 @@ export function Store() {
           <h2 id="history-title" className="mb-2 text-lg font-extrabold">
             {t("storeHistory")}
           </h2>
-          {entries.length === 0 ? (
+          {history.length === 0 ? (
             <p className="text-sm text-white/60">{t("storeHistoryEmpty")}</p>
           ) : (
             <ol className="space-y-1 text-sm">
-              {[...entries]
+              {[...history]
                 .reverse()
                 .slice(0, 20)
                 .map((e, i) => (
@@ -376,10 +346,13 @@ export function Store() {
                       {t(`reason_${e.reason}` as MessageKey) || e.reason}
                       <span className="tabular ml-2 text-xs text-white/45">{e.at.slice(0, 10)}</span>
                     </span>
-                    <b className={`tabular shrink-0 ${e.delta > 0 ? "text-win" : "text-white/70"}`}>
-                      {e.delta > 0 ? "+" : ""}
-                      {e.delta}
-                    </b>
+                    {/* A no-ads or pass purchase moves no credits: no number. */}
+                    {e.delta !== 0 && (
+                      <b className={`tabular shrink-0 ${e.delta > 0 ? "text-win" : "text-white/70"}`}>
+                        {e.delta > 0 ? "+" : ""}
+                        {e.delta}
+                      </b>
+                    )}
                   </li>
                 ))}
             </ol>

@@ -40,6 +40,7 @@ async function request(path: string, init: { method?: string; token?: string; bo
 /** One of the player's paid orders. */
 export interface PaidOrder {
   orderId: string;
+  productId: string;
   credits: number;
   amount: number;
   paidAt: string;
@@ -61,7 +62,7 @@ export const api = {
   orders: async (token: string): Promise<PaidOrder[]> => {
     const { orders } = await request("/v1/orders", { token });
     return Array.isArray(orders)
-      ? orders.map((o) => ({ orderId: String(o?.orderId), credits: Number(o?.credits), amount: Number(o?.amount), paidAt: String(o?.paidAt ?? ""), refunded: Number(o?.refunded) }))
+      ? orders.map((o) => ({ orderId: String(o?.orderId), productId: String(o?.productId ?? ""), credits: Number(o?.credits), amount: Number(o?.amount), paidAt: String(o?.paidAt ?? ""), refunded: Number(o?.refunded) }))
       : [];
   },
   order: async (token: string, productId: string) => {

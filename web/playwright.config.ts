@@ -19,7 +19,7 @@ export default defineConfig({
     locale: "ko-KR",
     // The production build registers a service worker; only e2e/offline.spec.ts lets it run.
     serviceWorkers: "block",
-    // With credits on, every game opens with credits: tests start with all packs open.
+    // With credits on, every round costs a credit after the free ones: tests start with 630 credits.
     // e2e/credits.spec.ts starts from an empty state instead.
     storageState: "e2e/unlocked.json",
     launchOptions: executablePath ? { executablePath } : {},

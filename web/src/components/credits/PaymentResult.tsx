@@ -55,7 +55,7 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
         </span>
         <p className="text-xl font-black">
           {view.state === "working" && t("payConfirming")}
-          {view.state === "done" && t("payDone").replace("{n}", String(view.credits))}
+          {view.state === "done" && (view.credits > 0 ? t("payDone").replace("{n}", String(view.credits)) : t("payDoneItem"))}
           {view.state === "failed" && t("payFailed")}
           {view.state === "canceled" && t("payCanceled")}
         </p>

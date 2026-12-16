@@ -339,6 +339,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           highScore={record?.best[players] ?? 0}
           isNewHigh={isNewBest}
           onPlayAgain={() => start()}
+          busy={starting}
           onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
           {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}

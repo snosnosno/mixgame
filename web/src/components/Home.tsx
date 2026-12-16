@@ -13,7 +13,7 @@ import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip } from "./credits/Credits";
 import { BusinessFooter } from "./BusinessInfo";
-import { useAccess, useFreePlaysLeft } from "@/stores/credits";
+import { useAccess, useCredits, useFreePlaysLeft } from "@/stores/credits";
 import { CREDITS_ENABLED, CREDITS_FROM } from "@/credits/enabled";
 import { useToday } from "@/lib/useToday";
 
@@ -52,6 +52,7 @@ export function Home({ version }: { version: string }) {
   const today = useToday();
   const access = useAccess(today);
   const freeLeft = useFreePlaysLeft(today);
+  const creditsReady = useCredits((s) => s.ready);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-5 pt-3">
@@ -74,7 +75,7 @@ export function Home({ version }: { version: string }) {
           <SettingsButtons />
         </div>
       </header>
-      {CREDITS_ENABLED && access !== null && access !== "pass" && (
+      {CREDITS_ENABLED && creditsReady && access === "freePlay" && (
         <p className="tabular mt-1 text-right text-xs font-bold text-gold-200/90">{t("playFree").replace("{n}", String(freeLeft))}</p>
       )}
 

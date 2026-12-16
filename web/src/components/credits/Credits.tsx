@@ -18,7 +18,8 @@ export function useBuy() {
   const buy = useCredits((s) => s.buy);
   const errorText = useCreditError();
   return async (p: (typeof PRODUCTS)[number]) => {
-    const r = await buy(p.id, `${t("appTitle")} ${t("creditsN").replace("{n}", String(p.credits))}`);
+    const item = p.kind === "noAds" ? t("noAdsTitle") : p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
+    const r = await buy(p.id, `${t("appTitle")} ${item}`);
     return r.ok ? "" : errorText(r.error);
   };
 }
@@ -90,7 +91,7 @@ export function LockGate() {
         🔒
       </span>
       <h2 className="text-xl font-black tracking-tight">{t("lockOutTitle")}</h2>
-      <p className="text-sm leading-snug text-white/75">{t("lockOutBody")}</p>
+      <p className="text-balance break-keep text-sm leading-snug text-white/75">{t(REWARDED_ENABLED ? "lockOutBody" : "lockOutBodyNoAd")}</p>
       <RewardedAdButton />
       <div className="flex w-full flex-col gap-2">
         <Link href="/store/#credits" className="btn-primary">
