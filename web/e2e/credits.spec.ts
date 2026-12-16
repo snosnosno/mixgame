@@ -95,6 +95,8 @@ test("store: three packs, no-ads (with ads only) and the 30-day pass; buying nee
     await expect(buy).toBeDisabled();
   }
   if (!ADS) await expect(page.locator("#noads")).toHaveCount(0);
+  // Without a pass the earn list offers the rewarded ad (when the build has one).
+  await expect(page.getByRole("region", { name: "크레딧 모으기" }).getByText(/보상형 광고/)).toHaveCount(process.env.NEXT_PUBLIC_REWARDED_AD_UNIT ? 1 : 0);
   await expect(page.getByText("결제는 준비 중입니다", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "최근 내역" })).toBeVisible();
   await page.getByRole("link", { name: "이용약관 · 환불 규정" }).last().click();
@@ -119,7 +121,9 @@ test("store: bought no-ads shows as owned; a running pass shows its end date and
   await expect(pass.getByText(/^\d{4}년 \d{1,2}월 \d{1,2}일까지$/)).toBeVisible();
   await expect(pass.getByRole("button", { name: "30일 이용권 30일 더하기" })).toBeVisible();
   // A pass hides the rewarded ad, in the earn list too.
-  await expect(page.getByText(/보상형 광고/)).toHaveCount(0);
+  const earn = page.getByRole("region", { name: "크레딧 모으기" });
+  await expect(earn).toBeVisible();
+  await expect(earn.getByText(/보상형 광고/)).toHaveCount(0);
   const noAds = page.locator("#noads");
   if (ADS) {
     await expect(noAds.getByText("구매함", { exact: true })).toBeVisible();
