@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { endGame } from "./helpers";
 
 // A first visit: no credits saved yet (the other specs start with 630 credits).
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -73,6 +74,28 @@ test("out of credits: the lock screen offers an ad and the store", async ({ page
   await lock.getByRole("link", { name: "크레딧 사기" }).click();
   await expect(page).toHaveURL(/\/store\/#credits$/);
   await expect(page.locator("#credits")).toBeVisible();
+});
+
+test("a locked player is not made to watch the forced ad first: play again goes straight to the lock screen", async ({ page }) => {
+  test.skip(!CREDITS || !process.env.NEXT_PUBLIC_REWARDED_AD_UNIT, "needs credits and a rewarded ad unit");
+  await page.route("https://securepubads.g.doubleclick.net/**", (r) => r.abort());
+  // The last credit, today's free rounds used, and the next finished game makes the forced ad due.
+  // Today's badge and rank rewards are used up too (five, delta 0), so the game earns nothing back.
+  const saved = JSON.parse(seed(29, 3));
+  const now = new Date().toISOString();
+  saved.state.entries.push(...[1, 2, 3, 4, 5].map((n) => ({ reason: "rank", ref: String(n), kind: "free", delta: 0, at: now })));
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
+    if (localStorage.getItem("mixgame-ad-games") === null) localStorage.setItem("mixgame-ad-games", "2");
+  }, JSON.stringify(saved));
+  await page.clock.install();
+  await page.goto("/games/plo/showdown/");
+  await expect(page.getByText("1크레딧 (잔액 1)", { exact: true })).toBeVisible();
+  await startButton(page).click();
+  await endGame(page);
+  await page.getByRole("button", { name: /다시 하기/ }).click();
+  await expect(page.getByRole("region", { name: "잠김" }).getByRole("heading", { name: "오늘 무료 판을 다 썼어요" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "광고 보고 계속하기" })).toHaveCount(0);
 });
 
 test("store: three packs, no-ads (with ads only) and the 30-day pass; buying needs the server", async ({ page }) => {

@@ -180,6 +180,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const start = async () => {
     clearTimeout(nextRef.current);
     if (startingRef.current) return;
+    // Out of rounds: the lock screen, not an ad first that leads to it.
+    if (CREDITS_ENABLED && access === "locked") return go("start");
     if (adDue(adFree)) return go("ad");
     setStartError("");
     if (!(await pay())) return;
