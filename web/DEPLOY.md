@@ -4,7 +4,7 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
 
 1. 검사(lint·타입·테스트·빌드)와 e2e
 2. 둘 다 통과하면 `deploy` 작업이 사이트를 빌드해 Cloudflare Pages 프로젝트 `dealer-master`에 올립니다.
-   - 주소: `https://dealer-master.pages.dev`
+   - 주소: `https://dealermaster.site` (가비아 등록, 예비 주소 `https://dealer-master.pages.dev`)
    - 프로젝트가 없으면 처음 배포 때 만듭니다.
 
 시크릿이 없으면 `deploy` 작업은 건너뜁니다(실패로 표시되지 않음).

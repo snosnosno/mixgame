@@ -48,7 +48,7 @@ ORACLE_SCALE=10 npm test   # 평가기 오라클 교차검증 판 수 10배
 
 | 변수 | 기본값 | 용도 |
 |---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | `https://dealer-master.pages.dev` | canonical 링크, 공유 미리보기(OG), `sitemap.xml`, `robots.txt`의 절대 주소. 실제 도메인으로 바꾸세요 |
+| `NEXT_PUBLIC_SITE_URL` | `https://dealermaster.site` | canonical 링크, 공유 미리보기(OG), `sitemap.xml`, `robots.txt`의 절대 주소. 실제 도메인으로 바꾸세요 |
 | `NEXT_PUBLIC_GOATCOUNTER` | `mixgame` | GoatCounter 사이트 코드(`mixgame` → `https://mixgame.goatcounter.com`). `off` 또는 빈 값이면 분석 스크립트를 넣지 않습니다 |
 
 ### 분석 (GoatCounter, 선택)

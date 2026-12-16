@@ -8,8 +8,8 @@ import { VARIANTS } from "@/poker/variants/registry";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 import { ruleLines } from "./ruleLines";
 
-/** Used when NEXT_PUBLIC_SITE_URL is not set at build time (plan/01-product.md D5: Cloudflare Pages). */
-export const DEFAULT_SITE_URL = "https://dealer-master.pages.dev";
+/** Used when NEXT_PUBLIC_SITE_URL is not set at build time: the custom domain on the dealer-master Pages project. */
+export const DEFAULT_SITE_URL = "https://dealermaster.site";
 
 /** Origin of an http(s) URL, or the default for anything missing or malformed. */
 export function siteOrigin(value: string | undefined): string {
