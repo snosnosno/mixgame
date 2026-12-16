@@ -3,7 +3,7 @@
  * replayed from it. The app (local mode) and the credits server run these same functions, so a rule
  * is written and tested once. Entries are never edited; a refund is a new negative entry.
  */
-import { AD_CAP, AD_GAP_MS, allPacksCost, BADGE_IDS, COSTS, DRILL_CAP, EARN, isPackId, MILESTONE_CAP, PACK_IDS, RANK_COUNT, type EarnSource, type PackId, type SinkId } from "./catalog";
+import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, EARN, FREE_PLAYS, MILESTONE_CAP, RANK_COUNT, type EarnSource } from "./catalog";
 
 /** Bought credits ("paid", refundable) are kept apart from earned ones ("free"). */
 export type CreditKind = "free" | "paid";
@@ -24,10 +24,9 @@ export interface CreditState {
   free: number;
   paid: number;
   total: number;
-  unlocked: PackId[];
-  /** Packs with a day pass, by date ("2026-12-12"). */
-  dayPasses: { pack: PackId; date: string }[];
   noAds: boolean;
+  /** ISO end of the latest pass, or null. Filled in once passes exist (Task 2). */
+  passUntil: string | null;
 }
 
 export const entryKey = (e: Pick<Entry, "reason" | "ref" | "kind">) => `${e.reason}|${e.ref}|${e.kind}`;
@@ -35,26 +34,17 @@ export const entryKey = (e: Pick<Entry, "reason" | "ref" | "kind">) => `${e.reas
 export function replay(entries: readonly Entry[]): CreditState {
   let free = 0;
   let paid = 0;
-  const unlocked = new Set<PackId>();
-  const dayPasses: { pack: PackId; date: string }[] = [];
   let noAds = false;
-  const seenPass = new Set<string>();
   for (const e of entries) {
     if (e.kind === "free") free += e.delta;
     else paid += e.delta;
-    // One pack, or the packs of a bundle ("stud+27").
-    if (e.reason === "unlock") for (const p of e.ref.split("+")) if (isPackId(p)) unlocked.add(p);
-    if (e.reason === "day" && !seenPass.has(e.ref)) {
-      const [pack, date] = e.ref.split(":");
-      if (isPackId(pack) && date) {
-        dayPasses.push({ pack, date });
-        seenPass.add(e.ref);
-      }
-    }
     if (e.reason === "noAds") noAds = true;
   }
-  return { free, paid, total: free + paid, unlocked: PACK_IDS.filter((p) => unlocked.has(p)), dayPasses, noAds };
+  return { free, paid, total: free + paid, noAds, passUntil: null };
 }
+
+/** How the next round can be played right now. */
+export type Access = "pass" | "freePlay" | "credit" | "locked";
 
 export type LedgerError = "unknownSource" | "badKey" | "already" | "cap" | "tooSoon" | "insufficient" | "unknownSink" | "badTarget";
 
@@ -76,13 +66,7 @@ const earned = (reason: string, ref: string, delta: number, at: string): LedgerR
 export function earn(entries: readonly Entry[], source: string, key: string, today: string, at: string): LedgerResult {
   switch (source as EarnSource) {
     case "welcome":
-    case "legacy":
-      return has(entries, source, "1") ? fail("already") : earned(source, "1", EARN[source as "welcome"], at);
-    case "drill": {
-      const used = entries.filter((e) => e.reason === "drill" && e.ref.startsWith(`${today}#`)).length;
-      if (used >= DRILL_CAP) return fail("cap");
-      return earned("drill", `${today}#${used + 1}`, EARN.drill, at);
-    }
+      return has(entries, "welcome", "1") ? fail("already") : earned("welcome", "1", EARN.welcome, at);
     case "ad": {
       const ads = entries.filter((e) => e.reason === "ad");
       const used = ads.filter((e) => e.ref.startsWith(`${today}#`)).length;
@@ -132,29 +116,39 @@ function charge(state: CreditState, reason: string, ref: string, cost: number, a
   return { ok: true, entries: out };
 }
 
-export function spend(entries: readonly Entry[], sink: string, target: string, today: string, at: string): LedgerResult {
-  const state = replay(entries);
-  switch (sink as SinkId) {
-    case "unlock":
-      if (!isPackId(target)) return fail("badTarget");
-      if (state.unlocked.includes(target)) return fail("already");
-      return charge(state, "unlock", target, COSTS.unlock, at);
-    case "all": {
-      const closed = PACK_IDS.filter((p) => !state.unlocked.includes(p));
-      const cost = allPacksCost(closed.length);
-      return cost === null ? fail("already") : charge(state, "unlock", closed.join("+"), cost, at);
-    }
-    case "day": {
-      if (!isPackId(target)) return fail("badTarget");
-      if (state.unlocked.includes(target)) return fail("already");
-      const ref = `${target}:${today}`;
-      if (has(entries, "day", ref)) return fail("already");
-      return charge(state, "day", ref, COSTS.day, at);
-    }
-    case "noAds":
-      return state.noAds ? fail("already") : charge(state, "noAds", "1", COSTS.noAds, at);
+const PLAY_REASONS = ["freePlay", "passPlay", "play"];
+const PLAY_ID = /^[A-Za-z0-9_-]{8,32}$/;
+export const isPlayId = (v: unknown): v is string => typeof v === "string" && PLAY_ID.test(v);
+
+/** The play id inside a play entry's ref: "{today}#{playId}" or "{today}#{playId}@{orderId}". */
+const playIdOf = (ref: string) => ref.slice(ref.indexOf("#") + 1).split("@")[0];
+const played = (entries: readonly Entry[], playId: string) => entries.some((e) => PLAY_REASONS.includes(e.reason) && playIdOf(e.ref) === playId);
+
+export function freePlaysLeft(entries: readonly Entry[], today: string): number {
+  const used = entries.filter((e) => e.reason === "freePlay" && e.ref.startsWith(`${today}#`)).length;
+  return Math.max(0, FREE_PLAYS - used);
+}
+
+/** How the next round would be paid: pass, then today's free rounds, then a credit. */
+export function accessFor(entries: readonly Entry[], today: string, _at: string): Access {
+  // Pass windows come with Task 2: until then no account has a pass.
+  if (freePlaysLeft(entries, today) > 0) return "freePlay";
+  return replay(entries).total >= COSTS.play ? "credit" : "locked";
+}
+
+/** Starts a round. The same `playId` sent again is already paid for and adds nothing. */
+export function spend(entries: readonly Entry[], sink: string, playId: string, today: string, at: string): LedgerResult {
+  if (sink !== "play") return fail("unknownSink");
+  if (!isPlayId(playId)) return fail("badTarget");
+  if (played(entries, playId)) return { ok: true, entries: [] };
+  const ref = `${today}#${playId}`;
+  switch (accessFor(entries, today, at)) {
+    case "freePlay":
+      return { ok: true, entries: [{ reason: "freePlay", ref, kind: "free", delta: 0, at }] };
+    case "credit":
+      return charge(replay(entries), "play", ref, COSTS.play, at);
     default:
-      return fail("unknownSink");
+      return fail("insufficient");
   }
 }
 
@@ -177,16 +171,6 @@ export function refundFor(entries: readonly Entry[], order: { orderId: string; c
 
 /** `ref` is the refund's own id: the order id, ":" and its number. */
 export const refundEntry = (ref: string, credits: number, at: string): Entry => ({ reason: "refund", ref, kind: "paid", delta: -credits, at });
-
-/** How a game can be played right now. */
-export type Access = "free" | "unlocked" | "dayPass" | "locked";
-
-export function accessFor(state: CreditState, pack: PackId | null, today: string | null): Access {
-  if (!pack) return "free";
-  if (state.unlocked.includes(pack)) return "unlocked";
-  if (today && state.dayPasses.some((d) => d.pack === pack && d.date === today)) return "dayPass";
-  return "locked";
-}
 
 /** Drops entries already in the list (same reason, ref, kind); keeps the first. */
 export function mergeEntries(base: readonly Entry[], add: readonly Entry[]): Entry[] {
