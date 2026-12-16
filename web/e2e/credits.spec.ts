@@ -205,3 +205,11 @@ test("seller details in the home footer; privacy policy and terms carry them too
   await page.goto("/terms/");
   await expect(page.getByRole("region", { name: "사업자 정보" })).toContainText("김승호");
 });
+
+test("refund policy on its own page, with the seller details", async ({ page }) => {
+  await page.goto("/refund/");
+  await expect(page.getByRole("heading", { name: "환불 규정", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "청약철회 · 환불" })).toBeVisible();
+  await expect(page.getByText(/크레딧 팩: 구매 후 7일 안에 충전 크레딧을 쓰지 않았으면 전액 환불합니다/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "사업자 정보" })).toContainText("107-37-40217");
+});

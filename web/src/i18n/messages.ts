@@ -728,6 +728,7 @@ export const ko = {
   bizHosting: "호스팅 제공",
   bizCheck: "사업자 정보 확인",
   privacyTitle: "개인정보 처리방침",
+  refundTitle: "환불 규정",
   footerTerms: "이용약관",
   storeAccount: "계정 번호",
   adLabel: "광고",
@@ -1472,6 +1473,7 @@ export const en: Record<MessageKey, string> = {
   bizHosting: "Hosting",
   bizCheck: "Check business details",
   privacyTitle: "Privacy policy",
+  refundTitle: "Refund policy",
   footerTerms: "Terms",
   storeAccount: "Account number",
   adLabel: "Ad",
@@ -1774,6 +1776,15 @@ const freeTerms: Record<"ko" | "en", GuideSection[]> = {
 };
 
 export const termsSections = CREDITS_ENABLED ? creditTerms : freeTerms;
+
+/**
+ * The refund policy on its own page (/refund/), for payment reviews that ask for a refund URL. Always
+ * the credit store's payment and refund sections, so the page can be checked before credits go on.
+ */
+export const refundSections: Record<"ko" | "en", GuideSection[]> = {
+  ko: creditTerms.ko.filter((s) => s.title === "결제" || s.title === "청약철회 · 환불"),
+  en: creditTerms.en.filter((s) => s.title === "Payment" || s.title === "Withdrawal and refunds"),
+};
 
 /**
  * Privacy policy (개인정보 처리방침, 개인정보 보호법 제30조). Keep in step with what the app actually
