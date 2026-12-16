@@ -162,6 +162,22 @@ test("payment pages: a canceled payment says so and leads back to the store", as
   await expect(page).toHaveURL(/\/store\/$/);
 });
 
+test("payment pages: a second no-ads payment says ad removal is already bought", async ({ page }) => {
+  test.skip(!CREDITS || !ADS, "needs credits and an ad unit (no-ads is sold)");
+  await page.addInitScript(() => {
+    const entries = [
+      { reason: "welcome", ref: "1", kind: "free", delta: 30, at: "2026-12-01T00:00:00.000Z" },
+      { reason: "noAds", ref: "dm_e2e_noads", kind: "paid", delta: 0, at: "2026-12-01T00:00:00.000Z" },
+    ];
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", JSON.stringify({ state: { entries, accountId: "a", token: "t" }, version: 2 }));
+  });
+  // The server refuses the second no-ads order before Toss takes any money.
+  await page.route("**/v1/payments/confirm", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "already" }) }));
+  await page.goto("/store/success/?paymentKey=pk_2&orderId=dm_e2e_noads2&amount=4900");
+  await expect(page.getByText("이미 광고 제거를 구매했어요")).toBeVisible();
+  await expect(page.getByText("이미 처리됐습니다.")).toHaveCount(0);
+});
+
 test("credits off: every game is open, no balance or store, terms sell nothing", async ({ page }) => {
   test.skip(CREDITS, "credits are on");
   await page.goto("/");
