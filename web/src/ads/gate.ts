@@ -1,12 +1,8 @@
-import { CREDITS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED } from "./rewarded";
 
 /** Finished games (a drill or today's mix) between two ads. */
 export const GAMES_PER_AD = 3;
 export const AD_GAMES_KEY = "mixgame-ad-games";
-
-/** The ad gate stands in for credits; without an ad unit there is nothing to watch. */
-const GATE_ENABLED = REWARDED_ENABLED && !CREDITS_ENABLED;
 
 /** Games finished since the last ad. Blocked storage or a broken value counts as none: play on. */
 export function gamesSinceAd(): number {
@@ -26,8 +22,9 @@ function save(n: number) {
   }
 }
 
-export const adDue = () => GATE_ENABLED && gamesSinceAd() >= GAMES_PER_AD;
+/** Due every few games for free players; never without an ad unit or for ad-free players (useAdFree). */
+export const adDue = (adFree: boolean) => REWARDED_ENABLED && !adFree && gamesSinceAd() >= GAMES_PER_AD;
 export const countGame = () => {
-  if (GATE_ENABLED) save(gamesSinceAd() + 1);
+  if (REWARDED_ENABLED) save(gamesSinceAd() + 1);
 };
 export const resetGames = () => save(0);

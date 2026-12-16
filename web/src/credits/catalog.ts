@@ -4,50 +4,31 @@
  * nothing outside src/credits (no "@/" paths, no React).
  */
 
-/** Every game group is a pack opened with credits (ids = lib/groups.ts GROUPS). */
-export const PACKS = {
-  holdem: ["nlhe", "shortdeck"],
-  omaha: ["plo", "plo5", "plo6"],
-  omaha8: ["plo8", "bigo"],
-  stud: ["stud", "stud8", "razz"],
-  "27": ["27td", "27sd"],
-  badugi: ["badugi", "badeucey", "badacey"],
-} as const satisfies Record<string, readonly string[]>;
+export type ProductKind = "credits" | "noAds" | "pass";
 
-export type PackId = keyof typeof PACKS;
-// Spelled out: Object.keys would put "27" first (integer-like keys sort ahead of the rest).
-export const PACK_IDS: PackId[] = ["holdem", "omaha", "omaha8", "stud", "27", "badugi"];
-
-const packOf = new Map<string, PackId>(PACK_IDS.flatMap((p) => PACKS[p].map((v) => [v, p] as const)));
-
-/** The pack a game belongs to, or null for a game no pack sells (always open). */
-export const packFor = (variant: string): PackId | null => packOf.get(variant) ?? null;
-export const isPackId = (v: unknown): v is PackId => typeof v === "string" && (PACK_IDS as string[]).includes(v);
-
-/** Credit products sold for money (KRW). Prices are set here and on the server only. */
+/** Products sold for money (KRW). Prices are set here and on the server only. */
 export const PRODUCTS = [
-  { id: "c100", credits: 100, price: 3900 },
-  { id: "c270", credits: 270, price: 9900 },
-  { id: "c600", credits: 600, price: 19900 },
-] as const;
+  { id: "c100", kind: "credits", credits: 100, price: 3900 },
+  { id: "c270", kind: "credits", credits: 270, price: 9900 },
+  { id: "c600", kind: "credits", credits: 600, price: 19900 },
+  { id: "noads", kind: "noAds", credits: 0, price: 4900 },
+  { id: "pass30", kind: "pass", credits: 0, price: 6900 },
+] as const satisfies readonly { id: string; kind: ProductKind; credits: number; price: number }[];
 
 export type ProductId = (typeof PRODUCTS)[number]["id"];
 export const productById = (id: unknown) => PRODUCTS.find((p) => p.id === id) ?? null;
 
-/** What credits buy. "all" depends on the packs still closed: allPacksCost. */
-export const COSTS = {
-  /** Open a pack for good. */
-  unlock: 100,
-  /** Play a pack for the rest of today. */
-  day: 10,
-  /** Hide the ad banners for good. */
-  noAds: 150,
-} as const;
+/** What credits buy: one practice round. */
+export const COSTS = { play: 1 } as const;
 
-export type SinkId = keyof typeof COSTS | "all";
+export type SinkId = keyof typeof COSTS;
 
-/** Opening every closed pack at once: one pack free, from three packs up. null = no bundle to offer. */
-export const allPacksCost = (closed: number): number | null => (closed >= 3 ? (closed - 1) * COSTS.unlock : null);
+/** Rounds a day that cost nothing (the server counts the day in Korea time). */
+export const FREE_PLAYS = 3;
+/** Days a pass runs from its approval. */
+export const PASS_DAYS = 30;
+/** Days after a payment in which it can be refunded. */
+export const REFUND_DAYS = 7;
 
 /** Badge ids that pay a reward (= stores/progress.ts BADGES; a test keeps them in step). */
 export const BADGE_IDS = [
@@ -77,10 +58,6 @@ export const RANK_COUNT = 8;
 export const EARN = {
   /** Once, on the first visit. */
   welcome: 30,
-  /** Once, with the welcome bonus, for players who already had records before credits came. */
-  legacy: 70,
-  /** Each finished practice, up to DRILL_CAP a day. */
-  drill: 1,
   /** Today's mix finished, once a day. */
   daily: 3,
   /** Every 7 days in a row of today's mix. */
@@ -93,7 +70,6 @@ export const EARN = {
   ad: 2,
 } as const;
 
-export const DRILL_CAP = 5;
 export const AD_CAP = 5;
 /** Shortest time between two ad rewards (a rewarded ad runs ~15–30 s). */
 export const AD_GAP_MS = 30_000;

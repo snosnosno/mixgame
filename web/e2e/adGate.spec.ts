@@ -3,8 +3,7 @@ import { endGame } from "./helpers";
 
 // The ad gate needs an ad unit in the build: NEXT_PUBLIC_REWARDED_AD_UNIT=/1/e2e npm run build.
 test.skip(!process.env.NEXT_PUBLIC_REWARDED_AD_UNIT, "no ad unit in this build");
-// With credits on, ads are the player's choice (credits.spec.ts), never a gate.
-test.skip(process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1", "credits are on");
+// With credits on the gate still comes up for a free player (no ad removal, no pass): a first visit is one.
 test.use({ storageState: { cookies: [], origins: [] } });
 
 /** Stands in for Google Publisher Tag: the ad ends the way window.__ad says. */

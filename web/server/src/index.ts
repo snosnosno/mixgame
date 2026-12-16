@@ -4,7 +4,7 @@
  * code the app runs. plan/adr/0005-credits-server.md has the design, server/README.md the setup.
  */
 import { productById } from "../../src/credits/catalog";
-import { earn, replay, spend, type Entry, type LedgerResult } from "../../src/credits/ledger";
+import { earn, koreaToday, replay, spend, type Entry, type LedgerResult } from "../../src/credits/ledger";
 import { admin } from "./admin";
 import { adminPage } from "./adminPage";
 import { bearer, body, error, json, str } from "./http";
@@ -38,9 +38,6 @@ export interface Deps {
   now?: () => Date;
   fetcher?: typeof fetch;
 }
-
-/** Today in Korea (the service's business day). */
-export const koreaToday = (now: Date) => new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const randomId = (bytes: number) => b64url(crypto.getRandomValues(new Uint8Array(bytes)));
@@ -157,7 +154,8 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const b = await body(req);
     const rule = (before: readonly Entry[]) => spend(before, str(b.sink, 16), str(b.target, 40), today, at);
     const r = rule(await entries());
-    const failed = r.ok ? await record(store, accountId, r.entries, rule) : r.error;
+    // No entries: this round was already paid for (the answer was lost and the app sent it again).
+    const failed = !r.ok ? r.error : r.entries.length > 0 ? await record(store, accountId, r.entries, rule) : null;
     return failed ? json({ error: failed, entries: await entries() }, 409) : json({ entries: await entries() });
   }
 
@@ -166,6 +164,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     return json({
       orders: orders.map((o) => ({
         orderId: o.orderId,
+        productId: o.productId,
         credits: o.credits,
         amount: o.amount,
         paidAt: o.paidAt,
@@ -177,6 +176,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   if (path === "/v1/orders" && post) {
     const product = productById((await body(req)).productId);
     if (!product) return error("badProduct");
+    if (product.kind === "noAds" && replay(await entries()).noAds) return error("already", 409);
     const orderId = `dm_${randomId(18)}`;
     await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price }, at);
     return json({ orderId, amount: product.price, credits: product.credits, productId: product.id }, 201);
@@ -191,6 +191,8 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     // The amount in the success URL can be edited: it must be the order's own amount.
     if (Number(b.amount) !== order.amount) return error("amountMismatch");
     if (order.status === "created") {
+      // Two no-ads orders made in advance: the second is refused before any money is taken.
+      if (productById(order.productId)?.kind === "noAds" && replay(await entries()).noAds) return error("already", 409);
       const r = await confirmPayment(env.TOSS_SECRET_KEY, { paymentKey, orderId, amount: order.amount }, fetcher);
       // Approved is not paid: a virtual account is approved while it still waits for the deposit.
       if (r.ok && r.body.status === "DONE") await store.markPaid(order, paymentKey, at);

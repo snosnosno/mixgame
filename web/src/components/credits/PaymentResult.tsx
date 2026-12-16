@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { replay } from "@/credits/ledger";
 import { useCredits } from "@/stores/credits";
 import { PageShell } from "../Shell";
 import { useCreditError } from "./Credits";
@@ -41,11 +42,13 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
       return;
     }
     void confirm({ paymentKey, orderId, amount }).then((r) => {
-      setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : { state: "failed", message: errorText(r.error) });
+      // The server refuses a second no-ads order with "already" before Toss takes the money.
+      const noAdsTwice = !r.ok && r.error === "already" && replay(useCredits.getState().entries).noAds;
+      setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : { state: "failed", message: noAdsTwice ? t("payAlreadyNoAds") : errorText(r.error) });
       // Drop the payment key from the address bar so a shared or bookmarked link carries nothing.
       window.history.replaceState(null, "", window.location.pathname);
     });
-  }, [outcome, ready, confirm, errorText]);
+  }, [outcome, ready, confirm, errorText, t]);
 
   return (
     <PageShell title={t("payTitle")} backHref="/store/">
@@ -55,7 +58,7 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
         </span>
         <p className="text-xl font-black">
           {view.state === "working" && t("payConfirming")}
-          {view.state === "done" && t("payDone").replace("{n}", String(view.credits))}
+          {view.state === "done" && (view.credits > 0 ? t("payDone").replace("{n}", String(view.credits)) : t("payDoneItem"))}
           {view.state === "failed" && t("payFailed")}
           {view.state === "canceled" && t("payCanceled")}
         </p>

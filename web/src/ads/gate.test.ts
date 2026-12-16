@@ -22,23 +22,33 @@ describe("ad gate", () => {
   it("is due after every third finished game", async () => {
     const g = await load("/1/x");
     for (let i = 0; i < 2; i++) g.countGame();
-    expect(g.adDue()).toBe(false);
+    expect(g.adDue(false)).toBe(false);
     g.countGame();
-    expect(g.adDue()).toBe(true);
+    expect(g.adDue(false)).toBe(true);
     g.resetGames();
-    expect(g.adDue()).toBe(false);
+    expect(g.adDue(false)).toBe(false);
   });
-  it("never comes up without an ad unit or with credits on", async () => {
+  it("never comes up without an ad unit", async () => {
     store.set("mixgame-ad-games", "9");
-    expect((await load("")).adDue()).toBe(false);
-    expect((await load("/1/x", "1")).adDue()).toBe(false);
+    expect((await load("")).adDue(false)).toBe(false);
+  });
+  it("counts games and comes up for free players with credits on", async () => {
+    const g = await load("/1/x", "1");
+    for (let i = 0; i < 3; i++) g.countGame();
+    expect(g.adDue(false)).toBe(true);
+  });
+  it("ad-free players never get the gate", async () => {
+    const g = await load("/1/x", "1");
+    for (let i = 0; i < 3; i++) g.countGame();
+    expect(g.adDue(true)).toBe(false);
+    expect(g.adDue(false)).toBe(true);
   });
   it("lets the player go on when storage is blocked or broken", async () => {
     const g = await load("/1/x");
     store.set(g.AD_GAMES_KEY, "abc");
-    expect(g.adDue()).toBe(false);
+    expect(g.adDue(false)).toBe(false);
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } });
     expect(() => g.countGame()).not.toThrow();
-    expect(g.adDue()).toBe(false);
+    expect(g.adDue(false)).toBe(false);
   });
 });

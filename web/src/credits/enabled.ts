@@ -1,6 +1,7 @@
 /**
- * Credits, pack locks and the store. Off unless NEXT_PUBLIC_CREDITS_ENABLED is "1": every game is
- * open and a rewarded ad comes up every few games instead (src/ads/gate.ts).
+ * Per-play credits (ADR 0007: a pass, then 3 free rounds a day, then 1 credit a round) and the store.
+ * Off unless NEXT_PUBLIC_CREDITS_ENABLED is "1": every round is free. The ad every few games
+ * (src/ads/gate.ts) runs either way for players without no-ads or a pass.
  */
 export const CREDITS_ENABLED = process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1";
 

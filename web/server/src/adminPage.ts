@@ -31,12 +31,13 @@ const KEY = "dm-admin";
 let account = null;
 const ERRORS = {
   unauthorized: "관리자 토큰이 맞지 않습니다.", notFound: "찾지 못했습니다.", badOrder: "환불할 수 없는 주문입니다.",
-  nothingToRefund: "돌려줄 충전 크레딧이 없습니다.", busy: "다른 처리와 겹쳤습니다. 다시 눌러 주세요.", tooSoon: "요청이 많습니다. 1분 뒤에 다시 해 주세요.",
+  nothingToRefund: "돌려줄 금액이 없습니다.", busy: "다른 처리와 겹쳤습니다. 다시 눌러 주세요.", tooSoon: "요청이 많습니다. 1분 뒤에 다시 해 주세요.",
   refundPending: "토스의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
   cancelFailed: "토스가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", tossUnavailable: "토스에서 결제를 조회하지 못했습니다.",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
+  hasPurchase: "이용 중인 이용권이나 환불할 수 있는 광고 제거가 있습니다. 환불한 뒤 삭제해 주세요.",
 };
-const REASONS = { welcome: "첫 방문", legacy: "기존 사용자", drill: "연습 완료", daily: "오늘의 믹스", daily7: "7일 연속", badge: "배지", rank: "승급", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", unlock: "종목 열기", day: "오늘만 이용", noAds: "광고 제거" };
+const REASONS = { welcome: "첫 방문", daily: "오늘의 믹스", daily7: "7일 연속", badge: "배지", rank: "승급", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", noAds: "광고 제거", pass: "이용권" };
 const STATUS = { paid: "결제 완료", refunded: "환불 완료" };
 const num = (n) => Number(n).toLocaleString("ko-KR");
 const time = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }) : "-");
@@ -80,7 +81,7 @@ async function loadStats() {
   const s = await api("stats", { days: 30 });
   const total = (k) => s.days.reduce((n, d) => n + d[k], 0);
   $("summary").textContent = "최근 30일 매출 " + num(total("sales")) + "원, 환불 " + num(total("refunds")) + "원. 사용자가 아직 쓰지 않은 충전 크레딧 " + num(s.unspentPaid) + ".";
-  fill("days", s.days.map((d) => [cell(d.day), cell(num(d.orders), 1), cell(num(d.sales), 1), cell(num(d.refunds), 1), cell(num(d.earned), 1), cell(num(d.ads), 1), cell(num(d.spent), 1), cell(num(d.accounts), 1)]), "아직 기록이 없습니다.", 8);
+  fill("days", s.days.map((d) => [cell(d.day), cell(num(d.orders), 1), cell(num(d.sales), 1), cell(num(d.refunds), 1), cell(num(d.earned), 1), cell(num(d.ads), 1), cell(num(d.plays), 1), cell(num(d.spent), 1), cell(num(d.accounts), 1)]), "아직 기록이 없습니다.", 9);
   fill("recent", s.orders.map((o) => [cell(time(o.paidAt)), cell(code(o.orderId)), cell(num(o.amount), 1), cell(STATUS[o.status]), cell(button("열기", "plain", () => open(o.orderId)))]), "아직 결제가 없습니다.", 5);
 }
 async function open(q) {
@@ -88,14 +89,14 @@ async function open(q) {
   account = r.account;
   $("account").hidden = false;
   $("who").textContent = r.account.id + (r.account.deleted ? " (삭제됨)" : "") + ", 가입 " + time(r.account.createdAt);
-  $("balance").textContent = "적립 " + num(r.state.free) + ", 충전 " + num(r.state.paid) + ", 연 묶음 " + (r.state.unlocked.join(", ") || "없음") + (r.state.noAds ? ", 광고 제거" : "");
+  $("balance").textContent = "적립 " + num(r.state.free) + ", 충전 " + num(r.state.paid) + (r.state.noAds ? ", 광고 제거" : "") + (r.state.passUntil ? ", 이용권 ~" + time(r.state.passUntil) : "");
   fill("orders", r.orders.map((o) => {
     const back = o.refunds.reduce((n, x) => n + x.amount, 0);
     const pending = o.refunds.find((x) => x.status === "pending");
     const can = pending || o.refundable;
     const actions = group();
     if (o.status === "paid" && can.amount > 0) actions.append(button(pending ? "환불 다시 요청" : num(can.amount) + "원 환불", "danger", async () => {
-      if (!confirm(num(can.amount) + "원을 환불하고 " + num(can.credits) + " 크레딧을 회수합니다. 되돌릴 수 없습니다.")) return;
+      if (!confirm(num(can.amount) + "원을 환불하고 " + (can.credits > 0 ? num(can.credits) + " 크레딧을 회수합니다." : "광고 제거·이용권을 끝냅니다.") + " 되돌릴 수 없습니다.")) return;
       const d = await api("refund", { orderId: o.orderId });
       await open(account.id); await loadStats();
       say(num(d.amount) + "원을 환불했습니다.");
@@ -152,7 +153,7 @@ const BODY = `
 <h2>크레딧 내역(최근 100건)</h2><div class="scroll"><table>${th("시각,항목,구분값,종류,#크레딧")}<tbody id="entries"></tbody></table></div>
 <p><button id="remove" class="danger" type="button">계정 삭제</button></p></section>
 <section aria-labelledby="h-stats"><h2 id="h-stats">일별 현황(한국 시간)</h2><p id="summary"></p>
-<div class="scroll"><table>${th("날짜,#결제,#매출,#환불,#무료 적립,#광고 시청,#크레딧 사용,#새 계정")}<tbody id="days"></tbody></table></div></section>
+<div class="scroll"><table>${th("날짜,#결제,#매출,#환불,#무료 적립,#광고 시청,#판,#크레딧 사용,#새 계정")}<tbody id="days"></tbody></table></div></section>
 <section aria-labelledby="h-recent"><h2 id="h-recent">최근 주문</h2><div class="scroll"><table>${th("결제 시각,주문 번호,#금액,상태,")}<tbody id="recent"></tbody></table></div></section>
 </main>`;
 

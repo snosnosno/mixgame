@@ -7,6 +7,7 @@
 | [0003](0003-house-rules.md) | 하우스 룰: APT 1순위 + TDA/Robert's, `HouseRules` 객체 주입 | Accepted |
 | [0004](0004-testing-strategy.md) | 포커 코어 테스트 전략 | Accepted |
 | [0005](0005-credits-server.md) | 크레딧 원장과 결제 서버: 공유 TS 원장 + Cloudflare Worker·D1 + 토스페이먼츠 | Accepted |
-| [0006](0006-full-paid-operations.md) | 전 종목 크레딧화와 운영 장치: 환불 순서, 토스 동기화, 횟수 제한, 운영자 화면 | Accepted |
+| [0006](0006-full-paid-operations.md) | 전 종목 크레딧화와 운영 장치: 환불 순서, 토스 동기화, 횟수 제한, 운영자 화면 | 부분 대체 (§1 → 0007) |
+| [0007](0007-per-play-credits.md) | 판당 크레딧, 광고 제거, 30일 이용권 | Accepted |
 
 형식: 상태 · 날짜 · 결정자 → 배경 → 결정 → 검토한 대안 → 트레이드오프 → 결과 → 후속 작업.

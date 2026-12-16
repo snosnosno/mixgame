@@ -10,6 +10,7 @@ export function GameOverPanel({
   highScore,
   isNewHigh,
   onPlayAgain,
+  busy = false,
   onReview,
   children,
 }: {
@@ -18,6 +19,8 @@ export function GameOverPanel({
   highScore: number;
   isNewHigh: boolean;
   onPlayAgain: () => void;
+  /** The next round is being started (paid for): "play again" waits. */
+  busy?: boolean;
   onReview?: () => void;
   /** More under the score (e.g. the weakness summary, S9). */
   children?: ReactNode;
@@ -51,7 +54,7 @@ export function GameOverPanel({
             <IconHistory /> {t("review")}
           </button>
         )}
-        <button type="button" className="btn-primary flex-1" onClick={onPlayAgain}>
+        <button type="button" className="btn-primary flex-1" disabled={busy} onClick={onPlayAgain}>
           <IconPlay className="h-4 w-4" /> {t("playAgain")}
         </button>
       </div>

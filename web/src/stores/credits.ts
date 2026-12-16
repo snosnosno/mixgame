@@ -3,10 +3,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
-import { isPackId, packFor, PRODUCTS, type PackId } from "@/credits/catalog";
-import { accessFor, earn as earnLocal, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
+import { PRODUCTS } from "@/credits/catalog";
+import { accessFor, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
+import { useToday } from "@/lib/useToday";
 
 export const CREDITS_KEY = "mixgame-credits";
 
@@ -18,23 +19,26 @@ interface CreditsStore {
   /** Remote mode: the anonymous account. */
   accountId: string | null;
   token: string | null;
-  /** Free showdown tries used, by date: one per locked pack a day. */
-  trials: Record<string, PackId[]>;
   /** False when the server could not be reached (the cached ledger is shown). */
   online: boolean;
   ready: boolean;
-  init: (hasRecords: boolean) => Promise<void>;
+  init: () => Promise<void>;
   refresh: () => Promise<void>;
   earn: (source: string, key?: string) => Promise<CreditResult>;
   spend: (sink: string, target?: string) => Promise<CreditResult>;
-  takeTrial: (pack: PackId) => void;
+  /** Starts a round: pass, today's free round or a credit. The same playId again is free. */
+  play: (playId: string) => Promise<CreditResult>;
   buy: (productId: string, orderName: string) => Promise<CreditResult>;
   confirm: (p: { paymentKey: string; orderId: string; amount: number }) => Promise<CreditResult & { credits?: number }>;
   /** Moves this device to another account with its recovery code (remote mode). */
   restore: (token: string) => Promise<CreditResult>;
 }
 
-const today = () => localDateString(new Date());
+/** The day the credit ledger counts free rounds and ads on: the server's (Korea) in remote mode, the device's in local mode. */
+export const creditToday = (now: Date) => (remoteMode() ? koreaToday(now) : localDateString(now));
+/** creditToday, read after hydration like useToday. null until then. */
+export const useCreditToday = () => useToday(creditToday);
+const today = () => creditToday(new Date());
 const fail = (e: unknown): CreditResult => ({ ok: false, error: e instanceof ApiError ? e.code : "error" });
 
 export const useCredits = create<CreditsStore>()(
@@ -43,7 +47,8 @@ export const useCredits = create<CreditsStore>()(
       /** Remote call with the account; keeps the server's ledger when it answers with an error too. */
       async function remote(fn: (token: string) => Promise<Entry[]>): Promise<CreditResult> {
         const token = get().token;
-        if (!token) return { ok: false, error: "noAccount" };
+        // No account yet because the server was out of reach at start: that is still "offline".
+        if (!token) return { ok: false, error: get().online ? "noAccount" : "offline" };
         try {
           set({ entries: await fn(token), online: true });
           return { ok: true };
@@ -58,11 +63,10 @@ export const useCredits = create<CreditsStore>()(
         entries: [],
         accountId: null,
         token: null,
-        trials: {},
         online: true,
         ready: false,
 
-        init: async (hasRecords) => {
+        init: async () => {
           if (!CREDITS_ENABLED) {
             set({ ready: true });
             return;
@@ -77,14 +81,8 @@ export const useCredits = create<CreditsStore>()(
             }
           }
           if (remoteMode()) await get().refresh();
-          // Records on the very first visit with credits are from before credits; later ones are not.
-          if (!get().entries.some((e) => e.reason === "welcome")) {
-            if (hasRecords) await get().earn("legacy");
-            await get().earn("welcome");
-          }
-          // Keep only this week's trial dates.
-          const keep = Object.keys(get().trials).sort().slice(-7);
-          set({ ready: true, trials: Object.fromEntries(keep.map((d) => [d, get().trials[d]])) });
+          if (!get().entries.some((e) => e.reason === "welcome")) await get().earn("welcome");
+          set({ ready: true });
         },
 
         refresh: async () => {
@@ -112,10 +110,13 @@ export const useCredits = create<CreditsStore>()(
           return { ok: true };
         },
 
-        takeTrial: (pack) => {
-          const d = today();
-          const used = get().trials[d] ?? [];
-          if (!used.includes(pack)) set({ trials: { ...get().trials, [d]: [...used, pack] } });
+        play: async (playId) => {
+          // The first visit was offline, so there is no account yet: try once more before giving up.
+          if (remoteMode() && !get().token) {
+            await get().init();
+            if (!get().token) return { ok: false, error: "offline" };
+          }
+          return get().spend("play", playId);
         },
 
         buy: async (productId, orderName) => {
@@ -156,40 +157,55 @@ export const useCredits = create<CreditsStore>()(
     },
     {
       name: CREDITS_KEY,
-      version: 1,
+      version: 2,
+      // Version 1 also saved pack trials; merge keeps only what version 2 knows.
+      // Unchecked here on purpose: merge below sanitizes whatever was saved.
+      migrate: (persisted) => persisted as Pick<CreditsStore, "entries" | "accountId" | "token">,
       skipHydration: true,
-      partialize: ({ entries, accountId, token, trials }) => ({ entries, accountId, token, trials }),
+      partialize: ({ entries, accountId, token }) => ({ entries, accountId, token }),
       // Saved data is untrusted: keep well-formed parts only.
       merge: (persisted, current) => {
         const p = (typeof persisted === "object" && persisted !== null ? persisted : {}) as Record<string, unknown>;
-        const trials: Record<string, PackId[]> = {};
-        if (typeof p.trials === "object" && p.trials !== null)
-          for (const [d, v] of Object.entries(p.trials as Record<string, unknown>))
-            if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Array.isArray(v)) trials[d] = v.filter(isPackId);
         const str = (v: unknown) => (typeof v === "string" && v.length <= 200 ? v : null);
-        return { ...current, entries: sanitizeEntries(p.entries), accountId: str(p.accountId), token: str(p.token), trials };
+        return { ...current, entries: sanitizeEntries(p.entries), accountId: str(p.accountId), token: str(p.token) };
       },
     },
   ),
 );
 
-/** Balances, unlocks and passes, replayed from the ledger. */
+/** Balances, the no-ads flag and the pass end, replayed from the ledger. */
 export const useCreditState = (): CreditState => {
   const entries = useCredits((s) => s.entries);
   return replay(entries);
 };
 
-/** How a game can be played today: free (credits off), unlocked, day pass or locked. */
-export function useAccess(variant: string, date: string | null): Access {
+/** A new round's id: the server charges each id once, so a resent start costs nothing more. */
+// getRandomValues, not randomUUID: that one needs a secure context (plain-http LAN dev would throw).
+const PLAY_ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+export const newPlayId = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => PLAY_ID_CHARS[b & 63]).join("");
+
+/** How the next round would be paid; "free" with credits off, null while the date is unknown (not locked). */
+// shortcut: decided at render time, so the screen doesn't flip at the exact moment a pass ends (play re-checks the time, so nothing is charged wrongly); add a timer at passUntil if players notice.
+export function useAccess(today: string | null): Access | "free" | null {
   const entries = useCredits((s) => s.entries);
-  return CREDITS_ENABLED ? accessFor(replay(entries), packFor(variant), date) : "free";
+  if (!CREDITS_ENABLED) return "free";
+  if (!today) return null;
+  return accessFor(entries, today, new Date().toISOString());
 }
 
-/** Whether today's free showdown try for this game's pack is still unused. */
-export function useTrialLeft(variant: string, date: string | null): boolean {
-  const used = useCredits((s) => (date ? s.trials[date] : undefined));
-  const pack = packFor(variant);
-  return !!pack && !!date && !(used ?? []).includes(pack);
+/** Today's free rounds left. */
+export function useFreePlaysLeft(today: string | null): number {
+  const entries = useCredits((s) => s.entries);
+  return today ? freePlaysLeft(entries, today) : 0;
+}
+
+/** Bought ad removal, or a pass running now: no banner and no forced ad. */
+// shortcut: decided at render time, so ads don't come back at the exact moment a pass ends; add a timer at passUntil if that matters.
+export function useAdFree(): boolean {
+  const entries = useCredits((s) => s.entries);
+  if (!CREDITS_ENABLED) return false;
+  const { noAds, passUntil } = replay(entries);
+  return noAds || (passUntil !== null && Date.parse(passUntil) > new Date().getTime());
 }
 
 /**

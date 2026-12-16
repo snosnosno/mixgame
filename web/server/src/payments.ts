@@ -1,3 +1,4 @@
+import { productById } from "../../src/credits/catalog";
 import { refundFor, replay } from "../../src/credits/ledger";
 import type { Order, Refund, Store } from "./store";
 import { cancelPayment, outcomeUnknown, paymentOfOrder } from "./toss";
@@ -56,8 +57,9 @@ export async function refundOrder(c: PaymentContext, order: Order, reason: strin
   const refunds = await c.store.refunds(order.orderId);
   let refund = refunds.find((r) => r.status === "pending");
   if (!refund) {
-    const { credits, amount } = refundFor(await c.store.entries(order.accountId), order, refundedWon(refunds));
-    if (credits === 0 || amount === 0) return { ok: false, status: 409, error: "nothingToRefund" };
+    const { credits, amount } = refundFor(await c.store.entries(order.accountId), order, refundedWon(refunds), c.at);
+    // No-ads and passes hold no credits: their refund ends them instead (store.addRefund).
+    if (amount === 0 || (productById(order.productId)?.kind === "credits" && credits === 0)) return { ok: false, status: 409, error: "nothingToRefund" };
     refund = { ref: nextRef(order.orderId, refunds), orderId: order.orderId, credits, amount, reason, status: "pending", at: c.at };
     if (!(await c.store.addRefund(order, refund))) return { ok: false, status: 409, error: "busy" };
     // A spend at the same moment may have used the credits just held.

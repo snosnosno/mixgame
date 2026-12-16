@@ -23,10 +23,10 @@ import { AutoExplain, DrillPause, ExplainNext, usePauseHolders } from "@/lib/dri
 import { MissedTags } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
 import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
-import { packFor } from "@/credits/catalog";
-import { claimProgress, earnCredits, useAccess, useCredits } from "@/stores/credits";
+import { CREDITS_ENABLED } from "@/credits/enabled";
+import { claimProgress, newPlayId, useAccess, useAdFree, useCreditToday, useCredits } from "@/stores/credits";
 import { useToday } from "@/lib/useToday";
-import { AdBanner, CreditsGained, LockGate, RewardedAdButton } from "../credits/Credits";
+import { AdBanner, CreditsGained, LockGate, PlayCost, RewardedAdButton, useCreditError } from "../credits/Credits";
 import { AdGate } from "../AdGate";
 import { adDue, countGame } from "@/ads/gate";
 import { DRILL_UI } from "./index";
@@ -76,13 +76,20 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   // A streak milestone banner (3, 5, 10 … in a row), cleared after a moment.
   const [milestone, setMilestone] = useState<number | null>(null);
   const [creditsGained, setCreditsGained] = useState(0);
-  // With credits on, games open with credits; showdowns allow one free game a day.
+  // With credits on, each round is paid when it starts: pass, today's free rounds, then a credit.
   const today = useToday();
-  const pack = packFor(variant);
+  // The ledger's day: Korea's in remote mode, like the server's.
+  const creditDay = useCreditToday();
   const creditsReady = useCredits((s) => s.ready);
-  const access = useAccess(variant, today);
-  const locked = pack !== null && access === "locked";
-  const takeTrial = useCredits((s) => s.takeTrial);
+  const access = useAccess(creditDay);
+  const adFree = useAdFree();
+  const play = useCredits((s) => s.play);
+  const errorText = useCreditError();
+  // The id this start attempt is paid under; a retry after a lost answer reuses it, so it costs once.
+  const playIdRef = useRef<string | null>(null);
+  const startingRef = useRef(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
   const milestoneRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [reviewIndex, setReviewIndex] = useState(0);
   const phaseRef = useRef<Phase>("start");
@@ -139,7 +146,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setIsNewBest(newBest);
     setRewards({ before, after });
     void (async () => {
-      const n = (await earnCredits("drill")) + (await claimProgress(badgeStates(after).filter((b) => b.earned).map((b) => b.id), rankFor(after.xp).index));
+      const n = await claimProgress(badgeStates(after).filter((b) => b.earned).map((b) => b.id), rankFor(after.xp).index);
       setCreditsGained(n);
     })();
     if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
@@ -151,14 +158,33 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     return { n, q, a: ui.begin(q) };
   };
 
-  const start = (trial = false) => {
-    clearTimeout(nextRef.current);
-    if (locked && !trial) {
-      go("start");
-      return;
+  /** Pays for the round when credits are on; false (with the reason on the start screen) when it can't start. */
+  const pay = async () => {
+    if (!CREDITS_ENABLED) return true;
+    playIdRef.current ??= newPlayId();
+    startingRef.current = true;
+    setStarting(true);
+    const r = await play(playIdRef.current);
+    startingRef.current = false;
+    setStarting(false);
+    if (r.ok) {
+      playIdRef.current = null; // the next round is a new one
+      return true;
     }
-    if (adDue()) return go("ad");
-    if (locked && pack) takeTrial(pack);
+    // Out of rounds: the lock screen shows once the ledger says so; the message covers the moment before.
+    setStartError(r.error === "offline" ? t("needOnline") : errorText(r.error));
+    go("start");
+    return false;
+  };
+
+  const start = async () => {
+    clearTimeout(nextRef.current);
+    if (startingRef.current) return;
+    // Out of rounds: the lock screen, not an ad first that leads to it.
+    if (CREDITS_ENABLED && access === "locked") return go("start");
+    if (adDue(adFree)) return go("ad");
+    setStartError("");
+    if (!(await pay())) return;
     setCreditsGained(0);
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
@@ -247,11 +273,11 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
       backHref={common ? "/" : `/games/${variant}/`}
     >
-      {phase === "start" && pack !== null && (!creditsReady || !today) && <div className="min-h-[50dvh]" aria-busy="true" />}
+      {phase === "start" && CREDITS_ENABLED && (!creditsReady || access === null) && <div className="min-h-[50dvh]" aria-busy="true" />}
 
-      {phase === "start" && locked && creditsReady && today && <LockGate variant={variant} trialDrill={drill === "showdown"} today={today} onTrial={() => start(true)} />}
+      {phase === "start" && creditsReady && access === "locked" && <LockGate />}
 
-      {phase === "start" && (pack === null || (creditsReady && today && !locked)) && (
+      {phase === "start" && (!CREDITS_ENABLED || (creditsReady && access !== null && access !== "locked")) && (
         <StartScreen
           icon={<IconHiLow className="h-9 w-9" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
@@ -259,9 +285,17 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           note={`${t(ui.pointRule)} · ${t("startHowto")}`}
           highScore={best}
           actions={
-            <button type="button" className="btn-primary text-lg sm:min-w-44" onClick={() => start()}>
-              <IconPlay className="h-4 w-4" /> {t("startGame")}
-            </button>
+            <div className="flex w-full flex-col items-center gap-1.5">
+              <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={starting} onClick={start}>
+                <IconPlay className="h-4 w-4" /> {t("startGame")}
+              </button>
+              <PlayCost today={creditDay} />
+              {startError && (
+                <p role="alert" className="text-sm font-bold text-red-200">
+                  {startError}
+                </p>
+              )}
+            </div>
           }
         >
           {maxPlayers > minPlayers && <PlayerCountPicker value={players} onChange={setPlayers} min={minPlayers} max={maxPlayers} />}
@@ -309,6 +343,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           highScore={record?.best[players] ?? 0}
           isNewHigh={isNewBest}
           onPlayAgain={() => start()}
+          busy={starting}
           onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
           {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}

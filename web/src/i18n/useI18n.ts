@@ -22,10 +22,9 @@ export function useHydrateSettings() {
       // Storage blocked (private mode): start fresh.
     }
     void Promise.resolve(useSettings.persist.rehydrate()).then(() => {
-      const { lang, setLang, records } = useSettings.getState();
+      const { lang, setLang } = useSettings.getState();
       if (lang === null) setLang(navigator.language.toLowerCase().startsWith("ko") ? "ko" : "en");
-      // Credits load after the records: players who already practised get the thank-you bonus.
-      return Promise.resolve(useCredits.persist.rehydrate()).then(() => useCredits.getState().init(Object.keys(records).length > 0));
+      return Promise.resolve(useCredits.persist.rehydrate()).then(() => useCredits.getState().init());
     });
   }, []);
 }

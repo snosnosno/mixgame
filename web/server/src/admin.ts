@@ -1,3 +1,4 @@
+import { productById } from "../../src/credits/catalog";
 import { refundFor, replay } from "../../src/credits/ledger";
 import { bearer, body, error, json, str } from "./http";
 import { refundedWon, refundOrder, syncOrder, type PaymentContext } from "./payments";
@@ -39,7 +40,7 @@ export async function admin(req: Request, token: string | undefined, path: strin
       entries: entries.slice(-100).reverse(),
       orders: orders.map((o) => {
         const own = refunds.filter((r) => r.orderId === o.orderId);
-        return { ...o, refundable: o.status === "paid" ? refundFor(entries, o, refundedWon(own)) : { credits: 0, amount: 0 }, refunds: own };
+        return { ...o, refundable: o.status === "paid" ? refundFor(entries, o, refundedWon(own), at) : { credits: 0, amount: 0 }, refunds: own };
       }),
     });
   }
@@ -71,8 +72,15 @@ export async function admin(req: Request, token: string | undefined, path: strin
     if (!account || account.deleted) return error("notFound", 404);
     // Bought credits must be refunded (or used) first: deleting would make them vanish. A pending
     // refund holds credits that may still come back.
-    const pending = (await store.refundsOf(account.id)).some((r) => r.status === "pending");
-    if (pending || replay(await store.entries(account.id)).paid > 0) return error("hasPaidCredits", 409);
+    const [refunds, entries, orders] = await Promise.all([store.refundsOf(account.id), store.entries(account.id), store.ordersOf(account.id)]);
+    const pending = refunds.some((r) => r.status === "pending");
+    if (pending || replay(entries).paid > 0) return error("hasPaidCredits", 409);
+    // A running pass, or a no-ads still refundable, would vanish too.
+    const { passUntil } = replay(entries);
+    const noAdsRefundable = orders.some(
+      (o) => o.status === "paid" && productById(o.productId)?.kind === "noAds" && refundFor(entries, o, refundedWon(refunds.filter((r) => r.orderId === o.orderId)), at).amount > 0,
+    );
+    if ((passUntil && Date.parse(passUntil) > Date.parse(at)) || noAdsRefundable) return error("hasPurchase", 409);
     await store.deleteAccount(account.id);
     return json({ ok: true });
   }
