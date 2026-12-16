@@ -76,7 +76,7 @@ Cloudflare 대시보드 → Workers & Pages → Create → Pages → Connect to 
 | Root directory | `web` |
 | Build command | `npm run build` |
 | Build output directory | `out` |
-| 환경 변수 | `NODE_VERSION=22`, `NEXT_PUBLIC_SITE_URL=https://<프로젝트>.pages.dev`, (선택) `NEXT_PUBLIC_GOATCOUNTER` |
+| 환경 변수 | `NODE_VERSION=22`, `NEXT_PUBLIC_SITE_URL=https://<도메인>` (설정하지 않으면 `https://dealermaster.site`), (선택) `NEXT_PUBLIC_GOATCOUNTER` |
 
 `public/_headers`(CSP, `sw.js` no-cache, `_next/static` 장기 캐시)는 Cloudflare Pages와 Netlify가 그대로 읽습니다. 다른 정적 호스팅에 올릴 때는 같은 헤더를 직접 설정하세요. 사이트가 도메인 루트(`/`)에서 서비스된다고 가정합니다.
 

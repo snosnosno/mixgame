@@ -16,7 +16,7 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 3. 끝나면 로드맵에서 다음 작업 후보를 3개 이하로 추천해 줘.
 
 ## 지금 상태
-- 실사이트: https://dealer-master.pages.dev (Cloudflare Pages)
+- 실사이트: https://dealermaster.site (Cloudflare Pages `dealer-master`, 예비 주소 https://dealer-master.pages.dev)
 - 크레딧·상점·보상형 광고·결제 코드는 다 있지만 꺼져 있고, 전 종목 무료야. 켜는 순서는 web/DEPLOY.md에 있어.
 - 실제 토스 결제·환불과 실제 광고 시청은 아직 확인하지 못했어.
 - 칩 조작은 web/src/components/drills/useChipDrag.tsx, 칩 그림은 web/src/components/Chips.tsx, 질문·동작 안내는 web/src/components/drills/Task.tsx에 있어.
