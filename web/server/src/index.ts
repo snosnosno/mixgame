@@ -4,7 +4,7 @@
  * code the app runs. plan/adr/0005-credits-server.md has the design, server/README.md the setup.
  */
 import { productById } from "../../src/credits/catalog";
-import { earn, replay, spend, type Entry, type LedgerResult } from "../../src/credits/ledger";
+import { earn, koreaToday, replay, spend, type Entry, type LedgerResult } from "../../src/credits/ledger";
 import { admin } from "./admin";
 import { adminPage } from "./adminPage";
 import { bearer, body, error, json, str } from "./http";
@@ -38,9 +38,6 @@ export interface Deps {
   now?: () => Date;
   fetcher?: typeof fetch;
 }
-
-/** Today in Korea (the service's business day). */
-export const koreaToday = (now: Date) => new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const randomId = (bytes: number) => b64url(crypto.getRandomValues(new Uint8Array(bytes)));

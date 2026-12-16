@@ -4,9 +4,10 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
 import { PRODUCTS } from "@/credits/catalog";
-import { accessFor, earn as earnLocal, freePlaysLeft, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
+import { accessFor, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
+import { useToday } from "@/lib/useToday";
 
 export const CREDITS_KEY = "mixgame-credits";
 
@@ -33,7 +34,11 @@ interface CreditsStore {
   restore: (token: string) => Promise<CreditResult>;
 }
 
-const today = () => localDateString(new Date());
+/** The day the credit ledger counts free rounds and ads on: the server's (Korea) in remote mode, the device's in local mode. */
+export const creditToday = (now: Date) => (remoteMode() ? koreaToday(now) : localDateString(now));
+/** creditToday, read after hydration like useToday. null until then. */
+export const useCreditToday = () => useToday(creditToday);
+const today = () => creditToday(new Date());
 const fail = (e: unknown): CreditResult => ({ ok: false, error: e instanceof ApiError ? e.code : "error" });
 
 export const useCredits = create<CreditsStore>()(
@@ -168,7 +173,7 @@ export const useCredits = create<CreditsStore>()(
   ),
 );
 
-/** Balances, unlocks and passes, replayed from the ledger. */
+/** Balances, the no-ads flag and the pass end, replayed from the ledger. */
 export const useCreditState = (): CreditState => {
   const entries = useCredits((s) => s.entries);
   return replay(entries);

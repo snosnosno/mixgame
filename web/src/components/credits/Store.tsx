@@ -7,8 +7,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
 import { api, canBuy, remoteMode, type PaidOrder } from "@/credits/client";
 import { BUSINESS } from "@/lib/business";
-import { useAccess, useCredits, useCreditState } from "@/stores/credits";
-import { useToday } from "@/lib/useToday";
+import { useAccess, useCreditToday, useCredits, useCreditState } from "@/stores/credits";
 import { PageShell } from "../Shell";
 import { ADS_ENABLED, BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
@@ -216,7 +215,7 @@ export function Store() {
   const entries = useCredits((s) => s.entries);
   const online = useCredits((s) => s.online);
   const buy = useBuy();
-  const today = useToday();
+  const today = useCreditToday();
   const passOn = useAccess(today) === "pass";
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);

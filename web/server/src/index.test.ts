@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { replay, type Entry } from "../../src/credits/ledger";
-import { handle, koreaToday, type Env } from "./index";
+import { koreaToday } from "../../src/credits/ledger";
+import { handle, type Env } from "./index";
 import type { D1Like, D1Statement } from "./store";
 
 // node:sqlite (Node 22) runs the real migration, so the SQL is tested too. Typed loosely: @types/node 20 has no types for it.

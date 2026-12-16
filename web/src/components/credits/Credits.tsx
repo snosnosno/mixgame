@@ -7,8 +7,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, AD_GAP_MS, EARN, PRODUCTS } from "@/credits/catalog";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
-import { useToday } from "@/lib/useToday";
-import { useAccess, useAdFree, useCredits, useCreditState, useFreePlaysLeft } from "@/stores/credits";
+import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFreePlaysLeft } from "@/stores/credits";
 
 export const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLocaleString("ko-KR")}원` : `₩${n.toLocaleString("en-US")}`);
 
@@ -168,7 +167,7 @@ const AD_MESSAGE: Record<Exclude<RewardedOutcome, "granted">, MessageKey> = {
  */
 export function RewardedAdButton({ quiet = false }: { quiet?: boolean }) {
   const { t } = useI18n();
-  const today = useToday();
+  const today = useCreditToday();
   const entries = useCredits((s) => s.entries);
   const ready = useCredits((s) => s.ready);
   const earn = useCredits((s) => s.earn);

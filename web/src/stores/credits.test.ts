@@ -80,6 +80,23 @@ describe("credits store", () => {
     expect(s.trials).toBeUndefined();
   });
 
+  it("the credit day is Korea's date in remote mode (the server's day key), the device's in local mode", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    // 12:00 on the 16th in Los Angeles is already 05:00 on the 17th in Korea.
+    const now = new Date("2026-12-16T20:00:00Z");
+    const { localDateString } = await import("@/drills/daily/daily");
+    expect(localDateString(now)).toBe("2026-12-16");
+    const { koreaToday, freePlaysLeft } = await import("@/credits/ledger");
+    const remote = await load("https://credits.test");
+    expect(remote.credits.creditToday(now)).toBe(koreaToday(now));
+    expect(remote.credits.creditToday(now)).toBe("2026-12-17");
+    // Three free rounds the server keyed on the 17th: none left today.
+    const played = [0, 1, 2].map((i) => ({ reason: "freePlay", ref: `2026-12-17#p000000${i}`, kind: "free" as const, delta: 0, at: now.toISOString() }));
+    expect(freePlaysLeft(played, remote.credits.creditToday(now))).toBe(0);
+    const local = await load();
+    expect(local.credits.creditToday(now)).toBe("2026-12-16");
+  });
+
   it("newPlayId is a 20-character play id", async () => {
     const { credits } = await load();
     const { isPlayId } = await import("@/credits/ledger");

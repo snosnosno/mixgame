@@ -13,9 +13,8 @@ import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip } from "./credits/Credits";
 import { BusinessFooter } from "./BusinessInfo";
-import { useAccess, useCredits, useFreePlaysLeft } from "@/stores/credits";
+import { useAccess, useCreditToday, useCredits, useFreePlaysLeft } from "@/stores/credits";
 import { CREDITS_ENABLED, CREDITS_FROM } from "@/credits/enabled";
-import { useToday } from "@/lib/useToday";
 
 const FAMILY_TONE = {
   board: "bg-gold-400 text-felt-950",
@@ -49,7 +48,7 @@ export function Home({ version }: { version: string }) {
   const { lang, t } = useI18n();
   const records = useSettings((s) => s.records);
   const progress = useProgressStats();
-  const today = useToday();
+  const today = useCreditToday();
   const access = useAccess(today);
   const freeLeft = useFreePlaysLeft(today);
   const creditsReady = useCredits((s) => s.ready);

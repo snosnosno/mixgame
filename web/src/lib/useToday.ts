@@ -5,14 +5,15 @@ import { localDateString } from "@/drills/daily/daily";
 
 /**
  * Today's date in the player's time zone ("2026-12-06"), read after hydration so the static HTML
- * (built on another day) and the first client render match. null until then.
+ * (built on another day) and the first client render match. null until then. `read` picks another
+ * day (useCreditToday: Korea's in remote mode).
  */
-export function useToday(): string | null {
+export function useToday(read: (now: Date) => string = localDateString): string | null {
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the clock after hydration
-    setToday(localDateString(new Date()));
-  }, []);
+    setToday(read(new Date()));
+  }, [read]);
   return today;
 }
 

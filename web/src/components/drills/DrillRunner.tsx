@@ -24,7 +24,7 @@ import { MissedTags } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
 import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import { claimProgress, newPlayId, useAccess, useAdFree, useCredits } from "@/stores/credits";
+import { claimProgress, newPlayId, useAccess, useAdFree, useCreditToday, useCredits } from "@/stores/credits";
 import { useToday } from "@/lib/useToday";
 import { AdBanner, CreditsGained, LockGate, PlayCost, RewardedAdButton, useCreditError } from "../credits/Credits";
 import { AdGate } from "../AdGate";
@@ -78,8 +78,10 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [creditsGained, setCreditsGained] = useState(0);
   // With credits on, each round is paid when it starts: pass, today's free rounds, then a credit.
   const today = useToday();
+  // The ledger's day: Korea's in remote mode, like the server's.
+  const creditDay = useCreditToday();
   const creditsReady = useCredits((s) => s.ready);
-  const access = useAccess(today);
+  const access = useAccess(creditDay);
   const adFree = useAdFree();
   const play = useCredits((s) => s.play);
   const errorText = useCreditError();
@@ -285,7 +287,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
               <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={starting} onClick={start}>
                 <IconPlay className="h-4 w-4" /> {t("startGame")}
               </button>
-              <PlayCost today={today} />
+              <PlayCost today={creditDay} />
               {startError && (
                 <p role="alert" className="text-sm font-bold text-red-200">
                   {startError}

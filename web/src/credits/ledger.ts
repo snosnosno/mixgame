@@ -85,6 +85,8 @@ export type LedgerError = "unknownSource" | "badKey" | "already" | "cap" | "tooS
 export type LedgerResult = { ok: true; entries: Entry[] } | { ok: false; error: LedgerError };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Today in Korea (the service's business day): the server's day key, and the app's in remote mode. */
+export const koreaToday = (now: Date) => new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
 const dayNumber = (date: string) => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
 const has = (entries: readonly Entry[], reason: string, ref: string) => entries.some((e) => e.reason === reason && e.ref === ref);
 const fail = (error: LedgerError): LedgerResult => ({ ok: false, error });
