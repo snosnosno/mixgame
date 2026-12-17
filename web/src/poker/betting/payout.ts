@@ -10,6 +10,9 @@ import type { EvalRule, ShowdownResult, Side } from "../showdown";
  * - Split games without a high half (06 §2): badeucey gives the odd chip between halves to the 2-7
  *   side, badacey to the A-5 side (the APT page says "2-7" there, read as a slip; see ADR-0003).
  *   Pass `oddChipTo` with that side's rule (oddChipSideFor works it out from the sides).
+ * - Double board (sides tagged with `board`): half the pot to each board, then each board splits as
+ *   above. An odd chip between boards goes to the board whose high winner sits closest to the
+ *   button's left (SB first); same seat on both → board 1 (user decision 2026-12-16).
  */
 export interface Fraction {
   num: number;
@@ -18,6 +21,7 @@ export interface Fraction {
 
 export interface SidePayout {
   half: Side["half"];
+  board?: 1 | 2;
   rule?: EvalRule;
   /** Chips this half is worth. */
   amount: number;
@@ -41,6 +45,8 @@ export interface PotSplit {
 /** What splitting needs from a showdown side: which half and who won it. */
 export interface PayoutSide {
   half: Side["half"];
+  /** Double board games: the board this side is judged on. */
+  board?: 1 | 2;
   /** The side's ranking rule (names the side that takes the odd chip between halves). */
   rule?: EvalRule;
   winners: readonly number[];
@@ -102,31 +108,47 @@ export function splitSides<S extends PayoutSide>(
   if (!(unit > 0) || pot < 0 || pot % unit !== 0) throw new Error(`Pot ${pot} is not a whole number of ${unit} chips`);
   const seats = Array.from({ length: players }, (_, i) => i);
   const orderFor = (s: S) => (typeof order === "function" ? order(s) : (order ?? seats));
-  const paying = sides.filter((s) => s.winners.length > 0);
-  if (paying.length === 0) throw new Error("Nobody wins the pot");
-  if (paying.length > 2) throw new Error("A pot splits into at most two halves");
+  const rankIn = (s: S) => (p: number) => {
+    const i = orderFor(s).indexOf(p);
+    if (i < 0) throw new Error(`Player ${p} has no place in the odd-chip order`);
+    return i;
+  };
+  const boards = sides.some((s) => s.board) ? [1, 2].map((b) => sides.filter((s) => s.board === b)) : [sides];
+  const paying = boards.map((g) => g.filter((s) => s.winners.length > 0));
+  if (paying.some((p) => p.length === 0)) throw new Error("Nobody wins the pot");
   const units = pot / unit;
+  // Between boards: the board whose high winner is first from the button's left takes the odd chip.
+  const first = (p: S[]) => Math.min(...p[0].winners.map(rankIn(p[0])));
+  const oddBoard = paying.length === 2 && first(paying[1]) < first(paying[0]) ? 1 : 0;
+  const boardUnits = paying.length === 1 ? [units] : paying.map((_, b) => (b === oddBoard ? Math.ceil(units / 2) : Math.floor(units / 2)));
+  const amounts = Array(players).fill(0);
+  const shares: Fraction[] = Array.from({ length: players }, () => ({ num: 0, den: 1 }));
+  let quartered = false;
+  const out = paying.flatMap((p, b) => {
+    const split = splitHalves(p, boardUnits[b], unit, rankIn, oddChipTo);
+    split.forEach((sp) => sp.winners.forEach((w, i) => (amounts[w] += sp.each[i])));
+    // Shares and quartering inside a board, as in a one-board game; then scaled to the whole pot.
+    const inBoard: Fraction[] = seats.map(() => ({ num: 0, den: 1 }));
+    split.forEach((sp) => sp.winners.forEach((w) => (inBoard[w] = add(inBoard[w], { num: 1, den: split.length * sp.winners.length }))));
+    quartered ||= inBoard.some((f) => f.num > 0 && f.den >= 4);
+    inBoard.forEach((f, w) => (shares[w] = add(shares[w], { num: f.num, den: f.den * paying.length })));
+    return paying.length === 2 ? split.map((sp) => ({ ...sp, board: p[0].board })) : split;
+  });
+  return { amounts, sides: out, shares, quartered };
+}
+
+/** One board's (or a one-board game's) paying sides: halves between them, then equal parts inside each. */
+function splitHalves<S extends PayoutSide>(paying: S[], units: number, unit: number, rankIn: (s: S) => (p: number) => number, oddChipTo?: EvalRule): SidePayout[] {
+  if (paying.length > 2) throw new Error("A pot splits into at most two halves");
   // The odd chip between halves goes to the high half (listed first), unless the game names another side.
   const oddSide = Math.max(0, oddChipTo ? paying.findIndex((s) => s.rule === oddChipTo) : 0);
   const halves = paying.length === 1 ? [units] : paying.map((_, k) => (k === oddSide ? Math.ceil(units / 2) : Math.floor(units / 2)));
-  const amounts = Array(players).fill(0);
-  const shares: Fraction[] = Array.from({ length: players }, () => ({ num: 0, den: 1 }));
-  const out = paying.map((s, k): SidePayout => {
-    const seatOrder = orderFor(s);
-    const rank = (p: number) => {
-      const i = seatOrder.indexOf(p);
-      if (i < 0) throw new Error(`Player ${p} has no place in the odd-chip order`);
-      return i;
-    };
+  return paying.map((s, k): SidePayout => {
+    const rank = rankIn(s);
     const winners = [...s.winners].sort((a, b) => rank(a) - rank(b));
     const base = Math.floor(halves[k] / winners.length);
     const left = halves[k] - base * winners.length;
     const each = winners.map((_, i) => (base + (i < left ? 1 : 0)) * unit);
-    winners.forEach((w, i) => {
-      amounts[w] += each[i];
-      shares[w] = add(shares[w], { num: 1, den: paying.length * winners.length });
-    });
     return { half: s.half, rule: s.rule, amount: halves[k] * unit, winners, each, oddChips: winners.slice(0, left) };
   });
-  return { amounts, sides: out, shares, quartered: shares.some((f) => f.num > 0 && f.den >= 4) };
 }

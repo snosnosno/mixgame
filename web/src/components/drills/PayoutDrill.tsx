@@ -22,11 +22,14 @@ import type { DrillUI } from "./types";
 
 type T = (key: MessageKey) => string;
 
-const twoHalves = (q: PayoutQuestion) => q.sides.length === 2;
+/** More than one side to pay: hi-lo halves, split draw halves, or double board. */
+const twoHalves = (q: PayoutQuestion) => q.sides.length >= 2;
 /** Badeucey / badacey: a low half and a badugi half. */
 const splitGame = (q: PayoutQuestion) => q.sides.some((s) => s.half === "badugi");
 /** "하이"/"로우" in a hi-lo game, "2-7"/"A-5"/"바두기" in a split draw game; a one-sided game just has "팟". */
-const sideName = (t: T, q: PayoutQuestion, half: PayoutSideQ["half"]) => (twoHalves(q) ? halfName(t, q.sides.find((s) => s.half === half)!, q.sides) : t("poPot"));
+const sideName = (t: T, q: PayoutQuestion, side: Pick<PayoutSideQ, "half" | "board">) => (twoHalves(q) ? halfName(t, side, q.sides) : t("poPot"));
+/** The question's side a paid side came from (same half and board). */
+const sourceOf = (q: PayoutQuestion, s: Pick<PayoutSideQ, "half" | "board">) => q.sides.find((x) => x.half === s.half && x.board === s.board)!;
 
 function StudCard({ code }: { code: string }) {
   return <span className={`rounded bg-ivory px-1 font-black ${isRed(code) ? "text-lose" : "text-felt-950"}`}>{prettyCard(code)}</span>;
@@ -39,8 +42,8 @@ function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
   if (!wins.length) return null;
   return (
     <span className="mt-0.5 flex flex-wrap items-center justify-center gap-1">
-      {wins.map((s) => (
-        <span key={s.half} className="inline-flex items-center gap-0.5">
+      {wins.map((s, k) => (
+        <span key={k} className="inline-flex items-center gap-0.5">
           {twoHalves(q) && <Badge tone={s.half === "high" ? "gold" : "sky"}>{halfTag(s, q.sides)}</Badge>}
           {!twoHalves(q) && q.kind === "button" && <Badge tone="gold">{t("winBadge")}</Badge>}
           {s.cards?.[seat] && <StudCard code={s.cards[seat]!} />}
@@ -104,7 +107,7 @@ function POTable({ q, a, stacks = q.stacks, drag }: { q: PayoutQuestion; a: Payo
       hot: drop !== undefined && drag?.over === drop,
     };
   });
-  const noLow = twoHalves(q) && q.sides[1].winners.length === 0;
+  const noLow = q.sides.some((s) => s.half === "low" && s.winners.length === 0) && twoHalves(q);
   const left = amountLeft(q, a);
   const untouched = left === q.pot;
   return (
@@ -358,14 +361,25 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
   const name = (s: number) => seatLabel(t, s);
   const paid = q.split.sides;
   const lines: string[] = [fillText(t("poChips"), { pot: q.pot, stacks: stacksText(q.stacks) }), fillText(t("poUnitNote"), { unit: q.unit })];
-  if (twoHalves(q) && paid.length === 1) lines.push(t("poNoLowScoop"));
-  if (paid.length === 2) {
-    const [a, b] = paid.map((s) => s.amount);
-    lines.push(fillText(t(splitGame(q) ? (a === b ? "poHalvesSplit" : "poHalvesSplitOdd") : a === b ? "poHalves" : "poHalvesOdd"), { first: sideName(t, q, paid[0].half), high: a, low: b, unit: q.unit }));
+  const boards = q.sides.some((s) => s.board) ? ([1, 2] as const) : ([undefined] as const);
+  if (boards.length === 2) {
+    const [a, b] = boards.map((bd) => paid.filter((s) => s.board === bd).reduce((x, s) => x + s.amount, 0));
+    lines.push(fillText(t(a === b ? "poBoards" : "poBoardsOdd"), { a, b, unit: q.unit }));
+  }
+  for (const bd of boards) {
+    const own = paid.filter((s) => s.board === bd);
+    const asked = q.sides.filter((s) => s.board === bd);
+    const label = bd ? t("boardNo").replace("{n}", String(bd)) : "";
+    if (asked.length === 2 && own.length === 1) lines.push(bd ? fillText(t("poNoLowScoopBoard"), { board: label }) : t("poNoLowScoop"));
+    if (own.length === 2) {
+      const [a, b] = own.map((s) => s.amount);
+      const line = fillText(t(splitGame(q) ? (a === b ? "poHalvesSplit" : "poHalvesSplitOdd") : a === b ? "poHalves" : "poHalvesOdd"), { first: sideName(t, q, own[0]), high: a, low: b, unit: q.unit });
+      lines.push(bd ? `${label} ${line}` : line);
+    }
   }
   for (const s of paid) {
     const n = s.winners.length;
-    const half = sideName(t, q, s.half);
+    const half = sideName(t, q, s);
     if (n === 1) {
       lines.push(fillText(t("poAlone"), { half, amount: s.amount, player: name(s.winners[0]) }));
       continue;
@@ -375,7 +389,7 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
     const left = units % n;
     lines.push(fillText(t(left ? "poSplitOdd" : "poSplitEven"), { half, amount: s.amount, n: String(n), each, left: String(left), unit: q.unit }));
     if (left) {
-      const side = q.sides.find((x) => x.half === s.half)!;
+      const side = sourceOf(q, s);
       const order = q.kind === "button" ? q.orders[q.sides.indexOf(side)].map(name).join(" → ") : s.winners.map((w) => `${name(w)} ${prettyCard(side.cards![w]!)}`).join(" > ");
       lines.push(fillText(t(q.kind === "button" ? "poOrderButton" : "poOrderStud"), { order }));
       lines.push(fillText(t("poOddTo"), { players: s.oddChips.map(name).join(", ") }));
@@ -402,7 +416,8 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
       </section>
       <p className="text-sm">
         {t(q.kind === "button" ? "poRuleButton" : "poRuleStud")}
-        {twoHalves(q) && ` ${t(splitGame(q) ? "poRuleSplit" : "poRuleHalves")}`}
+        {q.sides.some((s) => s.board) && ` ${t("payoutOddBoard")}`}
+        {q.sides.some((s, k) => q.sides.some((x, j) => j !== k && x.board === s.board)) && ` ${t(splitGame(q) ? "poRuleSplit" : "poRuleHalves")}`}
       </p>
       {lowStud && <p className="text-sm">{t("poRuleRazz")}</p>}
       <p className="text-sm text-felt-950/70">{t("poRuleSource")}</p>

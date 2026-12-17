@@ -44,6 +44,8 @@ export interface Deal {
   hands: readonly (readonly string[])[];
   /** Community cards (board games; a stud community 7th card when the deck runs out). */
   board?: readonly string[];
+  /** Double board games: the second board (`board` is the first). */
+  board2?: readonly string[];
 }
 
 /** One half of the pot (or the whole pot in a single-winner game). */
@@ -54,6 +56,8 @@ export interface Side<H extends Ranked = AnyHand> {
    * Split draw games (badeucey, badacey): a "low" half (2-7 / A-5) and a "badugi" half.
    */
   half: "high" | "low" | "badugi";
+  /** Double board games: which board this side is judged on. */
+  board?: 1 | 2;
   /** Player indexes holding the best hand. Empty only when nobody qualifies (8-or-better). */
   winners: number[];
   best: H | null;
@@ -67,6 +71,8 @@ export interface ShowdownResult {
   low?: Side;
   /** Players who take the whole pot (every side's winners are the same set), else null. */
   wholePot: number[] | null;
+  /** Double board games: each board's own result (high / low above are board 1's). */
+  boards?: readonly [ShowdownResult, ShowdownResult];
 }
 
 /** The 5-card hands a player may make in this game (Omaha: exactly 2 hole + 3 board). */
@@ -98,9 +104,25 @@ function side<R extends EvalRule>(rule: R, half: Side["half"], spec: VariantSpec
   return { rule, half, winners, best: top, perPlayer };
 }
 
+/** Players who win every side that pays, else null (a low nobody qualifies for pays nothing). */
+function wholePotOf(sides: readonly Side[]): number[] | null {
+  const awarded = sides.filter((s) => s.winners.length > 0);
+  const first = awarded[0]?.winners ?? [];
+  const same = awarded.every((s) => s.winners.length === first.length && s.winners.every((w) => first.includes(w)));
+  return same && first.length > 0 ? first : null;
+}
+
 /** Judges a showdown for any variant: winners of each half, each player's best hand and its cards. */
 export function showdown(spec: VariantSpec, deal: Deal, rules: HouseRules = APT_HOUSE_RULES): ShowdownResult {
   if (deal.hands.length < 1) throw new Error("A showdown needs at least one player");
+  if (spec.boards === 2) {
+    if (!deal.board2) throw new Error("A double board game needs a second board");
+    const one = { ...spec, boards: undefined };
+    const r1 = showdown(one, { hands: deal.hands, board: deal.board }, rules);
+    const r2 = showdown(one, { hands: deal.hands, board: deal.board2 }, rules);
+    const sides = [...r1.sides.map((s) => ({ ...s, board: 1 as const })), ...r2.sides.map((s) => ({ ...s, board: 2 as const }))];
+    return { sides, high: r1.high, low: r1.low, wholePot: wholePotOf(sides), boards: [r1, r2] };
+  }
   const sides: Side[] = [];
   const high = spec.high ? side(spec.high, "high", spec, deal, rules) : undefined;
   if (high) sides.push(high);
@@ -109,8 +131,5 @@ export function showdown(spec: VariantSpec, deal: Deal, rules: HouseRules = APT_
   if (spec.badugi) sides.push(side(spec.badugi, "badugi", spec, deal, rules));
 
   // A low side with no qualifier goes to the high hand (APT O8 / Stud8).
-  const awarded = sides.filter((s) => s.winners.length > 0);
-  const first = awarded[0]?.winners ?? [];
-  const same = awarded.every((s) => s.winners.length === first.length && s.winners.every((w) => first.includes(w)));
-  return { sides, high, low, wholePot: same && first.length > 0 ? first : null };
+  return { sides, high, low, wholePot: wholePotOf(sides) };
 }

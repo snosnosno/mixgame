@@ -47,10 +47,11 @@ describe("generateShowdown", () => {
       expect(q.board).toHaveLength(spec.board ? 5 : 0);
       expect(q.hands).toHaveLength(max);
       q.hands.forEach((h) => expect(h).toHaveLength(spec.holeCards));
-      const all = [...q.board, ...q.hands.flat()];
+      expect(q.board2 ?? []).toHaveLength(spec.boards === 2 ? 5 : 0);
+      const all = [...q.board, ...(q.board2 ?? []), ...q.hands.flat()];
       expect(new Set(all).size).toBe(all.length);
       if (spec.deck === "short") all.forEach((c) => expect(c).not.toMatch(/^[2-5]/));
-      expect(q.result.sides).toHaveLength((spec.low && spec.high) || spec.badugi ? 2 : 1);
+      expect(q.result.sides).toHaveLength(((spec.low && spec.high) || spec.badugi ? 2 : 1) * (spec.boards ?? 1));
     }
   });
 

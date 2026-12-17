@@ -25,7 +25,7 @@ describe("variant registry", () => {
   });
   it("the deck can deal a full table", () => {
     for (const v of VARIANTS) {
-      const boardCards = (v.board ?? []).reduce((a, b) => a + b, 0);
+      const boardCards = (v.board ?? []).reduce((a, b) => a + b, 0) * (v.boards ?? 1);
       // Stud may need a community 7th card at a full table (APT), so allow one shared card.
       const needed = v.maxPlayers * v.holeCards + boardCards - (v.family === "stud" ? v.maxPlayers - 1 : 0);
       expect(needed, v.id).toBeLessThanOrEqual(deckFor(v.deck).length);

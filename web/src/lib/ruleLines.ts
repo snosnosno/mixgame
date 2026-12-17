@@ -26,6 +26,7 @@ export function ruleLines(t: T, spec: VariantSpec, rules: HouseRules = APT_HOUSE
   if (spec.badugi) lines.push(`${ruleText(t, spec.badugi, rules)} · ${t("badugiFiveCards")}`);
   if (spec.high && spec.low) lines.push(`${t("noLowScoops")} · ${t("oddChipHigh")}`);
   if (spec.badugi) lines.push(t(spec.low === "27" ? "oddChipSplit27" : "oddChipSplitA5"));
+  if (spec.boards === 2) lines.push(t("doubleBoardRule"));
   lines.push(t(`betting_${spec.betting}` as MessageKey));
   return lines;
 }

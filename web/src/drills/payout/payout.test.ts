@@ -58,14 +58,24 @@ describe("payout drill (06 §2)", () => {
         expect(q.winners).toEqual(amounts.flatMap((a, k) => (a > 0 ? [k] : [])));
         expect(q.kind).toBe(spec.family === "stud" ? "stud" : "button");
         // Two paying halves: the high half (split games: the 2-7 / A-5 half) is never smaller.
-        if (q.split.sides.length === 2) {
-          expect(q.split.sides[0].half).toBe(spec.badugi ? "low" : "high");
-          if (spec.badugi) expect(q.split.sides[1].half).toBe("badugi");
-          expect(q.split.sides[0].amount - q.split.sides[1].amount).toBeGreaterThanOrEqual(0);
-          expect(q.split.sides[0].amount - q.split.sides[1].amount).toBeLessThanOrEqual(q.unit);
+        for (const bd of spec.boards === 2 ? ([1, 2] as const) : ([undefined] as const)) {
+          const own = q.split.sides.filter((s) => s.board === bd);
+          if (own.length !== 2) continue;
+          expect(own[0].half).toBe(spec.badugi ? "low" : "high");
+          if (spec.badugi) expect(own[1].half).toBe("badugi");
+          expect(own[0].amount - own[1].amount).toBeGreaterThanOrEqual(0);
+          expect(own[0].amount - own[1].amount).toBeLessThanOrEqual(q.unit);
+        }
+        // Double board: half to each board; the odd chip to the board whose high winner is first from the button's left.
+        if (spec.boards === 2) {
+          const order = buttonOrder(q.players, q.button!);
+          const [a, b] = ([1, 2] as const).map((bd) => q.split.sides.filter((s) => s.board === bd).reduce((t, s) => t + s.amount, 0));
+          expect(Math.abs(a - b)).toBeLessThanOrEqual(q.unit);
+          const first = (bd: 1 | 2) => Math.min(...q.sides.find((s) => s.board === bd)!.winners.map((w) => order.indexOf(w)));
+          if (a !== b) expect(a > b).toBe(first(1) <= first(2));
         }
         for (const side of q.split.sides) {
-          const qs = q.sides.find((s) => s.half === side.half)!;
+          const qs = q.sides.find((s) => s.half === side.half && s.board === side.board)!;
           // The one(s) with an extra chip come first in the odd-chip order.
           if (q.kind === "button") {
             const order = buttonOrder(q.players, q.button!);

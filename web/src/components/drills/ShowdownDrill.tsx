@@ -82,7 +82,8 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
   const explain = reveal ? explainShowdown(q, lang) : null;
   return (
     <>
-      {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} />}
+      {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} title={q.board2 && t("boardNo").replace("{n}", "1")} />}
+      {q.board2 && <Board cards={q.board2} width={widths.board} deal={dealIn && !reveal} title={t("boardNo").replace("{n}", "2")} />}
       {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
       {q.draws && <p className="eyebrow mb-2 text-center">{t("drawRounds").replace("{n}", String(q.draws[0]?.length ?? 0))}</p>}
       <div className={`grid ${stud ? "grid-cols-1 gap-2" : columns === 3 ? "grid-cols-3 gap-3" : "grid-cols-2 gap-3"}`}>
@@ -96,13 +97,13 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
             overlap={overlap}
             breaks={breaks}
             state={tileState(q, a, seat, reveal)}
-            badge={explain && explain.map((s) => s.winners.includes(seat) && <span key={s.half}>{halfBadge(s, explain)}</span>)}
+            badge={explain && explain.map((s, k) => s.winners.includes(seat) && <span key={k}>{halfBadge(s, explain)}</span>)}
             caption={
               (q.draws || explain) && (
                 <>
                   {q.draws && <DrawChips draws={q.draws[seat]} />}
                   {explain?.map((s, half) => (
-                    <span key={s.half} className="block">
+                    <span key={half} className="block">
                       {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{halfTag(s, explain)}</b>}
                       {/* The long BADUGI tag: wrap before the hand, not inside "5-4-2-A". */}
                       <span className={s.half === "badugi" ? "inline-block" : undefined}>{s.perPlayer[seat] ?? "-"}</span>
@@ -164,7 +165,7 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
       {explainShowdown(q, lang).map((s, i, all) => {
         const ok = a.answers[i].status === "correct";
         return (
-          <p key={s.half} className={ok ? "text-win" : "text-lose"}>
+          <p key={i} className={ok ? "text-win" : "text-lose"}>
             <b className="mr-1">
               {all.length > 1 || s.half === "low" ? `${halfTag(s, all)} ` : ""}
               {ok ? "✓" : "✗"}
@@ -185,12 +186,15 @@ function Ask({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const sides = q.result.sides;
   const side = sideAt(q, a);
   const noWinner = canHaveNoWinner(side.rule);
-  const key: MessageKey = sides.length === 1 ? "selectWinner" : side.half === "high" ? "selectHighAll" : noWinner ? "selectLowAll" : "selectHalfAll";
+  // Double board: "보드 1 승자는?" (one side a board) or "보드 1 하이 승자는?" (HI/LO).
+  const ownBoard = side.board ? sides.filter((s) => s.board === side.board).length : 0;
+  const key: MessageKey = sides.length === 1 || ownBoard === 1 ? (ownBoard ? "selectHalfAll" : "selectWinner") : side.half === "high" ? "selectHighAll" : noWinner ? "selectLowAll" : "selectHalfAll";
+  const board = ownBoard > 1 ? `${t("boardNo").replace("{n}", String(side.board))} ` : "";
   return (
     <Task
       ask={
         <>
-          {sides.length > 1 && halfBadge(side, sides)} <span className={side.half === "high" ? undefined : "text-low"}>{t(key).replace("{half}", halfName(t, side, sides))}</span>
+          {sides.length > 1 && halfBadge(side, sides)} <span className={side.half === "high" ? undefined : "text-low"}>{board}{t(key).replace("{half}", halfName(t, side, sides))}</span>
         </>
       }
       how={a.stage >= sides.length ? undefined : t(noWinner ? "howShowdownLow" : "howShowdown")}
@@ -232,8 +236,8 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
   const rules = q.rules ?? APT_HOUSE_RULES;
   return (
     <div className="space-y-4">
-      {sides.map((s) => (
-        <section key={s.half} className="rounded-2xl bg-felt-950/[0.05] p-3">
+      {sides.map((s, k) => (
+        <section key={k} className="rounded-2xl bg-felt-950/[0.05] p-3">
           <h3 className="mb-1 flex items-center gap-2 font-bold text-felt-800">
             {halfName(t, s, sides)} · {s.best ? names(s.winners) : t("noLow")}
             {s.winners.length > 1 && <span className="rounded-md bg-felt-800 px-1.5 text-xs text-ivory">{t("split")}</span>}
@@ -276,8 +280,10 @@ function Payout({ q }: { q: ShowdownQuestion }) {
   const p = showdownPayout(q);
   const winners = p.amounts.map((_, seat) => seat).filter((seat) => p.amounts[seat] > 0);
   const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
-  const odd = p.sides.flatMap((s) => s.oddChips.map((seat) => ({ seat, half: s.half })));
-  const twoHalves = p.sides.length === 2;
+  const odd = p.sides.flatMap((s, k) => s.oddChips.map((seat) => ({ seat, k })));
+  // A board (or the one-board pot) cut into two halves; double board also cuts the pot between boards.
+  const twoHalves = p.sides.some((s, k) => p.sides.some((x, j) => j !== k && x.board === s.board));
+  const twoBoards = p.sides.some((s) => s.board);
   // Split draw games name the half that takes the odd chip; hi-lo games give it to the high.
   const oddHalf = p.sides.find((s) => s.rule === oddChipSideFor(p.sides));
   return (
@@ -299,11 +305,12 @@ function Payout({ q }: { q: ShowdownQuestion }) {
       <p className="mt-2 text-sm text-felt-950/70">{fill("payoutExample", { pot: formatAmount(EXAMPLE_POT), unit: EXAMPLE_UNIT })}</p>
       {winners.length > 1 && (
         <ul className="mt-1 space-y-0.5 text-sm text-felt-950/70">
+          {twoBoards && <li>{t("payoutOddBoard")}</li>}
           {twoHalves && <li>{oddHalf ? fill("payoutOddSplit", { half: halfName(t, oddHalf, p.sides) }) : t("payoutOddHigh")}</li>}
           {odd
-            .filter((o) => p.sides.find((s) => s.half === o.half)!.winners.length > 1)
+            .filter((o) => p.sides[o.k].winners.length > 1)
             .map((o) => (
-              <li key={`${o.half}-${o.seat}`}>{fill(stud ? "payoutOddStud" : "payoutOddSeat", { half: halfName(t, p.sides.find((s) => s.half === o.half)!, p.sides), player: names([o.seat]) })}</li>
+              <li key={`${o.k}-${o.seat}`}>{fill(stud ? "payoutOddStud" : "payoutOddSeat", { half: halfName(t, p.sides[o.k], p.sides), player: names([o.seat]) })}</li>
             ))}
           {!stud && <li>{fill("payoutButton", { player: names([q.hands.length - 1]) })}</li>}
         </ul>
