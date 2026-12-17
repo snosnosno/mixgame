@@ -21,8 +21,7 @@
     {
       "binding": "DB",
       "database_name": "dealer-master-credits",
-      // Replace with the id printed by `npx wrangler d1 create dealer-master-credits`.
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "84ecebae-319a-49b4-be8d-bc20ddbcfb25",
       "migrations_dir": "migrations"
     }
   ]
