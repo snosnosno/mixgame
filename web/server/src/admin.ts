@@ -29,13 +29,15 @@ export async function admin(req: Request, token: string | undefined, path: strin
   }
 
   if (path === "/v1/admin/account") {
-    // An account number, or an order number to find whose it is.
-    const q = str(b.q, 64).trim();
-    const account = await store.account((await store.order(q))?.accountId ?? q);
+    // An account number, a member's email, or an order number to find whose it is.
+    const q = str(b.q, 254).trim();
+    const id = q.includes("@") ? await store.accountOfEmail(q) : ((await store.order(q))?.accountId ?? q);
+    const account = id ? await store.account(id) : null;
     if (!account) return error("notFound", 404);
-    const [entries, orders, refunds] = await Promise.all([store.entries(account.id), store.ordersOf(account.id), store.refundsOf(account.id)]);
+    const [entries, orders, refunds, member] = await Promise.all([store.entries(account.id), store.ordersOf(account.id), store.refundsOf(account.id), store.member(account.id)]);
     return json({
       account,
+      member,
       state: replay(entries),
       entries: entries.slice(-100).reverse(),
       orders: orders.map((o) => {

@@ -88,7 +88,7 @@ async function open(q) {
   const r = await api("account", { q });
   account = r.account;
   $("account").hidden = false;
-  $("who").textContent = r.account.id + (r.account.deleted ? " (삭제됨)" : "") + ", 가입 " + time(r.account.createdAt);
+  $("who").textContent = r.account.id + (r.account.deleted ? " (삭제됨)" : "") + ", 가입 " + time(r.account.createdAt) + (r.member ? ", 회원 " + r.member.email : ", 비회원");
   $("balance").textContent = "적립 " + num(r.state.free) + ", 충전 " + num(r.state.paid) + (r.state.noAds ? ", 광고 제거" : "") + (r.state.passUntil ? ", 이용권 ~" + time(r.state.passUntil) : "");
   fill("orders", r.orders.map((o) => {
     const back = o.refunds.reduce((n, x) => n + x.amount, 0);
@@ -146,7 +146,7 @@ const BODY = `
 <form id="login"><label>관리자 토큰 <input id="token" type="password" autocomplete="off" required></label><button>들어가기</button></form>
 <main id="app" hidden>
 <section aria-labelledby="h-search"><h2 id="h-search">계정 찾기</h2>
-<form id="search"><label>계정 번호(a_…) 또는 주문 번호(dm_…) <input id="q" required maxlength="64" autocomplete="off"></label><button>찾기</button></form></section>
+<form id="search"><label>계정 번호(a_…), 회원 이메일 또는 주문 번호(dm_…) <input id="q" required maxlength="254" autocomplete="off"></label><button>찾기</button></form></section>
 <section id="account" aria-labelledby="h-account" hidden><h2 id="h-account">계정</h2><p id="who"></p><p id="balance"></p>
 <h2>주문</h2><div class="scroll"><table>${th("결제 시각,주문 번호,#크레딧,#금액,#환불액,상태,처리")}<tbody id="orders"></tbody></table></div>
 <h2>크레딧 지급</h2><form id="grant"><label>크레딧 <input id="credits" type="number" min="1" max="1000" required></label><label>사유(같은 사유는 한 번만 지급) <input id="ref" maxlength="60" required placeholder="오류신고-12"></label><button>지급</button></form>

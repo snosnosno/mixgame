@@ -9,6 +9,7 @@
 - `src/toss.ts`: 토스페이먼츠 승인·취소·조회
 - `src/payments.ts`: 환불과, 토스의 결제 상태에 원장 맞추기
 - `src/admin.ts`, `src/adminPage.ts`: 운영자 API와 화면
+- `src/supabaseAuth.ts`: 회원 로그인 토큰(Supabase JWT, ES256/RS256)을 공개키(JWKS)로 검증 (`plan/adr/0008-member-login.md`)
 - `migrations/`: 테이블. 적용한 파일은 고치지 않고 새 번호로 추가합니다
 - 테스트: `web/`에서 `npm test`(node:sqlite로 실제 마이그레이션을 실행하고, 토스는 모킹)
 
@@ -17,16 +18,17 @@
 |---|---|---|---|
 | GET | `/v1/health` | - | 상태 확인 |
 | POST | `/v1/accounts` | - | 익명 계정 생성 → `{accountId, token}` |
-| GET | `/v1/state` | Bearer 토큰 | `{accountId, entries}` |
+| GET | `/v1/state` | Bearer 토큰 | `{accountId, member, entries}`. `member`는 회원이면 `{email}`, 아니면 `null` |
+| POST | `/v1/auth/link` | Bearer 익명 토큰 + `X-Supabase-Token` | 로그인한 Supabase 사용자를 이 기기의 익명 계정에 연결(`linked: "new"`, 익명 토큰은 무효가 됨)하거나, 이미 연결된 계정을 알려 줍니다(`"existing"`). 새로 연결하려면 토큰의 `user_metadata.agreed_at`(가입 동의)이 있어야 합니다 |
 | POST | `/v1/earn` | Bearer 토큰 | `{source, key}` 보상 적립(규칙·상한은 서버가 판정) |
 | POST | `/v1/spend` | Bearer 토큰 | `{sink: "play", target: 판 ID}` 한 판 시작. 이용권 → 오늘 무료 판(한국 날짜로 3판) → 1크레딧 순서로 내고, 같은 판 ID는 한 번만 셉니다 |
-| POST | `/v1/orders` | Bearer 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준) |
+| POST | `/v1/orders` | Bearer 회원 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 회원이 아니면 `403 loginRequired` |
 | POST | `/v1/payments/confirm` | Bearer 토큰 | `{paymentKey, orderId, amount}` 금액을 대조하고 토스에 승인을 요청합니다. 같은 주문은 한 번만 충전합니다 |
 | GET | `/v1/orders` | Bearer 토큰 | 내 결제 내역(주문 번호, 환불액) |
 | POST | `/v1/webhooks/toss` | - | 토스 결제 상태 알림. 본문의 주문 번호로 토스에 다시 조회해 반영합니다 |
 | GET | `/admin` | - | 운영자 화면(토큰은 화면에서 입력) |
 | POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문 |
-| POST | `/v1/admin/account` | Bearer ADMIN_TOKEN | `{q}` 계정 번호나 주문 번호로 잔액·주문·내역 조회 |
+| POST | `/v1/admin/account` | Bearer ADMIN_TOKEN | `{q}` 계정 번호, 회원 이메일 또는 주문 번호로 잔액·주문·내역 조회 |
 | POST | `/v1/admin/refund` | Bearer ADMIN_TOKEN | `{orderId, reason?}` 크레딧 팩: 크레딧을 먼저 회수하고 남은 충전분 비율로 토스 취소. 광고 제거·이용권: 0크레딧 `refund` 항목을 넣어 효과를 멈추고(대기 중에도 멈춤) 환불 규정의 금액으로 토스 취소 |
 | POST | `/v1/admin/sync` | Bearer ADMIN_TOKEN | `{orderId}` 토스의 결제 상태와 맞추기 |
 | POST | `/v1/admin/delete-account` | Bearer ADMIN_TOKEN | `{accountId}` 크레딧 내역 삭제(주문·환불 기록은 보관). 충전 크레딧이나 대기 중인 환불이 있으면 `hasPaidCredits`, 이용 중인 이용권이나 환불할 수 있는 광고 제거가 있으면 `hasPurchase`로 거절 |
@@ -54,6 +56,8 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 | 변수 | 값 | 없으면 |
 |---|---|---|
 | `NEXT_PUBLIC_CREDITS_API` | Worker 주소 (예: `https://dealer-master-credits.<계정>.workers.dev`) | 로컬 모드(구매 불가) |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://tmktvtyjmaaafnsmyiya.supabase.co` | 로그인 없음 → 구매 불가 |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase의 publishable 키(`sb_publishable_…`, 공개용) | 로그인 없음 → 구매 불가 |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 `test_ck_…` / `live_ck_…`(시크릿 키와 같은 API 개별 연동 키 쌍) | 구매 버튼 비활성 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 배너 광고 없음 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Google Ad Manager 보상형 광고 단위 경로 (예: `/12345678/dealer-master-rewarded`) | 보상형 광고 없음. 설정하면 빌드가 GPT 도메인을 CSP에 넣습니다 |

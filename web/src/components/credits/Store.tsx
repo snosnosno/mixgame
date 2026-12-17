@@ -11,6 +11,7 @@ import { useAccess, useCreditToday, useCredits, useCreditState } from "@/stores/
 import { PageShell } from "../Shell";
 import { ADS_ENABLED, BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
+import { Account } from "./Account";
 
 type Product = (typeof PRODUCTS)[number];
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
@@ -76,21 +77,23 @@ function ItemSection({
 /** The player's payments with their order numbers, and how to ask for a refund. */
 function Orders() {
   const { lang, t } = useI18n();
-  const token = useCredits((s) => s.token);
   const accountId = useCredits((s) => s.accountId);
+  const currentToken = useCredits((s) => s.currentToken);
   const [orders, setOrders] = useState<PaidOrder[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!remoteMode() || !token) return;
+    if (!remoteMode() || !accountId) return;
     let here = true;
-    api.orders(token).then(
+    currentToken()
+      .then((token) => (token ? api.orders(token) : []))
+      .then(
       (o) => here && (setOrders(o), setFailed(false)),
       () => here && setFailed(true),
     );
     return () => {
       here = false;
     };
-  }, [token]);
+  }, [accountId, currentToken]);
   if (!remoteMode() || (!failed && !orders?.length)) return null;
   const orderItem = (o: PaidOrder) => {
     const kind = productById(o.productId)?.kind;
@@ -136,12 +139,15 @@ function Recovery() {
   const token = useCredits((s) => s.token);
   const accountId = useCredits((s) => s.accountId);
   const restore = useCredits((s) => s.restore);
+  const member = useCredits((s) => s.member);
   const errorText = useCreditError();
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState(false);
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
   if (!remoteMode()) return <p className="px-1 text-xs text-white/55">{t("storeLocalNote")}</p>;
+  // A member logs in on other devices instead: the old code no longer works after sign-up.
+  if (member) return null;
   return (
     <section className="panel flex flex-col gap-2 p-4" aria-labelledby="recovery-title">
       <h2 id="recovery-title" className="text-lg font-extrabold">
@@ -217,9 +223,16 @@ export function Store() {
   const buy = useBuy();
   const today = useCreditToday();
   const passOn = useAccess(today) === "pass";
+  const member = useCredits((s) => s.member);
   const [message, setMessage] = useState("");
+  const [loginNotice, setLoginNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const onBuy = async (p: Product) => {
+    if (!member) {
+      setLoginNotice(t("account_loginToBuy"));
+      document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setBusy(true);
     setMessage("");
     setMessage(await buy(p));
@@ -265,6 +278,8 @@ export function Store() {
             {message}
           </p>
         )}
+
+        <Account notice={loginNotice} />
 
         <Section id="credits" title={t("storeBuy")} refund="refundCredits">
           <ul className="grid grid-cols-3 gap-2">

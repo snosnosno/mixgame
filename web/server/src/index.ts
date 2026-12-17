@@ -10,6 +10,7 @@ import { adminPage } from "./adminPage";
 import { bearer, body, error, json, str } from "./http";
 import { syncOrder, type PaymentContext } from "./payments";
 import { Store, type D1Like } from "./store";
+import { jwksFrom, verifyJwt, isJwt, type KeySource } from "./supabaseAuth";
 import { confirmPayment } from "./toss";
 
 /** Cloudflare's rate limiting binding. */
@@ -25,6 +26,8 @@ export interface Env {
   ADMIN_TOKEN: string;
   /** Comma-separated origins allowed to call the API, e.g. "https://dealermaster.site". */
   ALLOWED_ORIGINS: string;
+  /** Supabase project URL (https://<ref>.supabase.co): members log in there (plan/adr/0008-member-login.md). Unset: no members, no purchases. */
+  SUPABASE_URL?: string;
   /** New accounts per address: each one gets a welcome bonus. */
   LIMIT_ACCOUNTS?: RateLimiter;
   /** Calls with a token, per address, before the token is looked up. Wide: a class shares one address. */
@@ -37,6 +40,8 @@ export interface Env {
 export interface Deps {
   now?: () => Date;
   fetcher?: typeof fetch;
+  /** Supabase's public keys (tests sign their own tokens). */
+  jwks?: KeySource;
 }
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -53,7 +58,7 @@ function cors(req: Request, env: Env): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Supabase-Token",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -132,15 +137,41 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     return (await syncOrder(payments, orderId)) ? json({ ok: true }) : error("tossUnavailable", 502);
   }
 
-  // Everything else needs the account's token.
+  // Everything else needs the account's token: a member's Supabase access token, or an anonymous one.
   if (await over(env.LIMIT_IP, ip)) return error("tooSoon", 429);
+  const issuer = env.SUPABASE_URL ? `${env.SUPABASE_URL.replace(/\/+$/, "")}/auth/v1` : "";
+  const keys = deps.jwks ?? jwksFrom(issuer.replace(/\/auth\/v1$/, ""), fetcher);
+  const verify = async (jwt: string) => verifyJwt(jwt, issuer, keys, Math.floor(now.getTime() / 1000));
   const token = bearer(req);
-  const accountId = token ? await store.accountByToken(await sha256(token)) : null;
+  const claims = isJwt(token) ? await verify(token) : null;
+  const accountId = claims ? await store.accountOfUser(claims.sub) : token && !isJwt(token) ? await store.accountByToken(await sha256(token)) : null;
+  const isMember = !!claims && !!accountId;
   if (await over(env.LIMIT_API, accountId ?? `auth:${ip}`)) return error("tooSoon", 429);
+
+  // Signing up or logging in on this device: the anonymous token in Authorization, the Supabase token beside it.
+  if (path === "/v1/auth/link" && post) {
+    if (await over(env.LIMIT_ACCOUNTS, `link:${ip}`)) return error("tooSoon", 429);
+    const user = await verify(req.headers.get("X-Supabase-Token") ?? "");
+    if (!user) return error("badLogin", 401);
+    const linked = await store.accountOfUser(user.sub);
+    // Already a member elsewhere: that account, not this device's anonymous credits (no welcome bonus farming).
+    if (linked) return json({ accountId: linked, linked: "existing" });
+    if (!accountId || isMember) return error("unauthorized", 401);
+    if (!user.agreedAt) return error("agreeRequired");
+    if (!(await store.link(accountId, { userId: user.sub, email: user.email, agreedAt: user.agreedAt }, at))) {
+      const again = await store.accountOfUser(user.sub);
+      return again ? json({ accountId: again, linked: "existing" }) : error("unauthorized", 401);
+    }
+    return json({ accountId, linked: "new" });
+  }
+
   if (!accountId) return error("unauthorized", 401);
   const entries = () => store.entries(accountId);
 
-  if (path === "/v1/state" && req.method === "GET") return json({ accountId, entries: await entries() });
+  if (path === "/v1/state" && req.method === "GET") {
+    const member = isMember ? await store.member(accountId) : null;
+    return json({ accountId, member: member && { email: member.email }, entries: await entries() });
+  }
 
   if (path === "/v1/earn" && post) {
     const b = await body(req);
@@ -174,6 +205,8 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   }
 
   if (path === "/v1/orders" && post) {
+    // Buying needs a login (ADR-0008): the payment belongs to someone who can get it back.
+    if (!isMember) return error("loginRequired", 403);
     const product = productById((await body(req)).productId);
     if (!product) return error("badProduct");
     if (product.kind === "noAds" && replay(await entries()).noAds) return error("already", 409);

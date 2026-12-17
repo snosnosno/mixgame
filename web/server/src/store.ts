@@ -81,6 +81,39 @@ export class Store {
     return row ? { id: row.id, createdAt: row.createdAt, deleted: row.hash.startsWith("deleted:") } : null;
   }
 
+  /** The account a Supabase user is linked to. */
+  async accountOfUser(userId: string): Promise<string | null> {
+    const row = await this.db.prepare("SELECT account_id AS id FROM members WHERE user_id = ?").bind(userId).first<{ id: string }>();
+    return row?.id ?? null;
+  }
+
+  async member(accountId: string): Promise<{ email: string; linkedAt: string } | null> {
+    return this.db.prepare("SELECT email, linked_at AS linkedAt FROM members WHERE account_id = ?").bind(accountId).first<{ email: string; linkedAt: string }>();
+  }
+
+  async accountOfEmail(email: string): Promise<string | null> {
+    const row = await this.db.prepare("SELECT account_id AS id FROM members WHERE email = ? ORDER BY linked_at DESC").bind(email.toLowerCase()).first<{ id: string }>();
+    return row?.id ?? null;
+  }
+
+  /**
+   * Links an anonymous account to a Supabase user, and retires its anonymous token in the same step
+   * (a copied recovery code must not get around the password). False when the user or the account
+   * was linked meanwhile.
+   */
+  async link(accountId: string, m: { userId: string; email: string; agreedAt: string }, at: string): Promise<boolean> {
+    try {
+      await this.db.batch([
+        this.db.prepare("INSERT INTO members (account_id, user_id, email, agreed_at, linked_at) VALUES (?, ?, ?, ?, ?)").bind(accountId, m.userId, m.email, m.agreedAt, at),
+        this.db.prepare("UPDATE accounts SET token_hash = ? WHERE id = ?").bind(`member:${accountId}`, accountId),
+      ]);
+      return true;
+    } catch (e) {
+      if ((await this.accountOfUser(m.userId)) || (await this.member(accountId))) return false;
+      throw e;
+    }
+  }
+
   /**
    * Deletes a player's data on request: the recovery code stops working and the credit history goes.
    * Orders and refunds stay for the period the e-commerce act requires.
@@ -89,6 +122,8 @@ export class Store {
     await this.db.batch([
       this.db.prepare("UPDATE accounts SET token_hash = ? WHERE id = ?").bind(`deleted:${id}`, id),
       this.db.prepare("DELETE FROM ledger WHERE account_id = ?").bind(id),
+      // Logging in stops reaching this account; the Supabase user is removed in Supabase's dashboard.
+      this.db.prepare("DELETE FROM members WHERE account_id = ?").bind(id),
     ]);
   }
 

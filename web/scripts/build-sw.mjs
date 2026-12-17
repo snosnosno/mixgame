@@ -18,12 +18,12 @@ async function* walk(dir) {
   }
 }
 
-// The credits server's origin joins connect-src (its address is only known at build time).
-const api = originOf(process.env.NEXT_PUBLIC_CREDITS_API ?? "");
-if (api) {
+// The credits server's and Supabase Auth's origins join connect-src (their addresses are only known at build time).
+for (const origin of [originOf(process.env.NEXT_PUBLIC_CREDITS_API ?? ""), originOf(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")]) {
+  if (!origin) continue;
   const headersPath = join(out, "_headers");
-  await writeFile(headersPath, addCspSource(await readFile(headersPath, "utf8"), "connect-src", [api]));
-  console.log(`_headers: connect-src allows ${api}`);
+  await writeFile(headersPath, addCspSource(await readFile(headersPath, "utf8"), "connect-src", [origin]));
+  console.log(`_headers: connect-src allows ${origin}`);
 }
 // Rewarded ads (Google Publisher Tag) only when an ad unit is set.
 if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) {

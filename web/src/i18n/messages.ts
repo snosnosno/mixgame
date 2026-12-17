@@ -756,6 +756,35 @@ export const ko = {
   reason_ad: "광고 시청",
   creditError_cap: "오늘 받을 수 있는 만큼 받았습니다.",
   creditError_tooSoon: "잠시 뒤 다시 해 주세요.",
+  account_title: "로그인",
+  account_intro: "구매하려면 이메일로 로그인해야 합니다. 게임과 무료 크레딧은 로그인 없이 쓸 수 있습니다.",
+  account_email: "이메일",
+  account_password: "비밀번호 (8자 이상)",
+  account_login: "로그인",
+  account_signup: "가입하기",
+  account_toSignup: "처음이신가요? 가입하기",
+  account_toLogin: "이미 가입했나요? 로그인",
+  account_agree: "이용약관과 개인정보 수집·이용에 동의하며, 만 14세 이상입니다.",
+  account_forgot: "비밀번호를 잊었어요",
+  account_resetSent: "이 이메일로 가입했다면 비밀번호를 다시 정하는 메일이 갑니다. 메일함을 확인해 주세요.",
+  account_checkMail: "확인 메일을 보냈습니다. 메일의 링크를 누르면 가입이 끝납니다.",
+  account_signedIn: "{email}로 로그인됨",
+  account_signOut: "로그아웃",
+  account_confirmLink: "{email} 계정으로 로그인했습니다. 이 기기의 크레딧을 이 계정에 연결할까요?",
+  account_link: "연결하기",
+  account_otherDevice: "이미 가입한 계정으로 로그인하면, 이 기기에서 가입 없이 모은 크레딧은 옮겨지지 않습니다.",
+  account_loginToBuy: "구매하려면 먼저 로그인하거나 가입해 주세요.",
+  account_error: "이메일이나 비밀번호가 맞지 않습니다.",
+  account_weakPassword: "비밀번호는 8자 이상이어야 합니다.",
+  account_resetTitle: "비밀번호 다시 정하기",
+  account_resetNew: "새 비밀번호 (8자 이상)",
+  account_resetSave: "저장",
+  account_resetDone: "비밀번호를 바꿨습니다.",
+  account_resetInvalid: "링크가 만료됐거나 잘못됐습니다. 상점에서 다시 요청해 주세요.",
+  account_backToStore: "상점으로",
+  creditError_loginRequired: "구매하려면 먼저 로그인하거나 가입해 주세요.",
+  creditError_agreeRequired: "약관에 동의해야 가입할 수 있습니다.",
+  creditError_badLogin: "로그인이 끝났습니다. 다시 로그인해 주세요.",
 };
 
 export type MessageKey = keyof typeof ko;
@@ -1507,6 +1536,35 @@ export const en: Record<MessageKey, string> = {
   reason_ad: "Ad watched",
   creditError_cap: "That's today's limit.",
   creditError_tooSoon: "Try again in a moment.",
+  account_title: "Log in",
+  account_intro: "Buying needs an email login. Games and free credits work without one.",
+  account_email: "Email",
+  account_password: "Password (8+ characters)",
+  account_login: "Log in",
+  account_signup: "Sign up",
+  account_toSignup: "New here? Sign up",
+  account_toLogin: "Have an account? Log in",
+  account_agree: "I agree to the terms and the collection and use of personal data, and I am 14 or older.",
+  account_forgot: "Forgot password",
+  account_resetSent: "If this email has an account, a link to set a new password is on its way. Check your inbox.",
+  account_checkMail: "We sent a confirmation email. Open its link to finish signing up.",
+  account_signedIn: "Logged in as {email}",
+  account_signOut: "Log out",
+  account_confirmLink: "Logged in as {email}. Link this device's credits to this account?",
+  account_link: "Link",
+  account_otherDevice: "Logging in to an existing account doesn't move the credits collected on this device without one.",
+  account_loginToBuy: "Log in or sign up to buy.",
+  account_error: "Wrong email or password.",
+  account_weakPassword: "Passwords need 8 or more characters.",
+  account_resetTitle: "Set a new password",
+  account_resetNew: "New password (8+ characters)",
+  account_resetSave: "Save",
+  account_resetDone: "Your password is changed.",
+  account_resetInvalid: "This link has expired or is wrong. Ask for a new one in the store.",
+  account_backToStore: "To the store",
+  creditError_loginRequired: "Log in or sign up to buy.",
+  creditError_agreeRequired: "Agree to the terms to sign up.",
+  creditError_badLogin: "Your login ended. Please log in again.",
 };
 
 export interface GuideSection {
@@ -1646,8 +1704,9 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "계정 · 기기",
       points: [
-        "크레딧과 구매 내역은 이름·연락처 없이 만든 익명 계정에 저장됩니다.",
-        "기기를 바꾸거나 브라우저 데이터를 지우면 상점의 복구 코드로 되찾을 수 있습니다. 복구 코드를 잃어버리면 되찾기 어려우니 따로 보관해 주세요.",
+        "게임과 무료 크레딧은 가입 없이 쓰며, 크레딧 내역은 이름·연락처 없이 만든 익명 계정에 저장됩니다.",
+        "구매하려면 이메일과 비밀번호로 가입해야 합니다. 가입하면 그 기기의 크레딧이 회원 계정으로 이어지고, 다른 기기에서는 로그인으로 같은 크레딧과 구매 내역을 씁니다. 비밀번호를 잊으면 가입한 이메일로 다시 정합니다.",
+        "가입하지 않았다면 기기를 바꾸거나 브라우저 데이터를 지웠을 때 상점의 복구 코드로 되찾을 수 있습니다. 가입하면 복구 코드는 더 이상 쓰이지 않습니다.",
       ],
     },
     {
@@ -1717,8 +1776,9 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Account and devices",
       points: [
-        "Credits and purchases are kept in an anonymous account, with no name or contact details.",
-        "On a new device or after clearing browser data, the store's recovery code brings them back. Keep it somewhere safe.",
+        "Games and free credits need no sign-up; credits are kept in an anonymous account, with no name or contact details.",
+        "Buying needs a sign-up with email and password. Signing up carries this device's credits into the member account; on other devices, logging in shows the same credits and purchases. A forgotten password is reset by email.",
+        "Without a sign-up, the store's recovery code brings credits back on a new device or after clearing browser data. After signing up, the recovery code no longer works.",
       ],
     },
     {
@@ -1807,13 +1867,16 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "1. 처리하는 개인정보와 목적",
       points: [
-        "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
+        CREDITS_ENABLED
+          ? "게임은 가입 없이 쓰며, 구매할 때만 이메일로 가입합니다. 이름·연락처·주민등록번호는 받지 않습니다."
+          : "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
         CREDITS_ENABLED
           ? "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다."
           : "기기에만 저장: 연습 기록, 설정, 마지막 광고 뒤에 한 판수는 브라우저 저장소에만 두고 서버로 보내지 않습니다.",
         ...(CREDITS_ENABLED
           ? [
               "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
+              "회원(구매자): 이메일, 비밀번호(복원할 수 없는 해시값으로만 보관), 가입·로그인 기록, 약관 동의 시각. 로그인, 구매자 확인, 비밀번호 재설정에 씁니다.",
               "결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 토스페이먼츠가 처리하며 이 앱은 받지 않습니다.",
             ]
           : []),
@@ -1825,7 +1888,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       points: [
         ...(CREDITS_ENABLED
           ? [
-              "계정과 크레딧 내역: 삭제를 요청하거나 서비스가 끝날 때까지 보관합니다.",
+              "계정과 크레딧 내역, 회원 정보(이메일 등): 삭제를 요청하거나 서비스가 끝날 때까지 보관합니다.",
               "결제·환불 기록은 「전자상거래 등에서의 소비자보호에 관한 법률」에 따라 5년, 소비자 불만·분쟁 처리 기록은 3년 보관합니다.",
             ]
           : []),
@@ -1846,6 +1909,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
         ...(CREDITS_ENABLED
           ? [
               "토스페이먼츠(주)(국내): 결제 처리와 결제 취소.",
+              "Supabase, Inc.(미국, 데이터는 서울 리전에 저장): 회원 로그인. 이메일·비밀번호 해시값·로그인 기록을 가입·로그인할 때 전송하며, 회원 정보를 삭제하거나 위탁 계약이 끝날 때까지 보관합니다.",
             ]
           : []),
         "Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다.",
@@ -1907,13 +1971,16 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "1. What we process and why",
       points: [
-        "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
+        CREDITS_ENABLED
+          ? "Games need no sign-up; only buying needs one, with an email. We never ask for your name, contact details or ID numbers."
+          : "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
         CREDITS_ENABLED
           ? "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used."
           : "On your device only: practice records, settings and the number of games since the last ad stay in browser storage and are not sent to us.",
         ...(CREDITS_ENABLED
           ? [
               "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
+              "Members (buyers): email, password (kept only as a hash that can't be reversed), sign-up and login records, and when the terms were accepted. To log in, identify buyers and reset passwords.",
               "Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by Toss Payments; this app never receives them.",
             ]
           : []),
@@ -1925,7 +1992,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       points: [
         ...(CREDITS_ENABLED
           ? [
-              "Account and credit history: until you ask us to delete it or the service closes.",
+              "Account, credit history and member data (email and so on): until you ask us to delete it or the service closes.",
               "Payment and refund records: 5 years, and complaint and dispute records 3 years, as the Korean e-commerce consumer protection act requires.",
             ]
           : []),
@@ -1946,6 +2013,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
         ...(CREDITS_ENABLED
           ? [
               "Toss Payments (Korea): payments and cancellations.",
+              "Supabase, Inc. (USA; data stored in the Seoul region): member login. Email, password hash and login records are sent at sign-up and login, and kept until the member data is deleted or the contract ends.",
             ]
           : []),
         "Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad.",
