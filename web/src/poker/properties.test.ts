@@ -107,14 +107,17 @@ describe("showdown properties (every variant)", () => {
     const boardCount = (spec.board ?? []).reduce((a, b) => a + b, 0);
     const n = Math.min(players, spec.maxPlayers);
     const board = deck.slice(0, boardCount);
-    const hands = Array.from({ length: n }, (_, i) => deck.slice(boardCount + i * spec.holeCards, boardCount + (i + 1) * spec.holeCards));
-    return { spec, hands, board };
+    // Double board games: a second board of the same size.
+    const board2 = spec.boards === 2 ? deck.slice(boardCount, 2 * boardCount) : undefined;
+    const used = boardCount * (spec.boards ?? 1);
+    const hands = Array.from({ length: n }, (_, i) => deck.slice(used + i * spec.holeCards, used + (i + 1) * spec.holeCards));
+    return { spec, hands, board, board2 };
   });
 
   it("there is always a winner of the high side (or of the single side)", () => {
     fc.assert(
-      fc.property(dealArb, ({ spec, hands, board }) => {
-        const r = showdown(spec, { hands, board });
+      fc.property(dealArb, ({ spec, hands, board, board2 }) => {
+        const r = showdown(spec, { hands, board, board2 });
         expect(r.sides[0].winners.length).toBeGreaterThan(0);
         // An unqualified low side may be empty, but then the whole pot goes to the high side.
         for (const s of r.sides) if (s.winners.length === 0) expect(s.rule).toBe("a5-8");
@@ -125,8 +128,8 @@ describe("showdown properties (every variant)", () => {
 
   it("winners hold the best score; everyone else scores lower", () => {
     fc.assert(
-      fc.property(dealArb, ({ spec, hands, board }) => {
-        for (const s of showdown(spec, { hands, board }).sides) {
+      fc.property(dealArb, ({ spec, hands, board, board2 }) => {
+        for (const s of showdown(spec, { hands, board, board2 }).sides) {
           s.perPlayer.forEach((hand, i) => {
             if (!s.best) return expect(hand).toBeNull();
             const cmp = hand ? compareScore(hand.score, s.best.score) : -1;
@@ -141,15 +144,16 @@ describe("showdown properties (every variant)", () => {
 
   it("used cards come from the player's cards (+ board); Omaha uses exactly 2 hole + 3 board", () => {
     fc.assert(
-      fc.property(dealArb, ({ spec, hands, board }) => {
-        for (const s of showdown(spec, { hands, board }).sides) {
+      fc.property(dealArb, ({ spec, hands, board, board2 }) => {
+        for (const s of showdown(spec, { hands, board, board2 }).sides) {
           s.perPlayer.forEach((hand, i) => {
             if (!hand) return;
             const own = hands[i];
-            expect(hand.cards.every((c) => own.includes(c) || board.includes(c))).toBe(true);
+            const cards = s.board === 2 ? board2! : board;
+            expect(hand.cards.every((c) => own.includes(c) || cards.includes(c))).toBe(true);
             if (spec.use === "omaha") {
               expect(hand.cards.filter((c) => own.includes(c))).toHaveLength(2);
-              expect(hand.cards.filter((c) => board.includes(c))).toHaveLength(3);
+              expect(hand.cards.filter((c) => cards.includes(c))).toHaveLength(3);
             }
           });
         }
@@ -160,9 +164,9 @@ describe("showdown properties (every variant)", () => {
 
   it("seat order does not change who wins", () => {
     fc.assert(
-      fc.property(dealArb, ({ spec, hands, board }) => {
-        const forward = showdown(spec, { hands, board });
-        const backward = showdown(spec, { hands: [...hands].reverse(), board });
+      fc.property(dealArb, ({ spec, hands, board, board2 }) => {
+        const forward = showdown(spec, { hands, board, board2 });
+        const backward = showdown(spec, { hands: [...hands].reverse(), board, board2 });
         const n = hands.length;
         forward.sides.forEach((s, k) => {
           expect(backward.sides[k].winners.map((w) => n - 1 - w).sort()).toEqual([...s.winners].sort());
@@ -174,8 +178,8 @@ describe("showdown properties (every variant)", () => {
 
   it("a player who wins every side alone takes the whole pot", () => {
     fc.assert(
-      fc.property(dealArb, ({ spec, hands, board }) => {
-        const r = showdown(spec, { hands, board });
+      fc.property(dealArb, ({ spec, hands, board, board2 }) => {
+        const r = showdown(spec, { hands, board, board2 });
         const awarded = r.sides.filter((s) => s.winners.length > 0);
         if (awarded.length === 1) expect(r.wholePot).toEqual(awarded[0].winners);
         if (r.wholePot) for (const s of awarded) expect([...s.winners].sort()).toEqual([...r.wholePot].sort());

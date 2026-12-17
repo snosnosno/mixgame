@@ -14,6 +14,8 @@ import type { DrillDefinition, DrillOptions } from "../types";
  * - Hi-lo: half each; an odd chip between halves goes to the high. No qualifying low → high scoops.
  * - Split draw games: half to the low (2-7 / A-5), half to the badugi; the odd chip between halves goes
  *   to the badeucey 2-7 half / the badacey A-5 half (oddChipSideFor). Both halves always have a winner.
+ * - Double board: half to each board, then each board as above; the odd chip between boards goes to
+ *   the board whose high winner sits closest to the button's left (SB first).
  * - Ties inside a half: equal parts in whole chips; odd chips one each, in order:
  *   board and draw games, the winners closest to the button's left;
  *   stud (and razz), the winner whose winning five holds the highest card, suit included
@@ -25,6 +27,8 @@ export type PayoutKind = "button" | "stud";
 
 export interface PayoutSideQ {
   half: "high" | "low" | "badugi";
+  /** Double board games: the board this half belongs to. */
+  board?: 1 | 2;
   rule: EvalRule;
   /** Empty: nobody qualifies for this half (no low). */
   winners: number[];
@@ -144,11 +148,11 @@ export function potStacks(rng: Rng): ChipStack[] {
   return stacks;
 }
 
-const hasOddChip = (s: PotSplit, pot: number, unit: number) => (s.sides.length === 2 && (pot / unit) % 2 === 1) || s.sides.some((x) => x.oddChips.length > 0);
+/** Some winner gets more than their exact part of the pot: an odd chip had to be placed. */
+const hasOddChip = (s: PotSplit, pot: number) => s.amounts.some((a, w) => a * s.shares[w].den !== s.shares[w].num * pot);
 
-/** wantOdd: deal again unless an odd chip has (true) or has not (false) to be placed; null = either. */
-function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): PayoutQuestion | null {
-  const kind: PayoutKind = spec.family === "stud" ? "stud" : "button";
+/** The winners of each half of one pot (or of one board); null = a deal that teaches nothing. */
+function dealSides(spec: VariantSpec, rng: Rng, n: number): PayoutSideQ[] | null {
   const hiLo = spec.high !== null && spec.low !== null;
   const sides: PayoutSideQ[] = [];
   if (spec.badugi && spec.low) {
@@ -162,10 +166,30 @@ function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): 
     sides.push({ half: "low", rule: spec.low!, winners: lows ? seats(rng, n, lows) : [] });
     // A lone scoop with nothing to split teaches nothing: deal again.
     const paid = new Set(sides.flatMap((s) => s.winners));
-    if (paid.size === 1 && (sides[1].winners.length === 0 || sides[1].winners[0] === sides[0].winners[0])) return null;
+    if (!spec.boards && paid.size === 1 && (sides[1].winners.length === 0 || sides[1].winners[0] === sides[0].winners[0])) return null;
   } else {
     const half = spec.high ? "high" : "low";
-    sides.push({ half, rule: (spec.high ?? spec.low)!, winners: seats(rng, n, count(rng, [0, 0.55, 0.33, 0.12], n)) });
+    // Double board: one winner per board is common; a whole pot to one winner teaches nothing.
+    const weights = spec.boards === 2 ? [0.6, 0.3, 0.1] : [0, 0.55, 0.33, 0.12];
+    sides.push({ half, rule: (spec.high ?? spec.low)!, winners: seats(rng, n, count(rng, weights, n)) });
+  }
+  return sides;
+}
+
+/** wantOdd: deal again unless an odd chip has (true) or has not (false) to be placed; null = either. */
+function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): PayoutQuestion | null {
+  const kind: PayoutKind = spec.family === "stud" ? "stud" : "button";
+  let sides: PayoutSideQ[];
+  if (spec.boards === 2) {
+    const one = dealSides(spec, rng, n);
+    const two = dealSides(spec, rng, n);
+    if (!one || !two) return null;
+    sides = [...one.map((s) => ({ ...s, board: 1 as const })), ...two.map((s) => ({ ...s, board: 2 as const }))];
+    if (new Set(sides.flatMap((s) => s.winners)).size === 1) return null;
+  } else {
+    const one = dealSides(spec, rng, n);
+    if (!one) return null;
+    sides = one;
   }
   const used = new Set<string>();
   if (kind === "stud") for (const s of sides) if (s.winners.length) s.cards = studCards(rng, n, s, used);
@@ -177,7 +201,7 @@ function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): 
   const orders = sides.map((s) => (kind === "stud" ? (s.winners.length ? [...studOrder(s), ...Array.from({ length: n }, (_, i) => i).filter((i) => !s.winners.includes(i))] : []) : buttonOrder(n, button!)));
   const order = (s: PayoutSideQ) => orders[sides.indexOf(s)];
   const split = splitSides(sides, n, pot, unit, order, { oddChipTo: oddChipSideFor(sides) });
-  if (wantOdd !== null && hasOddChip(split, pot, unit) !== wantOdd) return null;
+  if (wantOdd !== null && hasOddChip(split, pot) !== wantOdd) return null;
   const winners = split.amounts.flatMap((a, i) => (a > 0 ? [i] : []));
   return { variant: spec.id, kind, players: n, pot, unit, stacks, button, orders, sides, split, winners };
 }

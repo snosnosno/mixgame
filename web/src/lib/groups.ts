@@ -12,11 +12,11 @@ export interface GameGroup {
 }
 
 export const GROUPS: readonly GameGroup[] = [
-  { id: "holdem", name: { ko: "홀덤", en: "Hold'em" }, variants: ["nlhe", "shortdeck"] },
-  { id: "omaha", name: { ko: "오마하", en: "Omaha" }, variants: ["plo", "plo5", "plo6"] },
-  { id: "omaha8", name: { ko: "오마하 하이로", en: "Omaha Hi-Lo" }, variants: ["plo8", "bigo"] },
+  { id: "holdem", name: { ko: "홀덤", en: "Hold'em" }, variants: ["nlhe", "shortdeck", "nlhedb"] },
+  { id: "omaha", name: { ko: "오마하", en: "Omaha" }, variants: ["plo", "plo5", "plo6", "plodb"] },
+  { id: "omaha8", name: { ko: "오마하 HI/LO", en: "Omaha HI/LO" }, variants: ["plo8", "bigo", "plo8db"] },
   { id: "stud", name: { ko: "스터드", en: "Stud" }, variants: ["stud", "stud8", "razz"] },
-  { id: "27", name: { ko: "2-7 로우볼", en: "2-7 Lowball" }, variants: ["27td", "27sd"] },
+  { id: "27", name: { ko: "2-7 드로우", en: "2-7 Draw" }, variants: ["27td", "27sd"] },
   { id: "badugi", name: { ko: "바두기", en: "Badugi" }, variants: ["badugi", "badeucey", "badacey"] },
 ];
 

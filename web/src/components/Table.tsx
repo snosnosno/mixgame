@@ -10,16 +10,20 @@ export function Board({
   width,
   highlightCards,
   deal,
+  title,
 }: {
   cards: string[];
   width: number;
   highlightCards?: string[];
   deal?: boolean;
+  /** Heading in place of "커뮤니티 카드" (double board: 보드 1 / 보드 2). */
+  title?: string;
 }) {
   const { t } = useI18n();
+  const heading = title ?? t("communityCards");
   return (
-    <section aria-label={t("communityCards")} className="relative mb-4 flex flex-col items-center gap-2">
-      <h2 className="eyebrow">{t("communityCards")}</h2>
+    <section aria-label={heading} className="relative mb-4 flex flex-col items-center gap-2">
+      <h2 className="eyebrow">{heading}</h2>
       <div className="flex gap-1.5 rounded-2xl border border-white/[0.07] bg-felt-950/35 p-2 shadow-[inset_0_2px_12px_rgb(0_0_0/0.35)] sm:gap-2">
         {cards.map((c, i) => (
           <PlayingCard

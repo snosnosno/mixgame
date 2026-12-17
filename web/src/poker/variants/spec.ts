@@ -35,6 +35,8 @@ export interface VariantSpec {
   holeCards: number;
   /** Community cards revealed per street, hold'em [3, 1, 1]. */
   board?: readonly number[];
+  /** Double board: two boards dealt the same way; each takes half the pot (06-house-rules §2). */
+  boards?: 2;
   /** Stud deal per street (3rd..7th). */
   stud?: { down: readonly number[]; up: readonly number[] };
   /** Number of draws (triple draw 3, single draw 1). */

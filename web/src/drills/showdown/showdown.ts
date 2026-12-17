@@ -22,6 +22,8 @@ export interface ShowdownQuestion {
   variant: string;
   hands: string[][];
   board: string[];
+  /** Double board games: the second board. */
+  board2?: string[];
   /** House rules the question was judged by, when not APT (short-deck options). */
   rules?: HouseRules;
   /** Draw games: cards each player drew on each draw (0 = stood pat), `draws[player][draw]`. */
@@ -66,7 +68,7 @@ export const HOLDEM_MIX: HoldemMix = { boardPlays: 0.15, kicker: 0.3 };
 export const FOCUS_TRIES = 400;
 
 /** Hold'em-style games (any five of seven) get the mix; Omaha cannot play the board. */
-export const defaultMix = (spec: VariantSpec): HoldemMix | null => (spec.use === "any" && spec.family === "board" && spec.high ? HOLDEM_MIX : null);
+export const defaultMix = (spec: VariantSpec): HoldemMix | null => (spec.use === "any" && spec.family === "board" && spec.high && !spec.boards ? HOLDEM_MIX : null);
 
 export const showdownDrill: DrillDefinition<ShowdownQuestion> = {
   id: "showdown",
@@ -133,15 +135,24 @@ export function dealShowdown(spec: VariantSpec, rng: Rng, { players }: Pick<Dril
     return { ...question(spec, hands, [], rules), draws };
   }
   const boardCount = (spec.board ?? []).reduce((a, b) => a + b, 0);
+  const used = boardCount * (spec.boards ?? 1);
   const deck = shuffle(deckFor(spec.deck), rng);
-  if (players * spec.holeCards + boardCount > deck.length) throw new Error(`Not enough cards for ${players} players`);
+  if (players * spec.holeCards + used > deck.length) throw new Error(`Not enough cards for ${players} players`);
   const board = deck.slice(0, boardCount);
-  const hands = Array.from({ length: players }, (_, i) => deck.slice(boardCount + i * spec.holeCards, boardCount + (i + 1) * spec.holeCards));
-  return question(spec, hands, board, rules);
+  const board2 = spec.boards === 2 ? deck.slice(boardCount, used) : undefined;
+  const hands = Array.from({ length: players }, (_, i) => deck.slice(used + i * spec.holeCards, used + (i + 1) * spec.holeCards));
+  return question(spec, hands, board, rules, board2);
 }
 
-function question(spec: VariantSpec, hands: string[][], board: string[], rules: HouseRules): ShowdownQuestion {
-  return { variant: spec.id, hands, board, rules: rules.id === APT_HOUSE_RULES.id ? undefined : rules, result: showdown(spec, { hands, board }, rules) };
+function question(spec: VariantSpec, hands: string[][], board: string[], rules: HouseRules, board2?: string[]): ShowdownQuestion {
+  return {
+    variant: spec.id,
+    hands,
+    board,
+    ...(board2 && { board2 }),
+    rules: rules.id === APT_HOUSE_RULES.id ? undefined : rules,
+    result: showdown(spec, { hands, board, board2 }, rules),
+  };
 }
 
 /** Only a qualifier rule can leave a half unawarded. */
@@ -192,6 +203,8 @@ export const possiblePoints = (q: ShowdownQuestion) => q.result.sides.length;
 
 export interface SideExplanation {
   half: Side["half"];
+  /** Double board games: the board this half is judged on. */
+  board?: 1 | 2;
   rule: EvalRule;
   winners: number[];
   /** Winning hand, e.g. "풀하우스 · K♠ K♥ K♦ 7♣ 7♦"; null when nobody qualifies. */
@@ -212,7 +225,12 @@ export interface SideExplanation {
 /** Explanation data for the review sheet (the UI decides how to show it). */
 export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSpec = getVariant(q.variant)): SideExplanation[] {
   // Board plays / hole cards used only mean something with community cards.
-  const notes = spec.family === "board" ? highNotes(spec, q, q.result, q.rules) : null;
+  const notesFor = (board?: 1 | 2) => {
+    if (spec.family !== "board") return null;
+    if (!board) return highNotes(spec, q, q.result, q.rules);
+    const one = { ...spec, boards: undefined };
+    return highNotes(one, { hands: q.hands, board: board === 2 ? q.board2 : q.board }, q.result.boards![board - 1], q.rules);
+  };
   // Only lowball-only games get low notes: in hi-lo games the low half is about qualifying.
   const lowball = !spec.high && !!spec.low;
   return q.result.sides.map((s): SideExplanation => {
@@ -221,13 +239,14 @@ export function explainShowdown(q: ShowdownQuestion, lang: Lang, spec: VariantSp
     const shown = (seat: number) => s.winners.includes(seat) || decider?.loser === seat;
     return {
     half: s.half,
+    ...(s.board && { board: s.board }),
     rule: s.rule,
     winners: s.winners,
     best: s.best ? describeRuleHand(s.rule, s.best, lang) : null,
     bestCards: s.best ? cardsInOrder(s.rule, s.best) : [],
     perPlayer: s.perPlayer.map((h) => (h ? describeRuleHand(s.rule, h, lang) : null)),
     perPlayerCards: s.perPlayer.map((h) => (h ? cardsInOrder(s.rule, h) : null)),
-    notes: s.half === "high" ? notes : null,
+    notes: s.half === "high" ? notesFor(s.board) : null,
       decider,
       lowNotes: lowball ? s.perPlayer.flatMap((h, seat) => (shown(seat) ? lowHandNotes(s.rule as LowRule, q.hands[seat], h as LowAnyHand | null).map((note) => ({ seat, note })) : [])) : [],
     };
