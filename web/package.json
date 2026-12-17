@@ -12,6 +12,7 @@
     "e2e": "playwright test --trace off"
   },
   "dependencies": {
+    "@supabase/auth-js": "2.120.1",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

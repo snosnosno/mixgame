@@ -37,6 +37,29 @@ function sqliteD1(): D1Like {
 }
 
 const ORIGIN = "https://app.example";
+const SUPABASE = "https://proj.supabase.co";
+
+// Supabase signs access tokens with ES256; tests sign their own with a key pair made here.
+const signing = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+const publicJwk = { ...(await crypto.subtle.exportKey("jwk", signing.publicKey)), kid: "k1" };
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const enc = (v: unknown) => b64url(new TextEncoder().encode(JSON.stringify(v)));
+/** A Supabase access token for `sub`; `more` overrides claims, `key` signs with another key. */
+async function supabaseToken(sub: string, more: Record<string, unknown> = {}, key: CryptoKey = signing.privateKey) {
+  const head = enc({ alg: "ES256", kid: "k1", typ: "JWT" });
+  const body = enc({
+    iss: `${SUPABASE}/auth/v1`,
+    aud: "authenticated",
+    role: "authenticated",
+    sub,
+    email: `${sub}@Example.com`,
+    exp: Math.floor(now.getTime() / 1000) + 3600,
+    user_metadata: { agreed_at: "2026-12-12T02:59:00Z" },
+    ...more,
+  });
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${head}.${body}`)));
+  return `${head}.${body}.${b64url(sig)}`;
+}
 let env: Env;
 let now = new Date("2026-12-12T03:00:00Z");
 let tossCalls: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
@@ -51,11 +74,12 @@ const fetcher: typeof fetch = async (input, init) => {
   return tossReply(url);
 };
 
-async function call(method: string, path: string, opts: { token?: string; body?: unknown; admin?: boolean } = {}) {
+async function call(method: string, path: string, opts: { token?: string; body?: unknown; admin?: boolean; supabase?: string } = {}) {
   const headers: Record<string, string> = { Origin: ORIGIN, "Content-Type": "application/json" };
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+  if (opts.supabase) headers["X-Supabase-Token"] = opts.supabase;
   if (opts.admin) headers.Authorization = `Bearer ${env.ADMIN_TOKEN}`;
-  const res = await handle(new Request(`https://api.example${path}`, { method, headers, body: opts.body ? JSON.stringify(opts.body) : undefined }), env, { now: () => now, fetcher });
+  const res = await handle(new Request(`https://api.example${path}`, { method, headers, body: opts.body ? JSON.stringify(opts.body) : undefined }), env, { now: () => now, fetcher, jwks: async () => [publicJwk] });
   return { status: res.status, headers: res.headers, json: (await res.json().catch(() => null)) as Record<string, unknown> };
 }
 
@@ -63,6 +87,17 @@ async function newAccount() {
   const r = await call("POST", "/v1/accounts");
   expect(r.status).toBe(201);
   return { id: r.json.accountId as string, token: r.json.token as string };
+}
+
+let users = 0;
+/** A logged-in member (buying needs one): an anonymous account linked to a new Supabase user. Calls go with the Supabase token. */
+async function newMember() {
+  const a = await newAccount();
+  const sub = `user-${++users}`;
+  const token = await supabaseToken(sub);
+  const r = await call("POST", "/v1/auth/link", { token: a.token, supabase: token });
+  expect(r.json).toEqual({ accountId: a.id, linked: "new" });
+  return { id: a.id, token, sub, anonymous: a.token };
 }
 
 const balance = (r: { json: Record<string, unknown> }) => replay(r.json.entries as Entry[]);
@@ -73,7 +108,7 @@ async function plays(token: string, n: number, prefix = "round") {
 }
 
 beforeEach(() => {
-  env = { DB: sqliteD1(), TOSS_SECRET_KEY: "test_sk_dummy", ADMIN_TOKEN: "admin-secret-token", ALLOWED_ORIGINS: ORIGIN };
+  env = { DB: sqliteD1(), TOSS_SECRET_KEY: "test_sk_dummy", ADMIN_TOKEN: "admin-secret-token", ALLOWED_ORIGINS: ORIGIN, SUPABASE_URL: SUPABASE };
   now = new Date("2026-12-12T03:00:00Z");
   tossCalls = [];
   tossReply = () => Response.json({ status: "DONE" });
@@ -86,7 +121,7 @@ describe("accounts", () => {
     expect((await call("GET", "/v1/state")).status).toBe(401);
     expect((await call("GET", "/v1/state", { token: "wrong" })).status).toBe(401);
     const s = await call("GET", "/v1/state", { token: a.token });
-    expect(s.json).toEqual({ accountId: a.id, entries: [] });
+    expect(s.json).toEqual({ accountId: a.id, member: null, entries: [] });
   });
   it("answers CORS only for the allowed origin", async () => {
     const res = await handle(new Request("https://api.example/v1/health", { method: "OPTIONS", headers: { Origin: ORIGIN } }), env);
@@ -180,7 +215,7 @@ describe("buying credits", () => {
   }
 
   it("prices come from the server, the confirmed amount must match, then credits are added once", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     expect((await call("POST", "/v1/orders", { token: a.token, body: { productId: "free-stuff" } })).status).toBe(400);
     const o = await order(a.token, "c270");
     expect(o).toMatchObject({ amount: 9900, credits: 270 });
@@ -205,8 +240,8 @@ describe("buying credits", () => {
   });
 
   it("another account cannot confirm the order; a declined payment adds nothing", async () => {
-    const a = await newAccount();
-    const b = await newAccount();
+    const a = await newMember();
+    const b = await newMember();
     const o = await order(a.token);
     expect((await call("POST", "/v1/payments/confirm", { token: b.token, body: { orderId: o.orderId, paymentKey: "pk", amount: 3900 } })).status).toBe(404);
     tossReply = () => Response.json({ code: "REJECT_CARD_COMPANY", message: "카드 승인 거절" }, { status: 400 });
@@ -217,7 +252,7 @@ describe("buying credits", () => {
   });
 
   it("refund: unspent bought credits back pro rata through Toss cancel, once", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     const o = await order(a.token);
     await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: o.orderId, paymentKey: "pk_9", amount: 3900 } });
     await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } });
@@ -234,7 +269,7 @@ describe("buying credits", () => {
 
   /** An account with one paid order of 100 credits. */
   async function buyer() {
-    const a = await newAccount();
+    const a = await newMember();
     const o = await order(a.token);
     await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: o.orderId, paymentKey: "pk_9", amount: 3900 } });
     return { ...a, orderId: o.orderId, state: async () => balance(await call("GET", "/v1/state", { token: a.token })) };
@@ -284,7 +319,7 @@ describe("buying credits", () => {
   });
 
   it("an approved but unpaid virtual account adds nothing until the deposit", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     const o = await order(a.token);
     const paid = async () => balance(await call("GET", "/v1/state", { token: a.token })).paid;
     tossReply = () => payment(o.orderId, { status: "WAITING_FOR_DEPOSIT" });
@@ -359,7 +394,7 @@ describe("buying credits", () => {
   });
 
   it("webhook: a forged or mismatched event changes nothing; a failed lookup asks Toss to resend", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     const o = await order(a.token);
     const paid = async () => balance(await call("GET", "/v1/state", { token: a.token })).paid;
     tossReply = () => Response.json({ code: "NOT_FOUND_PAYMENT" }, { status: 404 });
@@ -380,7 +415,7 @@ describe("buying credits", () => {
   });
 
   it("a confirm whose first answer was lost still adds the credits, once", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     const o = await order(a.token);
     tossReply = (url) => (url.endsWith("/confirm") ? Response.json({ code: "ALREADY_PROCESSED_PAYMENT" }, { status: 400 }) : payment(o.orderId));
     const r = await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: o.orderId, paymentKey: "pk_9", amount: 3900 } });
@@ -389,7 +424,7 @@ describe("buying credits", () => {
 
   it("a player sees only their own paid orders", async () => {
     const a = await buyer();
-    const b = await newAccount();
+    const b = await newMember();
     await order(a.token); // never paid
     await refund(a.orderId);
     expect((await call("GET", "/v1/orders", { token: a.token })).json).toEqual({
@@ -423,7 +458,7 @@ describe("buying credits", () => {
   });
 
   it("no-ads and pass orders add their entry, not credits; no-ads cannot be bought twice", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     const n = await order(a.token, "noads");
     expect(n).toMatchObject({ amount: 4900, credits: 0 });
     tossReply = () => payment(n.orderId, { totalAmount: 4900, balanceAmount: 4900 });
@@ -438,7 +473,7 @@ describe("buying credits", () => {
   });
 
   it("a second no-ads order made in advance is refused before Toss confirms it", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     const first = await order(a.token, "noads");
     const second = await order(a.token, "noads");
     await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: first.orderId, paymentKey: "pk_1", amount: 4900 } });
@@ -457,7 +492,7 @@ describe("buying credits", () => {
     now = new Date(now.getTime() + 31 * 86_400_000); // the pass has ended
     expect((await del(a.id)).json).toEqual({ ok: true });
 
-    const b = await newAccount();
+    const b = await newMember();
     const n = await order(b.token, "noads");
     await call("POST", "/v1/payments/confirm", { token: b.token, body: { orderId: n.orderId, paymentKey: "pk_n", amount: 4900 } });
     expect((await del(b.id)).json.error).toBe("hasPurchase");
@@ -467,7 +502,7 @@ describe("buying credits", () => {
 
   /** An account with one paid 30-day pass. */
   async function passHolder() {
-    const a = await newAccount();
+    const a = await newMember();
     const o = await order(a.token, "pass30");
     await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: o.orderId, paymentKey: "pk_9", amount: 6900 } });
     const state = async () => balance(await call("GET", "/v1/state", { token: a.token }));
@@ -503,10 +538,67 @@ describe("buying credits", () => {
   });
 
   it("admin grants free credits once per reference", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     expect((await call("POST", "/v1/admin/grant", { admin: true, body: { accountId: a.id, credits: 30, ref: "report-12" } })).json).toEqual({ added: true });
     expect((await call("POST", "/v1/admin/grant", { admin: true, body: { accountId: a.id, credits: 30, ref: "report-12" } })).json).toEqual({ added: false });
     expect((await call("POST", "/v1/admin/grant", { admin: true, body: { accountId: "nobody", credits: 30, ref: "x" } })).status).toBe(400);
     expect(balance(await call("GET", "/v1/state", { token: a.token })).free).toBe(30);
+  });
+});
+
+describe("members (ADR-0008)", () => {
+  it("signing up keeps this device's credits and retires its recovery code", async () => {
+    const a = await newAccount();
+    await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } });
+    const before = balance(await call("GET", "/v1/state", { token: a.token })).total;
+    const jwt = await supabaseToken("u-new");
+    expect((await call("POST", "/v1/auth/link", { token: a.token, supabase: jwt })).json).toEqual({ accountId: a.id, linked: "new" });
+    const state = await call("GET", "/v1/state", { token: jwt });
+    expect(state.json.member).toEqual({ email: "u-new@example.com" });
+    expect(balance(state).total).toBe(before);
+    expect((await call("GET", "/v1/state", { token: a.token })).status).toBe(401);
+  });
+
+  it("logging in on another device uses the member's account and leaves that device's credits apart", async () => {
+    const m = await newMember();
+    const other = await newAccount();
+    await call("POST", "/v1/earn", { token: other.token, body: { source: "welcome" } });
+    expect((await call("POST", "/v1/auth/link", { token: other.token, supabase: m.token })).json).toEqual({ accountId: m.id, linked: "existing" });
+    expect(balance(await call("GET", "/v1/state", { token: m.token })).total).toBe(0);
+  });
+
+  it("refuses tokens that are forged, expired, for another project or without consent", async () => {
+    const a = await newAccount();
+    const wrongKey = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    for (const bad of [
+      await supabaseToken("u-x", {}, wrongKey.privateKey),
+      await supabaseToken("u-x", { exp: Math.floor(now.getTime() / 1000) - 1 }),
+      await supabaseToken("u-x", { iss: "https://other.supabase.co/auth/v1" }),
+      await supabaseToken("u-x", { aud: "anon", role: "anon" }),
+      "a.b.c",
+    ])
+      expect((await call("POST", "/v1/auth/link", { token: a.token, supabase: bad })).json.error).toBe("badLogin");
+    expect((await call("POST", "/v1/auth/link", { token: a.token, supabase: await supabaseToken("u-x", { user_metadata: {} }) })).json.error).toBe("agreeRequired");
+    // A valid token of a user who never linked reaches no account.
+    expect((await call("GET", "/v1/state", { token: await supabaseToken("u-x") })).status).toBe(401);
+    // Without the Supabase project set, nobody is a member.
+    env.SUPABASE_URL = undefined;
+    expect((await call("POST", "/v1/auth/link", { token: a.token, supabase: await supabaseToken("u-y") })).json.error).toBe("badLogin");
+  });
+
+  it("buying needs a login", async () => {
+    const a = await newAccount();
+    expect((await call("POST", "/v1/orders", { token: a.token, body: { productId: "c100" } })).json).toEqual({ error: "loginRequired" });
+    const m = await newMember();
+    expect((await call("POST", "/v1/orders", { token: m.token, body: { productId: "c100" } })).status).toBe(201);
+  });
+
+  it("the operator finds a member by email, and deleting the account ends the login", async () => {
+    const m = await newMember();
+    const found = await call("POST", "/v1/admin/account", { admin: true, body: { q: `${m.sub}@EXAMPLE.com` } });
+    expect(found.json.member).toMatchObject({ email: `${m.sub}@example.com` });
+    expect((found.json.account as { id: string }).id).toBe(m.id);
+    expect((await call("POST", "/v1/admin/delete-account", { admin: true, body: { accountId: m.id } })).json).toEqual({ ok: true });
+    expect((await call("GET", "/v1/state", { token: m.token })).status).toBe(401);
   });
 });

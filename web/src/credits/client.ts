@@ -2,6 +2,7 @@
  * Talks to the credits server (web/server). Without NEXT_PUBLIC_CREDITS_API the app runs in local
  * mode: the same ledger rules on the device, no purchases (plan/adr/0005-credits-server.md).
  */
+import { authEnabled } from "@/auth/supabase";
 import { sanitizeEntries, type Entry } from "./ledger";
 
 export const CREDITS_API = (process.env.NEXT_PUBLIC_CREDITS_API ?? "").replace(/\/+$/, "");
@@ -9,7 +10,8 @@ export const CREDITS_API = (process.env.NEXT_PUBLIC_CREDITS_API ?? "").replace(/
 export const TOSS_CLIENT_KEY = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "";
 
 export const remoteMode = () => CREDITS_API !== "";
-export const canBuy = () => remoteMode() && TOSS_CLIENT_KEY !== "";
+/** Buying also needs member login (ADR-0008): the server refuses orders without it. */
+export const canBuy = () => remoteMode() && TOSS_CLIENT_KEY !== "" && authEnabled();
 
 export class ApiError extends Error {
   constructor(
@@ -22,9 +24,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, init: { method?: string; token?: string; body?: unknown } = {}): Promise<Record<string, unknown>> {
+async function request(path: string, init: { method?: string; token?: string; body?: unknown; supabase?: string } = {}): Promise<Record<string, unknown>> {
   const headers: Record<string, string> = {};
   if (init.token) headers.Authorization = `Bearer ${init.token}`;
+  if (init.supabase) headers["X-Supabase-Token"] = init.supabase;
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
   let res: Response;
   try {
@@ -55,7 +58,17 @@ export const api = {
   },
   state: async (token: string) => {
     const r = await request("/v1/state", { token });
-    return { accountId: typeof r.accountId === "string" ? r.accountId : null, entries: sanitizeEntries(r.entries) };
+    const m = r.member as { email?: unknown } | null | undefined;
+    return {
+      accountId: typeof r.accountId === "string" ? r.accountId : null,
+      member: m && typeof m.email === "string" ? { email: m.email } : null,
+      entries: sanitizeEntries(r.entries),
+    };
+  },
+  /** Links this device's anonymous account to the logged-in member (or finds the member's own account). */
+  link: async (anonymousToken: string, supabaseToken: string) => {
+    const r = await request("/v1/auth/link", { method: "POST", token: anonymousToken, supabase: supabaseToken });
+    return { accountId: String(r.accountId), linked: r.linked === "new" ? ("new" as const) : ("existing" as const) };
   },
   earn: async (token: string, source: string, key: string) => sanitizeEntries((await request("/v1/earn", { method: "POST", token, body: { source, key } })).entries),
   spend: async (token: string, sink: string, target: string) => sanitizeEntries((await request("/v1/spend", { method: "POST", token, body: { sink, target } })).entries),

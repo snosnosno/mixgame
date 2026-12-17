@@ -26,6 +26,32 @@ describe("credits store", () => {
     vi.restoreAllMocks();
   });
 
+  it("login links this device's account, then calls go with the member's token and buying is allowed", async () => {
+    const { client, credits } = await load("https://credits.test");
+    const supa = await import("@/auth/supabase");
+    vi.spyOn(supa, "accessToken").mockResolvedValue("jwt.member.token");
+    credits.useCredits.setState({ token: "anon", accountId: "a1", member: null });
+    expect(await credits.useCredits.getState().buy("c100", "x")).toEqual({ ok: false, error: "loginRequired" });
+    const link = vi.spyOn(client.api, "link").mockResolvedValue({ accountId: "a1", linked: "new" });
+    const state = vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", member: { email: "me@example.com" }, entries: [] });
+    expect(await credits.useCredits.getState().link()).toEqual({ ok: true, linked: "new" });
+    expect(link).toHaveBeenCalledWith("anon", "jwt.member.token");
+    expect(state).toHaveBeenCalledWith("jwt.member.token");
+    expect(credits.useCredits.getState()).toMatchObject({ token: null, member: { email: "me@example.com" } });
+  });
+
+  it("a member whose session ended goes back to a fresh anonymous account", async () => {
+    const { client, credits } = await load("https://credits.test");
+    const supa = await import("@/auth/supabase");
+    vi.spyOn(supa, "accessToken").mockResolvedValue(null);
+    vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a2", token: "fresh" });
+    vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a2", member: null, entries: [] });
+    vi.spyOn(client.api, "earn").mockResolvedValue([]);
+    credits.useCredits.setState({ token: null, accountId: "a1", member: { email: "me@example.com" } });
+    expect(await credits.useCredits.getState().currentToken()).toBe("fresh");
+    expect(credits.useCredits.getState()).toMatchObject({ member: null, accountId: "a2" });
+  });
+
   it("play charges through the ledger and repeats are free", async () => {
     const { credits } = await load();
     const s = credits.useCredits.getState();
@@ -59,7 +85,7 @@ describe("credits store", () => {
     const welcome = { reason: "welcome", ref: "", kind: "free" as const, delta: 30, at: "2026-12-16T00:00:00.000Z" };
     const free = { reason: "freePlay", ref: "2026-12-16#p1234567", kind: "free" as const, delta: 0, at: "2026-12-16T00:00:01.000Z" };
     vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a1", token: "tok" });
-    vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", entries: [] });
+    vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", member: null, entries: [] });
     vi.spyOn(client.api, "earn").mockResolvedValue([welcome]);
     const spend = vi.spyOn(client.api, "spend").mockResolvedValue([welcome, free]);
     expect(await credits.useCredits.getState().play("p1234567")).toEqual({ ok: true });

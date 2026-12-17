@@ -7,6 +7,7 @@ import { PRODUCTS } from "@/credits/catalog";
 import { accessFor, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
+import { accessToken, auth } from "@/auth/supabase";
 import { useToday } from "@/lib/useToday";
 
 export const CREDITS_KEY = "mixgame-credits";
@@ -16,9 +17,12 @@ export type CreditResult = { ok: true } | { ok: false; error: LedgerError | stri
 interface CreditsStore {
   /** The ledger: on this device in local mode, a copy of the server's in remote mode. */
   entries: Entry[];
-  /** Remote mode: the anonymous account. */
+  /** Remote mode: the account, anonymous or a member's. */
   accountId: string | null;
+  /** The anonymous account's token; null once logged in (the member's Supabase token is used then). */
   token: string | null;
+  /** Logged in (ADR-0008): buying needs it. */
+  member: { email: string } | null;
   /** False when the server could not be reached (the cached ledger is shown). */
   online: boolean;
   ready: boolean;
@@ -32,6 +36,12 @@ interface CreditsStore {
   confirm: (p: { paymentKey: string; orderId: string; amount: number }) => Promise<CreditResult & { credits?: number }>;
   /** Moves this device to another account with its recovery code (remote mode). */
   restore: (token: string) => Promise<CreditResult>;
+  /** After a Supabase login or sign-up: this device's account becomes the member's (or the member's own is used). */
+  link: () => Promise<CreditResult & { linked?: "new" | "existing" }>;
+  /** Logs out and starts a fresh anonymous account on this device. */
+  signOut: () => Promise<void>;
+  /** The token calls go with: the member's access token, or the anonymous one. */
+  currentToken: () => Promise<string | null>;
 }
 
 /** The day the credit ledger counts free rounds and ads on: the server's (Korea) in remote mode, the device's in local mode. */
@@ -46,7 +56,7 @@ export const useCredits = create<CreditsStore>()(
     (set, get) => {
       /** Remote call with the account; keeps the server's ledger when it answers with an error too. */
       async function remote(fn: (token: string) => Promise<Entry[]>): Promise<CreditResult> {
-        const token = get().token;
+        const token = await get().currentToken();
         // No account yet because the server was out of reach at start: that is still "offline".
         if (!token) return { ok: false, error: get().online ? "noAccount" : "offline" };
         try {
@@ -63,15 +73,26 @@ export const useCredits = create<CreditsStore>()(
         entries: [],
         accountId: null,
         token: null,
+        member: null,
         online: true,
         ready: false,
+
+        currentToken: async () => {
+          if (!get().member) return get().token;
+          const jwt = await accessToken().catch(() => null);
+          if (jwt) return jwt;
+          // Logged out elsewhere or the session ended: back to a fresh anonymous account.
+          set({ member: null, token: null, accountId: null, entries: [] });
+          await get().init();
+          return get().token;
+        },
 
         init: async () => {
           if (!CREDITS_ENABLED) {
             set({ ready: true });
             return;
           }
-          if (remoteMode() && !get().token) {
+          if (remoteMode() && !get().token && !get().member) {
             try {
               const a = await api.createAccount();
               set({ accountId: a.accountId, token: a.token, entries: [] });
@@ -90,6 +111,7 @@ export const useCredits = create<CreditsStore>()(
           await remote(async (token) => {
             const r = await api.state(token);
             if (r.accountId) set({ accountId: r.accountId });
+            if (get().member && r.member) set({ member: r.member });
             return r.entries;
           });
         },
@@ -112,7 +134,7 @@ export const useCredits = create<CreditsStore>()(
 
         play: async (playId) => {
           // The first visit was offline, so there is no account yet: try once more before giving up.
-          if (remoteMode() && !get().token) {
+          if (remoteMode() && !get().token && !get().member) {
             await get().init();
             if (!get().token) return { ok: false, error: "offline" };
           }
@@ -120,7 +142,8 @@ export const useCredits = create<CreditsStore>()(
         },
 
         buy: async (productId, orderName) => {
-          const token = get().token;
+          if (!get().member) return { ok: false, error: "loginRequired" };
+          const token = await get().currentToken();
           if (!remoteMode() || !token) return { ok: false, error: "noAccount" };
           if (!PRODUCTS.some((p) => p.id === productId)) return { ok: false, error: "badProduct" };
           try {
@@ -133,7 +156,7 @@ export const useCredits = create<CreditsStore>()(
         },
 
         confirm: async (p) => {
-          const token = get().token;
+          const token = await get().currentToken();
           if (!token) return { ok: false, error: "noAccount" };
           try {
             const r = await api.confirm(token, p);
@@ -142,6 +165,38 @@ export const useCredits = create<CreditsStore>()(
           } catch (e) {
             return fail(e);
           }
+        },
+
+        link: async () => {
+          const jwt = await accessToken().catch(() => null);
+          if (!jwt) return { ok: false, error: "badLogin" };
+          try {
+            let anonymous = get().token;
+            if (!anonymous) {
+              await get().init();
+              anonymous = get().token;
+            }
+            let r;
+            try {
+              r = await api.link(anonymous ?? "", jwt);
+            } catch (e) {
+              // This device's anonymous account is gone (an old recovery code): link from a new one.
+              if (!(e instanceof ApiError && e.code === "unauthorized")) throw e;
+              const a = await api.createAccount();
+              r = await api.link(a.token, jwt);
+            }
+            set({ accountId: r.accountId, token: null, member: { email: "" }, online: true });
+            await get().refresh();
+            return { ok: true, linked: r.linked };
+          } catch (e) {
+            return fail(e);
+          }
+        },
+
+        signOut: async () => {
+          await (await auth()).signOut().catch(() => undefined);
+          set({ member: null, token: null, accountId: null, entries: [] });
+          await get().init();
         },
 
         restore: async (token) => {
@@ -160,14 +215,16 @@ export const useCredits = create<CreditsStore>()(
       version: 2,
       // Version 1 also saved pack trials; merge keeps only what version 2 knows.
       // Unchecked here on purpose: merge below sanitizes whatever was saved.
-      migrate: (persisted) => persisted as Pick<CreditsStore, "entries" | "accountId" | "token">,
+      migrate: (persisted) => persisted as Pick<CreditsStore, "entries" | "accountId" | "token" | "member">,
       skipHydration: true,
-      partialize: ({ entries, accountId, token }) => ({ entries, accountId, token }),
+      partialize: ({ entries, accountId, token, member }) => ({ entries, accountId, token, member }),
       // Saved data is untrusted: keep well-formed parts only.
       merge: (persisted, current) => {
         const p = (typeof persisted === "object" && persisted !== null ? persisted : {}) as Record<string, unknown>;
         const str = (v: unknown) => (typeof v === "string" && v.length <= 200 ? v : null);
-        return { ...current, entries: sanitizeEntries(p.entries), accountId: str(p.accountId), token: str(p.token) };
+        const m = p.member as { email?: unknown } | null | undefined;
+        const member = m && typeof m.email === "string" && m.email.length <= 254 ? { email: m.email } : null;
+        return { ...current, entries: sanitizeEntries(p.entries), accountId: str(p.accountId), token: str(p.token), member };
       },
     },
   ),
