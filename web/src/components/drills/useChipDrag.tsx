@@ -112,7 +112,7 @@ export function useChipDrag(onDrop: (from: ChipPlace, to: ChipPlace, d: number, 
       settled.current = true;
       if (!cur.moved) return fly(d, cur.n, el, on.current.onTap(from, d, cur.n));
       const to = targetAt(ev.clientX, ev.clientY);
-      if (to !== null) on.current.onDrop(from, to === "pot" || to === "stack" ? to : Number(to), d, cur.n);
+      if (to !== null) on.current.onDrop(from, to === "pot" || to.startsWith("s") ? (to as ChipPlace) : Number(to), d, cur.n);
     };
     const onCancel = (ev: PointerEvent) => ev.pointerId === pointer && stop();
     settled.current = false;

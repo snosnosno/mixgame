@@ -287,8 +287,12 @@ export function chipsFor(amount: number, colours: readonly number[]): { stacks: 
 
 /** Where money lies for the answer: the pot, or a winner's pile (its place in `winners`). */
 export type MoneyPlace = number | "pot";
-/** Where chips lie on the felt: also the stack the dealer is building before pushing it to a winner. */
-export type ChipPlace = MoneyPlace | "stack";
+/** One of the dealer's stacks, cut out of the pot to be compared with the others and then pushed: s0, s1 … */
+export type StackPlace = `s${number}`;
+/** Where chips lie on the felt: the pot, a winner's pile, or one of the dealer's stacks. */
+export type ChipPlace = MoneyPlace | StackPlace;
+export const isStack = (p: ChipPlace): p is StackPlace => typeof p === "string" && p !== "pot";
+export const stackAt = (i: number): StackPlace => `s${i}`;
 
 /** Money lying in a place. */
 export const heldAt = (q: Pick<PayoutQuestion, "pot">, a: PayoutAnswer, place: MoneyPlace) => (place === "pot" ? amountLeft(q, a) : amountOf(a.values[place]));
@@ -325,28 +329,36 @@ export function breakChip(stacks: readonly ChipStack[], d: number, colours: read
 /** The chips lying in the pot and in front of each winner: [pot, winner 0, winner 1 …]. */
 export type ChipPiles = readonly (readonly ChipStack[])[];
 
-/** Everything on the felt: the amounts, the pot and winners' piles, and the stack in the dealer's hands (still the pot's money). */
+/** Everything on the felt: the amounts, the pot and winners' piles, and the dealer's stacks (still the pot's money). */
 export interface Felt {
   a: PayoutAnswer;
   piles: ChipPiles;
-  stack: readonly ChipStack[];
+  stacks: ChipPiles;
 }
 
-const pileAt = (f: Felt, place: ChipPlace) => (place === "stack" ? f.stack : f.piles[place === "pot" ? 0 : place + 1]);
+const pileAt = (f: Felt, place: ChipPlace) => (isStack(place) ? f.stacks[Number(place.slice(1))] : f.piles[place === "pot" ? 0 : place + 1]);
+/** Money in the dealer's stacks. */
+export const stacked = (f: Pick<Felt, "stacks">) => f.stacks.reduce((t, s) => t + worth(s), 0);
 
 /**
  * Moves `n` chips of `d` as they lie: a colour that is short is not made up from other chips (break a
- * bigger chip first). Null when `from` does not hold them.
+ * bigger chip first). Null when `from` does not hold them, or a place is not on the felt.
  */
 export function moveOnFelt(q: Pick<PayoutQuestion, "pot">, f: Felt, from: ChipPlace, to: ChipPlace, d: number, n: number): Felt | null {
-  if (from === to || n <= 0 || countOf(pileAt(f, from), d) < n) return null;
-  const money = (p: ChipPlace): MoneyPlace => (p === "stack" ? "pot" : p);
+  if (from === to || n <= 0 || !pileAt(f, to) || countOf(pileAt(f, from) ?? [], d) < n) return null;
+  const money = (p: ChipPlace): MoneyPlace => (isStack(p) ? "pot" : p);
   const after = (p: ChipPlace) => (p === from ? addChips(pileAt(f, p), d, -n) : p === to ? addChips(pileAt(f, p), d, n) : pileAt(f, p));
-  return { a: moveChips(q, f.a, money(from), money(to), d * n), piles: f.piles.map((_, i) => after(i === 0 ? "pot" : i - 1)), stack: after("stack") };
+  return { a: moveChips(q, f.a, money(from), money(to), d * n), piles: f.piles.map((_, i) => after(i === 0 ? "pot" : i - 1)), stacks: f.stacks.map((_, i) => after(stackAt(i))) };
 }
 
 /** Every chip lying in `from` moved to `to`. */
 export const moveAll = (q: Pick<PayoutQuestion, "pot">, f: Felt, from: ChipPlace, to: ChipPlace): Felt => pileAt(f, from).reduce((g, s) => moveOnFelt(q, g, from, to, s.denomination, s.count) ?? g, f);
+
+/** The pot cut into `n` stacks: new ones start empty, and the chips of stacks taken away go back to the pot. */
+export function stacksFor(q: Pick<PayoutQuestion, "pot">, f: Felt, n: number): Felt {
+  const back = f.stacks.slice(n).reduce((g, _, i) => moveAll(q, g, stackAt(n + i), "pot"), f);
+  return { ...back, stacks: Array.from({ length: n }, (_, i) => back.stacks[i] ?? []) };
+}
 
 /**
  * Piles that match the amounts: one whose money was typed instead of pushed is coloured up again.
