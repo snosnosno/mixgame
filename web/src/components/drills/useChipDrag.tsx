@@ -71,14 +71,15 @@ export function useChipDrag(onDrop: (from: ChipPlace, to: ChipPlace, d: number, 
     setFlights((f) => [...f, { id, d, n, ...a, dx: b.x - a.x, dy: b.y - a.y }]);
   }, []);
 
-  const grab = useCallback((e: ReactPointerEvent, from: ChipPlace, d: number, held: number) => {
+  /** `whole`: pick up that many chips at once (the dealer's stack), without growing the hand. */
+  const grab = useCallback((e: ReactPointerEvent, from: ChipPlace, d: number, held: number, whole?: number) => {
     if (e.button !== 0 || held < d) return;
     release.current();
     const pointer = e.pointerId;
     const el = e.currentTarget;
-    const max = Math.floor(held / d);
+    const max = whole ?? Math.floor(held / d);
     const start = { x: e.clientX, y: e.clientY };
-    let cur: Hand = { d, n: 1, from, ...start, over: null, moved: false };
+    let cur: Hand = { d, n: whole ?? 1, from, ...start, over: null, moved: false };
     let timer: ReturnType<typeof setTimeout>;
     const set = (next: Partial<Hand>) => {
       cur = { ...cur, ...next };
@@ -111,7 +112,7 @@ export function useChipDrag(onDrop: (from: ChipPlace, to: ChipPlace, d: number, 
       settled.current = true;
       if (!cur.moved) return fly(d, cur.n, el, on.current.onTap(from, d, cur.n));
       const to = targetAt(ev.clientX, ev.clientY);
-      if (to !== null) on.current.onDrop(from, to === "pot" ? "pot" : Number(to), d, cur.n);
+      if (to !== null) on.current.onDrop(from, to === "pot" || to === "stack" ? to : Number(to), d, cur.n);
     };
     const onCancel = (ev: PointerEvent) => ev.pointerId === pointer && stop();
     settled.current = false;

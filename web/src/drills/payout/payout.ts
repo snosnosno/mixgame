@@ -10,7 +10,7 @@ import type { DrillDefinition, DrillOptions } from "../types";
 /**
  * Payout drill (06-house-rules §2): the showdown is decided; the dealer pushes the pot. The pot is a
  * mix of chip colours (the smallest of them is the odd chip); given who won each half, pay every winner,
- * by pushing chips or typing the amount.
+ * by stacking chips and pushing the stack (breaking a big chip into smaller ones first), or by typing the amount.
  * - Hi-lo: half each; an odd chip between halves goes to the high. No qualifying low → high scoops.
  * - Split draw games: half to the low (2-7 / A-5), half to the badugi; the odd chip between halves goes
  *   to the badeucey 2-7 half / the badacey A-5 half (oddChipSideFor). Both halves always have a winner.
@@ -245,14 +245,16 @@ export function chipsFor(amount: number, colours: readonly number[]): { stacks: 
   return { stacks, rest: left };
 }
 
-/** The pot, or a winner's pile (its place in `winners`). */
-export type ChipPlace = number | "pot";
+/** Where money lies for the answer: the pot, or a winner's pile (its place in `winners`). */
+export type MoneyPlace = number | "pot";
+/** Where chips lie on the felt: also the stack the dealer is building before pushing it to a winner. */
+export type ChipPlace = MoneyPlace | "stack";
 
 /** Money lying in a place. */
-export const heldAt = (q: Pick<PayoutQuestion, "pot">, a: PayoutAnswer, place: ChipPlace) => (place === "pot" ? amountLeft(q, a) : amountOf(a.values[place]));
+export const heldAt = (q: Pick<PayoutQuestion, "pot">, a: PayoutAnswer, place: MoneyPlace) => (place === "pot" ? amountLeft(q, a) : amountOf(a.values[place]));
 
 /** Moves chips worth `amount` from one place to another; the same answer when `from` does not hold that much. */
-export function moveChips(q: Pick<PayoutQuestion, "pot">, a: PayoutAnswer, from: ChipPlace, to: ChipPlace, amount: number): PayoutAnswer {
+export function moveChips(q: Pick<PayoutQuestion, "pot">, a: PayoutAnswer, from: MoneyPlace, to: MoneyPlace, amount: number): PayoutAnswer {
   if (from === to || amount <= 0 || amount > heldAt(q, a, from)) return a;
   const values = a.values.map((v, i) => {
     if (i !== from && i !== to) return v;
@@ -263,54 +265,56 @@ export function moveChips(q: Pick<PayoutQuestion, "pot">, a: PayoutAnswer, from:
 }
 
 const bySize = (stacks: readonly ChipStack[]) => stacks.filter((s) => s.count > 0).sort((x, y) => y.denomination - x.denomination);
-const worth = (stacks: readonly ChipStack[]) => stacks.reduce((t, s) => t + s.denomination * s.count, 0);
+export const worth = (stacks: readonly ChipStack[]) => stacks.reduce((t, s) => t + s.denomination * s.count, 0);
+const countOf = (stacks: readonly ChipStack[], d: number) => stacks.find((s) => s.denomination === d)?.count ?? 0;
 
 /** Adds `n` chips of `d` (negative: takes them away) to a pile. */
-const addChips = (stacks: readonly ChipStack[], d: number, n: number): ChipStack[] => {
-  const count = stacks.find((s) => s.denomination === d)?.count ?? 0;
-  return bySize([...stacks.filter((s) => s.denomination !== d), { denomination: d, count: count + n }]);
-};
+const addChips = (stacks: readonly ChipStack[], d: number, n: number): ChipStack[] => bySize([...stacks.filter((s) => s.denomination !== d), { denomination: d, count: countOf(stacks, d) + n }]);
 
 /**
- * A pile after `n` chips of `d` leave it; the pile must hold that much. Short of that colour, the dealer
- * makes change: the smallest bigger chip is broken, or with none, smaller chips are handed over.
- * Every colour divides the next one up, so the change is always exact.
+ * Breaks one chip of `d` into the next smaller colour in play (25,000 → five 5,000s), as a dealer makes
+ * change before cutting chips out. Null with no such chip or no smaller colour. Every colour divides the
+ * next one up, so the change is exact.
  */
-export function takeChips(stacks: readonly ChipStack[], d: number, n: number): ChipStack[] {
-  let pile = bySize(stacks);
-  let short = n - (pile.find((s) => s.denomination === d)?.count ?? 0);
-  while (short > 0) {
-    const bigger = pile.filter((s) => s.denomination > d).at(-1);
-    if (!bigger) break;
-    pile = addChips(addChips(pile, bigger.denomination, -1), d, bigger.denomination / d);
-    short -= bigger.denomination / d;
-  }
-  if (short <= 0) return addChips(pile, d, -n);
-  let owed = short * d;
-  return bySize(
-    pile.map((s) => {
-      if (s.denomination >= d) return { ...s, count: s.denomination === d ? 0 : s.count };
-      const given = Math.min(s.count, Math.floor(owed / s.denomination));
-      owed -= given * s.denomination;
-      return { ...s, count: s.count - given };
-    }),
-  );
+export function breakChip(stacks: readonly ChipStack[], d: number, colours: readonly number[]): ChipStack[] | null {
+  const smaller = Math.max(0, ...colours.filter((c) => c < d));
+  if (!smaller || countOf(stacks, d) < 1) return null;
+  return addChips(addChips(stacks, d, -1), smaller, d / smaller);
 }
 
 /** The chips lying in the pot and in front of each winner: [pot, winner 0, winner 1 …]. */
 export type ChipPiles = readonly (readonly ChipStack[])[];
-const pileOf = (place: ChipPlace) => (place === "pot" ? 0 : place + 1);
 
-/** The same move as `moveChips`, chip by chip, so a pile keeps the colours it was given. */
-export const movePile = (piles: ChipPiles, from: ChipPlace, to: ChipPlace, d: number, n: number): ChipPiles =>
-  piles.map((p, i) => (i === pileOf(from) ? takeChips(p, d, n) : i === pileOf(to) ? addChips(p, d, n) : p));
+/** Everything on the felt: the amounts, the pot and winners' piles, and the stack in the dealer's hands (still the pot's money). */
+export interface Felt {
+  a: PayoutAnswer;
+  piles: ChipPiles;
+  stack: readonly ChipStack[];
+}
+
+const pileAt = (f: Felt, place: ChipPlace) => (place === "stack" ? f.stack : f.piles[place === "pot" ? 0 : place + 1]);
+
+/**
+ * Moves `n` chips of `d` as they lie: a colour that is short is not made up from other chips (break a
+ * bigger chip first). Null when `from` does not hold them.
+ */
+export function moveOnFelt(q: Pick<PayoutQuestion, "pot">, f: Felt, from: ChipPlace, to: ChipPlace, d: number, n: number): Felt | null {
+  if (from === to || n <= 0 || countOf(pileAt(f, from), d) < n) return null;
+  const money = (p: ChipPlace): MoneyPlace => (p === "stack" ? "pot" : p);
+  const after = (p: ChipPlace) => (p === from ? addChips(pileAt(f, p), d, -n) : p === to ? addChips(pileAt(f, p), d, n) : pileAt(f, p));
+  return { a: moveChips(q, f.a, money(from), money(to), d * n), piles: f.piles.map((_, i) => after(i === 0 ? "pot" : i - 1)), stack: after("stack") };
+}
+
+/** Every chip lying in `from` moved to `to`. */
+export const moveAll = (q: Pick<PayoutQuestion, "pot">, f: Felt, from: ChipPlace, to: ChipPlace): Felt => pileAt(f, from).reduce((g, s) => moveOnFelt(q, g, from, to, s.denomination, s.count) ?? g, f);
 
 /**
  * Piles that match the amounts: one whose money was typed instead of pushed is coloured up again.
- * An amount typed past the pot shows no more chips than the pot had.
+ * `held`: money in the dealer's stack, out of the pot pile. An amount typed past the pot shows no more
+ * chips than the pot had.
  */
-export function pilesFor(q: PayoutQuestion, a: PayoutAnswer, piles: ChipPiles): ChipPiles {
-  const amounts = [amountLeft(q, a), ...a.values.map(amountOf)];
+export function pilesFor(q: PayoutQuestion, a: PayoutAnswer, piles: ChipPiles, held = 0): ChipPiles {
+  const amounts = [amountLeft(q, a) - held, ...a.values.map(amountOf)];
   return amounts.map((amount, i) => (piles[i] && worth(piles[i]) === amount ? piles[i] : chipsFor(Math.min(amount, q.pot), denominations(q)).stacks));
 }
 

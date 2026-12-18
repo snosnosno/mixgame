@@ -3,10 +3,12 @@ import { endGame, holdClock } from "./helpers";
 
 /** Tap a winner's pile. */
 const pick = (page: Page, seat: number) => page.getByRole("button", { name: new RegExp(`^${seat}번 [\\d,]+$`) }).click();
-/** Push chips of these values ("25,000", "1,000" …) to the winner picked. */
+/** Put chips of these values ("25,000", "1,000" …) from the pot on the dealer's stack. */
 async function chips(page: Page, taps: string[]) {
-  for (const tap of taps) await page.getByRole("button", { name: `${tap} 칩 주기` }).click();
+  for (const tap of taps) await page.getByRole("button", { name: `${tap} 칩 쌓기`, exact: true }).click();
 }
+/** The dealer's stack, named by its amount and who it goes to. */
+const stackTray = (page: Page) => page.locator("[data-stack]");
 
 test("payout drill (PLO8): a pot of mixed chips, paid by pushing chips and by typing", async ({ page }) => {
   await page.clock.install();
@@ -18,9 +20,22 @@ test("payout drill (PLO8): a pot of mixed chips, paid by pushing chips and by ty
   await expect(page.getByText("25,000×3 · 5,000×6 · 1,000×1")).toBeVisible();
   const push = page.getByRole("button", { name: "분배 확인" });
 
-  await pick(page, 1);
-  await chips(page, ["25,000", "25,000", "1,000", "1,000", "1,000", "1,000"]);
+  // 53,000 for seat 1: two 25,000s and three 1,000s, but the pot holds one 1,000.
+  await chips(page, ["25,000", "25,000", "1,000"]);
+  await expect(page.getByRole("button", { name: "1,000 칩 쌓기", exact: true })).toBeDisabled();
+  // Change is made by hand: a 5,000 broken into five 1,000s.
+  await page.getByRole("button", { name: "칩 교환", exact: true }).click();
+  await expect(page.getByRole("button", { name: "1,000 칩 교환", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "5,000 칩 교환", exact: true }).click();
+  await page.getByRole("button", { name: "칩 교환", exact: true }).click();
+  await chips(page, ["1,000"]);
+  await expect(stackTray(page)).toHaveAccessibleName("쌓은 칩 52,000을 1번에게 주기");
+  await chips(page, ["1,000", "1,000"]);
   await page.getByRole("button", { name: "되돌리기" }).click();
+  await expect(stackTray(page)).toHaveAccessibleName("쌓은 칩 53,000을 1번에게 주기");
+  await expect(stackTray(page)).toContainText("25,000×2 · 1,000×3");
+  await pick(page, 1);
+  await expect(page.getByRole("button", { name: "1번 53,000" })).toBeVisible();
   await expect(page.getByText("남은 팟 53,000").first()).toBeVisible();
   await expect(push).toBeDisabled();
 
@@ -47,8 +62,8 @@ test("payout drill (Stud8): highest-card note, a wrong pile is marked with the r
   await page.goto("/games/stud8/payout/?seed=shot2&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByText("카드: 이긴 5장 중 최고 카드")).toBeVisible();
-  await pick(page, 2);
   await chips(page, ["1,000", "500", "100"]);
+  await pick(page, 2);
   await pick(page, 6);
   await page.getByRole("button", { name: "남은 팟 전부" }).click();
   await page.getByRole("button", { name: "분배 확인" }).click();
@@ -60,7 +75,7 @@ test("payout drill (Stud8): highest-card note, a wrong pile is marked with the r
   await expect(page.getByRole("dialog")).toContainText("이긴 5장 중 최고 카드가 높은 승자부터");
 });
 
-test("payout drill on a touch screen: a long press sends every chip held, a drag moves them", async ({ browser }) => {
+test("payout drill on a touch screen: a long press stacks every chip held, a drag moves them, a tap pushes the stack", async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, storageState: "e2e/unlocked.json", serviceWorkers: "block", locale: "ko-KR", baseURL: "http://127.0.0.1:4173" });
   const page = await context.newPage();
   await page.goto("/games/plo8/payout/?seed=shot2&players=6");
@@ -73,35 +88,41 @@ test("payout drill on a touch screen: a long press sends every chip held, a drag
     return [b.x + b.width / 2, b.y + b.height / 2] as const;
   };
   const amount = async (seat: number) => Number((await tray(seat).getAttribute("aria-label"))!.replace(/^\d번 |,/g, ""));
-  const five = page.getByRole("button", { name: "5,000 칩 주기", exact: true });
+  const five = page.getByRole("button", { name: "5,000 칩 쌓기", exact: true });
+  const stacked = async () => Number((await stackTray(page).getAttribute("aria-label"))!.replace(/^쌓은 칩 |을.*$|,/g, ""));
 
-  // A short tap sends exactly one.
+  // A short tap stacks exactly one.
   await five.tap();
-  await expect(tray(1)).toHaveAccessibleName("1번 5,000");
+  await expect(stackTray(page)).toHaveAccessibleName("쌓은 칩 5,000을 1번에게 주기");
 
   await touch("touchStart", ...(await centre(five)));
   // Past the browser's own long-press time.
-  await expect(page.locator("[data-hand]")).toContainText(/×[4-9]/);
+  await expect(page.locator("[data-hand]")).toContainText(/×[3-9]/);
   await touch("touchEnd");
-  await expect.poll(() => amount(1)).toBeGreaterThanOrEqual(25_000);
+  await expect.poll(stacked).toBeGreaterThanOrEqual(20_000);
+  const held = await stacked();
+  // A tap on the stack pushes all of it to the winner picked.
+  await stackTray(page).tap();
+  await expect.poll(() => amount(1)).toBe(held);
   const given = await amount(1);
 
-  const [x, y] = await centre(five);
+  // The 5,000s may all be on the stack: a 25,000 is dragged straight to seat 6.
+  const [x, y] = await centre(page.getByRole("button", { name: "25,000 칩 쌓기", exact: true }));
   const [tx, ty] = await centre(tray(6));
   await touch("touchStart", x, y);
   for (let k = 1; k <= 5; k++) await touch("touchMove", x + ((tx - x) * k) / 5, y + ((ty - y) * k) / 5);
   await touch("touchEnd");
-  await expect(tray(6)).toHaveAccessibleName("6번 5,000");
+  await expect(tray(6)).toHaveAccessibleName("6번 25,000");
   expect(await amount(1)).toBe(given);
   await context.close();
 });
 
-test("payout drill: chips are dragged to a winner, held for more, and dragged back to the pot", async ({ page }) => {
+test("payout drill: chips are dragged to a winner, held onto the stack, the stack dragged whole, chips dragged back", async ({ page }) => {
   // Pot 106,000 = 25,000×3 · 5,000×6 · 1,000×1; winners 1, 4 and 6.
   await page.goto("/games/plo8/payout/?seed=shot2&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const tray = (seat: number) => page.getByRole("button", { name: new RegExp(`^${seat}번 [\\d,]+$`) });
-  const stack = (chip: string) => page.getByRole("button", { name: `${chip} 칩 주기`, exact: true });
+  const stack = (chip: string) => page.getByRole("button", { name: `${chip} 칩 쌓기`, exact: true });
   const centre = async (l: Locator) => {
     const b = (await l.boundingBox())!;
     return [b.x + b.width / 2, b.y + b.height / 2] as const;
@@ -118,12 +139,16 @@ test("payout drill: chips are dragged to a winner, held for more, and dragged ba
   await expect(tray(4)).toHaveAccessibleName("4번 25,000");
   await expect(tray(4)).toHaveAttribute("aria-pressed", "true");
 
-  // Held: the hand fills up, and letting go without moving sends all of it to the winner picked.
+  // Held: the hand fills up, and letting go without moving puts all of it on the stack.
   await page.mouse.move(...(await centre(stack("5,000"))));
   await page.mouse.down();
   await expect(page.locator("[data-hand]")).toContainText(/×\d/);
   await page.mouse.up();
+  await expect(tray(4)).toHaveAccessibleName("4번 25,000");
+  // The stack is dragged to the winner as one.
+  await drag(stackTray(page), tray(4));
   await expect(tray(4)).not.toHaveAccessibleName("4번 25,000");
+  await expect(stackTray(page)).toBeDisabled();
   const held = Number((await tray(4).getAttribute("aria-label"))!.replace(/^4번 |,/g, "")) - 25_000;
   expect(held).toBeGreaterThanOrEqual(10_000);
   expect(held % 5_000).toBe(0);
