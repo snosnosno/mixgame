@@ -5,7 +5,7 @@ import { splitSides, oddChipSideFor } from "@/poker/betting/payout";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
 import { CHIP_DENOMINATIONS } from "@/poker/core/chips";
-import { amountLeft, breakChip, buttonOrder, chipsFor, denominations, generatePayout, moveAll, moveChips, moveOnFelt, payoutDrill, payoutMarks, payoutPoints, payoutPossible, pilesFor, potStacks, startPayout, studOrder, typeAmount, worth, type ChipPlace, type Felt, type PayoutQuestion } from "./payout";
+import { amountLeft, BREAK_SHARE, breakChip, payableAsIs, buttonOrder, chipsFor, denominations, generatePayout, moveAll, moveChips, moveOnFelt, payoutDrill, payoutMarks, payoutPoints, payoutPossible, pilesFor, potStacks, startPayout, studOrder, typeAmount, worth, type ChipPlace, type Felt, type PayoutQuestion } from "./payout";
 
 const gen = (id: string, seed: string, players = 5) => generatePayout(getVariant(id), createRng(seed), { players });
 const right = (q: PayoutQuestion) => ({ values: q.winners.map((w) => String(q.split.amounts[w])), submitted: true });
@@ -135,7 +135,7 @@ describe("payout drill (06 §2)", () => {
 });
 
 describe("the pot: mixed chips", () => {
-  it("2–4 colours in a row of the chip set, the smallest is the odd chip, the pot is their sum", () => {
+  it("colours from the chip set, the smallest is the odd chip, the pot is their sum", () => {
     const units = new Set<number>();
     for (let i = 0; i < 400; i++) {
       const q = generatePayout(getVariant("nlhe"), createRng(`chips:${i}`), { players: 6 });
@@ -144,7 +144,7 @@ describe("the pot: mixed chips", () => {
       expect(ds.length).toBeGreaterThanOrEqual(1);
       const idx = ds.map((d) => CHIP_DENOMINATIONS.indexOf(d as never));
       expect(idx.every((k) => k >= 0 && k <= 4)).toBe(true);
-      expect(idx[0] - idx[idx.length - 1]).toBeGreaterThanOrEqual(1);
+      // A pot dealt with its change made may hold fewer colours than it was dealt with.
       expect(idx[0] - idx[idx.length - 1]).toBeLessThanOrEqual(3);
       expect(q.unit).toBe(ds[ds.length - 1]);
       expect(q.stacks.every((s) => s.count >= 1)).toBe(true);
@@ -194,6 +194,23 @@ describe("paying the winners", () => {
     expect(moveChips(q, a, 0, 1, q.unit * 2)).toBe(a);
   });
   const pile = (...xs: [number, number][]) => xs.map(([denomination, count]) => ({ denomination, count }));
+  it("about BREAK_SHARE of pots need a chip broken; the rest pay as they lie, in a handful of chips", () => {
+    for (const id of ["plo8", "stud8", "nlhe"]) {
+      let need = 0;
+      for (let i = 0; i < 300; i++) {
+        const x = gen(id, `brk${i}`, 6);
+        expect(worth(x.stacks)).toBe(x.pot);
+        expect(Math.max(...x.stacks.map((s) => s.count))).toBeLessThanOrEqual(25);
+        if (!payableAsIs(x.stacks, x.winners.map((w) => x.split.amounts[w]))) need++;
+      }
+      expect(Math.abs(need / 300 - BREAK_SHARE)).toBeLessThan(0.1);
+    }
+  });
+  it("payableAsIs cuts the pot into the amounts only with the chips there", () => {
+    const pot = pile([25000, 3], [5000, 6], [1000, 1]);
+    expect(payableAsIs(pot, [53000, 27000, 26000])).toBe(false);
+    expect(payableAsIs(pot, [55000, 26000, 25000])).toBe(true);
+  });
   it("chips move as they lie: a short colour is not made up, a big chip is broken by hand", () => {
     const pot = pile([25000, 3], [5000, 6], [1000, 1]);
     const f: Felt = { a: { values: ["", ""], submitted: false }, piles: [pot, [], []], stack: [] };

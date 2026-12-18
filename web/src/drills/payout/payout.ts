@@ -74,6 +74,8 @@ const TOP_CHIP = CHIP_DENOMINATIONS.indexOf(25000);
 /** Share of questions where some odd chip has to be placed. */
 export const ODD_SHARE = 0.75;
 const TRIES = 200;
+/** Share of questions where the pot, as dealt, cannot be paid without breaking a chip first. */
+export const BREAK_SHARE = 0.3;
 
 export const payoutDrill: DrillDefinition<PayoutQuestion> = {
   id: "payout",
@@ -209,11 +211,49 @@ function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): 
 export function generatePayout(spec: VariantSpec, rng: Rng, { players }: Pick<DrillOptions, "players">): PayoutQuestion {
   const n = Math.max(3, Math.min(players, spec.maxPlayers));
   const wantOdd = rng() < ODD_SHARE;
+  const wantBreak = rng() < BREAK_SHARE;
   for (let i = 0; i < TRIES; i++) {
     const q = deal(spec, rng, n, i < TRIES / 2 ? wantOdd : null);
-    if (q) return q;
+    if (!q) continue;
+    const amounts = q.winners.map((w) => q.split.amounts[w]);
+    if (!wantBreak) return { ...q, stacks: changedUp(q.stacks, amounts) };
+    // A pot that needs change: deal again (up to half the tries) until one does.
+    if (!payableAsIs(q.stacks, amounts) || i >= TRIES / 2) return q;
   }
   throw new Error("Could not deal a payout");
+}
+
+/**
+ * Whether the chips can be cut into these amounts as they lie, with no chip broken: each amount in
+ * turn (largest first) tries the most of each colour, largest first, then fewer.
+ */
+export function payableAsIs(stacks: readonly ChipStack[], amounts: readonly number[]): boolean {
+  const [amount, ...rest] = [...amounts].sort((x, y) => y - x);
+  if (amount === undefined) return true;
+  const cut = (i: number, left: number, pile: readonly ChipStack[]): boolean => {
+    if (left === 0) return payableAsIs(pile, rest);
+    if (i >= pile.length) return false;
+    const { denomination: d, count } = pile[i];
+    for (let n = Math.min(count, Math.floor(left / d)); n >= 0; n--) {
+      if (cut(i + 1, left - n * d, pile.map((s, j) => (j === i ? { ...s, count: s.count - n } : s)))) return true;
+    }
+    return false;
+  };
+  return cut(0, amount, bySize(stacks));
+}
+
+/**
+ * A pot with the change already made: each winner's amount in the fewest chips, put together, using
+ * every colour from the pot's smallest to its largest (the largest may then be missing). Every colour divides the next one up, so the
+ * amounts are exact.
+ */
+function changedUp(stacks: readonly ChipStack[], amounts: readonly number[]): ChipStack[] {
+  const [hi, lo] = [stacks[0].denomination, stacks[stacks.length - 1].denomination];
+  const colours = CHIP_DENOMINATIONS.filter((d) => d >= lo && d <= hi);
+  let pile = amounts.reduce<ChipStack[]>((p, amount) => chipsFor(amount, colours).stacks.reduce((q, c) => addChips(q, c.denomination, c.count), p), []);
+  // The smallest chip stays in the pot (it is the odd chip): break down to it. Breaking keeps it payable.
+  while (pile[pile.length - 1].denomination > lo) pile = breakChip(pile, pile[pile.length - 1].denomination, colours)!;
+  return pile;
 }
 
 export const startPayout = (q: PayoutQuestion): PayoutAnswer => ({ values: q.winners.map(() => ""), submitted: false });
