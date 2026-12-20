@@ -35,7 +35,7 @@
 | POST | `/v1/admin/grant` | Bearer ADMIN_TOKEN | `{accountId, ref, credits}` 수동 지급(오류 신고 보상 등, 1~1000. 같은 ref는 한 번만) |
 
 ## 배포 순서
-`web/`에서 실행합니다.
+`web/`에서 **`npm run server:setup`** 하나로 아래를 모두 합니다(`setup.mjs`: 로그인 → D1 생성과 id 기록 → 마이그레이션 → 배포 → ADMIN_TOKEN 생성 → TOSS_SECRET_KEY 입력 → 상태 확인). 이미 끝난 단계는 건너뛰므로 서버 코드를 고친 뒤에도 같은 명령을 씁니다. 손으로 할 때의 명령은 다음과 같습니다.
 
 ```bash
 npx wrangler login

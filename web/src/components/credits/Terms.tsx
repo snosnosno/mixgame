@@ -10,7 +10,7 @@ import { BusinessPanel } from "../BusinessInfo";
 /** The credit terms changed with per-round credits (ADR-0007); the free terms did not. */
 const CREDIT_TERMS_DATE = "2026-12-16";
 export const TERMS_DATE = CREDITS_ENABLED ? CREDIT_TERMS_DATE : "2026-12-13";
-export const PRIVACY_DATE = "2026-12-13";
+export const PRIVACY_DATE = "2026-12-20";
 
 export function Terms() {
   return <PolicyPage kind="terms" />;

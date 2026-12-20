@@ -1,4 +1,4 @@
-# 다음 세션 프롬프트 (칩 조작·안내 개선 이후)
+# 다음 세션 프롬프트 (3.9.0 출시 준비 이후)
 
 아래 블록을 새 세션에 그대로 붙여 넣습니다. "이번에 할 일"만 원하는 대로 바꾸면 됩니다.
 
@@ -11,18 +11,20 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 3. 최신 main은 `git fetch origin +refs/heads/main:refs/remotes/origin/main` 으로 받고, origin/main에서 새 브랜치를 만들어.
 
 ## 이번에 할 일
-1. 내가 실제 휴대폰으로 써 본 의견부터 물어보고 고쳐 줘: 팟 분배의 길게 누르기·끌기, 칩 소리와 진동, 게임마다 보이는 할 일 안내.
-2. 360×640 같은 작은 화면에서 베팅 칩이 테이블 가운데 블라인드 글자를 조금 가리는 문제 고치기.
+1. plan/LAUNCH_CHECKLIST.md 에서 내가 어디까지 했는지 물어보고, 막힌 단계를 같이 풀어 줘.
+2. 법률 자문이나 토스 심사에서 고칠 문구가 나왔으면 약관·환불·상점 화면에 반영해 줘.
 3. 끝나면 로드맵에서 다음 작업 후보를 3개 이하로 추천해 줘.
 
 ## 지금 상태
 - 실사이트: https://dealermaster.site (Cloudflare Pages `dealer-master`, 예비 주소 https://dealer-master.pages.dev)
-- 크레딧·상점·보상형 광고·결제 코드는 다 있지만 꺼져 있고, 전 종목 무료야. 켜는 순서는 web/DEPLOY.md에 있어.
-- 실제 토스 결제·환불과 실제 광고 시청은 아직 확인하지 못했어.
-- 칩 조작은 web/src/components/drills/useChipDrag.tsx, 칩 그림은 web/src/components/Chips.tsx, 질문·동작 안내는 web/src/components/drills/Task.tsx에 있어.
+- 버전 3.9.0. 판당 크레딧(ADR-0007)·구매 회원 로그인(ADR-0008)·더블보드까지 코드는 다 있지만 크레딧은 꺼져 있고, 전 종목 무료야.
+- 출시에 남은 일은 모두 내 신청·설정이고 순서는 plan/LAUNCH_CHECKLIST.md, 신청서 초안은 plan/launch/ 에 있어.
+- 크레딧 서버는 web/에서 `npm run server:setup` 하나로 배포해(다시 실행하면 남은 단계만).
+- 토스 심사용 사이트는 main CI의 `web-out-review`를 Pages `review` 브랜치로 올린 https://review.dealer-master.pages.dev 야.
+- Supabase 프로젝트는 `dealermaster`(tmktvtyjmaaafnsmyiya, 서울). 실제 토스 결제·환불과 실제 광고 시청은 아직 확인하지 못했어.
 
 ## 이미 정한 것 (다시 묻거나 권하지 말 것)
-- 도메인은 나중에 사고, 도전 링크는 안 만들어.
+- 도메인은 dealermaster.site로 정했고, 도전 링크는 안 만들어.
 - 배포는 직접 배포로 해. GitHub Secrets 자동 배포는 안 써.
 - 스터드 카드 부족 연습은 뺐고, 드로우 카드 부족은 유지해.
 
@@ -42,7 +44,4 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 
 ## 사용자가 할 일
 
-- 실제 휴대폰에서 팟 분배를 해 보고 불편한 점 적어 두기
-- 문의 전화번호를 저장소 변수 `NEXT_PUBLIC_SUPPORT_PHONE`에 넣기
-- 광고: Google Ad Manager 계정과 보상형 광고 단위 만들기
-- 나중에: 도메인 구입, 결제를 켤 때 토스페이먼츠 가맹 심사와 크레딧 서버 배포
+`plan/LAUNCH_CHECKLIST.md`의 0~7단계. 기다림이 긴 토스 가맹 신청(4), 광고 신청(5), 법률 자문(6)을 먼저 넣어 두면 좋습니다.
