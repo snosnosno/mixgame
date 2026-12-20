@@ -1910,6 +1910,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           ? [
               "토스페이먼츠(주)(국내): 결제 처리와 결제 취소.",
               "Supabase, Inc.(미국, 데이터는 서울 리전에 저장): 회원 로그인. 이메일·비밀번호 해시값·로그인 기록을 가입·로그인할 때 전송하며, 회원 정보를 삭제하거나 위탁 계약이 끝날 때까지 보관합니다.",
+              "Resend, Inc.(미국): 가입 확인·비밀번호 재설정 메일 발송. 받는 사람의 이메일 주소를 메일을 보낼 때 전송하며, 발송 기록은 위탁 계약이 끝날 때까지 보관합니다.",
             ]
           : []),
         "Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다.",
@@ -2014,6 +2015,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           ? [
               "Toss Payments (Korea): payments and cancellations.",
               "Supabase, Inc. (USA; data stored in the Seoul region): member login. Email, password hash and login records are sent at sign-up and login, and kept until the member data is deleted or the contract ends.",
+              "Resend, Inc. (USA): sends the sign-up confirmation and password reset mails. The recipient's email address is sent when a mail goes out; delivery logs are kept until the contract ends.",
             ]
           : []),
         "Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad.",

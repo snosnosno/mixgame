@@ -42,6 +42,26 @@ jobs:
         with:
           name: web-out
           path: web/out
+      # The same build with credits on, for the payment provider's review site while the live site stays free
+      # (deployed by hand to the Pages branch "review": plan/LAUNCH_CHECKLIST.md). Main only, to keep PRs quick.
+      - if: github.event_name == 'push'
+        run: npm run build
+        env: # *public-env with credits forced on (Actions has no YAML merge keys)
+          NEXT_PUBLIC_CREDITS_ENABLED: "1"
+          NEXT_PUBLIC_CREDITS_FROM: ${{ vars.NEXT_PUBLIC_CREDITS_FROM }}
+          NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
+          NEXT_PUBLIC_TOSS_CLIENT_KEY: ${{ vars.NEXT_PUBLIC_TOSS_CLIENT_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_ADFIT_UNIT: ${{ vars.NEXT_PUBLIC_ADFIT_UNIT }}
+          NEXT_PUBLIC_REWARDED_AD_UNIT: ${{ vars.NEXT_PUBLIC_REWARDED_AD_UNIT }}
+          NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.NEXT_PUBLIC_SUPPORT_EMAIL }}
+          NEXT_PUBLIC_SUPPORT_PHONE: ${{ vars.NEXT_PUBLIC_SUPPORT_PHONE }}
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-out-review
+          path: web/out
 
   e2e:
     runs-on: ubuntu-latest

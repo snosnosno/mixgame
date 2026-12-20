@@ -1,5 +1,7 @@
 # 배포 (Cloudflare Pages)
 
+> 판매를 켜기까지 사용자가 할 일 전체는 `plan/LAUNCH_CHECKLIST.md`에 순서대로 있습니다.
+
 main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 실행합니다.
 
 1. 검사(lint·타입·테스트·빌드)와 e2e
@@ -51,6 +53,14 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
 ### 3. 배포
 - Actions 탭 → "Web (Next.js)" → 마지막 main 실행 → "Re-run all jobs"를 누릅니다.
 - 다음부터는 main에 합칠 때마다 자동으로 배포됩니다.
+
+## 심사용 사이트 (크레딧을 켠 빌드)
+main CI는 `web-out` 옆에 `NEXT_PUBLIC_CREDITS_ENABLED=1`로 만든 `web-out-review`도 올립니다. 실사이트를 무료로 둔 채 결제사 심사관에게 상점을 보여 줄 때 씁니다.
+```bash
+gh run download <main CI 실행 번호> --repo snosnosno/mixgame -n web-out-review -D review-out
+npx wrangler pages deploy review-out --project-name=dealer-master --branch=review
+```
+주소는 `https://review.dealer-master.pages.dev`이고, 크레딧 서버의 `ALLOWED_ORIGINS`와 Supabase Redirect URLs에 이미 들어가 있습니다(Pages 미리보기 주소는 검색에 노출되지 않습니다).
 
 ## 도메인 (선택)
 Cloudflare → Workers & Pages → dealer-master → Custom domains에서 연결합니다.
