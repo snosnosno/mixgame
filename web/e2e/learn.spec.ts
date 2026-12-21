@@ -21,3 +21,14 @@ test("rule guides: each page has its own title and canonical link for search", a
   await expect(page).toHaveTitle(/홀수 칩은 누가 받나/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/learn\/odd-chip\/$/);
 });
+
+test("about page: footer link, what the app covers, and a way in", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "소개", exact: true }).click();
+  await expect(page).toHaveURL(/\/about\/$/);
+  await expect(page).toHaveTitle(/딜러 마스터 소개/);
+  await expect(page.getByText(/\d+개 종목 · 연습 \d+가지/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "판정 기준" })).toBeVisible();
+  await page.getByRole("link", { name: /오늘의 믹스 해 보기/ }).click();
+  await expect(page).toHaveURL(/\/daily\/$/);
+});

@@ -58,7 +58,7 @@ describe("page metadata", () => {
     // Rule guides: the index and one page each.
     expect(paths).toContain("/learn/");
     expect(paths).toContain("/learn/side-pot/");
-    expect(paths.length).toBe(5 + 1 + LEARN_ARTICLES.length + VARIANTS.length + drillRoutes().length);
+    expect(paths.length).toBe(6 + 1 + LEARN_ARTICLES.length + VARIANTS.length + drillRoutes().length);
   });
 });
 

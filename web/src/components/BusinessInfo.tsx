@@ -58,7 +58,10 @@ export function BusinessFooter() {
   const rows = useRows();
   return (
     <div className="mt-2 border-t border-white/[0.08] px-1 pt-4 text-[11px] leading-relaxed text-white/45">
-      <nav className="mb-1.5 flex gap-3 text-xs font-bold text-white/70">
+      <nav className="mb-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs font-bold text-white/70">
+        <Link href="/about/" className="hover:text-white">
+          {t("footerAbout")}
+        </Link>
         <Link href="/terms/" className="hover:text-white">
           {t("footerTerms")}
         </Link>
