@@ -36,7 +36,7 @@ test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog")).toContainText("TDA");
+  await expect(page.getByRole("dialog")).toContainText(/(최소 레이즈|토너먼트) 표준 규칙/);
 });
 
 test("NL drill: the betting replays on the table, seat by seat", async ({ page }) => {
@@ -90,7 +90,7 @@ test("NL drill: silent chips are ruled a call or a raise, with the reasons in or
   await call.click();
   await expect(page.locator("[data-verdict]")).toContainText(/정답: (콜|레이즈 →) [\d,]+/);
   await page.getByRole("button", { name: "해설" }).first().click();
-  await expect(page.getByRole("dialog")).toContainText("TDA 2026 규칙 45");
+  await expect(page.getByRole("dialog")).toContainText("토너먼트 표준 규칙(레이즈 금액");
 });
 
 test("bets leave the blinds and the board readable, on a small phone too", async ({ page }) => {
@@ -121,7 +121,7 @@ test("bets leave the blinds and the board readable, on a small phone too", async
 
 test("short deck: house-rule chips change the ranking and the share link", async ({ page }) => {
   await page.goto("/games/shortdeck/");
-  await expect(page.getByText("하우스 룰: APT")).toBeVisible();
+  await expect(page.getByText("하우스 룰: 기본")).toBeVisible();
   await page.getByRole("button", { name: "플러시 > 풀하우스" }).click();
   await expect(page.getByRole("button", { name: "풀하우스 > 플러시" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("하우스 룰: 변경")).toBeVisible();
@@ -129,10 +129,10 @@ test("short deck: house-rule chips change the ranking and the share link", async
   await page.getByRole("link", { name: /쇼다운 판정/ }).click();
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page).toHaveURL(/sd=01/);
-  // Back to APT.
+  // Back to the standard rules.
   await page.goto("/games/shortdeck/");
-  await page.getByRole("button", { name: "APT로 되돌리기" }).click();
-  await expect(page.getByText("하우스 룰: APT")).toBeVisible();
+  await page.getByRole("button", { name: "기본 규칙으로 되돌리기" }).click();
+  await expect(page.getByText("하우스 룰: 기본")).toBeVisible();
 });
 
 test("hold'em showdown seats eight players (the table size)", async ({ page }) => {

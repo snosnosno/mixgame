@@ -19,7 +19,7 @@ test("showdown order: the final round replays, a seat is tapped, review explains
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
   await expect(page.getByRole("dialog")).toContainText("마지막 라운드 · 리버");
-  await expect(page.getByRole("dialog")).toContainText("APT 홀덤");
+  await expect(page.getByRole("dialog")).toContainText("홀덤·스터드 표준 규칙");
 
   // S12: the play shows on the records page.
   await page.goto("/stats/");

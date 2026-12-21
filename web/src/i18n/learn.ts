@@ -317,7 +317,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
           points: [
             "보이는 카드로 만든 패가 가장 좋은 사람이 먼저 말합니다. 페어·투페어·트리플·포카드만 보고, 보이는 스트레이트·플러시는 치지 않습니다.",
             "보이는 패가 같으면 무늬까지 포함해 가장 높은 카드를 가진 사람이 먼저입니다.",
-            "이 앱의 기준(APT)에는 4번째 딜 오픈 페어 더블 벳이 없어, 4번째 딜은 항상 스몰 벳입니다.",
+            "이 앱의 기준에는 4번째 딜 오픈 페어 더블 벳이 없어, 4번째 딜은 항상 스몰 벳입니다.",
           ],
         },
         {
@@ -344,7 +344,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
           points: [
             "The best hand showing acts first. Only pairs, two pairs, trips and quads count; straights and flushes showing do not.",
             "Equal hands showing: the highest card, suit included, acts first.",
-            "The app's rules (APT) have no double bet for an open pair on fourth street: fourth street is always a small bet.",
+            "The app's rules have no double bet for an open pair on fourth street: fourth street is always a small bet.",
           ],
         },
         {
@@ -431,10 +431,10 @@ export const LEARN_ARTICLES: LearnArticle[] = [
   },
   {
     slug: "nl-min-raise",
-    title: { ko: "노리밋 최소 레이즈와 불완전 올인 (TDA 규칙)", en: "No-limit minimum raise and short all-ins (TDA rules)" },
+    title: { ko: "노리밋 최소 레이즈와 불완전 올인", en: "No-limit minimum raise and short all-ins" },
     summary: {
-      ko: "다음 레이즈는 최소 얼마부터일까요? 직전 증가분 규칙과, 풀 레이즈보다 적은 올인이 베팅을 다시 열지 않는 경우를 TDA 기준으로 설명합니다.",
-      en: "What is the smallest next raise? The last-increment rule, and when an all-in below a full raise does not reopen the betting (TDA).",
+      ko: "다음 레이즈는 최소 얼마부터일까요? 직전 증가분 규칙과, 풀 레이즈보다 적은 올인이 베팅을 다시 열지 않는 경우를 설명합니다.",
+      en: "What is the smallest next raise? The last-increment rule, and when an all-in below a full raise does not reopen the betting.",
     },
     sections: {
       ko: [
@@ -447,7 +447,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
           ],
         },
         {
-          title: "불완전 올인 (TDA 45, 49-A)",
+          title: "불완전 올인",
           points: [
             "풀 레이즈보다 적은 올인은 최소 레이즈 기준을 바꾸지 않습니다.",
             "예: A가 1,000을 벳하고 B가 1,400 올인(증가분 400)을 하면, C가 레이즈하려면 최소 2,400(1,400 + 1,000)입니다.",
@@ -466,7 +466,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
           ],
         },
         {
-          title: "Short all-ins (TDA 45, 49-A)",
+          title: "Short all-ins",
           points: [
             "An all-in smaller than a full raise does not change the minimum raise.",
             "Example: A bets 1,000 and B goes all in for 1,400 (an increase of 400). C's smallest raise is to 2,400 (1,400 + 1,000).",
@@ -503,7 +503,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
           ],
         },
         {
-          title: "올인이 있을 때 (TDA 16)",
+          title: "올인이 있을 때",
           points: [
             "올인한 사람이 있고 모든 베팅이 끝났으면 남은 사람 모두가 한꺼번에 패를 공개합니다. 순서가 없습니다.",
           ],
@@ -526,7 +526,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
           ],
         },
         {
-          title: "With an all-in (TDA 16)",
+          title: "With an all-in",
           points: ["Once a player is all in and all betting is over, every remaining hand is tabled at once, in no order."],
         },
       ],
@@ -637,7 +637,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
         {
           title: "참고",
           points: [
-            "룸에 따라 헤즈업에서 캡을 풀기도 합니다. 이 앱은 APT 기준으로 5벳 캡만 연습합니다.",
+            "룸에 따라 헤즈업에서 캡을 풀기도 합니다. 이 앱은 5벳 캡만 연습합니다.",
           ],
         },
       ],
@@ -660,7 +660,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
         },
         {
           title: "Note",
-          points: ["Some rooms lift the cap heads-up. The app follows APT and practises the five-bet cap only."],
+          points: ["Some rooms lift the cap heads-up. The app practises the five-bet cap only."],
         },
       ],
     },
