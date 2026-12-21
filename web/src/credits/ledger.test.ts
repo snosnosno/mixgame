@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BADGES, RANKS } from "@/stores/progress";
 import * as catalog from "./catalog";
 import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, EARN, FREE_PLAYS, MILESTONE_CAP, PRODUCTS, RANK_COUNT } from "./catalog";
-import { accessFor, earn, freePlaysLeft, mergeEntries, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
+import { accessFor, bought, earn, freePlaysLeft, mergeEntries, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
 
 const AT = "2026-12-12T03:00:00.000Z";
 const T = "2026-12-12";
@@ -27,7 +27,8 @@ describe("catalogue", () => {
       ["noads", "noAds", 0, 4900],
       ["pass30", "pass", 0, 6900],
     ]);
-    expect(COSTS).toEqual({ play: 1 });
+    expect(COSTS).toEqual({ play: 1, theme: 50, streakGuard: 10 });
+    expect(catalog.REPORT_REWARD).toBe(20);
     expect(FREE_PLAYS).toBe(3);
   });
   it("bigger credit packs never cost more per credit", () => {
@@ -246,5 +247,31 @@ describe("stored entries", () => {
     expect(out).toEqual([good]);
     expect(sanitizeEntries({})).toEqual([]);
     expect(mergeEntries([good as Entry], [good as Entry])).toHaveLength(1);
+  });
+});
+
+describe("themes and streak guards", () => {
+  const rich: Entry[] = [{ reason: "welcome", ref: "1", kind: "free", delta: 30, at: AT }, purchaseEntry("dm_a", 100, AT)];
+  it("a theme costs 50 once, earned credits first; buying it again adds nothing", () => {
+    const e = ok(rich, spend(rich, "theme", "night-felt", T, AT));
+    expect(replay(e)).toMatchObject({ free: 0, paid: 80 });
+    expect(bought(e, "theme", "night-felt")).toBe(true);
+    expect(spend(e, "theme", "night-felt", T, AT)).toEqual({ ok: true, entries: [] });
+    expect(errorOf(spend(e, "theme", "gold", T, AT))).toBe("ok");
+    expect(errorOf(spend([], "theme", "gold", T, AT))).toBe("insufficient");
+    expect(errorOf(spend(rich, "theme", "Bad Id!", T, AT))).toBe("badTarget");
+  });
+  it("a streak guard costs 10 for a missed day near today, once per day", () => {
+    const e = ok(rich, spend(rich, "streakGuard", "2026-12-11", T, AT));
+    expect(replay(e).total).toBe(120);
+    expect(bought(e, "streakGuard", "2026-12-11")).toBe(true);
+    expect(spend(e, "streakGuard", "2026-12-11", T, AT)).toEqual({ ok: true, entries: [] });
+    expect(errorOf(spend(rich, "streakGuard", "2026-12-01", T, AT))).toBe("badTarget");
+    expect(errorOf(spend(rich, "streakGuard", "yesterday", T, AT))).toBe("badTarget");
+    expect(errorOf(spend(rich, "streakGuard", "2026-12-11", "12/12", AT))).toBe("badKey");
+  });
+  it("purchases survive the saved-data check", () => {
+    const e = ok(rich, spend(rich, "streakGuard", "2026-12-11", T, AT));
+    expect(sanitizeEntries(e)).toEqual(e);
   });
 });

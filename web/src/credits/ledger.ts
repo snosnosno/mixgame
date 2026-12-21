@@ -172,8 +172,25 @@ export function accessFor(entries: readonly Entry[], today: string, at: string):
   return replay(entries).total >= COSTS.play ? "credit" : "locked";
 }
 
+const THEME_ID = /^[a-z0-9-]{1,24}$/;
+
+/** Whether `ref` (a theme id, a guarded date) was bought: the app reads its themes and guards here. */
+export const bought = (entries: readonly Entry[], sink: "theme" | "streakGuard", ref: string) => has(entries, sink, ref);
+
+/**
+ * Buys a theme (target: its id, once) or a streak guard (target: the missed day it covers, which may
+ * be a day or two before `today` once the device's day is allowed for). Buying again adds nothing.
+ */
+function buy(entries: readonly Entry[], sink: "theme" | "streakGuard", target: string, today: string, at: string): LedgerResult {
+  if (!DATE.test(today)) return fail("badKey");
+  if (sink === "theme" ? !THEME_ID.test(target) : !DATE.test(target) || Math.abs(dayNumber(target) - dayNumber(today)) > 2) return fail("badTarget");
+  if (has(entries, sink, target)) return { ok: true, entries: [] };
+  return charge(replay(entries), sink, target, COSTS[sink], at);
+}
+
 /** Starts a round. The same `playId` sent again is already paid for and adds nothing. */
 export function spend(entries: readonly Entry[], sink: string, playId: string, today: string, at: string): LedgerResult {
+  if (sink === "theme" || sink === "streakGuard") return buy(entries, sink, playId, today, at);
   if (sink !== "play") return fail("unknownSink");
   if (!isPlayId(playId)) return fail("badTarget");
   if (!DATE.test(today)) return fail("badKey");

@@ -24,5 +24,14 @@ describe("ruling report", () => {
     expect(body).toContain(`다시 보기: ${SITE}/games/plo/showdown/?seed=abc&players=5 (#4)`);
     expect(body).toContain("버전: 3.11.0");
     expect(body.trim().endsWith("이상한 점:")).toBe(true);
+    expect(body).not.toContain("계정");
+  });
+
+  it("with credits on, names the account the reward goes to", () => {
+    const reward = { accountLabel: "계정 번호", account: "a_abc123", note: "확인되면 20크레딧" };
+    const url = reportMailto("help@example.com", SITE, "3.13.0", { variant: "plo", drill: "showdown", seed: "abc:4", players: 5 }, { ...text, reward });
+    const body = new URLSearchParams(url.slice(url.indexOf("?") + 1)).get("body")!;
+    expect(body).toContain("계정 번호: a_abc123");
+    expect(body).toContain("확인되면 20크레딧");
   });
 });

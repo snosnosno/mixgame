@@ -79,6 +79,25 @@ test("out of credits: the lock screen offers an ad and the store", async ({ page
   await expect(page.locator("#credits")).toBeVisible();
 });
 
+test("missed questions are free: a player out of rounds can still review them, at no cost", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  const note = { variant: "nlhe", drill: "sidePot", seed: "shot:1", players: 5, at: "2026-12-01T00:00:00.000Z", misses: 1 };
+  await page.addInitScript(
+    ([credits, notes]) => {
+      if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", credits);
+      if (!localStorage.getItem("mixgame-notes")) localStorage.setItem("mixgame-notes", notes);
+    },
+    [seed(30, 3), JSON.stringify({ state: { notes: [note] }, version: 1 })],
+  );
+  await page.goto("/notes/");
+  await expect(page.getByRole("region", { name: "잠김" })).toHaveCount(0);
+  await expect(page.getByText(/크레딧 \(잔액/)).toHaveCount(0);
+  await page.getByRole("button", { name: "1문제 다시 풀기" }).click();
+  await expect(page.getByText("1 / 1")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /크레딧 상점: 0 크레딧/ })).toBeVisible();
+});
+
 test("a locked player is not made to watch the forced ad first: play again goes straight to the lock screen", async ({ page }) => {
   test.skip(!CREDITS || !process.env.NEXT_PUBLIC_REWARDED_AD_UNIT, "needs credits and a rewarded ad unit");
   await page.route("https://securepubads.g.doubleclick.net/**", (r) => r.abort());

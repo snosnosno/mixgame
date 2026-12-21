@@ -8,7 +8,6 @@ import { track } from "@/lib/analytics";
 import { playSound } from "@/lib/sound";
 import { getVariant } from "@/poker/variants/registry";
 import { dealNote, NOTE_SESSION, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
-import { CREDITS_ENABLED } from "@/credits/enabled";
 import { useNotes } from "@/stores/notes";
 import { countGame } from "@/ads/gate";
 import { PageShell } from "../Shell";
@@ -18,7 +17,7 @@ import { VariantBadges } from "../VariantBadges";
 import { IconHistory, IconPlay } from "../Icons";
 import { AdGate } from "../AdGate";
 import { DRILL_UI } from "../drills/index";
-import { AdBanner, LockGate, PlayCost } from "../credits/Credits";
+import { AdBanner } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { fill } from "@/i18n/fill";
 
@@ -60,8 +59,8 @@ export function NotesRunner() {
   const [announce, setAnnounce] = useState("");
   const phaseRef = useRef<Phase>("start");
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Credits: a review round is paid like a practice round (ADR 0007).
-  const { creditDay, gate, starting, startError, begin } = usePaidStart();
+  // Credits: reviewing missed questions is free (owner decision 2026-12-22); only the ad step applies.
+  const { starting, startError, begin } = usePaidStart(true);
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const go = (p: Phase) => {
@@ -120,8 +119,6 @@ export function NotesRunner() {
 
   const shownNote = phase === "playing" && current ? current.note : phase === "review" && log[reviewIndex] ? log[reviewIndex].note : null;
   const shownSpec = shownNote && getVariant(shownNote.variant);
-  const locked = gate === "locked";
-  const waiting = gate === "wait";
   const solved = log.filter((p) => p.right).length;
 
   return (
@@ -131,9 +128,7 @@ export function NotesRunner() {
       icon={<IconHistory className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? leave : undefined}
     >
-      {phase === "start" && notes.length > 0 && waiting && <div className="min-h-[50dvh]" aria-busy="true" />}
-      {phase === "start" && notes.length > 0 && locked && <LockGate />}
-      {phase === "start" && (notes.length === 0 || (!waiting && !locked)) && (
+      {phase === "start" && (
         <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-4 p-5 text-center">
           <div className="flex flex-col items-center gap-2">
             <h2 className="text-3xl font-black tracking-tight">{t("notesTitle")}</h2>
@@ -152,7 +147,6 @@ export function NotesRunner() {
               <button type="button" className="btn-primary text-lg" disabled={starting} onClick={() => void start()}>
                 <IconPlay className="h-4 w-4" /> {fill(t("notesStart"), { n: Math.min(NOTE_SESSION, notes.length) })}
               </button>
-              {CREDITS_ENABLED && <PlayCost today={creditDay} />}
               {startError && (
                 <p role="alert" className="text-sm font-bold text-red-200">
                   {startError}

@@ -4,7 +4,8 @@ import { noteKey, type NoteQuestion } from "./notes";
 /**
  * A report that a ruling looks wrong (plan/08-business.md §3.4): a mail with the question's code, so
  * the exact question can be dealt again (`dealNote`) and checked against plan/06-house-rules.md.
- * Nothing about the player goes in; they write what looks wrong themselves.
+ * Nothing about the player goes in but, with credits on, the account number the reward is granted
+ * to (REPORT_REWARD, by hand on the admin page); they write what looks wrong themselves.
  */
 export interface ReportText {
   subject: string;
@@ -14,6 +15,8 @@ export interface ReportText {
   linkLabel: string;
   versionLabel: string;
   ask: string;
+  /** Credits on: the account to reward and a line saying how. */
+  reward?: { accountLabel: string; account: string; note: string };
 }
 
 /** A practice link that deals this question again, when its seed came from a practice game. */
@@ -34,6 +37,7 @@ export function reportMailto(email: string, site: string, version: string, q: No
     `${text.codeLabel}: ${noteKey(q)}`,
     ...(link ? [`${text.linkLabel}: ${link.url} (#${link.n})`] : []),
     `${text.versionLabel}: ${version}`,
+    ...(text.reward ? [`${text.reward.accountLabel}: ${text.reward.account}`, "", text.reward.note] : []),
     "",
     text.ask,
     "",

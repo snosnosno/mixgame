@@ -18,8 +18,14 @@ export const PRODUCTS = [
 export type ProductId = (typeof PRODUCTS)[number]["id"];
 export const productById = (id: unknown) => PRODUCTS.find((p) => p.id === id) ?? null;
 
-/** What credits buy: one practice round. */
-export const COSTS = { play: 1 } as const;
+/**
+ * What credits buy: one practice round; a table theme, once per theme; a streak guard, which keeps
+ * today's-mix streak over one missed day (owner decision 2026-12-22).
+ */
+export const COSTS = { play: 1, theme: 50, streakGuard: 10 } as const;
+
+/** Credits an operator grants by hand for a ruling report found right (admin page, owner decision 2026-12-22). */
+export const REPORT_REWARD = 20;
 
 export type SinkId = keyof typeof COSTS;
 

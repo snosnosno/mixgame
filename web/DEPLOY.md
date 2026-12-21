@@ -67,4 +67,4 @@ Cloudflare → Workers & Pages → dealer-master → Custom domains에서 연결
 도메인을 바꾸면 `server/wrangler.jsonc`의 `ALLOWED_ORIGINS`에도 새 주소를 넣고 서버를 다시 배포합니다.
 
 ## 예전 GitHub Pages
-저장소의 GitHub Pages(`docs/`, 이전 Flutter 앱)는 그대로 남아 있습니다. 새 주소가 자리 잡으면 Settings → Pages에서 끄거나, 새 주소로 안내합니다.
+이전 Flutter 앱(`lib/`, `docs/`)은 3.13.0에서 main에서 지웠고 GitHub Pages도 껐습니다(2026-12-22 사용자 결정, plan/01-product.md D7). 옛 코드는 `archive/flutter-app` 브랜치(지우기 직전 main)에 있습니다.
