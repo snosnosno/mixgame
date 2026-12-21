@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, AD_GAP_MS, EARN, PRODUCTS } from "@/credits/catalog";
+import { AD_CAP, AD_GAP_MS, EARN, FREE_PLAYS, PRODUCTS } from "@/credits/catalog";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
 import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFreePlaysLeft } from "@/stores/credits";
@@ -101,8 +101,30 @@ export function LockGate() {
         <Link href="/store/#pass" className="btn-ghost">
           {t("lockBuyPass")}
         </Link>
+        <Link href="/daily/" className="btn-ghost">
+          <span aria-hidden>📅</span> {t("lockDailyFree")}
+        </Link>
       </div>
     </div>
+  );
+}
+
+/**
+ * First visit, before the first round: what the welcome credits are and what stays free. Goes away
+ * on its own once a round is played.
+ */
+export function WelcomeCard() {
+  const { t } = useI18n();
+  return (
+    <section role="note" aria-label={t("earn_welcome")} className="-mb-2 flex animate-fade-up items-start gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-3 py-3">
+      <span aria-hidden className="text-2xl leading-none">
+        🎁
+      </span>
+      <div className="flex flex-col gap-1 break-keep">
+        <p className="text-sm font-extrabold leading-snug text-gold-100">{t("welcomeTitle").replace("{n}", String(EARN.welcome))}</p>
+        <p className="text-xs leading-snug text-white/80">{t("welcomeBody").replace("{free}", String(FREE_PLAYS))}</p>
+      </div>
+    </section>
   );
 }
 
