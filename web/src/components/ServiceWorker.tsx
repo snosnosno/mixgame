@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { captureInstallPrompt } from "@/lib/pwa/prompt";
 
-/** Registers public/sw.js (offline play) in production builds only; dev keeps plain network loads. */
+/** Keeps the install prompt for the home card, and registers public/sw.js (offline play) in production builds only; dev keeps plain network loads. */
 export function ServiceWorker() {
+  useEffect(() => captureInstallPrompt(), []);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {

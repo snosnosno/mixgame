@@ -13,6 +13,7 @@ import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip, WelcomeCard } from "./credits/Credits";
 import { BusinessFooter } from "./BusinessInfo";
+import { InstallCard } from "./InstallCard";
 import { useAccess, useCreditToday, useCredits, useFreePlaysLeft } from "@/stores/credits";
 import { CREDITS_ENABLED, CREDITS_FROM } from "@/credits/enabled";
 import { EXAM_QUESTIONS, PASS_PERCENT } from "@/drills/exam/exam";
@@ -85,6 +86,7 @@ export function Home({ version }: { version: string }) {
       <main className="flex flex-1 flex-col gap-6 py-5">
         <p className="-mb-2 px-1 text-sm leading-snug text-white/75">{t("homeIntro")}</p>
         {CREDITS_ENABLED && creditsReady && welcomed && progress.plays === 0 && <WelcomeCard />}
+        <InstallCard plays={progress.plays} />
         {CREDITS_FROM && (
           <p role="note" className="-mb-2 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-3 py-2.5 text-sm leading-snug">
             {t("creditsNotice").replace("{date}", CREDITS_FROM)}
