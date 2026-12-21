@@ -1,6 +1,6 @@
 {
-  "name": "plo-practice-web",
-  "version": "3.10.0",
+  "name": "dealer-master-web",
+  "version": "3.11.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
