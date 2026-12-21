@@ -47,7 +47,8 @@ export type DrillEvent =
   | "install-later"
   | "installed"
   | "notes-start"
-  | "notes-finish";
+  | "notes-finish"
+  | "report" // /<variant>/<drill>: opened a ruling report mail
 
 /** Event path as GoatCounter lists it, e.g. "drill-finish/plo/showdown" or "daily-start/horse". */
 export function eventPath(event: DrillEvent, ...parts: string[]): string {

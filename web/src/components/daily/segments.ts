@@ -5,6 +5,7 @@ import { getVariant } from "@/poker/variants/registry";
 import { drillFor } from "@/drills/registry";
 import type { DailySegment } from "@/drills/daily/daily";
 import { useNotes } from "@/stores/notes";
+import type { NoteQuestion } from "@/drills/notes/notes";
 import { DRILL_UI } from "../drills/index";
 
 /** A run made of game segments (today's mix, the mock exam): each question dealt from its segment's seed. */
@@ -33,8 +34,11 @@ export const possibleOf = (plan: SegmentPlan, p: Played) => uiOf(plan, p.segment
 /** Points per answer, for subtotals and pass marks. */
 export const marks = (plan: SegmentPlan, log: readonly Played[]) => log.map((p) => ({ segment: p.segment, score: scoreOf(plan, p), possible: possibleOf(plan, p) }));
 
-/** Keeps a missed question in the notebook (drills/notes), dealt the same way as here. */
-export function noteMiss(plan: SegmentPlan, p: Played) {
+/** What deals this question again (the notebook, ruling reports). */
+export function noteQuestion(plan: SegmentPlan, p: Played): NoteQuestion {
   const s = plan.segments[p.segment];
-  useNotes.getState().miss({ variant: s.variant, drill: s.drill, seed: `${s.seed}:${p.n}`, players: s.players });
+  return { variant: s.variant, drill: s.drill, seed: `${s.seed}:${p.n}`, players: s.players };
 }
+
+/** Keeps a missed question in the notebook (drills/notes), dealt the same way as here. */
+export const noteMiss = (plan: SegmentPlan, p: Played) => useNotes.getState().miss(noteQuestion(plan, p));

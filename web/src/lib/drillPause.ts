@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * Lets a question stop the drill clock while it is busy (replaying the betting, waiting between
@@ -36,3 +36,7 @@ export const useAutoExplain = () => useContext(AutoExplain);
 /** While a missed question waits, "next question" from inside the explanation sheet too. */
 export const ExplainNext = createContext<(() => void) | null>(null);
 export const useExplainNext = () => useContext(ExplainNext);
+
+/** Extra content at the foot of the explanation sheet (the ruling report link). */
+export const ExplainExtra = createContext<ReactNode>(null);
+export const useExplainExtra = () => useContext(ExplainExtra);

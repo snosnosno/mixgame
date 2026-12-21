@@ -19,12 +19,14 @@ import { ReviewNav } from "../ReviewNav";
 import { ShareResult } from "../ShareResult";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconChevron, IconHiLow, IconPlay } from "../Icons";
-import { AutoExplain, DrillPause, ExplainNext, usePauseHolders } from "@/lib/drillPause";
+import { AutoExplain, DrillPause, ExplainExtra, ExplainNext, usePauseHolders } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
 import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
 import { claimProgress } from "@/stores/credits";
 import { useNotes } from "@/stores/notes";
+import type { NoteQuestion } from "@/drills/notes/notes";
+import { ReportLink } from "../ReportLink";
 import { useToday } from "@/lib/useToday";
 import { AdBanner, CreditsGained, LockGate, PlayCost, RewardedAdButton } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
@@ -89,6 +91,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const savedRules = useHouseRules();
   const urlRules = useRef<HouseRules | null>(null);
   const rulesRef = useRef<HouseRules>(savedRules);
+  // The same rules for rendering (refs can't be read there): ruling reports name them.
+  const [gameRules, setGameRules] = useState<HouseRules>(savedRules);
   useEffect(
     () => () => {
       clearTimeout(nextRef.current);
@@ -158,6 +162,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
     rulesRef.current = urlRules.current ?? savedRules;
+    setGameRules(rulesRef.current);
     urlRules.current = null; // like the seed, a link's house rules apply to its own game only
     setSeed(s);
     // Keep the address bar on this game so a copied link replays exactly what was played.
@@ -177,6 +182,16 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     go("playing");
   };
 
+  /** What deals question n of this game again (the notebook, ruling reports). */
+  const noteOf = (s: string, n: number, rules: HouseRules): NoteQuestion => ({
+    variant,
+    drill,
+    seed: `${s}:${n}`,
+    players,
+    sd: spec.high === "shortDeck" && !isDefaultRules(rules) ? encodeShortDeck(rules.shortDeck) : undefined,
+    bb: bigBlind ?? undefined,
+  });
+
   const answer = (a: Played["a"]) => {
     if (!current || !seed || phaseRef.current !== "playing") return;
     const next = { ...current, a };
@@ -194,8 +209,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     }
     setAnnounce(`${next.n}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     if (!right) {
-      const sd = spec.high === "shortDeck" && !isDefaultRules(rulesRef.current) ? encodeShortDeck(rulesRef.current.shortDeck) : undefined;
-      useNotes.getState().miss({ variant, drill, seed: `${seed}:${next.n}`, players, sd, bb: bigBlind ?? undefined });
+      useNotes.getState().miss(noteOf(seed, next.n, rulesRef.current));
       setWaiting(true);
       return;
     }
@@ -287,7 +301,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           {explain ? (
             <AutoExplain.Provider value>
               <ExplainNext.Provider value={nextQuestion}>
-                <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+                <ExplainExtra.Provider value={seed ? <ReportLink q={noteOf(seed, current.n, gameRules)} tone="light" /> : null}>
+                  <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+                </ExplainExtra.Provider>
               </ExplainNext.Provider>
             </AutoExplain.Provider>
           ) : (
@@ -365,7 +381,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       )}
 
       {phase === "review" && reviewed && (
-        <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")}>
+        <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} report={seed ? noteOf(seed, reviewed.n, gameRules) : undefined}>
           <ui.Review key={reviewed.n} spec={spec} q={reviewed.q} a={reviewed.a} />
           <p className="text-center text-xs text-white/60">
             {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}{maxPlayers > minPlayers ? ` · ${t("playersN").replace("{n}", String(players))}` : ""}

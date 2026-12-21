@@ -19,7 +19,7 @@ import { LockGate, PlayCost } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { fill } from "@/i18n/fill";
 import { ExamOver } from "./ExamResult";
-import { drillName, makeQuestion, marks, noteMiss, uiOf, type Played } from "../daily/segments";
+import { drillName, makeQuestion, marks, noteMiss, noteQuestion, uiOf, type Played } from "../daily/segments";
 
 type Phase = "start" | "ad" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
@@ -196,7 +196,7 @@ export function ExamRunner() {
           const spec = getVariant(s.variant);
           const ui = uiOf(plan, p.segment);
           return (
-            <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")}>
+            <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} report={noteQuestion(plan, p)}>
               <p className="flex items-center justify-center gap-2 text-sm font-bold text-white/80">
                 <VariantBadges spec={spec} /> {drillName(t, s.drill)}
               </p>

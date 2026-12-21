@@ -241,7 +241,7 @@ export function NotesRunner() {
           const spec = getVariant(p.note.variant);
           const ui = uiOf(p.note);
           return (
-            <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")}>
+            <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} report={p.note}>
               <p className="flex items-center justify-center gap-2 text-sm font-bold text-white/80">
                 <VariantBadges spec={spec} /> {t(`drill_${p.note.drill}` as MessageKey)}
               </p>
