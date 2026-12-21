@@ -37,15 +37,19 @@ test("install card: Chrome's own prompt opens from 'Add'", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("note", { name: /홈 화면에 추가/ })).toHaveCount(0);
-  await page.evaluate(() => {
-    const e = new Event("beforeinstallprompt", { cancelable: true }) as Event & Record<string, unknown>;
-    e.prompt = async () => {
-      (window as unknown as { prompted: boolean }).prompted = true;
-    };
-    e.userChoice = Promise.resolve({ outcome: "accepted" });
-    window.dispatchEvent(e);
-  });
   const card = page.getByRole("note", { name: /홈 화면에 추가/ });
+  // The page's script may still be loading: send the browser's event until the card has it.
+  await expect(async () => {
+    await page.evaluate(() => {
+      const e = new Event("beforeinstallprompt", { cancelable: true }) as Event & Record<string, unknown>;
+      e.prompt = async () => {
+        (window as unknown as { prompted: boolean }).prompted = true;
+      };
+      e.userChoice = Promise.resolve({ outcome: "accepted" });
+      window.dispatchEvent(e);
+    });
+    await expect(card.getByRole("button", { name: "추가하기" })).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await card.getByRole("button", { name: "추가하기" }).click();
   await expect(card).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { prompted?: boolean }).prompted)).toBe(true);

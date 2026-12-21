@@ -4,7 +4,7 @@
  * The rules follow plan/06-house-rules.md, and every worked number here is checked against the
  * engine by learn.test.ts: change a number in the text and that test tells you whether it is still right.
  */
-import type { GuideSection } from "./messages";
+import type { GuideSection } from "./guides";
 
 type Lang = "ko" | "en";
 

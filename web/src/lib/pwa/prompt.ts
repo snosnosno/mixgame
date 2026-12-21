@@ -14,26 +14,24 @@ let installed = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-/** Called from the root layout: keeps the browser's install prompt for the home card. */
-export function captureInstallPrompt() {
-  const onPrompt = (e: Event) => {
+/**
+ * Listens as soon as this module loads (before React hydrates): browsers may fire the install event
+ * early, and an event fired before anyone listens is lost.
+ */
+function capture() {
+  window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault(); // our card asks at a better moment
     deferred = e as BeforeInstallPromptEvent;
     emit();
-  };
-  const onInstalled = () => {
+  });
+  window.addEventListener("appinstalled", () => {
     installed = true;
     deferred = null;
     track("installed");
     emit();
-  };
-  window.addEventListener("beforeinstallprompt", onPrompt);
-  window.addEventListener("appinstalled", onInstalled);
-  return () => {
-    window.removeEventListener("beforeinstallprompt", onPrompt);
-    window.removeEventListener("appinstalled", onInstalled);
-  };
+  });
 }
+if (typeof window !== "undefined") capture();
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

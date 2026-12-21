@@ -17,8 +17,8 @@ import { IconInfo } from "../Icons";
 import { useRuleText } from "../useRuleText";
 import { Task } from "./Task";
 import type { DrillUI } from "./types";
+import { fill } from "@/i18n/fill";
 
-const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
 /** Card widths: the board row as on the table; long hands (PLO5/6) shrink to fit one row. */
 function useWidths(holeCards: number) {

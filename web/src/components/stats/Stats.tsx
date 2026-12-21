@@ -15,8 +15,8 @@ import { IconStats } from "../Icons";
 import { useTagLabel } from "../Weakness";
 import { BadgeGrid } from "../Progress";
 import { progressStats } from "@/stores/progress";
+import { fill } from "@/i18n/fill";
 
-const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
 const pct = (x: number) => `${Math.round(x * 100)}`;
 
 /** Heat colours from weak (red) to strong (gold); text labels carry the number, so colour is never the only cue. */

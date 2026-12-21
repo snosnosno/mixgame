@@ -40,6 +40,7 @@ import type { HighNotes } from "@/poker/showdownNotes";
 import { oddChipSideFor, type Fraction } from "@/poker/betting/payout";
 import { formatAmount } from "../NumPad";
 import { halfName, halfTag, type HalfLike } from "./halves";
+import { fill } from "@/i18n/fill";
 
 const halfBadge = (s: HalfLike, sides: readonly HalfLike[]) => <Badge tone={s.half === "high" ? "gold" : "sky"}>{halfTag(s, sides)}</Badge>;
 
@@ -279,7 +280,7 @@ function Payout({ q }: { q: ShowdownQuestion }) {
   const names = useNames();
   const p = showdownPayout(q);
   const winners = p.amounts.map((_, seat) => seat).filter((seat) => p.amounts[seat] > 0);
-  const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
+  const fillKey = (key: MessageKey, vars: Record<string, string | number>) => fill(t(key), vars);
   const odd = p.sides.flatMap((s, k) => s.oddChips.map((seat) => ({ seat, k })));
   // A board (or the one-board pot) cut into two halves; double board also cuts the pot between boards.
   const twoHalves = p.sides.some((s, k) => p.sides.some((x, j) => j !== k && x.board === s.board));
@@ -302,17 +303,17 @@ function Payout({ q }: { q: ShowdownQuestion }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-sm text-felt-950/70">{fill("payoutExample", { pot: formatAmount(EXAMPLE_POT), unit: EXAMPLE_UNIT })}</p>
+      <p className="mt-2 text-sm text-felt-950/70">{fillKey("payoutExample", { pot: formatAmount(EXAMPLE_POT), unit: EXAMPLE_UNIT })}</p>
       {winners.length > 1 && (
         <ul className="mt-1 space-y-0.5 text-sm text-felt-950/70">
           {twoBoards && <li>{t("payoutOddBoard")}</li>}
-          {twoHalves && <li>{oddHalf ? fill("payoutOddSplit", { half: halfName(t, oddHalf, p.sides) }) : t("payoutOddHigh")}</li>}
+          {twoHalves && <li>{oddHalf ? fillKey("payoutOddSplit", { half: halfName(t, oddHalf, p.sides) }) : t("payoutOddHigh")}</li>}
           {odd
             .filter((o) => p.sides[o.k].winners.length > 1)
             .map((o) => (
-              <li key={`${o.k}-${o.seat}`}>{fill(stud ? "payoutOddStud" : "payoutOddSeat", { half: halfName(t, p.sides[o.k], p.sides), player: names([o.seat]) })}</li>
+              <li key={`${o.k}-${o.seat}`}>{fillKey(stud ? "payoutOddStud" : "payoutOddSeat", { half: halfName(t, p.sides[o.k], p.sides), player: names([o.seat]) })}</li>
             ))}
-          {!stud && <li>{fill("payoutButton", { player: names([q.hands.length - 1]) })}</li>}
+          {!stud && <li>{fillKey("payoutButton", { player: names([q.hands.length - 1]) })}</li>}
         </ul>
       )}
     </section>
@@ -323,13 +324,13 @@ function Payout({ q }: { q: ShowdownQuestion }) {
 function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
   const { t } = useI18n();
   const name = (seat: number) => seatLabel(t, seat);
-  const fill = (key: MessageKey, vars: Record<string, string | number>) => t(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
+  const fillKey = (key: MessageKey, vars: Record<string, string | number>) => fill(t(key), vars);
   const lines: string[] = [];
   if (notes.boardPlays) lines.push(t("noteBoardPlays"));
   else {
-    if (notes.kicker) lines.push(fill("noteKicker", { winner: name(notes.kicker.winner), loser: name(notes.kicker.loser), w: RANK_LABELS[notes.kicker.winnerRank], l: RANK_LABELS[notes.kicker.loserRank] }));
+    if (notes.kicker) lines.push(fillKey("noteKicker", { winner: name(notes.kicker.winner), loser: name(notes.kicker.loser), w: RANK_LABELS[notes.kicker.winnerRank], l: RANK_LABELS[notes.kicker.loserRank] }));
     if (notes.split) lines.push(t("noteSplit"));
-    for (const [seat, n] of Object.entries(notes.holeCardsUsed)) lines.push(fill("noteHoleUsed", { player: name(Number(seat)), n, m: Math.min(board, 5 - n) }));
+    for (const [seat, n] of Object.entries(notes.holeCardsUsed)) lines.push(fillKey("noteHoleUsed", { player: name(Number(seat)), n, m: Math.min(board, 5 - n) }));
   }
   return (
     <ul className="mt-2 space-y-1 text-sm">

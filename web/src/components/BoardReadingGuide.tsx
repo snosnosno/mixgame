@@ -1,6 +1,6 @@
 "use client";
 
-import { boardReadingGuide } from "@/i18n/messages";
+import { boardReadingGuide } from "@/i18n/guides";
 import { useI18n } from "@/i18n/useI18n";
 import { Modal } from "./Shell";
 

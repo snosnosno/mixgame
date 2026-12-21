@@ -6,8 +6,8 @@ import { describeCards } from "@/poker/core/cards";
 import { HAND_NAMES, lowShapeName } from "@/poker/eval/describe";
 import type { LowDecider, LowHandNote } from "@/poker/lowNotes";
 import type { LowRule } from "@/poker/variants/spec";
+import { fill } from "@/i18n/fill";
 
-const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
 const SHAPE_RULE: Record<LowRule, MessageKey> = { "a5-8": "whyShapeA5", a5: "whyShapeA5", "27": "whyShape27", badugi: "whyShapeBadugi", badugiAceHigh: "whyShapeBadugi" };
 

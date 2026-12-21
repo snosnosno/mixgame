@@ -9,9 +9,8 @@ import { playSound } from "@/lib/sound";
 import { getVariant } from "@/poker/variants/registry";
 import { dealNote, NOTE_SESSION, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import { newPlayId, useAccess, useAdFree, useCreditToday, useCredits } from "@/stores/credits";
 import { useNotes } from "@/stores/notes";
-import { adDue, countGame } from "@/ads/gate";
+import { countGame } from "@/ads/gate";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
@@ -19,7 +18,9 @@ import { VariantBadges } from "../VariantBadges";
 import { IconHistory, IconPlay } from "../Icons";
 import { AdGate } from "../AdGate";
 import { DRILL_UI } from "../drills/index";
-import { AdBanner, LockGate, PlayCost, useCreditError } from "../credits/Credits";
+import { AdBanner, LockGate, PlayCost } from "../credits/Credits";
+import { usePaidStart } from "../credits/usePaidStart";
+import { fill } from "@/i18n/fill";
 
 type Phase = "start" | "ad" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
@@ -28,7 +29,6 @@ const MISS_MS = 2500;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each drill has its own question/answer types
 type Played = { note: NoteEntry; q: any; a: any; right?: boolean };
 
-const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
 const uiOf = (n: NoteEntry) => DRILL_UI[n.drill]!;
 
 function deal(note: NoteEntry): Played {
@@ -61,16 +61,7 @@ export function NotesRunner() {
   const phaseRef = useRef<Phase>("start");
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Credits: a review round is paid like a practice round (ADR 0007).
-  const creditDay = useCreditToday();
-  const creditsReady = useCredits((s) => s.ready);
-  const access = useAccess(creditDay);
-  const adFree = useAdFree();
-  const play = useCredits((s) => s.play);
-  const errorText = useCreditError();
-  const playIdRef = useRef<string | null>(null);
-  const startingRef = useRef(false);
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState("");
+  const { creditDay, gate, starting, startError, begin } = usePaidStart();
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const go = (p: Phase) => {
@@ -78,32 +69,14 @@ export function NotesRunner() {
     setPhase(p);
   };
 
-  const pay = async () => {
-    if (!CREDITS_ENABLED) return true;
-    playIdRef.current ??= newPlayId();
-    startingRef.current = true;
-    setStarting(true);
-    const r = await play(playIdRef.current);
-    startingRef.current = false;
-    setStarting(false);
-    if (r.ok) {
-      playIdRef.current = null;
-      return true;
-    }
-    setStartError(r.error === "offline" ? t("needOnline") : errorText(r.error));
-    go("start");
-    return false;
-  };
-
   const start = async () => {
     clearTimeout(timerRef.current);
-    if (startingRef.current) return;
     const round = noteSession(useNotes.getState().notes);
     if (round.length === 0) return go("start");
-    if (CREDITS_ENABLED && access === "locked") return go("start");
-    if (adDue(adFree)) return go("ad");
-    setStartError("");
-    if (!(await pay())) return;
+    const step = await begin();
+    if (step === "busy") return;
+    if (step === "ad") return go("ad");
+    if (step !== "ok") return go("start");
     setQueue(round);
     setIndex(0);
     setLog([]);
@@ -147,8 +120,8 @@ export function NotesRunner() {
 
   const shownNote = phase === "playing" && current ? current.note : phase === "review" && log[reviewIndex] ? log[reviewIndex].note : null;
   const shownSpec = shownNote && getVariant(shownNote.variant);
-  const locked = CREDITS_ENABLED && creditsReady && access === "locked";
-  const waiting = CREDITS_ENABLED && (!creditsReady || access === null);
+  const locked = gate === "locked";
+  const waiting = gate === "wait";
   const solved = log.filter((p) => p.right).length;
 
   return (
