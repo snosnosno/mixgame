@@ -25,6 +25,7 @@ import { progressNow, ResultRewards } from "../Progress";
 import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { claimProgress, newPlayId, useAccess, useAdFree, useCreditToday, useCredits } from "@/stores/credits";
+import { useNotes } from "@/stores/notes";
 import { useToday } from "@/lib/useToday";
 import { AdBanner, CreditsGained, LockGate, PlayCost, RewardedAdButton, useCreditError } from "../credits/Credits";
 import { AdGate } from "../AdGate";
@@ -225,6 +226,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     }
     setAnnounce(`${next.n}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     if (!right) {
+      const sd = spec.high === "shortDeck" && !isDefaultRules(rulesRef.current) ? encodeShortDeck(rulesRef.current.shortDeck) : undefined;
+      useNotes.getState().miss({ variant, drill, seed: `${seed}:${next.n}`, players, sd, bb: bigBlind ?? undefined });
       setWaiting(true);
       return;
     }

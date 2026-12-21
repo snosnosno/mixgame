@@ -8,12 +8,13 @@ import { COMMON_DRILLS, GROUPS, groupVariants, type GameGroup } from "@/lib/grou
 import { recordKey, type DrillRecord } from "@/stores/records";
 import { useSettings } from "@/stores/settings";
 import { SettingsButtons } from "./Shell";
-import { IconBoardReading, IconCalculator, IconChevron, IconCrown, IconHeart, IconHiLow, IconSidePots, IconStats } from "./Icons";
+import { IconBoardReading, IconCalculator, IconChevron, IconCrown, IconHeart, IconHistory, IconHiLow, IconSidePots, IconStats } from "./Icons";
 import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip, WelcomeCard } from "./credits/Credits";
 import { BusinessFooter } from "./BusinessInfo";
 import { InstallCard } from "./InstallCard";
+import { useNotes } from "@/stores/notes";
 import { useAccess, useCreditToday, useCredits, useFreePlaysLeft } from "@/stores/credits";
 import { CREDITS_ENABLED, CREDITS_FROM } from "@/credits/enabled";
 import { EXAM_QUESTIONS, PASS_PERCENT } from "@/drills/exam/exam";
@@ -28,6 +29,7 @@ const extras: { href: string; title: MessageKey; hint: MessageKey; Icon: Compone
   ...COMMON_DRILLS.map((c) => ({ href: `/games/${c.variant}/${c.drill}/`, title: `drill_${c.drill}` as MessageKey, hint: `homeHint_${c.drill}` as MessageKey, Icon: c.drill === "showdownOrder" ? IconHiLow : IconSidePots })),
   { href: "/tools/pot-calculator/", title: "potLimitCalculator", hint: "homeHint_potCalc", Icon: IconCalculator },
   { href: "/tools/side-pot-calculator/", title: "sidePotCalculator", hint: "homeHint_sidePotCalc", Icon: IconCalculator },
+  { href: "/notes/", title: "notesTitle", hint: "homeHint_notes", Icon: IconHistory },
   { href: "/exam/", title: "examTitle", hint: "homeHint_exam", Icon: IconCrown },
   { href: "/learn/", title: "learnTitle", hint: "homeHint_learn", Icon: IconBoardReading },
 ];
@@ -57,6 +59,7 @@ export function Home({ version }: { version: string }) {
   const freeLeft = useFreePlaysLeft(today);
   const creditsReady = useCredits((s) => s.ready);
   const welcomed = useCredits((s) => s.entries.some((e) => e.reason === "welcome"));
+  const missed = useNotes((s) => s.notes.length);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-5 pt-3">
@@ -150,7 +153,12 @@ export function Home({ version }: { version: string }) {
                     <span className="truncate font-extrabold tracking-tight">
                       {t(x.title)}
                     </span>
-                    <span className="truncate text-xs text-white/60">{t(x.hint).replace("{n}", String(EXAM_QUESTIONS)).replace("{pass}", String(PASS_PERCENT))}</span>
+                    <span className="truncate text-xs text-white/60">
+                      {t(x.hint === "homeHint_notes" && missed === 0 ? "homeHint_notesEmpty" : x.hint)
+                        .replace("{n}", String(EXAM_QUESTIONS))
+                        .replace("{pass}", String(PASS_PERCENT))
+                        .replace("{count}", String(missed))}
+                    </span>
                   </span>
                   <IconChevron className="h-5 w-5 shrink-0 text-white/35 sm:hidden" />
                 </Link>

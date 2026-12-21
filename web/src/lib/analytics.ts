@@ -45,7 +45,9 @@ export type DrillEvent =
   | "install-shown" // /prompt | /ios
   | "install-accept"
   | "install-later"
-  | "installed";
+  | "installed"
+  | "notes-start"
+  | "notes-finish";
 
 /** Event path as GoatCounter lists it, e.g. "drill-finish/plo/showdown" or "daily-start/horse". */
 export function eventPath(event: DrillEvent, ...parts: string[]): string {

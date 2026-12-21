@@ -13,6 +13,7 @@ import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { getVariant } from "@/poker/variants/registry";
 import { drillFor } from "@/drills/registry";
 import { DEFAULT_MIX, dailyPlan, isMixId, MIX_IDS, subtotals, weakestSegment, type DailyPlan, type MixId } from "@/drills/daily/daily";
+import { useNotes } from "@/stores/notes";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
 import { ShareResult } from "../ShareResult";
@@ -169,6 +170,10 @@ export function DailyRunner() {
     setLog(entries);
     const right = ui.points(next.q, a) === ui.possible(next.q);
     playSound(right ? "correct" : "wrong");
+    if (!right) {
+      const seg = plan.segments[next.segment];
+      useNotes.getState().miss({ variant: seg.variant, drill: seg.drill, seed: `${seg.seed}:${next.n}`, players: seg.players });
+    }
     setAnnounce(`${entries.length}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     const since = startedAt;
     timerRef.current = setTimeout(() => {

@@ -17,6 +17,7 @@ import { subtotals, weakestSegment } from "@/drills/daily/daily";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { newPlayId, useAccess, useAdFree, useCreditToday, useCredits } from "@/stores/credits";
 import { adDue, countGame } from "@/ads/gate";
+import { useNotes } from "@/stores/notes";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
@@ -131,6 +132,10 @@ export function ExamRunner() {
     setLog(entries);
     const right = ui.points(next.q, a) === ui.possible(next.q);
     playSound(right ? "correct" : "wrong");
+    if (!right) {
+      const seg = plan.segments[next.segment];
+      useNotes.getState().miss({ variant: seg.variant, drill: seg.drill, seed: `${seg.seed}:${next.n}`, players: seg.players });
+    }
     setAnnounce(`${entries.length}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     timerRef.current = setTimeout(() => {
       if (phaseRef.current !== "playing") return;
