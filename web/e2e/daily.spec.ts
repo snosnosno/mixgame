@@ -1,27 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { answerSomething } from "./helpers";
 
 // A fixed day: the rotation and every question are set by the date (local time).
 const DAY = new Date("2026-12-06T10:00:00");
-
-/** Answers whatever drill is on screen: a keypad gets "1", otherwise the k-th enabled button (cycling). */
-async function answerSomething(page: Page, k: number) {
-  const submit = page.getByRole("button", { name: "제출" });
-  if (await submit.count()) {
-    await page.keyboard.type("1");
-    await submit.click();
-    return;
-  }
-  // Payout: push the whole pot to one winner, then push.
-  const rest = page.getByRole("button", { name: "남은 팟 전부" });
-  if (await rest.count()) {
-    if (await rest.isEnabled()) await rest.click();
-    await page.getByRole("button", { name: "분배 확인" }).click();
-    return;
-  }
-  const buttons = page.locator("main button:enabled").filter({ hasNotText: "바로 보기" });
-  const n = await buttons.count();
-  if (n > 0) await buttons.nth(k % n).click();
-}
 
 test("home: today's mix card shows the date, today's order and a link", async ({ page }) => {
   await page.clock.install({ time: DAY });

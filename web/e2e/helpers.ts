@@ -21,3 +21,23 @@ export async function endGame(page: Page) {
   // In small steps: each replayed action schedules the next one only after React renders.
   for (let i = 0; i < 200 && !(await page.getByText("시간 종료").count()); i++) await page.clock.runFor(500);
 }
+
+/** Answers whatever drill is on screen: a keypad gets "1", otherwise the k-th enabled button (cycling). */
+export async function answerSomething(page: Page, k: number) {
+  const submit = page.getByRole("button", { name: "제출" });
+  if (await submit.count()) {
+    await page.keyboard.type("1");
+    await submit.click();
+    return;
+  }
+  // Payout: push the whole pot to one winner, then push.
+  const rest = page.getByRole("button", { name: "남은 팟 전부" });
+  if (await rest.count()) {
+    if (await rest.isEnabled()) await rest.click();
+    await page.getByRole("button", { name: "분배 확인" }).click();
+    return;
+  }
+  const buttons = page.locator("main button:enabled").filter({ hasNotText: "바로 보기" });
+  const n = await buttons.count();
+  if (n > 0) await buttons.nth(k % n).click();
+}

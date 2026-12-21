@@ -61,20 +61,23 @@ export function dayNumber(date: string): number {
 
 export const isMixId = (s: string | null | undefined): s is MixId => !!s && (MIX_IDS as readonly string[]).includes(s);
 
+/** `count` different games in random order: one from every group first, then any others. */
+export function dealersChoiceGames(rng: Rng, count: number): string[] {
+  const firsts = GROUPS.map((g) => g.variants[randomInt(rng, g.variants.length)]);
+  const rest = VARIANTS.map((v) => v.id).filter((id) => !firsts.includes(id));
+  return shuffle([...firsts, ...shuffle(rest, rng).slice(0, count - firsts.length)], rng);
+}
+
 /** Today's games, in playing order. */
 function gamesFor(date: string, mix: MixId, rng: Rng): string[] {
-  if (mix === "dealersChoice") {
-    const firsts = GROUPS.map((g) => g.variants[randomInt(rng, g.variants.length)]);
-    const rest = VARIANTS.map((v) => v.id).filter((id) => !firsts.includes(id));
-    return shuffle([...firsts, ...shuffle(rest, rng).slice(0, DEALERS_CHOICE_GAMES - firsts.length)], rng);
-  }
+  if (mix === "dealersChoice") return dealersChoiceGames(rng, DEALERS_CHOICE_GAMES);
   const games = MIXES[mix];
   const start = dayNumber(date) % games.length;
   return [...games.slice(start), ...games.slice(0, start)];
 }
 
 /** One drill per game: one POT! and one showdown for sure, the rest from drills not used yet today where possible. */
-function pickDrills(games: readonly string[], rng: Rng): DrillId[] {
+export function pickDrills(games: readonly string[], rng: Rng): DrillId[] {
   const options = games.map((id) => playableDrills(getVariant(id)).filter((d) => !DAILY_SKIPS.includes(d)));
   const picked = new Map<number, DrillId>();
   const open = (d: DrillId) => options.map((_, i) => i).filter((i) => !picked.has(i) && options[i].includes(d));

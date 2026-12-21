@@ -1,7 +1,3 @@
-import { GAMES_PER_AD } from "@/ads/gate";
-import { CREDITS_ENABLED } from "@/credits/enabled";
-import { FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
-
 /** UI strings. Keys are shared; `ko` is the reference set. */
 export const ko = {
   appTitle: "딜러 마스터",
@@ -114,7 +110,7 @@ export const ko = {
   drills: "연습",
   rulesSummary: "규칙",
   houseRules: "하우스 룰",
-  aptRules: "APT",
+  aptRules: "기본",
   explanation: "해설",
   seed: "시드",
   question: "문제",
@@ -198,7 +194,7 @@ export const ko = {
   plWhyFullAllIn: "{player} 올인 {to}: 풀 레이즈 이상이라 레이즈와 같습니다.",
   plQuick: "빠른 계산: 내 칩을 뺀 팟 {others} + 현재 베팅 {bet} × 2 = {max}",
   plOwnNote: "이미 낸 {own}은 콜에서 빠집니다.",
-  plRuleSource: "근거: APT 팟 리밋. 콜한 뒤 팟만큼 레이즈.",
+  plRuleSource: "근거: 팟 리밋 표준 규칙. 콜한 뒤 팟만큼 레이즈.",
   markHit: "이 반쪽을 맞게 고름",
   markWrong: "이 반쪽을 잘못 고름",
   markMissed: "이 반쪽의 승자인데 고르지 않음",
@@ -235,7 +231,7 @@ export const ko = {
   dsWhyNormal: "{pool} ≥ {total}: 섞지 않고 평소대로",
   dsWhyScramble: "{pool} ≥ {total}: 섞어서 번 1장 후 딜",
   dsRule: "모자라면 딜하기 전에 섞습니다. 번 카드를 먼저 넣고, 그래도 모자랄 때만 머크를 넣습니다. 이번에 버린 카드는 넣지 않습니다.",
-  dsRuleSource: "기준: 하우스 룰 (APT 원문은 \"다시 섞는다\"까지만 정함)",
+  dsRuleSource: "기준: 하우스 룰 (표준 규칙은 \"다시 섞는다\"까지만 정함)",
   fixedLimitDrillDescription: "벳·컴플리트·레이즈 총액을 넣으세요. 5벳이 다 나왔으면 캡을 누르세요.",
   flAsk: "{player} {ask} 총액은?",
   flAskBet: "벳",
@@ -273,7 +269,7 @@ export const ko = {
   flWhyBet: "이번 라운드의 첫 벳은 한 단위, {unit}입니다.",
   flWhyComplete: "브링인 {bringIn}은 벳이 아닙니다. 스몰 벳 {answer}까지 컴플리트하면 1벳입니다.",
   flWhyRaise: "지금 벳 {bet} + 한 단위 {unit} = {answer} ({n}벳째)",
-  flRuleSource: "기준: APT 리밋 캡 5벳",
+  flRuleSource: "기준: 리밋 캡 5벳 표준 규칙",
   bringInDrillDescription: "3번째 딜에서는 브링인할 사람, 4번째 딜부터는 먼저 액션할 사람을 고르세요. 숫자가 같으면 무늬로 정합니다(♣ < ♦ < ♥ < ♠).",
   street3: "3번째 딜",
   street4: "4번째 딜",
@@ -294,7 +290,7 @@ export const ko = {
   biTieHigh: "{players} 업카드 동점: 무늬까지 따져 가장 높은 {card} 카드를 가진 사람이 먼저 액션합니다.",
   biTieRazz: "{players} 업카드 동점: 무늬까지 따져 가장 낮은 {card} 카드를 가진 사람이 먼저 액션합니다.",
   suitOrderNote: "무늬 순서: ♣ < ♦ < ♥ < ♠",
-  biRuleSource: "기준: APT 스터드·라즈",
+  biRuleSource: "기준: 스터드·라즈 표준 규칙",
   payoutOddStud: "{half} 홀수 칩 → {player} (이긴 5장의 최고 카드, 무늬 포함)",
   studHandOrder: "다운 2장 · 업 4장 · 마지막 다운 1장",
   payoutButton: "버튼: {player}",
@@ -322,7 +318,7 @@ export const ko = {
   nlWhyReopenYes: "{player} 액션 뒤로 {faced} 올랐습니다. 풀 레이즈({full}) 이상이라 리레이즈할 수 있습니다.",
   nlWhyReopenNo: "{player} 액션 뒤로 {faced}만 올랐습니다. 풀 레이즈({full})보다 적어 콜이나 폴드만 할 수 있습니다.",
   nlWhyShort: "풀 레이즈 미만 올인은 최소 레이즈를 바꾸지 않습니다. 여러 올인이 합쳐 풀 레이즈가 되면 이미 액션한 사람에게도 다시 열립니다.",
-  nlRuleSource: "근거: APT 노리밋 최소 레이즈, TDA 규칙 45(레이즈 금액)·49-A(베팅 재개)",
+  nlRuleSource: "근거: 노리밋 최소 레이즈 표준 규칙(레이즈 금액·베팅 재개)",
   nlAskChips: "{player} 말없이 칩 추가. 판정은?",
   nlChipCall: "콜 {to}",
   nlChipsPrior: "먼저 낸 칩",
@@ -340,7 +336,7 @@ export const ko = {
   nlWhyChipsHalfYes: "합계 {total} ≥ 50% 기준 {half}(콜 {call} + 마지막 풀 벳·레이즈 {full}의 절반): 레이즈입니다.",
   nlWhyChipsToMin: "최소 레이즈 {min}보다 적으니 {min}까지 채워야 합니다.",
   nlWhyChipsToTotal: "최소 레이즈 {min} 이상이니 낸 금액 {total} 그대로입니다.",
-  nlChipRuleSource: "근거: TDA 2026 규칙 45(레이즈 금액)·46(오버칩)·47(여러 칩)·48(먼저 낸 칩). 뒤에 칩이 남아 있는 경우입니다.",
+  nlChipRuleSource: "근거: 토너먼트 표준 규칙(레이즈 금액·오버칩·여러 칩·먼저 낸 칩). 뒤에 칩이 남아 있는 경우입니다.",
   sdRankingHead: "하이: 숏덱 랭킹",
   handNameDrillDescription: "베스트 핸드 이름을 고르세요.",
   yourCards: "내 카드",
@@ -353,8 +349,8 @@ export const ko = {
   misreadNote: "함정: {name}처럼 보여도 아닙니다. 홀카드는 꼭 2장입니다.",
   customRules: "변경",
   houseRuleOptions: "하우스 룰 옵션",
-  resetToApt: "APT로 되돌리기",
-  shortDeckRuleNote: "기본은 APT 숏덱 규칙(플러시 > 풀하우스, 트리플 > 스트레이트)입니다. 누르면 홀덤 순서로 바뀝니다.",
+  resetToApt: "기본 규칙으로 되돌리기",
+  shortDeckRuleNote: "기본은 숏덱 표준 규칙(플러시 > 풀하우스, 트리플 > 스트레이트)입니다. 누르면 홀덤 순서로 바뀝니다.",
   sdFlushOverFull: "플러시 > 풀하우스",
   sdFullOverFlush: "풀하우스 > 플러시",
   sdTripsOverStraight: "트리플 > 스트레이트",
@@ -407,7 +403,7 @@ export const ko = {
   soHeadsUp: "헤즈업에서는 버튼이 스몰 블라인드이므로 버튼 왼쪽은 빅 블라인드입니다.",
   soRuleBoard: "마지막 공격자가 먼저 오픈합니다. 벳이 없었으면 버튼 왼쪽부터 시계 방향으로 오픈합니다.",
   soRuleStud: "7번째 딜의 마지막 공격자가 먼저 오픈합니다. 벳이 없었으면 업카드 4장이 가장 높은 사람부터 시계 방향으로 오픈합니다.",
-  soRuleSource: "기준: APT 홀덤·스터드",
+  soRuleSource: "기준: 홀덤·스터드 표준 규칙",
   tag_showdownOrder_lastAggressor: "마지막 공격자",
   tag_showdownOrder_leftOfButton: "벳 없음 · 버튼 왼쪽",
   tag_showdownOrder_bestShowing: "벳 없음 · 업카드",
@@ -423,7 +419,7 @@ export const ko = {
   soBeforeDraw: "드로우 전",
   soWhyAllIn: "{player} 올인 · 베팅이 끝나면 모든 핸드를 한꺼번에 공개합니다. 순서가 없습니다.",
   soWhyEarlier: "{round}의 공격({player})은 상관없습니다. 마지막 라운드만 봅니다.",
-  soRuleAllIn: "올인한 사람이 있으면 베팅이 끝난 뒤 모두 공개합니다(TDA 16).",
+  soRuleAllIn: "올인한 사람이 있으면 베팅이 끝난 뒤 모두 공개합니다.",
   tag_bringIn_bringIn: "3번째 딜 브링인",
   tag_bringIn_showing: "4번째 딜부터 첫 액션",
   tag_fixedLimit_bet: "벳 크기",
@@ -503,7 +499,7 @@ export const ko = {
   spDeadAbove: "{player}의 칩 {amount}",
   spLevel: "{from} → {level}",
   spHow: "올인 금액 순으로 층을 나눕니다. 층 높이 × 그 층까지 낸 인원 = 팟. 폴드한 칩은 남고 자격은 없습니다.",
-  spRuleSource: "기준: APT·TDA",
+  spRuleSource: "기준: 토너먼트 표준 규칙",
   spNone: "없음",
 
   payoutDrillDescription: "쇼다운 결과대로 팟을 승자에게 나눠 주세요. 칩을 밀거나 금액을 입력합니다. 스플릿·쿼터·홀수 칩도 나옵니다.",
@@ -548,7 +544,7 @@ export const ko = {
   winBadge: "승",
   poRuleStud: "스터드: 이긴 5장 중 최고 카드가 높은 승자부터 홀수 칩을 1개씩 받습니다. 숫자가 같으면 무늬로 정합니다(♣ < ♦ < ♥ < ♠).",
   poRuleRazz: "라즈·스터드 로우: A는 가장 낮은 카드로 칩니다.",
-  poRuleSource: "기준: APT 홀수 칩",
+  poRuleSource: "기준: 홀수 칩 표준 규칙",
 
   sidePotCalculator: "사이드팟 계산기",
   calcContribution: "낸 칩",
@@ -687,6 +683,74 @@ export const ko = {
   lockOutTitle: "오늘 무료 판을 다 썼어요",
   lockOutBody: "광고를 보고 크레딧을 받거나, 크레딧이나 30일 이용권을 사면 계속할 수 있어요.",
   lockOutBodyNoAd: "크레딧이나 30일 이용권을 사면 계속할 수 있어요.",
+  lockDailyFree: "오늘의 믹스는 무료로 하기",
+  learnTitle: "딜러 규칙 가이드",
+  learnIntro: "딜러가 자주 틀리는 판정·계산 규칙을 예시와 함께 정리했습니다. 읽고 나서 바로 연습해 보세요.",
+  learnPractice: "바로 연습하기",
+  learnBasis: "이 앱은 국제 토너먼트에서 널리 쓰는 표준 규칙을 기준으로 합니다. 룸마다 하우스 룰이 다를 수 있습니다.",
+  learnAll: "다른 가이드 보기",
+  homeHint_learn: "PLO 판정, 사이드팟, 홀수 칩 …",
+  examTitle: "모의 시험",
+  examIntro: "전 종목에서 고른 {games}종목, {n}문제. {pass}% 이상 맞히면 합격이고, 수료증 이미지를 받을 수 있어요.",
+  examRules: "부분 점수는 정답이 아닙니다|시간 제한은 없습니다|시험 번호로 같은 시험을 다시 풀 수 있습니다",
+  examCost: "응시 한 번은 연습 한 판과 같습니다.",
+  examProgress: "{n} / {total}",
+  examPassed: "합격",
+  examFailed: "불합격",
+  examRight: "{n}문제 중 {right}문제 정답",
+  examPassLine: "합격선 {pass}%",
+  examNumber: "시험 번호",
+  examDate: "응시일",
+  examRetry: "새 시험 보기",
+  examReplay: "같은 시험 다시 풀기",
+  examCertHeading: "수료증",
+  examCertName: "수료증에 넣을 이름",
+  examCertNameHint: "이름은 이 기기에서 그림을 만들 때만 쓰고, 어디에도 보내거나 저장하지 않습니다.",
+  examCertSave: "수료증 저장",
+  examCertBody: "위 사람은 딜러 마스터 모의 시험에서 {n}문제 중 {right}문제({percent}%)를 맞혀 합격했습니다.",
+  examCertNote: "딜러 마스터 연습 앱의 자체 모의 시험 결과이며, 공인 자격이나 채용을 보장하지 않습니다. 시험 번호로 같은 시험을 다시 풀어 볼 수 있습니다.",
+  examCertSaved: "수료증 이미지를 저장했습니다.",
+  examFailHint: "{game} 종목을 다시 연습해 보세요.",
+  homeHint_exam: "{n}문제 · {pass}% 합격 · 수료증",
+  installTitle: "홈 화면에 추가하면 앱처럼 바로 열려요",
+  installBody: "인터넷이 없어도 연습할 수 있고, 다음에 찾기 쉬워요.",
+  installIos: "Safari 아래쪽 공유 버튼(□↑)을 누르고 '홈 화면에 추가'를 고르세요. 인터넷이 없어도 연습할 수 있어요.",
+  installAdd: "추가하기",
+  installLater: "나중에",
+  notesTitle: "오답 노트",
+  notesIntro: "연습·오늘의 믹스·모의 시험에서 틀린 문제를 똑같이 다시 풉니다. 맞히면 노트에서 빠지고, 한 번에 {n}문제씩 오래된 것부터 나옵니다.",
+  notesEmpty: "아직 틀린 문제가 없어요. 연습하다 틀린 문제가 여기 모입니다.",
+  notesGoPractice: "연습하러 가기",
+  notesCount: "남은 오답 {n}문제",
+  notesStart: "{n}문제 다시 풀기",
+  notesByGame: "종목별 오답",
+  notesResult: "{solved}문제를 노트에서 지웠어요. 남은 오답 {left}문제.",
+  notesNext: "다음 오답",
+  homeHint_notes: "틀린 문제 {count}개 다시 풀기",
+  homeHint_notesEmpty: "틀린 문제를 똑같이 다시 풀기",
+  aboutTitle: "딜러 마스터 소개",
+  aboutLead: "딜러 마스터는 포커 딜러가 테이블에서 바로 해야 하는 판정과 계산을 연습하는 웹앱입니다. 설치 없이 휴대폰 브라우저에서 바로 씁니다.",
+  aboutStats: "{games}개 종목 · 연습 {drills}가지 · 한국어/영어",
+  aboutWhoTitle: "이런 분께",
+  aboutWho: "딜러 지망생·아카데미 수강생: 실습 전에 판정과 팟 계산을 손에 익힙니다|현직 딜러: 믹스 게임 테이블에 들어가기 전에 스터드·드로우·하이로 규칙을 점검합니다|매장·아카데미: 교육 자료와 실력 확인(모의 시험)에 씁니다",
+  aboutWhatTitle: "무엇을 연습하나요",
+  aboutWhatIntro: "실제 카드 그림으로 문제를 내고, 틀리면 왜 틀렸는지 바로 설명합니다.",
+  aboutFeaturesTitle: "함께 쓰는 기능",
+  aboutFeatures: "오늘의 믹스: 매일 바뀌는 여러 종목 로테이션, 모두가 같은 문제|모의 시험: 10종목 20문제, 80% 합격하면 수료증 이미지|오답 노트: 틀린 문제를 똑같이 다시 풀기|규칙 가이드: 자주 틀리는 규칙을 예시와 함께|팟·사이드팟 계산기|홈 화면에 추가하면 인터넷 없이도 연습",
+  aboutRulesTitle: "판정 기준",
+  aboutRules: "국제 토너먼트에서 널리 쓰는 표준 규칙을 기준으로 합니다. 숏덱 족보처럼 룸마다 다른 규칙은 설정에서 바꿀 수 있습니다. 판정 로직은 자동 테스트로 교차 검증합니다.",
+  aboutContactTitle: "매장·아카데미 문의",
+  aboutContact: "교육용 단체 이용이나 제휴는 아래 메일로 연락해 주세요.",
+  aboutStart: "오늘의 믹스 해 보기",
+  reportLink: "판정이 이상한가요? 신고하기",
+  reportSubject: "[판정 오류 신고] {game} · {drill}",
+  reportIntro: "{game} · {drill} 문제의 판정이 이상합니다.",
+  reportCode: "문제 코드",
+  reportReplay: "다시 보기 링크",
+  reportVersion: "앱 버전",
+  reportAsk: "어떤 판정이 왜 이상한지 적어 주세요 (내 답, 맞다고 생각한 답, 근거):",
+  welcomeTitle: "어서 오세요! 첫 방문 선물로 {n}크레딧을 드렸어요",
+  welcomeBody: "연습 한 판에 1크레딧이고, 매일 {free}판은 무료예요. 오늘의 믹스와 계산기는 언제나 무료예요.",
   lockBuyCredits: "크레딧 사기",
   lockBuyPass: "30일 이용권",
   needOnline: "인터넷 연결이 필요합니다",
@@ -736,6 +800,7 @@ export const ko = {
   privacyTitle: "개인정보 처리방침",
   refundTitle: "환불 규정",
   footerTerms: "이용약관",
+  footerAbout: "소개",
   storeAccount: "계정 번호",
   adLabel: "광고",
   adGateTitle: "광고 보고 계속하기",
@@ -896,7 +961,7 @@ export const en: Record<MessageKey, string> = {
   drills: "Practice",
   rulesSummary: "Rules",
   houseRules: "House rules",
-  aptRules: "APT",
+  aptRules: "Standard",
   explanation: "Explanation",
   seed: "Seed",
   question: "Question",
@@ -980,7 +1045,7 @@ export const en: Record<MessageKey, string> = {
   plWhyFullAllIn: "{player} all-in for {to}: a full raise or more, so it counts as a raise.",
   plQuick: "Shortcut: the pot without your own chips {others} + the current bet {bet} × 2 = {max}",
   plOwnNote: "The {own} already in comes off the call.",
-  plRuleSource: "Source: APT pot limit. Call, then raise the pot.",
+  plRuleSource: "Source: standard pot-limit rules. Call, then raise the pot.",
   markHit: "Picked right for this half",
   markWrong: "Picked wrong for this half",
   markMissed: "Won this half but was not picked",
@@ -1017,7 +1082,7 @@ export const en: Record<MessageKey, string> = {
   dsWhyNormal: "{pool} ≥ {total}: deal as usual, no scramble.",
   dsWhyScramble: "{pool} ≥ {total}: scramble, burn one, deal.",
   dsRule: "When the stub is short, scramble before dealing: the burns go in first, the muck only if that is still not enough. Cards thrown away for this draw stay out.",
-  dsRuleSource: "Source: house rule (APT only says the cards are reshuffled)",
+  dsRuleSource: "Source: house rule (the standard rules only say the cards are reshuffled)",
   fixedLimitDrillDescription: "Enter the bet, complete or raise total. Five bets in: capped.",
   flAsk: "{player} {ask}s to?",
   flAskBet: "bet",
@@ -1055,7 +1120,7 @@ export const en: Record<MessageKey, string> = {
   flWhyBet: "The first bet of the round is one unit, {unit}.",
   flWhyComplete: "The bring-in of {bringIn} is not a bet, so the complete goes to the small bet, {answer}. That is bet 1.",
   flWhyRaise: "Current bet {bet} + one unit {unit} = {answer} (bet {n})",
-  flRuleSource: "Source: APT, 5-bet cap",
+  flRuleSource: "Source: standard rules, 5-bet cap",
   bringInDrillDescription: "3rd street: who brings in. Later: who acts first. Ties by suit (♣ < ♦ < ♥ < ♠).",
   street3: "3rd street",
   street4: "4th street",
@@ -1076,7 +1141,7 @@ export const en: Record<MessageKey, string> = {
   biTieHigh: "{players} show the same hand. Whoever holds the highest card by suit, {card}, acts first.",
   biTieRazz: "{players} show the same hand. Whoever holds the lowest card by suit, {card}, acts first.",
   suitOrderNote: "Suit order: ♣ < ♦ < ♥ < ♠",
-  biRuleSource: "Source: APT Stud and Razz",
+  biRuleSource: "Source: standard Stud and Razz rules",
   payoutOddStud: "{half} odd chip → {player} (highest card in the winning five, by suit)",
   studHandOrder: "2 down · 4 up · 7th street down",
   payoutButton: "Button: {player}",
@@ -1104,7 +1169,7 @@ export const en: Record<MessageKey, string> = {
   nlWhyReopenYes: "The bet went up {faced} since {player} acted. That is at least a full raise ({full}), so they may raise again.",
   nlWhyReopenNo: "The bet went up only {faced} since {player} acted, less than a full raise ({full}), so they may only call or fold.",
   nlWhyShort: "An all-in short of a full raise doesn't change the minimum raise. Several that add up to a full raise reopen the betting for players who already acted.",
-  nlRuleSource: "Source: APT no-limit minimum raise; TDA Rules 45 (Raise Amounts) and 49-A (Re-Opening the Bet)",
+  nlRuleSource: "Source: standard no-limit minimum raise rules (raise amounts, re-opening the bet)",
   nlAskChips: "{player} silently adds chips. Ruling?",
   nlChipCall: "Call {to}",
   nlChipsPrior: "Chips already out",
@@ -1122,7 +1187,7 @@ export const en: Record<MessageKey, string> = {
   nlWhyChipsHalfYes: "Total {total} ≥ 50% mark {half} (call {call} + half the last full bet or raise, {full}): a raise.",
   nlWhyChipsToMin: "Less than the minimum raise {min}, so it must be made up to {min}.",
   nlWhyChipsToTotal: "At least the minimum raise {min}, so the {total} put out stands.",
-  nlChipRuleSource: "Source: TDA 2026 Rules 45 (Raise Amounts), 46 (Overchips), 47 (Multiple Chip Betting) and 48 (Prior Bet Chips Not Pulled In). The player has chips behind.",
+  nlChipRuleSource: "Source: standard tournament rules (raise amounts, overchips, multiple-chip betting, prior bet chips not pulled in). The player has chips behind.",
   sdRankingHead: "High: short-deck ranking",
   handNameDrillDescription: "Name the best hand.",
   yourCards: "Your cards",
@@ -1135,8 +1200,8 @@ export const en: Record<MessageKey, string> = {
   misreadNote: "Trap: not {name}. Exactly two hole cards.",
   customRules: "Custom",
   houseRuleOptions: "House rule options",
-  resetToApt: "Reset to APT",
-  shortDeckRuleNote: "APT short-deck rules by default (flush > full house, trips > straight). Tap to switch to the hold'em order.",
+  resetToApt: "Reset to standard rules",
+  shortDeckRuleNote: "Standard short-deck rules by default (flush > full house, trips > straight). Tap to switch to the hold'em order.",
   sdFlushOverFull: "flush > full house",
   sdFullOverFlush: "full house > flush",
   sdTripsOverStraight: "trips > straight",
@@ -1189,7 +1254,7 @@ export const en: Record<MessageKey, string> = {
   soHeadsUp: "Heads-up the button posts the small blind, so the big blind is on the button's left.",
   soRuleBoard: "Last aggressor first; with no bet, left of the button, clockwise.",
   soRuleStud: "Last aggressor on 7th first; with no bet, the highest four showing, then clockwise.",
-  soRuleSource: "Source: APT Hold'em and Stud",
+  soRuleSource: "Source: standard Hold'em and Stud rules",
   tag_showdownOrder_lastAggressor: "Last aggressor",
   tag_showdownOrder_leftOfButton: "No bet · left of the button",
   tag_showdownOrder_bestShowing: "No bet · best showing",
@@ -1205,7 +1270,7 @@ export const en: Record<MessageKey, string> = {
   soBeforeDraw: "Before the draw",
   soWhyAllIn: "{player} is all-in: once the betting is over every hand is turned face up at once. No order.",
   soWhyEarlier: "The {round} aggressor ({player}) does not count. Only the final round does.",
-  soRuleAllIn: "With a player all-in, every hand is tabled once the betting is over (TDA 16).",
+  soRuleAllIn: "With a player all-in, every hand is tabled once the betting is over.",
   tag_bringIn_bringIn: "3rd street bring-in",
   tag_bringIn_showing: "First to act from 4th",
   tag_fixedLimit_bet: "Bet size",
@@ -1285,7 +1350,7 @@ export const en: Record<MessageKey, string> = {
   spDeadAbove: "{player}: {amount}",
   spLevel: "{from} → {level}",
   spHow: "Line up the all-in amounts from the lowest. Each layer is a pot: layer height × players who reached it. A folded player's chips stay in the layers they reached, but they win nothing.",
-  spRuleSource: "Source: APT, TDA",
+  spRuleSource: "Source: standard tournament rules",
   spNone: "none",
 
   payoutDrillDescription: "Push a pot of mixed chips to the winners, chip by chip or by typing the amount: splits, quarters and odd chips.",
@@ -1330,7 +1395,7 @@ export const en: Record<MessageKey, string> = {
   winBadge: "WIN",
   poRuleStud: "Stud: odd chips go one each from the winner with the highest card in the winning five (suits ♣ < ♦ < ♥ < ♠).",
   poRuleRazz: "Razz and the stud low: the A is the lowest card.",
-  poRuleSource: "Source: APT odd chips",
+  poRuleSource: "Source: standard odd-chip rules",
 
   sidePotCalculator: "Side Pot Calculator",
   calcContribution: "Put in",
@@ -1467,6 +1532,74 @@ export const en: Record<MessageKey, string> = {
   lockOutTitle: "You've used today's free rounds",
   lockOutBody: "Watch an ad for credits, or buy credits or a 30-day pass to keep going.",
   lockOutBodyNoAd: "Buy credits or a 30-day pass to keep going.",
+  lockDailyFree: "Play today's mix for free",
+  learnTitle: "Dealer rule guides",
+  learnIntro: "The rulings and sums dealers most often get wrong, with worked examples. Read one, then practise it.",
+  learnPractice: "Practise it",
+  learnBasis: "The app follows the standard rules widely used in international tournaments. House rules vary from room to room.",
+  learnAll: "More guides",
+  homeHint_learn: "PLO showdowns, side pots, odd chips …",
+  examTitle: "Mock exam",
+  examIntro: "{games} games from across the app, {n} questions. Get {pass}% right to pass and take home a certificate image.",
+  examRules: "Partial points don't count as right|No time limit|The exam number replays the same exam",
+  examCost: "Taking the exam costs the same as one practice round.",
+  examProgress: "{n} / {total}",
+  examPassed: "Passed",
+  examFailed: "Not passed",
+  examRight: "{right} of {n} right",
+  examPassLine: "Pass mark {pass}%",
+  examNumber: "Exam no.",
+  examDate: "Date",
+  examRetry: "New exam",
+  examReplay: "Retake this exam",
+  examCertHeading: "Certificate",
+  examCertName: "Name for the certificate",
+  examCertNameHint: "The name is only used to draw the picture on this device. It is never sent or saved.",
+  examCertSave: "Save certificate",
+  examCertBody: "This certifies that the person named above passed the Dealer Master mock exam with {right} of {n} questions right ({percent}%).",
+  examCertNote: "A mock exam set by the Dealer Master practice app. It is not an official qualification and does not guarantee employment. The exam number replays the same exam.",
+  examCertSaved: "Certificate image saved.",
+  examFailHint: "Practise {game} again.",
+  homeHint_exam: "{n} questions · {pass}% to pass · certificate",
+  installTitle: "Add it to your home screen to open it like an app",
+  installBody: "Practise without a connection, and find it again in one tap.",
+  installIos: "Tap Safari's Share button (□↑) and choose 'Add to Home Screen'. It works without a connection too.",
+  installAdd: "Add",
+  installLater: "Later",
+  notesTitle: "Missed questions",
+  notesIntro: "The questions you got wrong in practice, today's mix and the mock exam, dealt again exactly. Get one right and it leaves the list. {n} at a time, oldest first.",
+  notesEmpty: "Nothing missed yet. Questions you get wrong while practising collect here.",
+  notesGoPractice: "Go practise",
+  notesCount: "{n} missed questions left",
+  notesStart: "Retry {n} questions",
+  notesByGame: "Missed by game",
+  notesResult: "{solved} cleared from the list. {left} left.",
+  notesNext: "Next missed",
+  homeHint_notes: "Retry {count} missed questions",
+  homeHint_notesEmpty: "Retry the questions you got wrong",
+  aboutTitle: "About Dealer Master",
+  aboutLead: "Dealer Master is a web app for practising the rulings and sums a poker dealer makes at the table. It runs in a phone browser, nothing to install.",
+  aboutStats: "{games} games · {drills} kinds of drill · Korean/English",
+  aboutWhoTitle: "Who it's for",
+  aboutWho: "Dealer trainees and academy students: get showdowns and pot sums into your hands before the practical|Working dealers: check stud, draw and hi/lo rules before a mixed-game table|Card rooms and academies: training material and a skills check (the mock exam)",
+  aboutWhatTitle: "What you practise",
+  aboutWhatIntro: "Questions use real card pictures, and a miss is explained on the spot.",
+  aboutFeaturesTitle: "Also included",
+  aboutFeatures: "Today's mix: a daily rotation of games, the same questions for everyone|Mock exam: 10 games, 20 questions, a certificate image at 80%|Missed questions: retry exactly the questions you got wrong|Rule guides: the rules dealers most often get wrong, with examples|Pot and side-pot calculators|Add it to your home screen to practise offline",
+  aboutRulesTitle: "Rules it follows",
+  aboutRules: "The standard rules widely used in international tournaments. Rules that vary by room, such as short-deck rankings, can be changed in settings. The judging logic is cross-checked by automated tests.",
+  aboutContactTitle: "Card rooms and academies",
+  aboutContact: "For group use in training or partnerships, write to us.",
+  aboutStart: "Try today's mix",
+  reportLink: "Ruling looks wrong? Report it",
+  reportSubject: "[Ruling report] {game} · {drill}",
+  reportIntro: "The ruling on this {game} · {drill} question looks wrong.",
+  reportCode: "Question code",
+  reportReplay: "Replay link",
+  reportVersion: "App version",
+  reportAsk: "What looks wrong and why (your answer, the answer you expected, the rule):",
+  welcomeTitle: "Welcome! Here are {n} credits to start",
+  welcomeBody: "A round costs 1 credit, and {free} rounds a day are free. Today's mix and the calculators are always free.",
   lockBuyCredits: "Buy credits",
   lockBuyPass: "30-day pass",
   needOnline: "An internet connection is needed",
@@ -1516,6 +1649,7 @@ export const en: Record<MessageKey, string> = {
   privacyTitle: "Privacy policy",
   refundTitle: "Refund policy",
   footerTerms: "Terms",
+  footerAbout: "About",
   storeAccount: "Account number",
   adLabel: "Ad",
   adGateTitle: "Watch an ad to keep going",
@@ -1565,512 +1699,4 @@ export const en: Record<MessageKey, string> = {
   creditError_loginRequired: "Log in or sign up to buy.",
   creditError_agreeRequired: "Agree to the terms to sign up.",
   creditError_badLogin: "Your login ended. Please log in again.",
-};
-
-export interface GuideSection {
-  title: string;
-  points: string[];
-}
-
-/**
- * Omaha board reading guide. `{n}` is the number of hole cards, `{pairs}` the ways to pick two of them,
- * `{combos}` the hands to check ({pairs} × 10 ways to pick three of the five board cards).
- */
-export const boardReadingGuide: Record<"ko" | "en", GuideSection[]> = {
-  ko: [
-    {
-      title: "기본 규칙",
-      points: [
-        "홀카드 {n}장, 보드 5장.",
-        "반드시 홀카드 2장 + 보드 3장을 씁니다.",
-        "홀카드를 1장만 쓰거나 3장 이상 쓸 수 없습니다.",
-      ],
-    },
-    {
-      title: "판정",
-      points: [
-        "조합 {combos}개 (홀카드 {pairs} × 보드 10).",
-        "선언과 달라도 카드대로 판정합니다 (카드 스피크).",
-        "플러시는 그 무늬 홀카드 2장이 있어야 합니다.",
-        "스트레이트에도 홀카드 2장이 들어갑니다.",
-      ],
-    },
-    {
-      title: "헷갈리는 보드",
-      points: [
-        "포플러시 보드: 그 무늬 홀카드 2장이 없으면 플러시가 아닙니다.",
-        "원페어 보드: 누구나 그 페어를 쓸 수 있으므로 나머지 카드로 갈립니다.",
-        "쿼드 보드: 보드는 3장만 쓰므로 쿼드가 저절로 되지 않습니다.",
-        "투페어 보드: 풀하우스부터 확인합니다.",
-        "HI/LO: 최고 로우는 A-2-3-4-5 (휠).",
-      ],
-    },
-  ],
-  en: [
-    {
-      title: "Basics",
-      points: [
-        "{n} hole cards, a five-card board.",
-        "A hand uses exactly 2 hole cards and 3 board cards.",
-        "Never 1 hole card, never 3 or more.",
-      ],
-    },
-    {
-      title: "Reading hands",
-      points: [
-        "{combos} combinations ({pairs} hole-card pairs × 10 board triples).",
-        "Cards speak: the best hand counts, whatever the player declares.",
-        "A flush needs two hole cards of that suit.",
-        "A straight also needs two hole cards in it.",
-      ],
-    },
-    {
-      title: "Tricky boards",
-      points: [
-        "Four-flush board: no flush without two hole cards of that suit.",
-        "Paired board: everyone can use the pair, so the other cards decide.",
-        "Quads on board: only 3 board cards play, so nobody has quads automatically.",
-        "Two-pair board: check for full houses first.",
-        "HI/LO: the best low is A-2-3-4-5 (the wheel).",
-      ],
-    },
-  ],
-};
-
-/**
- * Terms of the credit store and the refund policy (/terms/, plan/08-business.md §4.2). Have them
- * reviewed before selling (decision B8); keep in step with src/credits (amounts) and the server.
- */
-const priceKo = (id: ProductId) => `${productById(id)!.price.toLocaleString("ko-KR")}원`;
-const priceEn = (id: ProductId) => `₩${productById(id)!.price.toLocaleString("en-US")}`;
-
-const creditTerms: Record<"ko" | "en", GuideSection[]> = {
-  ko: [
-    {
-      title: "서비스",
-      points: [
-        "딜러 마스터는 포커 딜러의 판정·계산을 연습하는 교육용 앱입니다.",
-        "실제 돈이나 재화를 걸거나 따는 기능은 없습니다. 점수와 크레딧은 어떤 경우에도 현금 가치가 없습니다.",
-      ],
-    },
-    {
-      title: "이용 방법",
-      points: [
-        "연습은 한 판(연습 1회)을 시작할 때 1크레딧을 씁니다. 결과 화면의 '다시 하기'도 새 한 판입니다.",
-        `하루 ${FREE_PLAYS}판은 크레딧 없이 할 수 있습니다(한국 시간 기준 날짜). 판 값은 30일 이용권, 오늘 남은 무료 판, 크레딧 순서로 냅니다.`,
-        "판을 시작한 뒤에는 중간에 그만두어도 크레딧이나 무료 판을 돌려드리지 않습니다.",
-        "판을 시작하려면 인터넷 연결이 필요합니다. 오프라인에서는 판을 시작할 수 없습니다.",
-        "오늘의 믹스, 계산기, 보드 리딩 가이드, 규칙 요약은 크레딧 없이 씁니다.",
-      ],
-    },
-    {
-      title: "크레딧",
-      points: [
-        "크레딧은 이 앱 안에서 연습 판에만 쓰는 이용권입니다. 현금으로 바꾸거나, 다른 사람에게 보내거나, 선물할 수 없습니다.",
-        "무료로 받은 크레딧(적립)과 결제로 산 크레딧(충전)을 따로 기록합니다. 쓸 때는 적립 크레딧부터 차감합니다.",
-        "받는 양은 항목마다 미리 정해져 있고, 무작위로 주는 보상은 없습니다.",
-        "보상형 광고(Google Ad Manager 제공)는 원할 때만 직접 열어 보며, 끝까지 본 경우에만 정해진 크레딧을 적립합니다. 하루 횟수에 제한이 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.",
-        "충전 크레딧의 유효기간은 구매일부터 5년, 적립 크레딧은 받은 날부터 1년입니다.",
-      ],
-    },
-    {
-      title: "상품과 가격",
-      points: [
-        `크레딧 100: ${priceKo("c100")}`,
-        `크레딧 270: ${priceKo("c270")}`,
-        `크레딧 600: ${priceKo("c600")}`,
-        `광고 제거: ${priceKo("noads")}. 한 번 사면 계속 유지되며, 배너와 ${GAMES_PER_AD}판마다 나오는 광고를 없앱니다. 보상형 광고는 원할 때 계속 볼 수 있습니다.`,
-        `30일 이용권: ${priceKo("pass30")}. 결제한 때부터 ${PASS_DAYS}일 동안 판마다 크레딧을 쓰지 않고, 광고가 나오지 않습니다. 이용권이 남아 있을 때 또 사면 끝나는 날부터 ${PASS_DAYS}일을 이어 붙입니다.`,
-      ],
-    },
-    {
-      title: "결제",
-      points: [
-        "상품은 토스페이먼츠를 통해 카드·간편결제로 삽니다. 가격은 부가가치세를 포함합니다.",
-        "결제 정보(카드 번호 등)는 이 앱이 저장하지 않습니다.",
-        "만 19세 미만이 법정대리인 동의 없이 결제한 경우 취소할 수 있습니다.",
-      ],
-    },
-    {
-      title: "청약철회 · 환불",
-      points: [
-        `크레딧 팩: 구매 후 ${REFUND_DAYS}일 안에 충전 크레딧을 쓰지 않았으면 전액 환불합니다. 그 밖에는 남은 충전 크레딧의 비율만큼 결제 금액을 돌려드립니다(원 단위 버림).`,
-        `광고 제거: 구매 후 ${REFUND_DAYS}일 안이면 전액 환불합니다. ${REFUND_DAYS}일이 지나면 환불하지 않습니다.`,
-        `30일 이용권: 결제 후 ${REFUND_DAYS}일 안이고 그 이용권으로 한 판도 하지 않았으면 전액 환불합니다. 그 밖에는(판을 했거나 ${REFUND_DAYS}일이 지났으면) 아직 쓰지 않은 날의 비율만큼 환불합니다(일 단위 내림). 이어 붙여 아직 시작하지 않은 이용권은 전액 환불합니다. 환불하면 그 이용권은 바로 끝납니다.`,
-        "무료로 받은 크레딧과 하루 무료 판은 환불 대상이 아닙니다. 이미 시작한 판에 쓴 크레딧은 돌려드리지 않습니다.",
-        "환불은 상점의 결제 내역에서 '환불 문의'를 누르거나, 주문 번호를 적어 아래 연락처로 신청해 주세요. 결제한 수단으로 취소됩니다.",
-      ],
-    },
-    {
-      title: "계정 · 기기",
-      points: [
-        "게임과 무료 크레딧은 가입 없이 쓰며, 크레딧 내역은 이름·연락처 없이 만든 익명 계정에 저장됩니다.",
-        "구매하려면 이메일과 비밀번호로 가입해야 합니다. 가입하면 그 기기의 크레딧이 회원 계정으로 이어지고, 다른 기기에서는 로그인으로 같은 크레딧과 구매 내역을 씁니다. 비밀번호를 잊으면 가입한 이메일로 다시 정합니다.",
-        "가입하지 않았다면 기기를 바꾸거나 브라우저 데이터를 지웠을 때 상점의 복구 코드로 되찾을 수 있습니다. 가입하면 복구 코드는 더 이상 쓰이지 않습니다.",
-      ],
-    },
-    {
-      title: "변경 · 중단",
-      points: [
-        "가격이나 받는 양을 바꿀 때는 앱에 미리 알립니다. 이미 산 크레딧, 광고 제거, 이용권에는 영향이 없습니다.",
-        "서비스를 중단할 때는 30일 전에 알리고, 남은 충전 크레딧과 이용권의 남은 날만큼 환불합니다.",
-      ],
-    },
-  ],
-  en: [
-    {
-      title: "The service",
-      points: [
-        "Dealer Master is a training app for poker dealers' rulings and pot math.",
-        "Nothing can be wagered or won. Scores and credits never have cash value.",
-      ],
-    },
-    {
-      title: "How it works",
-      points: [
-        "Starting a round (one practice) costs 1 credit. \"Play again\" on the results screen is a new round.",
-        `${FREE_PLAYS} rounds a day need no credits (the date in Korea). A round is paid by a 30-day pass first, then today's free rounds, then a credit.`,
-        "A round that has started is not given back, even if you stop halfway.",
-        "Starting a round needs an internet connection. Rounds cannot start offline.",
-        "Today's mix, the calculators, the board reading guide and the rules summaries need no credits.",
-      ],
-    },
-    {
-      title: "Credits",
-      points: [
-        "Credits are used inside this app for practice rounds only. They cannot be exchanged for money, sent to someone else, or gifted.",
-        "Earned (free) credits and bought credits are kept apart. Earned credits are spent first.",
-        "Every reward is a fixed amount; there are no random rewards.",
-        "Rewarded ads (served by Google Ad Manager) play only when you start one, and pay a fixed amount only when watched to the end, a few times a day. They are hidden while a 30-day pass runs.",
-        "Bought credits are valid for 5 years from purchase, earned credits for 1 year.",
-      ],
-    },
-    {
-      title: "Products and prices",
-      points: [
-        `100 credits: ${priceEn("c100")}`,
-        `270 credits: ${priceEn("c270")}`,
-        `600 credits: ${priceEn("c600")}`,
-        `Remove ads: ${priceEn("noads")}. Bought once, kept for good: no banners and no ad every ${GAMES_PER_AD} games. Rewarded ads stay available if you want them.`,
-        `30-day pass: ${priceEn("pass30")}. For ${PASS_DAYS} days from payment, rounds cost no credits and no ads appear. Buying again while one runs adds ${PASS_DAYS} days after it ends.`,
-      ],
-    },
-    {
-      title: "Payment",
-      points: [
-        "Products are bought by card or easy pay through Toss Payments. Prices include VAT.",
-        "This app never stores card details.",
-        "A purchase by a minor without a guardian's consent can be canceled.",
-      ],
-    },
-    {
-      title: "Withdrawal and refunds",
-      points: [
-        `Credit packs: refunded in full if none of the bought credits were used within ${REFUND_DAYS} days of purchase. Otherwise the unused share of bought credits is refunded pro rata (rounded down to the won).`,
-        `Remove ads: refunded in full within ${REFUND_DAYS} days of purchase. Not refunded after ${REFUND_DAYS} days.`,
-        `30-day pass: refunded in full within ${REFUND_DAYS} days of payment if no round was played with it. Otherwise (a round was played or ${REFUND_DAYS} days have passed) the unused days are refunded pro rata (whole days, rounded down). A pass added after another that has not started yet is refunded in full. A refunded pass ends at once.`,
-        "Free credits and the daily free rounds are not refundable. Credits spent on rounds already started are not given back.",
-        "To ask for a refund, use \"Ask for a refund\" under Payments in the store, or send your order number to the contact below. The payment is canceled on the method used.",
-      ],
-    },
-    {
-      title: "Account and devices",
-      points: [
-        "Games and free credits need no sign-up; credits are kept in an anonymous account, with no name or contact details.",
-        "Buying needs a sign-up with email and password. Signing up carries this device's credits into the member account; on other devices, logging in shows the same credits and purchases. A forgotten password is reset by email.",
-        "Without a sign-up, the store's recovery code brings credits back on a new device or after clearing browser data. After signing up, the recovery code no longer works.",
-      ],
-    },
-    {
-      title: "Changes and closing",
-      points: [
-        "Changes to prices or rewards are announced in the app first. Credits, ad removal and passes already bought are not affected.",
-        "If the service closes, it is announced 30 days ahead and unused bought credits and the days left on a pass are refunded.",
-      ],
-    },
-  ],
-};
-
-/** Terms while credits are off: nothing is sold, ads pay for the app. */
-const freeTerms: Record<"ko" | "en", GuideSection[]> = {
-  ko: [
-    {
-      title: "서비스",
-      points: [
-        "딜러 마스터는 포커 딜러의 판정·계산을 연습하는 교육용 앱입니다.",
-        "실제 돈이나 재화를 걸거나 따는 기능은 없습니다. 점수는 어떤 경우에도 현금 가치가 없습니다.",
-        "모든 종목을 무료로 쓸 수 있고, 지금은 앱 안에서 파는 상품이 없습니다.",
-      ],
-    },
-    {
-      title: "광고",
-      points: [
-        `무료로 운영하기 위해 ${GAMES_PER_AD}판마다 광고(Google Ad Manager 제공)를 한 번 보여 줄 수 있습니다. 이 광고는 버튼을 눌렀을 때만 시작합니다.`,
-        "광고를 끝까지 보면 연습을 이어서 할 수 있습니다. 보여 줄 광고가 없으면 그대로 이어집니다.",
-        "홈과 결과 화면에는 배너 광고(카카오 애드핏)가 나올 수 있습니다. 연습 도중에는 광고가 나오지 않습니다.",
-      ],
-    },
-    {
-      title: "기록",
-      points: ["연습 기록은 이 기기의 브라우저에만 저장됩니다. 브라우저 데이터를 지우거나 기기를 바꾸면 되찾을 수 없습니다."],
-    },
-    {
-      title: "변경 · 중단",
-      points: ["유료 기능을 시작하거나 서비스를 중단할 때는 앱에 미리 알립니다."],
-    },
-  ],
-  en: [
-    {
-      title: "The service",
-      points: [
-        "Dealer Master is a training app for poker dealers' rulings and pot math.",
-        "Nothing can be wagered or won. Scores never have cash value.",
-        "Every game is free, and nothing is sold in the app for now.",
-      ],
-    },
-    {
-      title: "Ads",
-      points: [
-        `To keep the app free, an ad (served by Google Ad Manager) may come up once every ${GAMES_PER_AD} games. That ad plays only when you press the button.`,
-        "Watch it to the end to keep practising. If there is no ad to show, you go straight on.",
-        "The home and results screens may show a banner ad (Kakao AdFit). Ads never appear during a practice.",
-      ],
-    },
-    {
-      title: "Records",
-      points: ["Practice records are saved only in this device's browser. They cannot be recovered after clearing browser data or changing devices."],
-    },
-    {
-      title: "Changes and closing",
-      points: ["Paid features or closing the service are announced in the app first."],
-    },
-  ],
-};
-
-export const termsSections = CREDITS_ENABLED ? creditTerms : freeTerms;
-
-/**
- * The refund policy on its own page (/refund/), for payment reviews that ask for a refund URL. Always
- * the credit store's payment and refund sections, so the page can be checked before credits go on.
- */
-export const refundSections: Record<"ko" | "en", GuideSection[]> = {
-  ko: creditTerms.ko.filter((s) => s.title === "결제" || s.title === "청약철회 · 환불"),
-  en: creditTerms.en.filter((s) => s.title === "Payment" || s.title === "Withdrawal and refunds"),
-};
-
-/**
- * Privacy policy (개인정보 처리방침, 개인정보 보호법 제30조). Keep in step with what the app actually
- * stores and sends: src/stores, server/migrations, src/ads, src/components/Analytics.tsx.
- */
-export const privacySections: Record<"ko" | "en", GuideSection[]> = {
-  ko: [
-    {
-      title: "1. 처리하는 개인정보와 목적",
-      points: [
-        CREDITS_ENABLED
-          ? "게임은 가입 없이 쓰며, 구매할 때만 이메일로 가입합니다. 이름·연락처·주민등록번호는 받지 않습니다."
-          : "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
-        CREDITS_ENABLED
-          ? "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다."
-          : "기기에만 저장: 연습 기록, 설정, 마지막 광고 뒤에 한 판수는 브라우저 저장소에만 두고 서버로 보내지 않습니다.",
-        ...(CREDITS_ENABLED
-          ? [
-              "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
-              "회원(구매자): 이메일, 비밀번호(복원할 수 없는 해시값으로만 보관), 가입·로그인 기록, 약관 동의 시각. 로그인, 구매자 확인, 비밀번호 재설정에 씁니다.",
-              "결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 토스페이먼츠가 처리하며 이 앱은 받지 않습니다.",
-            ]
-          : []),
-        "자동 수집: 접속 IP, 브라우저 정보, 접속 기록. 서비스 운영과 보안(호스팅 사업자 기록), 방문 통계(쿠키 없이 집계), 광고 제공(광고 사업자의 쿠키·광고 식별자)에 씁니다.",
-      ],
-    },
-    {
-      title: "2. 보유 기간과 파기",
-      points: [
-        ...(CREDITS_ENABLED
-          ? [
-              "계정과 크레딧 내역, 회원 정보(이메일 등): 삭제를 요청하거나 서비스가 끝날 때까지 보관합니다.",
-              "결제·환불 기록은 「전자상거래 등에서의 소비자보호에 관한 법률」에 따라 5년, 소비자 불만·분쟁 처리 기록은 3년 보관합니다.",
-            ]
-          : []),
-        "기기에 저장된 정보는 브라우저 데이터를 지우면 바로 사라집니다.",
-        "기간이 끝난 정보는 다시 살릴 수 없게 지웁니다.",
-      ],
-    },
-    {
-      title: "3. 제3자 제공",
-      points: ["개인정보를 다른 곳에 제공하지 않습니다. 법령에 따라 수사기관 등이 요구하는 경우만 예외입니다."],
-    },
-    {
-      title: "4. 처리 위탁과 국외 이전",
-      points: [
-        CREDITS_ENABLED
-          ? "Cloudflare, Inc.(미국): 웹사이트 호스팅, 크레딧 서버·데이터베이스 운영. 계정 번호·크레딧 내역·결제 기록·접속 기록을 이용할 때마다 네트워크로 전송하며, 위탁 계약이 끝날 때까지 보관합니다."
-          : "Cloudflare, Inc.(미국): 웹사이트 호스팅. 접속 기록을 이용할 때마다 네트워크로 전송하며, 위탁 계약이 끝날 때까지 보관합니다.",
-        ...(CREDITS_ENABLED
-          ? [
-              "토스페이먼츠(주)(국내): 결제 처리와 결제 취소.",
-              "Supabase, Inc.(미국, 데이터는 서울 리전에 저장): 회원 로그인. 이메일·비밀번호 해시값·로그인 기록을 가입·로그인할 때 전송하며, 회원 정보를 삭제하거나 위탁 계약이 끝날 때까지 보관합니다.",
-              "Resend, Inc.(미국): 가입 확인·비밀번호 재설정 메일 발송. 받는 사람의 이메일 주소를 메일을 보낼 때 전송하며, 발송 기록은 위탁 계약이 끝날 때까지 보관합니다.",
-            ]
-          : []),
-        "Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다.",
-        "(주)카카오(국내): 배너 광고(카카오 애드핏).",
-        "GoatCounter(유럽연합): 방문 통계. 방문한 페이지, 브라우저 종류, 화면 크기, 국가를 쿠키 없이 집계하며 IP는 저장하지 않습니다.",
-        CREDITS_ENABLED
-          ? "국외 이전을 원하지 않으면 브라우저 설정으로 광고·통계를 막을 수 있습니다. 크레딧 서버를 거치지 않으면 크레딧 충전은 할 수 없습니다."
-          : "국외 이전을 원하지 않으면 브라우저 설정으로 광고·통계를 막을 수 있습니다.",
-      ],
-    },
-    {
-      title: "5. 쿠키와 거부 방법",
-      points: [
-        "이 앱은 쿠키 대신 브라우저 저장소를 씁니다. 광고 사업자는 광고를 보여 주려고 쿠키를 쓸 수 있습니다.",
-        "브라우저 설정에서 제3자 쿠키를 막거나, Google 광고 설정(adssettings.google.com)에서 맞춤 광고를 끌 수 있습니다. 막아도 연습은 그대로 할 수 있고, 광고가 나오지 않거나 맞춤이 아닌 광고가 나옵니다.",
-      ],
-    },
-    {
-      title: "6. 이용자의 권리",
-      points: [
-        CREDITS_ENABLED
-          ? "언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 상점의 계정 번호와 함께 아래 연락처로 보내 주세요. 10일 안에 처리합니다."
-          : "언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 아래 연락처로 보내 주세요. 10일 안에 처리합니다.",
-        "기기에 저장된 정보는 브라우저 데이터를 지워 직접 삭제할 수 있습니다.",
-      ],
-    },
-    {
-      title: "7. 안전성 확보 조치",
-      points: [
-        ...(CREDITS_ENABLED
-          ? [
-              "복구 코드는 해시값으로만 저장해 운영자도 원래 코드를 알 수 없습니다.",
-            ]
-          : []),
-        CREDITS_ENABLED
-          ? "모든 통신은 HTTPS로 암호화하고, 관리자 기능은 별도 비밀 키로만 접근합니다."
-          : "모든 통신은 HTTPS로 암호화합니다.",
-      ],
-    },
-    {
-      title: "8. 개인정보 보호책임자",
-      points: ["김승호(대표). 연락처는 아래 사업자 정보에 있습니다."],
-    },
-    {
-      title: "9. 권익침해 구제",
-      points: [
-        "개인정보침해신고센터 privacy.kisa.or.kr (국번 없이 118)",
-        "개인정보분쟁조정위원회 kopico.go.kr (1833-6972)",
-        "대검찰청 사이버수사과 spo.go.kr (국번 없이 1301)",
-        "경찰청 사이버수사국 ecrm.police.go.kr (국번 없이 182)",
-      ],
-    },
-    {
-      title: "10. 변경",
-      points: ["이 방침을 바꾸면 시행 7일 전에 앱에 알립니다."],
-    },
-  ],
-  en: [
-    {
-      title: "1. What we process and why",
-      points: [
-        CREDITS_ENABLED
-          ? "Games need no sign-up; only buying needs one, with an email. We never ask for your name, contact details or ID numbers."
-          : "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
-        CREDITS_ENABLED
-          ? "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used."
-          : "On your device only: practice records, settings and the number of games since the last ad stay in browser storage and are not sent to us.",
-        ...(CREDITS_ENABLED
-          ? [
-              "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
-              "Members (buyers): email, password (kept only as a hash that can't be reversed), sign-up and login records, and when the terms were accepted. To log in, identify buyers and reset passwords.",
-              "Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by Toss Payments; this app never receives them.",
-            ]
-          : []),
-        "Collected automatically: IP address, browser details and access logs, for running and securing the service (hosting logs), visit counts (cookieless) and ads (the ad networks' cookies and ad identifiers).",
-      ],
-    },
-    {
-      title: "2. How long we keep it",
-      points: [
-        ...(CREDITS_ENABLED
-          ? [
-              "Account, credit history and member data (email and so on): until you ask us to delete it or the service closes.",
-              "Payment and refund records: 5 years, and complaint and dispute records 3 years, as the Korean e-commerce consumer protection act requires.",
-            ]
-          : []),
-        "Data on your device disappears when you clear the browser's data.",
-        "Data past its period is deleted so it cannot be recovered.",
-      ],
-    },
-    {
-      title: "3. Sharing",
-      points: ["We do not share personal data, except when the law requires it (for example, an investigation)."],
-    },
-    {
-      title: "4. Processors and transfers abroad",
-      points: [
-        CREDITS_ENABLED
-          ? "Cloudflare, Inc. (USA): website hosting and the credits server and database. Account number, credit history, payment records and access logs are sent over the network on each use and kept until the contract ends."
-          : "Cloudflare, Inc. (USA): website hosting. Access logs are sent over the network on each use and kept until the contract ends.",
-        ...(CREDITS_ENABLED
-          ? [
-              "Toss Payments (Korea): payments and cancellations.",
-              "Supabase, Inc. (USA; data stored in the Seoul region): member login. Email, password hash and login records are sent at sign-up and login, and kept until the member data is deleted or the contract ends.",
-              "Resend, Inc. (USA): sends the sign-up confirmation and password reset mails. The recipient's email address is sent when a mail goes out; delivery logs are kept until the contract ends.",
-            ]
-          : []),
-        "Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad.",
-        "Kakao Corp. (Korea): banner ads (Kakao AdFit).",
-        "GoatCounter (EU): visit counts. Pages, browser type, screen size and country are counted without cookies; IP addresses are not stored.",
-        CREDITS_ENABLED
-          ? "To avoid transfers abroad, block ads and analytics in your browser. Buying credits needs the credits server."
-          : "To avoid transfers abroad, block ads and analytics in your browser.",
-      ],
-    },
-    {
-      title: "5. Cookies",
-      points: [
-        "This app uses browser storage, not cookies. Ad networks may use cookies to show ads.",
-        "Block third-party cookies in your browser, or turn off personalised ads at adssettings.google.com. Practice works the same; you'll see no ads or non-personalised ones.",
-      ],
-    },
-    {
-      title: "6. Your rights",
-      points: [
-        CREDITS_ENABLED
-          ? "You can ask to see, correct, delete or stop processing your data at any time: send your account number from the store to the contact below. We answer within 10 days."
-          : "You can ask to see, correct, delete or stop processing your data at any time: write to the contact below. We answer within 10 days.",
-        "Data on your device can be deleted by clearing the browser's data.",
-      ],
-    },
-    {
-      title: "7. Security",
-      points: [
-        ...(CREDITS_ENABLED
-          ? [
-              "Recovery codes are stored only as hashes; not even the operator can read them.",
-            ]
-          : []),
-        CREDITS_ENABLED
-          ? "All traffic is encrypted (HTTPS), and operator functions need a separate secret key."
-          : "All traffic is encrypted (HTTPS).",
-      ],
-    },
-    {
-      title: "8. Privacy officer",
-      points: ["Kim Seungho (owner). Contact details are in the business information below."],
-    },
-    {
-      title: "9. Getting help (Korea)",
-      points: [
-        "Personal Information Infringement Report Center privacy.kisa.or.kr (118)",
-        "Personal Information Dispute Mediation Committee kopico.go.kr (1833-6972)",
-        "Supreme Prosecutors' Office cyber crime spo.go.kr (1301)",
-        "Korean National Police Agency cyber bureau ecrm.police.go.kr (182)",
-      ],
-    },
-    {
-      title: "10. Changes",
-      points: ["Changes are announced in the app 7 days before they take effect."],
-    },
-  ],
 };

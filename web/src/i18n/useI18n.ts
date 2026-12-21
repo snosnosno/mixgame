@@ -1,6 +1,7 @@
 "use client";
 
 import { useCredits } from "@/stores/credits";
+import { useNotes } from "@/stores/notes";
 import { useEffect } from "react";
 import { STORAGE_VERSION, useSettings, type Lang } from "@/stores/settings";
 import { migrateStorage } from "@/stores/records";
@@ -21,6 +22,7 @@ export function useHydrateSettings() {
     } catch {
       // Storage blocked (private mode): start fresh.
     }
+    void useNotes.persist.rehydrate();
     void Promise.resolve(useSettings.persist.rehydrate()).then(() => {
       const { lang, setLang } = useSettings.getState();
       if (lang === null) setLang(navigator.language.toLowerCase().startsWith("ko") ? "ko" : "en");

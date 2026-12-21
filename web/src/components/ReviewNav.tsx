@@ -3,6 +3,9 @@
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { IconBack, IconChevron } from "./Icons";
+import { ReportLink } from "./ReportLink";
+import type { NoteQuestion } from "@/drills/notes/notes";
+import { ExplainExtra } from "@/lib/drillPause";
 
 /** Prev / next navigation for reviewing played rounds. */
 export function ReviewNav({
@@ -10,12 +13,15 @@ export function ReviewNav({
   total,
   onChange,
   onExit,
+  report,
   children,
 }: {
   index: number;
   total: number;
   onChange: (i: number) => void;
   onExit: () => void;
+  /** The question on screen, for a ruling report. */
+  report?: NoteQuestion;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -36,7 +42,8 @@ export function ReviewNav({
           {t("next")} <IconChevron className="h-4 w-4" />
         </button>
       </div>
-      {children}
+      <ExplainExtra.Provider value={report ? <ReportLink q={report} tone="light" /> : null}>{children}</ExplainExtra.Provider>
+      {report && <ReportLink q={report} />}
       <button type="button" className="btn-ghost self-center" onClick={onExit}>
         {t("close")}
       </button>

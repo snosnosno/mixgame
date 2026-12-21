@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
 import { api, canBuy, remoteMode, type PaidOrder } from "@/credits/client";
+import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
 import { useAccess, useCreditToday, useCredits, useCreditState } from "@/stores/credits";
 import { PageShell } from "../Shell";
@@ -227,14 +228,17 @@ export function Store() {
   const [message, setMessage] = useState("");
   const [loginNotice, setLoginNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => track("store-view"), []);
   const onBuy = async (p: Product) => {
     if (!member) {
+      track("buy-login", p.id);
       setLoginNotice(t("account_loginToBuy"));
       document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     setBusy(true);
     setMessage("");
+    track("buy-click", p.id);
     setMessage(await buy(p));
     setBusy(false);
   };

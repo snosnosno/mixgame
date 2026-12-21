@@ -7,6 +7,7 @@ import { drillRoutes, playableDrills } from "@/drills/registry";
 import { VARIANTS } from "@/poker/variants/registry";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 import { ruleLines } from "./ruleLines";
+import { LEARN_ARTICLES, type LearnArticle } from "@/i18n/learn";
 
 /** Used when NEXT_PUBLIC_SITE_URL is not set at build time: the custom domain on the dealer-master Pages project. */
 export const DEFAULT_SITE_URL = "https://dealermaster.site";
@@ -60,7 +61,19 @@ export function drillMeta(spec: VariantSpec, drill: DrillId): PageMeta {
   };
 }
 
+export function learnIndexMeta(): PageMeta {
+  return {
+    title: "딜러 규칙 가이드: 쇼다운·팟 계산·베팅 규칙 · Dealer rule guides",
+    description: clip(`포커 딜러가 알아야 할 판정·계산 규칙 ${LEARN_ARTICLES.length}가지: ${LEARN_ARTICLES.map((a) => a.title.ko.split(":")[0]).join(", ")}.`),
+    path: "/learn/",
+  };
+}
+
+export function learnMeta(a: LearnArticle): PageMeta {
+  return { title: a.title.ko, description: clip(a.summary.ko), path: `/learn/${a.slug}/` };
+}
+
 /** Every page worth indexing (the old-URL forwarding pages are left out). */
 export function sitemapPaths(): string[] {
-  return ["/", "/daily/", "/tools/pot-calculator/", "/tools/side-pot-calculator/", ...VARIANTS.map((v) => `/games/${v.id}/`), ...drillRoutes().map((r) => `/games/${r.variant}/${r.drill}/`)];
+  return ["/", "/about/", "/daily/", "/exam/", "/learn/", ...LEARN_ARTICLES.map((a) => `/learn/${a.slug}/`), "/tools/pot-calculator/", "/tools/side-pot-calculator/", ...VARIANTS.map((v) => `/games/${v.id}/`), ...drillRoutes().map((r) => `/games/${r.variant}/${r.drill}/`)];
 }

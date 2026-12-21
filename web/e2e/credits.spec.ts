@@ -37,6 +37,8 @@ test("first visit: three free plays, then one credit a game; free tools stay ope
   await page.goto("/");
   await expect(page.getByRole("link", { name: /크레딧 상점: 30 크레딧/ })).toBeVisible();
   await expect(page.getByText("무료 3판 남음")).toBeVisible();
+  // A first-time player is told what the welcome credits are and what stays free.
+  await expect(page.getByRole("note", { name: "첫 방문" })).toContainText("30크레딧");
 
   await startRound(page, "무료 3판 남음");
   await startRound(page, "무료 2판 남음");
@@ -71,6 +73,7 @@ test("out of credits: the lock screen offers an ad and the store", async ({ page
   if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) await expect(lock.getByRole("button", { name: /광고 보고 \+2 크레딧/ })).toBeVisible();
   else await expect(lock.getByText("광고")).toHaveCount(0);
   await expect(lock.getByRole("link", { name: "30일 이용권" })).toHaveAttribute("href", "/store/#pass");
+  await expect(lock.getByRole("link", { name: /오늘의 믹스는 무료로 하기/ })).toHaveAttribute("href", "/daily/");
   await lock.getByRole("link", { name: "크레딧 사기" }).click();
   await expect(page).toHaveURL(/\/store\/#credits$/);
   await expect(page.locator("#credits")).toBeVisible();

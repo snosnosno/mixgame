@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/i18n/useI18n";
-import { privacySections, refundSections, termsSections } from "@/i18n/messages";
+import { privacySections, refundSections, termsSections } from "@/i18n/legal";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import Link from "next/link";
 import { PageShell } from "../Shell";

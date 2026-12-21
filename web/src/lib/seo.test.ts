@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { drillRoutes } from "@/drills/registry";
 import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import { DEFAULT_GOATCOUNTER, eventPath, goatCounterCode, resolveGoatCounter } from "./analytics";
+import { LEARN_ARTICLES } from "@/i18n/learn";
 import { clip, DEFAULT_SITE_URL, drillMeta, siteOrigin, sitemapPaths, variantMeta } from "./seo";
 
 describe("site URL", () => {
@@ -47,14 +48,17 @@ describe("page metadata", () => {
     expect(clip(long).endsWith("…")).toBe(true);
   });
 
-  it("the sitemap lists home, tools, every game and drill once, and not the records page", () => {
+  it("the sitemap lists home, tools, rule guides, every game and drill once, and not the records page", () => {
     const paths = sitemapPaths();
     expect(new Set(paths).size).toBe(paths.length);
     expect(paths).toContain("/");
     expect(paths).toContain("/games/razz/");
     expect(paths).toContain("/games/nlhe/sidePot/");
     expect(paths).not.toContain("/stats/");
-    expect(paths.length).toBe(4 + VARIANTS.length + drillRoutes().length);
+    // Rule guides: the index and one page each.
+    expect(paths).toContain("/learn/");
+    expect(paths).toContain("/learn/side-pot/");
+    expect(paths.length).toBe(6 + 1 + LEARN_ARTICLES.length + VARIANTS.length + drillRoutes().length);
   });
 });
 

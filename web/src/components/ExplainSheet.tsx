@@ -3,13 +3,14 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { IconChevron, IconClose } from "./Icons";
-import { useExplainNext } from "@/lib/drillPause";
+import { useExplainExtra, useExplainNext } from "@/lib/drillPause";
 
 /** Bottom sheet for explanations (S10). A native <dialog>, so focus and Esc work out of the box. */
 export function ExplainSheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const next = useExplainNext();
+  const extra = useExplainExtra();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -37,6 +38,7 @@ export function ExplainSheet({ open, title, onClose, children }: { open: boolean
       </div>
       <div className="max-h-[calc(85dvh-4.5rem)] overflow-y-auto px-5 pb-6 text-[15px] leading-relaxed text-felt-950/85">
         {children}
+        {extra && <div className="mt-3 flex justify-center">{extra}</div>}
         {next && (
           <button type="button" className="btn-primary mt-4 w-full" onClick={next}>
             {t("nextQuestion")} <IconChevron className="h-4 w-4" />

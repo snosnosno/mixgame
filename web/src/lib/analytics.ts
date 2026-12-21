@@ -21,11 +21,38 @@ export function resolveGoatCounter(value: string | undefined): string | null {
 
 export const GOATCOUNTER_CODE = resolveGoatCounter(process.env.NEXT_PUBLIC_GOATCOUNTER);
 
-export type DrillEvent = "drill-start" | "drill-finish" | "daily-start" | "daily-finish" | "share";
+export type DrillEvent =
+  | "drill-start"
+  | "drill-finish"
+  | "daily-start"
+  | "daily-finish"
+  | "share"
+  // Paying funnel (plan/08-business.md §6.1): counts only, never an account, email or amount paid.
+  | "paywall" // the lock screen: today's free rounds are used and nothing is left
+  | "store-view"
+  | "buy-click" // /<product id>
+  | "buy-login" // /<product id>: tapped buy without being a member, sent to log in first
+  | "buy-done" // /credits | /item
+  | "buy-fail"
+  | "buy-cancel"
+  | "ad-watch"
+  | "ad-result" // /<granted | skipped | unfilled | error …>
+  | "signup"
+  | "login"
+  | "exam-start"
+  | "exam-finish" // /pass | /fail
+  | "certificate"
+  | "install-shown" // /prompt | /ios
+  | "install-accept"
+  | "install-later"
+  | "installed"
+  | "notes-start"
+  | "notes-finish"
+  | "report" // /<variant>/<drill>: opened a ruling report mail
 
 /** Event path as GoatCounter lists it, e.g. "drill-finish/plo/showdown" or "daily-start/horse". */
 export function eventPath(event: DrillEvent, ...parts: string[]): string {
-  return [event, ...parts.map((p) => p.replace(/[^\w-]/g, ""))].join("/");
+  return [event, ...parts.map((p) => p.replace(/[^\w-]/g, "")).filter(Boolean)].join("/");
 }
 
 interface GoatCounter {

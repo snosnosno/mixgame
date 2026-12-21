@@ -19,16 +19,19 @@ import { ReviewNav } from "../ReviewNav";
 import { ShareResult } from "../ShareResult";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconChevron, IconHiLow, IconPlay } from "../Icons";
-import { AutoExplain, DrillPause, ExplainNext, usePauseHolders } from "@/lib/drillPause";
+import { AutoExplain, DrillPause, ExplainExtra, ExplainNext, usePauseHolders } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
 import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
-import { CREDITS_ENABLED } from "@/credits/enabled";
-import { claimProgress, newPlayId, useAccess, useAdFree, useCreditToday, useCredits } from "@/stores/credits";
+import { claimProgress } from "@/stores/credits";
+import { useNotes } from "@/stores/notes";
+import type { NoteQuestion } from "@/drills/notes/notes";
+import { ReportLink } from "../ReportLink";
 import { useToday } from "@/lib/useToday";
-import { AdBanner, CreditsGained, LockGate, PlayCost, RewardedAdButton, useCreditError } from "../credits/Credits";
+import { AdBanner, CreditsGained, LockGate, PlayCost, RewardedAdButton } from "../credits/Credits";
+import { usePaidStart } from "../credits/usePaidStart";
 import { AdGate } from "../AdGate";
-import { adDue, countGame } from "@/ads/gate";
+import { countGame } from "@/ads/gate";
 import { DRILL_UI } from "./index";
 
 type Phase = "start" | "ad" | "playing" | "over" | "review";
@@ -78,18 +81,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [creditsGained, setCreditsGained] = useState(0);
   // With credits on, each round is paid when it starts: pass, today's free rounds, then a credit.
   const today = useToday();
-  // The ledger's day: Korea's in remote mode, like the server's.
-  const creditDay = useCreditToday();
-  const creditsReady = useCredits((s) => s.ready);
-  const access = useAccess(creditDay);
-  const adFree = useAdFree();
-  const play = useCredits((s) => s.play);
-  const errorText = useCreditError();
-  // The id this start attempt is paid under; a retry after a lost answer reuses it, so it costs once.
-  const playIdRef = useRef<string | null>(null);
-  const startingRef = useRef(false);
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState("");
+  const { creditDay, gate, starting, startError, begin } = usePaidStart();
   const milestoneRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [reviewIndex, setReviewIndex] = useState(0);
   const phaseRef = useRef<Phase>("start");
@@ -99,6 +91,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const savedRules = useHouseRules();
   const urlRules = useRef<HouseRules | null>(null);
   const rulesRef = useRef<HouseRules>(savedRules);
+  // The same rules for rendering (refs can't be read there): ruling reports name them.
+  const [gameRules, setGameRules] = useState<HouseRules>(savedRules);
   useEffect(
     () => () => {
       clearTimeout(nextRef.current);
@@ -158,37 +152,17 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     return { n, q, a: ui.begin(q) };
   };
 
-  /** Pays for the round when credits are on; false (with the reason on the start screen) when it can't start. */
-  const pay = async () => {
-    if (!CREDITS_ENABLED) return true;
-    playIdRef.current ??= newPlayId();
-    startingRef.current = true;
-    setStarting(true);
-    const r = await play(playIdRef.current);
-    startingRef.current = false;
-    setStarting(false);
-    if (r.ok) {
-      playIdRef.current = null; // the next round is a new one
-      return true;
-    }
-    // Out of rounds: the lock screen shows once the ledger says so; the message covers the moment before.
-    setStartError(r.error === "offline" ? t("needOnline") : errorText(r.error));
-    go("start");
-    return false;
-  };
-
   const start = async () => {
     clearTimeout(nextRef.current);
-    if (startingRef.current) return;
-    // Out of rounds: the lock screen, not an ad first that leads to it.
-    if (CREDITS_ENABLED && access === "locked") return go("start");
-    if (adDue(adFree)) return go("ad");
-    setStartError("");
-    if (!(await pay())) return;
+    const step = await begin();
+    if (step === "busy") return;
+    if (step === "ad") return go("ad");
+    if (step !== "ok") return go("start");
     setCreditsGained(0);
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
     rulesRef.current = urlRules.current ?? savedRules;
+    setGameRules(rulesRef.current);
     urlRules.current = null; // like the seed, a link's house rules apply to its own game only
     setSeed(s);
     // Keep the address bar on this game so a copied link replays exactly what was played.
@@ -208,6 +182,16 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     go("playing");
   };
 
+  /** What deals question n of this game again (the notebook, ruling reports). */
+  const noteOf = (s: string, n: number, rules: HouseRules): NoteQuestion => ({
+    variant,
+    drill,
+    seed: `${s}:${n}`,
+    players,
+    sd: spec.high === "shortDeck" && !isDefaultRules(rules) ? encodeShortDeck(rules.shortDeck) : undefined,
+    bb: bigBlind ?? undefined,
+  });
+
   const answer = (a: Played["a"]) => {
     if (!current || !seed || phaseRef.current !== "playing") return;
     const next = { ...current, a };
@@ -225,6 +209,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     }
     setAnnounce(`${next.n}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     if (!right) {
+      useNotes.getState().miss(noteOf(seed, next.n, rulesRef.current));
       setWaiting(true);
       return;
     }
@@ -273,11 +258,11 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
       backHref={common ? "/" : `/games/${variant}/`}
     >
-      {phase === "start" && CREDITS_ENABLED && (!creditsReady || access === null) && <div className="min-h-[50dvh]" aria-busy="true" />}
+      {phase === "start" && gate === "wait" && <div className="min-h-[50dvh]" aria-busy="true" />}
 
-      {phase === "start" && creditsReady && access === "locked" && <LockGate />}
+      {phase === "start" && gate === "locked" && <LockGate />}
 
-      {phase === "start" && (!CREDITS_ENABLED || (creditsReady && access !== null && access !== "locked")) && (
+      {phase === "start" && gate === "open" && (
         <StartScreen
           icon={<IconHiLow className="h-9 w-9" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
@@ -316,7 +301,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           {explain ? (
             <AutoExplain.Provider value>
               <ExplainNext.Provider value={nextQuestion}>
-                <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+                <ExplainExtra.Provider value={seed ? <ReportLink q={noteOf(seed, current.n, gameRules)} tone="light" /> : null}>
+                  <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
+                </ExplainExtra.Provider>
               </ExplainNext.Provider>
             </AutoExplain.Provider>
           ) : (
@@ -394,7 +381,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       )}
 
       {phase === "review" && reviewed && (
-        <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")}>
+        <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} report={seed ? noteOf(seed, reviewed.n, gameRules) : undefined}>
           <ui.Review key={reviewed.n} spec={spec} q={reviewed.q} a={reviewed.a} />
           <p className="text-center text-xs text-white/60">
             {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}{maxPlayers > minPlayers ? ` · ${t("playersN").replace("{n}", String(players))}` : ""}

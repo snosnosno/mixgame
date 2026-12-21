@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+// Imported for its listener: it must catch the install event before React hydrates.
+import "@/lib/pwa/prompt";
 
 /** Registers public/sw.js (offline play) in production builds only; dev keeps plain network loads. */
 export function ServiceWorker() {
