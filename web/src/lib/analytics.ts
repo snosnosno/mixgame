@@ -38,7 +38,10 @@ export type DrillEvent =
   | "ad-watch"
   | "ad-result" // /<granted | skipped | unfilled | error …>
   | "signup"
-  | "login";
+  | "login"
+  | "exam-start"
+  | "exam-finish" // /pass | /fail
+  | "certificate";
 
 /** Event path as GoatCounter lists it, e.g. "drill-finish/plo/showdown" or "daily-start/horse". */
 export function eventPath(event: DrillEvent, ...parts: string[]): string {

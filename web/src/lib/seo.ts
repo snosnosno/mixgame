@@ -75,5 +75,5 @@ export function learnMeta(a: LearnArticle): PageMeta {
 
 /** Every page worth indexing (the old-URL forwarding pages are left out). */
 export function sitemapPaths(): string[] {
-  return ["/", "/daily/", "/learn/", ...LEARN_ARTICLES.map((a) => `/learn/${a.slug}/`), "/tools/pot-calculator/", "/tools/side-pot-calculator/", ...VARIANTS.map((v) => `/games/${v.id}/`), ...drillRoutes().map((r) => `/games/${r.variant}/${r.drill}/`)];
+  return ["/", "/daily/", "/exam/", "/learn/", ...LEARN_ARTICLES.map((a) => `/learn/${a.slug}/`), "/tools/pot-calculator/", "/tools/side-pot-calculator/", ...VARIANTS.map((v) => `/games/${v.id}/`), ...drillRoutes().map((r) => `/games/${r.variant}/${r.drill}/`)];
 }
