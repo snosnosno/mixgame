@@ -8,7 +8,7 @@ import { COMMON_DRILLS, GROUPS, groupVariants, type GameGroup } from "@/lib/grou
 import { recordKey, type DrillRecord } from "@/stores/records";
 import { useSettings } from "@/stores/settings";
 import { SettingsButtons } from "./Shell";
-import { IconCalculator, IconChevron, IconHeart, IconHiLow, IconSidePots, IconStats } from "./Icons";
+import { IconBoardReading, IconCalculator, IconChevron, IconHeart, IconHiLow, IconSidePots, IconStats } from "./Icons";
 import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip, WelcomeCard } from "./credits/Credits";
@@ -26,6 +26,7 @@ const extras: { href: string; title: MessageKey; hint: MessageKey; Icon: Compone
   ...COMMON_DRILLS.map((c) => ({ href: `/games/${c.variant}/${c.drill}/`, title: `drill_${c.drill}` as MessageKey, hint: `homeHint_${c.drill}` as MessageKey, Icon: c.drill === "showdownOrder" ? IconHiLow : IconSidePots })),
   { href: "/tools/pot-calculator/", title: "potLimitCalculator", hint: "homeHint_potCalc", Icon: IconCalculator },
   { href: "/tools/side-pot-calculator/", title: "sidePotCalculator", hint: "homeHint_sidePotCalc", Icon: IconCalculator },
+  { href: "/learn/", title: "learnTitle", hint: "homeHint_learn", Icon: IconBoardReading },
 ];
 
 /** Accuracy over every drill of the group's games, or null before the first answer. */

@@ -19,6 +19,7 @@ export function PageShell({
   onBack,
   backHref = "/",
   right,
+  titleTag: Title = "h1",
   children,
 }: {
   title: string;
@@ -30,6 +31,8 @@ export function PageShell({
   /** Where the back link goes when there is no onBack (default: home). */
   backHref?: string;
   right?: ReactNode;
+  /** "p" when the page has its own h1 (a guide's title), so there is only one. */
+  titleTag?: "h1" | "p";
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -46,7 +49,7 @@ export function PageShell({
               <IconBack />
             </Link>
           )}
-          <h1 className="flex min-w-0 flex-1 items-center gap-2 text-[17px] font-bold tracking-tight">
+          <Title className="flex min-w-0 flex-1 items-center gap-2 text-[17px] font-bold tracking-tight">
             {game ? (
               <span className="min-w-0">
                 <span className="flex items-baseline gap-1.5 leading-none">
@@ -61,7 +64,7 @@ export function PageShell({
                 <span className="truncate">{title}</span>
               </>
             )}
-          </h1>
+          </Title>
           {right ?? <SettingsButtons />}
         </div>
       </header>
