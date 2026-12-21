@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { track } from "@/lib/analytics";
 import { auth, authEnabled, returnUrl } from "@/auth/supabase";
 import { useCredits } from "@/stores/credits";
 import { remoteMode } from "@/credits/client";
@@ -63,7 +64,10 @@ function SignInForm() {
       if (mode === "login") {
         const { error } = await client.signInWithPassword({ email: email.trim(), password });
         if (error) setMessage(t("account_error"));
-        else await linked();
+        else {
+          track("login");
+          await linked();
+        }
       } else {
         const { data, error } = await client.signUp({
           email: email.trim(),
@@ -72,8 +76,11 @@ function SignInForm() {
           options: { emailRedirectTo: returnUrl("/store/"), data: { agreed_at: new Date().toISOString() } },
         });
         if (error) setMessage(error.code === "weak_password" ? t("account_weakPassword") : t("creditError_generic"));
-        else if (data.session) await linked();
-        else setMessage(t("account_checkMail"));
+        else {
+          track("signup");
+          if (data.session) await linked();
+          else setMessage(t("account_checkMail"));
+        }
       }
     } catch {
       setMessage(t("creditError_generic"));

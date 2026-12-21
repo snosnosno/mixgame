@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { track } from "@/lib/analytics";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, AD_GAP_MS, EARN, PRODUCTS } from "@/credits/catalog";
 import { CREDITS_ENABLED } from "@/credits/enabled";
@@ -84,6 +85,7 @@ export function PlayCost({ today }: { today: string | null }) {
  */
 export function LockGate() {
   const { t } = useI18n();
+  useEffect(() => track("paywall"), []);
   return (
     <div className="panel mx-auto mt-6 flex w-full max-w-md animate-pop flex-col items-center gap-4 px-5 pb-5 pt-6 text-center" role="region" aria-label={t("lockBadge")}>
       <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gold-400/15 text-3xl ring-1 ring-gold-400/40">
@@ -185,7 +187,9 @@ export function RewardedAdButton({ quiet = false }: { quiet?: boolean }) {
     if (Date.now() - last < AD_GAP_MS) return setMessage(t("creditError_tooSoon"));
     setBusy(true);
     setMessage(t("adLoading"));
+    track("ad-watch");
     const outcome = await showRewardedAd();
+    track("ad-result", outcome);
     if (outcome === "granted") {
       const r = await earn("ad");
       setMessage(r.ok ? t("adGranted").replace("{n}", String(EARN.ad)) : errorText(r.error));
