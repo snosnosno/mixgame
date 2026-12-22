@@ -219,3 +219,9 @@ test("refund policy on its own page, with the seller details", async ({ page }) 
   await expect(page.getByText(/크레딧 팩: 구매 후 7일 안에 충전 크레딧을 쓰지 않았으면 전액 환불합니다/)).toBeVisible();
   await expect(page.getByRole("region", { name: "사업자 정보" })).toContainText("107-37-40217");
 });
+
+test("a start screen waiting for the credit server says so instead of staying blank", async ({ request }) => {
+  test.skip(!CREDITS, "credits are off");
+  // The exported page is the waiting state: what a first visitor sees until the server answers.
+  for (const path of [DRILL, "/exam/"]) expect(await (await request.get(path)).text(), path).toContain("시작 화면을 준비하는 중…");
+});

@@ -15,7 +15,7 @@ import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCheck, IconCrown, IconPlay } from "../Icons";
 import { AdGate } from "../AdGate";
-import { LockGate, PlayCost } from "../credits/Credits";
+import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { fill } from "@/i18n/fill";
 import { ExamOver } from "./ExamResult";
@@ -117,7 +117,7 @@ export function ExamRunner() {
       icon={<IconCrown className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? leave : undefined}
     >
-      {phase === "start" && waiting && <div className="min-h-[50dvh]" aria-busy="true" />}
+      {phase === "start" && waiting && <StartWait />}
       {phase === "start" && locked && <LockGate />}
       {phase === "start" && !waiting && !locked && (
         <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-4 p-5 text-center">

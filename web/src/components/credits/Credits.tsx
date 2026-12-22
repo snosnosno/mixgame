@@ -232,3 +232,13 @@ export function RewardedAdButton({ quiet = false }: { quiet?: boolean }) {
     </div>
   );
 }
+
+/** The start screen while the credit server answers. It fades in late, so a quick answer shows no flash. */
+export function StartWait() {
+  const { t } = useI18n();
+  return (
+    <div className="flex min-h-[50dvh] items-center justify-center" aria-busy="true">
+      <p className="animate-[fade-up_0.35s_ease-out_0.4s_backwards] text-sm text-white/75">{t("startWait")}</p>
+    </div>
+  );
+}

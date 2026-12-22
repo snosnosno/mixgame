@@ -27,7 +27,7 @@ import { useNotes } from "@/stores/notes";
 import type { NoteQuestion } from "@/drills/notes/notes";
 import { ReportLink } from "../ReportLink";
 import { useToday } from "@/lib/useToday";
-import { AdBanner, LockGate, PlayCost, RewardedAdButton } from "../credits/Credits";
+import { AdBanner, LockGate, PlayCost, RewardedAdButton, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { AdGate } from "../AdGate";
 import { countGame } from "@/ads/gate";
@@ -251,7 +251,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
       backHref={common ? "/" : `/games/${variant}/`}
     >
-      {phase === "start" && gate === "wait" && <div className="min-h-[50dvh]" aria-busy="true" />}
+      {phase === "start" && gate === "wait" && <StartWait />}
 
       {phase === "start" && gate === "locked" && <LockGate />}
 
