@@ -222,7 +222,7 @@ export class Store {
       this.all<DayRow>(`SELECT ${DAY("at")} AS day, SUM(amount) AS refunds FROM refunds WHERE status = 'done' AND at >= ? GROUP BY day`, since),
       this.all<DayRow>(
         `SELECT ${DAY("at")} AS day, SUM(CASE WHEN kind = 'free' AND delta > 0 THEN delta ELSE 0 END) AS earned,
-                SUM(CASE WHEN reason IN ('play') THEN -delta ELSE 0 END) AS spent,
+                SUM(CASE WHEN reason IN ('play', 'theme') THEN -delta ELSE 0 END) AS spent,
                 COUNT(DISTINCT CASE WHEN reason IN ('freePlay', 'passPlay', 'play') THEN ref END) AS plays, SUM(reason = 'ad') AS ads
          FROM ledger WHERE at >= ? GROUP BY day`,
         since,

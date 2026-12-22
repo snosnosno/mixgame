@@ -18,7 +18,7 @@ export function useBuy() {
   const buy = useCredits((s) => s.buy);
   const errorText = useCreditError();
   return async (p: (typeof PRODUCTS)[number]) => {
-    const item = p.kind === "noAds" ? t("noAdsTitle") : p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
+    const item = p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
     const r = await buy(p.id, `${t("appTitle")} ${item}`);
     return r.ok ? "" : errorText(r.error);
   };

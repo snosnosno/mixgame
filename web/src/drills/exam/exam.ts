@@ -5,7 +5,7 @@ import { DAILY_PLAYERS, dealersChoiceGames, pickDrills, type DailySegment } from
 
 /**
  * Mock exam: a dealer's-choice mix of every group, a few questions per game, and a pass mark.
- * - The seed picks the games, drills and deals, so a certificate's exam number replays the same exam.
+ * - The seed picks the games, drills and deals, so an exam number replays the same exam.
  * - Questions use the default APT rules and a fixed player count, like today's mix.
  * - A question counts as right only with full points; passing needs PASS_PERCENT of the questions.
  */
@@ -22,7 +22,7 @@ export interface ExamPlan {
 const SEED_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const EXAM_SEED_LENGTH = 8;
 
-/** An exam number such as "K7MQ2XRA": short enough to read off a certificate. */
+/** An exam number such as "K7MQ2XRA": short enough to read out and type. */
 export function isExamSeed(s: string | null | undefined): s is string {
   return !!s && s.length === EXAM_SEED_LENGTH && [...s].every((c) => SEED_CHARS.includes(c));
 }
@@ -61,8 +61,3 @@ export function examResult(answers: readonly { score: number; possible: number }
   return { right, questions, percent, passed: questions > 0 && right * 100 >= PASS_PERCENT * questions };
 }
 
-/** The name on a certificate: trimmed, no control characters, at most NAME_MAX characters. */
-export const NAME_MAX = 20;
-export function certificateName(raw: string): string {
-  return [...raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").replace(/\s+/g, " ").trim()].slice(0, NAME_MAX).join("").trim();
-}

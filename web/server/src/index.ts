@@ -209,7 +209,6 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     if (!isMember) return error("loginRequired", 403);
     const product = productById((await body(req)).productId);
     if (!product) return error("badProduct");
-    if (product.kind === "noAds" && replay(await entries()).noAds) return error("already", 409);
     const orderId = `dm_${randomId(18)}`;
     await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price }, at);
     return json({ orderId, amount: product.price, credits: product.credits, productId: product.id }, 201);
@@ -224,8 +223,6 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     // The amount in the success URL can be edited: it must be the order's own amount.
     if (Number(b.amount) !== order.amount) return error("amountMismatch");
     if (order.status === "created") {
-      // Two no-ads orders made in advance: the second is refused before any money is taken.
-      if (productById(order.productId)?.kind === "noAds" && replay(await entries()).noAds) return error("already", 409);
       const r = await confirmPayment(env.TOSS_SECRET_KEY, { paymentKey, orderId, amount: order.amount }, fetcher);
       // Approved is not paid: a virtual account is approved while it still waits for the deposit.
       if (r.ok && r.body.status === "DONE") await store.markPaid(order, paymentKey, at);

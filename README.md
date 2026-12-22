@@ -15,7 +15,6 @@
 |---|---|
 | `web/` | 현재 앱: Next.js 16 정적 export, React 19, TypeScript. 실행·배포는 [web/README.md](web/README.md) |
 | `plan/` | 기획·설계·로드맵·ADR. 시작점은 [plan/README.md](plan/README.md) |
-| `lib/`, `docs/` | 이전 Flutter 앱(PL OMAHA 연습)과 그 빌드 결과. 참고용이며 정리 예정(plan/01-product.md D7) |
 
 ## 빠른 시작
 

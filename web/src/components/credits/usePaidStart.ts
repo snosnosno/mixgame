@@ -13,9 +13,11 @@ export type BeginResult = "ok" | "busy" | "locked" | "ad" | "failed";
 /**
  * Starting a paid round, shared by every runner (practice, exam, missed questions): the gate for the
  * start screen, and `begin`, which pays for the round once (a retry after a lost answer reuses the
- * same id, so it costs once) and says what the screen should do next.
+ * same id, so it costs once) and says what the screen should do next. `free`: a round that never
+ * costs a credit (the missed-question notebook, owner decision 2026-12-22); the ad step still applies.
  */
-export function usePaidStart() {
+export function usePaidStart(free = false) {
+  const paid = CREDITS_ENABLED && !free;
   const { t } = useI18n();
   // The ledger's day: Korea's in remote mode, like the server's.
   const creditDay = useCreditToday();
@@ -31,10 +33,10 @@ export function usePaidStart() {
 
   const begin = async (): Promise<BeginResult> => {
     if (startingRef.current) return "busy";
-    const step = startStep(CREDITS_ENABLED, access, adDue(adFree));
+    const step = startStep(paid, access, adDue(adFree));
     if (step !== "pay") return step;
     setStartError("");
-    if (!CREDITS_ENABLED) return "ok";
+    if (!paid) return "ok";
     playIdRef.current ??= newPlayId();
     startingRef.current = true;
     setStarting(true);
@@ -50,5 +52,5 @@ export function usePaidStart() {
     return "failed";
   };
 
-  return { creditDay, gate: startGate(CREDITS_ENABLED, ready, access), starting, startError, begin };
+  return { creditDay, gate: startGate(paid, ready, access), starting, startError, begin };
 }

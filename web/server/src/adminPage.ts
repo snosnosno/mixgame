@@ -3,6 +3,8 @@
  * itself: the operator types ADMIN_TOKEN, which stays in this tab's sessionStorage. Server values
  * are only ever set as text, and the CSP allows nothing but this page's own script and style.
  */
+import { REPORT_REWARD } from "../../src/credits/catalog";
+
 const STYLE = `
 :root { color-scheme: light; font: 15px/1.5 system-ui, "Malgun Gothic", sans-serif; color: #17211c; background: #f3f5f2; }
 * { box-sizing: border-box; }
@@ -37,7 +39,7 @@ const ERRORS = {
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
   hasPurchase: "이용 중인 이용권이나 환불할 수 있는 광고 제거가 있습니다. 환불한 뒤 삭제해 주세요.",
 };
-const REASONS = { welcome: "첫 방문", daily: "오늘의 믹스", daily7: "7일 연속", badge: "배지", rank: "승급", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", noAds: "광고 제거", pass: "이용권" };
+const REASONS = { welcome: "첫 방문", daily: "오늘의 믹스", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", theme: "테마", pass: "이용권" };
 const STATUS = { paid: "결제 완료", refunded: "환불 완료" };
 const num = (n) => Number(n).toLocaleString("ko-KR");
 const time = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }) : "-");
@@ -89,7 +91,7 @@ async function open(q) {
   account = r.account;
   $("account").hidden = false;
   $("who").textContent = r.account.id + (r.account.deleted ? " (삭제됨)" : "") + ", 가입 " + time(r.account.createdAt) + (r.member ? ", 회원 " + r.member.email : ", 비회원");
-  $("balance").textContent = "적립 " + num(r.state.free) + ", 충전 " + num(r.state.paid) + (r.state.noAds ? ", 광고 제거" : "") + (r.state.passUntil ? ", 이용권 ~" + time(r.state.passUntil) : "");
+  $("balance").textContent = "적립 " + num(r.state.free) + ", 충전 " + num(r.state.paid) + (r.state.passUntil ? ", 이용권 ~" + time(r.state.passUntil) : "");
   fill("orders", r.orders.map((o) => {
     const back = o.refunds.reduce((n, x) => n + x.amount, 0);
     const pending = o.refunds.find((x) => x.status === "pending");
@@ -125,6 +127,7 @@ $("grant").onsubmit = (e) => {
     if (r.added) e.target.reset();
   });
 };
+$("report").onclick = () => { $("credits").value = "${REPORT_REWARD}"; $("ref").value = "오류신고-"; $("ref").focus(); };
 $("remove").onclick = (e) => run(e.target, async () => {
   if (!confirm("이 계정의 크레딧 내역을 삭제합니다. 복구 코드도 쓸 수 없게 되며 되돌릴 수 없습니다.")) return;
   await api("delete-account", { accountId: account.id });
@@ -149,7 +152,7 @@ const BODY = `
 <form id="search"><label>계정 번호(a_…), 회원 이메일 또는 주문 번호(dm_…) <input id="q" required maxlength="254" autocomplete="off"></label><button>찾기</button></form></section>
 <section id="account" aria-labelledby="h-account" hidden><h2 id="h-account">계정</h2><p id="who"></p><p id="balance"></p>
 <h2>주문</h2><div class="scroll"><table>${th("결제 시각,주문 번호,#크레딧,#금액,#환불액,상태,처리")}<tbody id="orders"></tbody></table></div>
-<h2>크레딧 지급</h2><form id="grant"><label>크레딧 <input id="credits" type="number" min="1" max="1000" required></label><label>사유(같은 사유는 한 번만 지급) <input id="ref" maxlength="60" required placeholder="오류신고-12"></label><button>지급</button></form>
+<h2>크레딧 지급</h2><form id="grant"><label>크레딧 <input id="credits" type="number" min="1" max="1000" required></label><label>사유(같은 사유는 한 번만 지급) <input id="ref" maxlength="60" required placeholder="오류신고-12"></label><button>지급</button> <button id="report" type="button">판정 오류 신고 보상(${REPORT_REWARD})</button></form>
 <h2>크레딧 내역(최근 100건)</h2><div class="scroll"><table>${th("시각,항목,구분값,종류,#크레딧")}<tbody id="entries"></tbody></table></div>
 <p><button id="remove" class="danger" type="button">계정 삭제</button></p></section>
 <section aria-labelledby="h-stats"><h2 id="h-stats">일별 현황(한국 시간)</h2><p id="summary"></p>

@@ -256,32 +256,13 @@ export function useFreePlaysLeft(today: string | null): number {
   return today ? freePlaysLeft(entries, today) : 0;
 }
 
-/** Bought ad removal, or a pass running now: no banner and no forced ad. */
+/** A pass running now: no banner and no forced ad. */
 // shortcut: decided at render time, so ads don't come back at the exact moment a pass ends; add a timer at passUntil if that matters.
 export function useAdFree(): boolean {
   const entries = useCredits((s) => s.entries);
   if (!CREDITS_ENABLED) return false;
-  const { noAds, passUntil } = replay(entries);
-  return noAds || (passUntil !== null && Date.parse(passUntil) > new Date().getTime());
-}
-
-/**
- * Claims every badge and rank reward the progress has earned and the ledger does not have yet (so
- * players who earned them before credits came get them at their next finished game). Returns the
- * credits added.
- */
-export async function claimProgress(earnedBadges: readonly string[], rankIndex: number): Promise<number> {
-  if (!CREDITS_ENABLED) return 0;
-  const s = useCredits.getState();
-  const before = replay(s.entries).total;
-  const has = (reason: string, ref: string) => useCredits.getState().entries.some((e) => e.reason === reason && e.ref === ref);
-  const due = [...earnedBadges.map((id) => ["badge", id]), ...Array.from({ length: rankIndex }, (_, i) => ["rank", String(i + 1)])];
-  for (const [reason, ref] of due) {
-    if (has(reason, ref)) continue;
-    const r = await s.earn(reason, ref);
-    if (!r.ok && r.error !== "already") break; // today's cap or offline: the next game claims the rest
-  }
-  return replay(useCredits.getState().entries).total - before;
+  const { passUntil } = replay(entries);
+  return passUntil !== null && Date.parse(passUntil) > new Date().getTime();
 }
 
 /** Earns one source and returns the credits it added (0 when capped, already earned or offline). */

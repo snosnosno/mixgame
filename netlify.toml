@@ -1,6 +1,5 @@
 # Deploy previews (PRs) build the new Next.js app in web/ so it can be tried before merging.
-# Production keeps the site's own settings (the old app in docs/) until the move to
-# Cloudflare Pages (plan/01-product.md D5) or a decision to switch production here.
+# Production runs on Cloudflare Pages (web/DEPLOY.md); the old Flutter app in docs/ was removed in 3.13.0.
 [context.deploy-preview]
   command = "cd web && npm ci && npm run build"
   publish = "web/out"

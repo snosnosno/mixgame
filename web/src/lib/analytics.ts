@@ -41,7 +41,6 @@ export type DrillEvent =
   | "login"
   | "exam-start"
   | "exam-finish" // /pass | /fail
-  | "certificate"
   | "install-shown" // /prompt | /ios
   | "install-accept"
   | "install-later"

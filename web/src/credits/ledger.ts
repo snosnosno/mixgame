@@ -1,9 +1,9 @@
 /**
- * The credit ledger: an append-only list of entries; balances, the no-ads flag and passes are always
+ * The credit ledger: an append-only list of entries; balances and passes are always
  * replayed from it. The app (local mode) and the credits server run these same functions, so a rule
  * is written and tested once. Entries are never edited; a refund is a new negative entry.
  */
-import { AD_CAP, AD_GAP_MS, BADGE_IDS, COSTS, EARN, FREE_PLAYS, MILESTONE_CAP, PASS_DAYS, RANK_COUNT, REFUND_DAYS, productById, type EarnSource } from "./catalog";
+import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, PASS_DAYS, REFUND_DAYS, productById, type EarnSource } from "./catalog";
 
 /** Bought credits ("paid", refundable) are kept apart from earned ones ("free"). */
 export type CreditKind = "free" | "paid";
@@ -11,7 +11,7 @@ export type CreditKind = "free" | "paid";
 export interface Entry {
   /** What happened: an earn source, a sink, "purchase", "refund" or "admin". */
   reason: string;
-  /** Makes the entry unique with reason and kind: a date, a badge id, an order id … */
+  /** Makes the entry unique with reason and kind: a date, a theme id, an order id … */
   ref: string;
   kind: CreditKind;
   /** Credits added (positive) or spent (negative). */
@@ -24,7 +24,6 @@ export interface CreditState {
   free: number;
   paid: number;
   total: number;
-  noAds: boolean;
   /** ISO end of the latest pass, or null. */
   passUntil: string | null;
 }
@@ -38,14 +37,11 @@ export function replay(entries: readonly Entry[]): CreditState {
     if (e.kind === "free") free += e.delta;
     else paid += e.delta;
   }
-  const noAds = entries.some((e) => e.reason === "noAds" && !refunded(entries, e.ref));
   const windows = passWindows(entries);
-  return { free, paid, total: free + paid, noAds, passUntil: windows.at(-1)?.end ?? null };
+  return { free, paid, total: free + paid, passUntil: windows.at(-1)?.end ?? null };
 }
 
 const DAY_MS = 86_400_000;
-/** Whether any refund entry ("{orderId}:{n}") exists for the order. */
-const refunded = (entries: readonly Entry[], orderId: string) => entries.some((e) => e.reason === "refund" && e.ref.startsWith(`${orderId}:`));
 
 export interface PassWindow {
   orderId: string;
@@ -90,12 +86,10 @@ export const koreaToday = (now: Date) => new Date(now.getTime() + 9 * 3_600_000)
 const dayNumber = (date: string) => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
 const has = (entries: readonly Entry[], reason: string, ref: string) => entries.some((e) => e.reason === reason && e.ref === ref);
 const fail = (error: LedgerError): LedgerResult => ({ ok: false, error });
-/** Badge and rank rewards in the 24 hours before `at`. */
-const milestones = (entries: readonly Entry[], at: string) => entries.filter((e) => (e.reason === "badge" || e.reason === "rank") && Date.parse(at) - Date.parse(e.at) < 86_400_000).length;
 const earned = (reason: string, ref: string, delta: number, at: string): LedgerResult => ({ ok: true, entries: [{ reason, ref, kind: "free", delta, at }] });
 
 /**
- * Free credits for `source`. `key` identifies the event (a date, a badge id, a rank index); `today`
+ * Free credits for `source`. `key` identifies the event (a date for today's mix); `today`
  * is the date on the deciding side (the player's device in local mode, Korea time on the server),
  * `at` the ISO time stamped on the entry.
  */
@@ -115,27 +109,6 @@ export function earn(entries: readonly Entry[], source: string, key: string, tod
       // The device's date may be a day off Korea time (time zones, midnight).
       if (!DATE.test(key) || Math.abs(dayNumber(key) - dayNumber(today)) > 1) return fail("badKey");
       return has(entries, "daily", key) ? fail("already") : earned("daily", key, EARN.daily, at);
-    }
-    case "daily7": {
-      if (!DATE.test(key) || Math.abs(dayNumber(key) - dayNumber(today)) > 1) return fail("badKey");
-      if (has(entries, "daily7", key)) return fail("already");
-      // At most one streak bonus per 7 days, and it needs 7 daily mixes since the last one.
-      const last = entries.filter((e) => e.reason === "daily7").map((e) => dayNumber(e.ref));
-      const since = last.length ? Math.max(...last) : -Infinity;
-      if (dayNumber(key) - since < 7) return fail("tooSoon");
-      const days = entries.filter((e) => e.reason === "daily" && dayNumber(e.ref) > since && dayNumber(e.ref) <= dayNumber(key)).length;
-      if (days < 7) return fail("tooSoon");
-      return earned("daily7", key, EARN.daily7, at);
-    }
-    case "badge":
-      if (!(BADGE_IDS as readonly string[]).includes(key)) return fail("badKey");
-      if (has(entries, "badge", key)) return fail("already");
-      return milestones(entries, at) >= MILESTONE_CAP ? fail("cap") : earned("badge", key, EARN.badge, at);
-    case "rank": {
-      const index = Number(key);
-      if (!Number.isInteger(index) || index < 1 || index >= RANK_COUNT || String(index) !== key) return fail("badKey");
-      if (has(entries, "rank", key)) return fail("already");
-      return milestones(entries, at) >= MILESTONE_CAP ? fail("cap") : earned("rank", key, EARN.rank, at);
     }
     default:
       return fail("unknownSource");
@@ -172,8 +145,21 @@ export function accessFor(entries: readonly Entry[], today: string, at: string):
   return replay(entries).total >= COSTS.play ? "credit" : "locked";
 }
 
+const THEME_ID = /^[a-z0-9-]{1,24}$/;
+
+/** Whether the theme `id` was bought: the app reads its themes here. */
+export const boughtTheme = (entries: readonly Entry[], id: string) => has(entries, "theme", id);
+
+/** Buys a theme (target: its id), once. Buying again adds nothing. */
+function buyTheme(entries: readonly Entry[], target: string, at: string): LedgerResult {
+  if (!THEME_ID.test(target)) return fail("badTarget");
+  if (has(entries, "theme", target)) return { ok: true, entries: [] };
+  return charge(replay(entries), "theme", target, COSTS.theme, at);
+}
+
 /** Starts a round. The same `playId` sent again is already paid for and adds nothing. */
 export function spend(entries: readonly Entry[], sink: string, playId: string, today: string, at: string): LedgerResult {
+  if (sink === "theme") return buyTheme(entries, playId, at);
   if (sink !== "play") return fail("unknownSink");
   if (!isPlayId(playId)) return fail("badTarget");
   if (!DATE.test(today)) return fail("badKey");
@@ -189,10 +175,10 @@ export function spend(entries: readonly Entry[], sink: string, playId: string, t
 /** Bought credits for a confirmed order (server only). */
 export const purchaseEntry = (orderId: string, credits: number, at: string): Entry => ({ reason: "purchase", ref: orderId, kind: "paid", delta: credits, at });
 
-/** An entry for a confirmed order (server only): bought credits, or a delta-0 record of no-ads / a pass. */
+/** An entry for a confirmed order (server only): bought credits, or a delta-0 record of a pass. */
 export function paidEntry(order: { orderId: string; productId: string; credits: number }, at: string): Entry {
   const kind = productById(order.productId)?.kind;
-  if (kind === "noAds" || kind === "pass") return { reason: kind, ref: order.orderId, kind: "paid", delta: 0, at };
+  if (kind === "pass") return { reason: kind, ref: order.orderId, kind: "paid", delta: 0, at };
   return purchaseEntry(order.orderId, order.credits, at);
 }
 
@@ -201,7 +187,7 @@ const takenBack = (entries: readonly Entry[], orderId: string) => entries.filter
 
 /**
  * Refund of an order (plan/08-business.md §4.2). Credits: the bought credits still unspent are taken
- * back and paid back pro rata. No-ads: in full within REFUND_DAYS. Pass: in full within REFUND_DAYS
+ * back and paid back pro rata. Pass: in full within REFUND_DAYS
  * if never used, else the unused whole days. `refunded`: won already given back, which Toss will
  * not pay again.
  */
@@ -214,7 +200,6 @@ export function refundFor(
   const kind = productById(order.productId)?.kind;
   const bought = entries.find((e) => e.reason === kind && e.ref === order.orderId);
   const withinWeek = !!bought && Date.parse(at) - Date.parse(bought.at) <= REFUND_DAYS * DAY_MS;
-  if (kind === "noAds") return { credits: 0, amount: withinWeek && !refunded(entries, order.orderId) ? order.amount : 0 };
   if (kind === "pass") {
     const w = passWindows(entries).find((x) => x.orderId === order.orderId);
     if (!w) return { credits: 0, amount: 0 };

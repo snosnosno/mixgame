@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
-import { dismissInstall, INSTALL_KEY, installDue, installKind, parseInstallState, type InstallKind, type InstallState } from "@/lib/pwa/install";
+import { INSTALL_KEY, installDue, installKind, type InstallKind } from "@/lib/pwa/install";
 import { isStandalone, promptInstall, useInstallPrompt, useJustInstalled } from "@/lib/pwa/prompt";
 
 /** Home card: add the app to the home screen, after a few games (lib/pwa/install.ts decides when). */
@@ -12,24 +12,25 @@ export function InstallCard({ plays }: { plays: number }) {
   const prompt = useInstallPrompt();
   const justInstalled = useJustInstalled();
   // Read after mount: the static page has no browser, saved state or display mode.
-  const [env, setEnv] = useState<{ kind: InstallKind | null; standalone: boolean; state: InstallState } | null>(null);
+  const [env, setEnv] = useState<{ kind: InstallKind | null; standalone: boolean; dismissed: boolean } | null>(null);
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only facts, read once after hydration
     setEnv({
       kind: installKind(navigator.userAgent, prompt !== null, navigator.maxTouchPoints),
       standalone: isStandalone(),
-      state: parseInstallState(localStorage.getItem(INSTALL_KEY)),
+      // Any saved value, including the older snooze record, means closed.
+      dismissed: localStorage.getItem(INSTALL_KEY) !== null,
     });
   }, [prompt]);
-  const due = !!env && !hidden && !justInstalled && installDue({ ...env, plays, now: new Date() });
+  const due = !!env && !hidden && !justInstalled && installDue({ ...env, plays });
   useEffect(() => {
     if (due && env?.kind) track("install-shown", env.kind);
   }, [due, env?.kind]);
   if (!due || !env?.kind) return null;
 
   const later = () => {
-    localStorage.setItem(INSTALL_KEY, JSON.stringify(dismissInstall(env.state, new Date())));
+    localStorage.setItem(INSTALL_KEY, "1");
     track("install-later");
     setHidden(true);
   };

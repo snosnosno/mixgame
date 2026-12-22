@@ -201,9 +201,8 @@ describe("earning and spending", () => {
   });
   it("requests at the same moment cannot pass a cap", async () => {
     const a = await newAccount();
-    const { BADGE_IDS } = await import("../../src/credits/catalog");
-    await Promise.all(BADGE_IDS.map((key) => call("POST", "/v1/earn", { token: a.token, body: { source: "badge", key } })));
-    expect(balance(await call("GET", "/v1/state", { token: a.token })).free).toBe(25); // 5 badges
+    await Promise.all([1, 2, 3, 4, 5, 6].map(() => call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } })));
+    expect(balance(await call("GET", "/v1/state", { token: a.token })).free).toBe(2); // one ad: the rest are too soon
   });
 });
 
@@ -457,47 +456,21 @@ describe("buying credits", () => {
     expect((await admin("grant", { accountId: a.id, credits: 1, ref: "x" })).status).toBe(400);
   });
 
-  it("no-ads and pass orders add their entry, not credits; no-ads cannot be bought twice", async () => {
+  it("a pass order adds its entry, not credits; retired products are refused", async () => {
     const a = await newMember();
-    const n = await order(a.token, "noads");
-    expect(n).toMatchObject({ amount: 4900, credits: 0 });
-    tossReply = () => payment(n.orderId, { totalAmount: 4900, balanceAmount: 4900 });
-    const ok = await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: n.orderId, paymentKey: "pk_9", amount: 4900 } });
-    expect(balance(ok)).toMatchObject({ noAds: true, total: 0 });
-    const twice = await call("POST", "/v1/orders", { token: a.token, body: { productId: "noads" } });
-    expect([twice.status, twice.json.error]).toEqual([409, "already"]);
+    for (const productId of ["noads", "c600"]) expect((await call("POST", "/v1/orders", { token: a.token, body: { productId } })).json.error).toBe("badProduct");
     const p = await order(a.token, "pass30");
     tossReply = () => payment(p.orderId, { totalAmount: 6900, balanceAmount: 6900 });
     const r = await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: p.orderId, paymentKey: "pk_p", amount: 6900 } });
     expect(balance(r)).toMatchObject({ total: 0, passUntil: new Date(now.getTime() + 30 * 86_400_000).toISOString() });
   });
 
-  it("a second no-ads order made in advance is refused before Toss confirms it", async () => {
-    const a = await newMember();
-    const first = await order(a.token, "noads");
-    const second = await order(a.token, "noads");
-    await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: first.orderId, paymentKey: "pk_1", amount: 4900 } });
-    const before = tossCalls.length;
-    const r = await call("POST", "/v1/payments/confirm", { token: a.token, body: { orderId: second.orderId, paymentKey: "pk_2", amount: 4900 } });
-    expect([r.status, r.json.error]).toEqual([409, "already"]);
-    expect(tossCalls).toHaveLength(before);
-    const entries = (await call("GET", "/v1/state", { token: a.token })).json.entries as Entry[];
-    expect(entries.filter((e) => e.reason === "noAds")).toHaveLength(1);
-  });
-
-  it("an account with a running pass or a refundable no-ads cannot be deleted", async () => {
+  it("an account with a running pass cannot be deleted", async () => {
     const del = (accountId: string) => call("POST", "/v1/admin/delete-account", { admin: true, body: { accountId } });
     const a = await passHolder();
     expect((await del(a.id)).json.error).toBe("hasPurchase");
     now = new Date(now.getTime() + 31 * 86_400_000); // the pass has ended
     expect((await del(a.id)).json).toEqual({ ok: true });
-
-    const b = await newMember();
-    const n = await order(b.token, "noads");
-    await call("POST", "/v1/payments/confirm", { token: b.token, body: { orderId: n.orderId, paymentKey: "pk_n", amount: 4900 } });
-    expect((await del(b.id)).json.error).toBe("hasPurchase");
-    now = new Date(now.getTime() + 8 * 86_400_000); // past the 7 refund days
-    expect((await del(b.id)).json).toEqual({ ok: true });
   });
 
   /** An account with one paid 30-day pass. */

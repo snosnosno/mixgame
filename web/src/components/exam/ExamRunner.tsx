@@ -25,7 +25,7 @@ type Phase = "start" | "ad" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
 const MISS_MS = 2500;
 
-/** Mock exam: a seeded mix of every group, then a pass or not, and a certificate drawn on the device. */
+/** Mock exam: a seeded mix of every group, then a pass or not. */
 export function ExamRunner() {
   const { lang, t } = useI18n();
   usePreloadDeck();
@@ -43,7 +43,7 @@ export function ExamRunner() {
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
-  // A certificate's exam number replays that exam (?seed=K7MQ2XRA).
+  // An exam number replays that exam (?seed=K7MQ2XRA).
   useEffect(() => {
     const s = new URLSearchParams(window.location.search).get("seed");
     if (isExamSeed(s)) urlSeed.current = s;

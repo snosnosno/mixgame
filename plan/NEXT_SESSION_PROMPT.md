@@ -25,7 +25,7 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 ## 지금 상태
 - 실사이트: https://dealermaster.site (Cloudflare Pages `dealer-master`, 예비 주소 https://dealer-master.pages.dev)
 - 버전 3.12.0. 판당 크레딧(ADR-0007)·구매 회원 로그인(ADR-0008)·더블보드까지 코드는 다 있지만 크레딧은 꺼져 있고, 전 종목 무료야.
-- 3.10~3.12에서 추가: 규칙 가이드 /learn/, 모의 시험·수료증 /exam/, 오답 노트 /notes/, 소개 /about/, 홈 화면 추가 안내, 판정 오류 신고 링크(문의 메일 NEXT_PUBLIC_SUPPORT_EMAIL이 있어야 보임). 출시 노트는 plan/RELEASE_NOTES_3.1x.0.md.
+- 3.10~3.12에서 추가: 규칙 가이드 /learn/, 모의 시험 /exam/, 오답 노트 /notes/, 소개 /about/, 홈 화면 추가 안내, 판정 오류 신고 링크(문의 메일 NEXT_PUBLIC_SUPPORT_EMAIL이 있어야 보임). 출시 노트는 plan/RELEASE_NOTES_3.1x.0.md.
 - 판 시작 크레딧 처리는 모든 화면이 components/credits/usePaidStart.ts, 오늘의 믹스·모의 시험은 components/daily/segments.ts를 같이 써.
 - 출시에 남은 일은 모두 내 신청·설정이고 순서는 plan/LAUNCH_CHECKLIST.md, 신청서 초안은 plan/launch/ 에 있어.
 - 크레딧 서버는 web/에서 `npm run server:setup` 하나로 배포해(다시 실행하면 남은 단계만).

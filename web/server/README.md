@@ -29,9 +29,9 @@
 | GET | `/admin` | - | 운영자 화면(토큰은 화면에서 입력) |
 | POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문 |
 | POST | `/v1/admin/account` | Bearer ADMIN_TOKEN | `{q}` 계정 번호, 회원 이메일 또는 주문 번호로 잔액·주문·내역 조회 |
-| POST | `/v1/admin/refund` | Bearer ADMIN_TOKEN | `{orderId, reason?}` 크레딧 팩: 크레딧을 먼저 회수하고 남은 충전분 비율로 토스 취소. 광고 제거·이용권: 0크레딧 `refund` 항목을 넣어 효과를 멈추고(대기 중에도 멈춤) 환불 규정의 금액으로 토스 취소 |
+| POST | `/v1/admin/refund` | Bearer ADMIN_TOKEN | `{orderId, reason?}` 크레딧 팩: 크레딧을 먼저 회수하고 남은 충전분 비율로 토스 취소. 이용권: 0크레딧 `refund` 항목을 넣어 효과를 멈추고(대기 중에도 멈춤) 환불 규정의 금액으로 토스 취소 |
 | POST | `/v1/admin/sync` | Bearer ADMIN_TOKEN | `{orderId}` 토스의 결제 상태와 맞추기 |
-| POST | `/v1/admin/delete-account` | Bearer ADMIN_TOKEN | `{accountId}` 크레딧 내역 삭제(주문·환불 기록은 보관). 충전 크레딧이나 대기 중인 환불이 있으면 `hasPaidCredits`, 이용 중인 이용권이나 환불할 수 있는 광고 제거가 있으면 `hasPurchase`로 거절 |
+| POST | `/v1/admin/delete-account` | Bearer ADMIN_TOKEN | `{accountId}` 크레딧 내역 삭제(주문·환불 기록은 보관). 충전 크레딧이나 대기 중인 환불이 있으면 `hasPaidCredits`, 이용 중인 이용권이 있으면 `hasPurchase`로 거절 |
 | POST | `/v1/admin/grant` | Bearer ADMIN_TOKEN | `{accountId, ref, credits}` 수동 지급(오류 신고 보상 등, 1~1000. 같은 ref는 한 번만) |
 
 ## 배포 순서
@@ -71,12 +71,11 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 ## 운영
 - **테스트 결제**: 토스 테스트 키(`test_ck`/`test_sk`)로 실제 결제창을 띄우면 돈이 나가지 않습니다. 상점 → 충전 → 성공 화면 → 잔액 확인 → 관리자 환불까지 한 번 해 봅니다.
 - **운영자 화면**: `https://<Worker 주소>/admin`을 열고 ADMIN_TOKEN을 넣습니다. 토큰은 그 탭을 닫으면 사라집니다.
-- **환불**: 문의 메일의 주문 번호(`dm_…`)로 찾아 "환불"을 누릅니다. 크레딧 팩은 남은 충전 크레딧만큼, 광고 제거·이용권은 환불 규정(ADR-0007 §8)의 금액만큼 계산해 토스 취소까지 한 번에 합니다.
-  - 광고 제거·이용권은 크레딧이 없으므로 원장에 0크레딧 `refund` 항목을 넣어 그 주문의 효과(광고 제거, 이용권 기간)를 멈춥니다. 환불이 대기(`pending`) 중일 때도 이미 멈춰 있습니다. 앞 이용권을 환불하면 뒤에 이어 붙인 이용권은 그 환불 시각부터 이어집니다.
-  - 광고 제거를 두 번 결제했으면 뒤의 주문을 환불합니다.
+- **환불**: 문의 메일의 주문 번호(`dm_…`)로 찾아 "환불"을 누릅니다. 크레딧 팩은 남은 충전 크레딧만큼, 이용권은 환불 규정(ADR-0007 §8)의 금액만큼 계산해 토스 취소까지 한 번에 합니다.
+  - 이용권은 크레딧이 없으므로 원장에 0크레딧 `refund` 항목을 넣어 그 이용권 기간을 멈춥니다. 환불이 대기(`pending`) 중일 때도 이미 멈춰 있습니다. 앞 이용권을 환불하면 뒤에 이어 붙인 이용권은 그 환불 시각부터 이어집니다.
   - "토스의 답을 받지 못했습니다"가 나오면 "환불 다시 요청"을 누릅니다. 같은 요청으로 처리되어 두 번 환불되지 않습니다. 멱등키는 15일 동안 유효하므로 그 안에 누릅니다.
   - 토스 상점관리자에서 직접 취소하면 웹훅이 크레딧을 회수합니다. 반영되지 않았으면 "토스와 맞추기"를 누릅니다.
 - **결제했는데 크레딧이 없다는 문의**: 토스 상점관리자에서 주문 번호를 찾아 검색하고 "토스와 맞추기"를 누릅니다.
-- **삭제 요청**: 계정 번호(`a_…`)로 찾아 "계정 삭제"를 누릅니다. 충전 크레딧이 남아 있으면 먼저 환불합니다. 이용 중인 이용권이나 7일 안이라 환불할 수 있는 광고 제거가 있어도 삭제가 거절되므로(`hasPurchase`) 먼저 환불합니다.
+- **삭제 요청**: 계정 번호(`a_…`)로 찾아 "계정 삭제"를 누릅니다. 충전 크레딧이 남아 있으면 먼저 환불합니다. 이용 중인 이용권이 있어도 삭제가 거절되므로(`hasPurchase`) 먼저 환불합니다.
 - **원장 조회(직접)**: `npx wrangler d1 execute dealer-master-credits --remote -c server/wrangler.jsonc --command "SELECT * FROM ledger WHERE account_id='a_…'"`
 - **가격·보상 변경**: `src/credits/catalog.ts` 한 곳만 바꾸고 앱과 서버를 함께 배포합니다. 서버가 먼저 나가야 옛 앱이 새 가격으로 주문해도 문제가 없습니다(가격은 언제나 서버 기준).
