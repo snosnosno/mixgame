@@ -121,6 +121,7 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
     const state = {
       lang: "en",
       sound: false,
+      theme: "navy",
       records: { "plo/showdown": good },
       daily: { [dailyKey(day.date, day.mix)]: day },
       houseRules: { shortDeck: { flushBeatsFullHouse: false, tripsBeatStraight: true } },
@@ -133,7 +134,7 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
   });
 
   it("drops fields of the wrong type instead of crashing the screens", () => {
-    expect(sanitizePersisted({ lang: "fr", sound: "yes", records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ records: {}, daily: {} });
+    expect(sanitizePersisted({ lang: "fr", sound: "yes", theme: "neon", records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ records: {}, daily: {} });
   });
 
   it("drops malformed records and keeps the rest", () => {

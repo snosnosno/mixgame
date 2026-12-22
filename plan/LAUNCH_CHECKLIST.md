@@ -22,7 +22,7 @@
 
 - [x] 문의 메일, Supabase 주소·키, 크레딧 서버 주소, 토스 테스트 클라이언트 키가 GitHub Variables에 있음
 - [x] Supabase JWT 서명키가 ES256(1단계의 1번)
-- [x] 크레딧 서버가 응답함(`/v1/health`). 3.13.0에서 상품과 보상이 바뀌었으니 `npm run server:setup`으로 **다시 배포해야** 합니다
+- [x] 크레딧 서버가 응답함(`/v1/health`). 2026-12-22에 3.13.3 코드로 다시 배포했습니다
 - [ ] 문의 전화 `NEXT_PUBLIC_SUPPORT_PHONE`이 없음 (표시 의무)
 - [ ] **실사이트 상점은 테스트 결제로 열어 둠**(2026-12-22 사용자 결정, `NEXT_PUBLIC_CREDITS_ENABLED=1`). 상점에 테스트 결제 안내가 나옵니다. 정식 판매 때 서버와 GitHub 변수의 토스 키를 함께 라이브로 바꿉니다(7단계)
 - [ ] 옛 Flutter 사이트(GitHub Pages)가 아직 열림: 저장소 Settings → Pages에서 끄기

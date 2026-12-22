@@ -98,6 +98,30 @@
   }
 }
 
+/* Table themes (catalog.ts THEMES): the same ramp in another hue. "felt" is the default's store swatch, shown inside any theme. */
+[data-theme="felt"] {
+  --color-felt-950: #04170c;
+  --color-felt-600: #1c6a40;
+}
+[data-theme="navy"] {
+  --color-felt-950: #050d1c;
+  --color-felt-900: #0a1730;
+  --color-felt-850: #0e1f3f;
+  --color-felt-800: #12294f;
+  --color-felt-700: #1a3768;
+  --color-felt-600: #234886;
+  --color-felt-500: #3160ad;
+}
+[data-theme="burgundy"] {
+  --color-felt-950: #1a060b;
+  --color-felt-900: #280b13;
+  --color-felt-850: #350f1a;
+  --color-felt-800: #431321;
+  --color-felt-700: #5a1b2d;
+  --color-felt-600: #74243b;
+  --color-felt-500: #94304d;
+}
+
 /* First question of a game: what can be tapped glows twice. */
 [data-first] [data-tap] {
   animation: tap-hint 1s ease-in-out 0.5s 2;

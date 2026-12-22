@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ShortDeckRanking } from "@/poker/eval/high";
 import { resolveHouseRules, type HouseRuleChoices, type HouseRules } from "@/poker/rules/houseRules";
+import type { ThemeId } from "@/credits/catalog";
 import { applyDaily, applyResult, dailyKey, pruneDaily, recordKey, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord, type Lang, type PersistedV2, type TaggedAnswer } from "./records";
 
 export type { Lang } from "./records";
@@ -15,6 +16,9 @@ interface SettingsState extends PersistedV2 {
   setLang: (lang: Lang) => void;
   setShortDeck: (ranking: ShortDeckRanking | null) => void;
   setSound: (on: boolean) => void;
+  /** The picked table theme; useActiveTheme says whether it is owned. */
+  theme: ThemeId | null;
+  setTheme: (theme: ThemeId | null) => void;
   /** Records a finished drill; returns true when it is a new best for that player count. */
   submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number }) => boolean;
   /** Records a finished daily mix run; returns true when it is the best of that date and rotation. */
@@ -32,6 +36,8 @@ export const useSettings = create<SettingsState>()(
       setShortDeck: (shortDeck) => set((s) => ({ houseRules: { ...s.houseRules, shortDeck } })),
       setLang: (lang) => set({ lang }),
       setSound: (sound) => set({ sound }),
+      theme: null,
+      setTheme: (theme) => set({ theme }),
       submitResult: (variant, drill, play) => {
         const key = recordKey(variant, drill);
         const { record, isNewBest } = applyResult(get().records[key], { ...play, at: new Date() });
@@ -53,7 +59,7 @@ export const useSettings = create<SettingsState>()(
       skipHydration: true,
       // Saved data is untrusted input (hand edits, old bugs): keep only well-formed fields.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
-      partialize: ({ lang, sound, records, daily, houseRules }) => ({ lang, sound, records, daily, houseRules }),
+      partialize: ({ lang, sound, theme, records, daily, houseRules }) => ({ lang, sound, theme, records, daily, houseRules }),
     },
   ),
 );

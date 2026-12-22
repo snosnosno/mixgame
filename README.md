@@ -8,7 +8,7 @@
 - 오늘의 믹스(8-Game·HORSE 로테이션), 기록 화면(정확도 히트맵·약점 분석)
 - 판정 기준: APT 공개 룰 + TDA / Robert's Rules ([plan/06-house-rules.md](plan/06-house-rules.md))
 
-최신 변경은 [plan/RELEASE_NOTES_3.13.3.md](plan/RELEASE_NOTES_3.13.3.md), 출시까지 남은 일은 [plan/LAUNCH_CHECKLIST.md](plan/LAUNCH_CHECKLIST.md)를 보세요.
+최신 변경은 [plan/RELEASE_NOTES_3.14.0.md](plan/RELEASE_NOTES_3.14.0.md), 출시까지 남은 일은 [plan/LAUNCH_CHECKLIST.md](plan/LAUNCH_CHECKLIST.md)를 보세요.
 
 ## 저장소 구성
 

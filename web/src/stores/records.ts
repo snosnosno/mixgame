@@ -3,6 +3,8 @@
  * without a browser; stores/settings.ts wires them into zustand.
  */
 
+import { isThemeId, type ThemeId } from "@/credits/catalog";
+
 export type Lang = "ko" | "en";
 
 export interface DrillRecord {
@@ -270,6 +272,8 @@ export const retireRecords = (records: Record<string, DrillRecord>) =>
 
 /** Saved settings and records as read back from storage, house rule options included. */
 export interface PersistedState extends PersistedV2 {
+  /** The table theme picked in the store; null = the default felt. */
+  theme: ThemeId | null;
   houseRules: { shortDeck?: { flushBeatsFullHouse: boolean; tripsBeatStraight: boolean } | null };
 }
 
@@ -283,6 +287,7 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
   const out: Partial<PersistedState> = {};
   if (raw.lang === "ko" || raw.lang === "en" || raw.lang === null) out.lang = raw.lang;
   if (typeof raw.sound === "boolean") out.sound = raw.sound;
+  if (raw.theme === null || isThemeId(raw.theme)) out.theme = raw.theme;
   if (raw.records !== undefined) {
     const records: Record<string, DrillRecord> = {};
     for (const [key, r] of entries(raw.records)) {
