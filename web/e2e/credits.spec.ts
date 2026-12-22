@@ -18,8 +18,6 @@ const seed = (spent: number, freeToday: number) => {
 
 // Credits are off at launch: run these on a build made with NEXT_PUBLIC_CREDITS_ENABLED=1.
 const CREDITS = process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1";
-// No-ads is sold only in a build with a banner or rewarded ad unit.
-const ADS = !!(process.env.NEXT_PUBLIC_ADFIT_UNIT || process.env.NEXT_PUBLIC_REWARDED_AD_UNIT);
 
 const DRILL = "/games/plo/potLimit/";
 const startButton = (page: Page) => page.getByRole("button", { name: "시작", exact: true });
@@ -102,14 +100,10 @@ test("a locked player is not made to watch the forced ad first: play again goes 
   test.skip(!CREDITS || !process.env.NEXT_PUBLIC_REWARDED_AD_UNIT, "needs credits and a rewarded ad unit");
   await page.route("https://securepubads.g.doubleclick.net/**", (r) => r.abort());
   // The last credit, today's free rounds used, and the next finished game makes the forced ad due.
-  // Today's badge and rank rewards are used up too (five, delta 0), so the game earns nothing back.
-  const saved = JSON.parse(seed(29, 3));
-  const now = new Date().toISOString();
-  saved.state.entries.push(...[1, 2, 3, 4, 5].map((n) => ({ reason: "rank", ref: String(n), kind: "free", delta: 0, at: now })));
   await page.addInitScript((v) => {
     if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
     if (localStorage.getItem("mixgame-ad-games") === null) localStorage.setItem("mixgame-ad-games", "2");
-  }, JSON.stringify(saved));
+  }, seed(29, 3));
   await page.clock.install();
   await page.goto("/games/plo/showdown/");
   await expect(page.getByText("1크레딧 (잔액 1)", { exact: true })).toBeVisible();
@@ -120,7 +114,7 @@ test("a locked player is not made to watch the forced ad first: play again goes 
   await expect(page.getByRole("heading", { name: "광고 보고 계속하기" })).toHaveCount(0);
 });
 
-test("store: three packs, no-ads (with ads only) and the 30-day pass; buying needs the server", async ({ page }) => {
+test("store: two packs and the 30-day pass; buying needs the server", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
   await page.addInitScript((v) => {
     if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
@@ -130,8 +124,6 @@ test("store: three packs, no-ads (with ads only) and the 30-day pass; buying nee
   const products = [
     ["#credits", "100 크레딧", "3,900원"],
     ["#credits", "270 크레딧", "9,900원"],
-    ["#credits", "600 크레딧", "19,900원"],
-    ...(ADS ? [["#noads", "광고 제거", "4,900원"]] : []),
     ["#pass", "30일 이용권", "6,900원"],
   ];
   for (const [section, name, price] of products) {
@@ -139,7 +131,8 @@ test("store: three packs, no-ads (with ads only) and the 30-day pass; buying nee
     await expect(buy).toBeVisible();
     await expect(buy).toBeDisabled();
   }
-  if (!ADS) await expect(page.locator("#noads")).toHaveCount(0);
+  await expect(page.locator("#credits").getByRole("button")).toHaveCount(2);
+  await expect(page.locator("#noads")).toHaveCount(0);
   // Without a pass the earn list offers the rewarded ad (when the build has one).
   await expect(page.getByRole("region", { name: "크레딧 모으기" }).getByText(/보상형 광고/)).toHaveCount(process.env.NEXT_PUBLIC_REWARDED_AD_UNIT ? 1 : 0);
   await expect(page.getByText("결제는 준비 중입니다", { exact: false })).toBeVisible();
@@ -150,13 +143,12 @@ test("store: three packs, no-ads (with ads only) and the 30-day pass; buying nee
   await expect(page.getByText("30일 이용권: 결제 후 7일 안이고", { exact: false })).toBeVisible();
 });
 
-test("store: bought no-ads shows as owned; a running pass shows its end date and extends", async ({ page }) => {
+test("store: a running pass shows its end date and extends", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
   await page.addInitScript(() => {
     const at = new Date().toISOString();
     const entries = [
       { reason: "welcome", ref: "1", kind: "free", delta: 30, at: "2026-12-01T00:00:00.000Z" },
-      { reason: "noAds", ref: "dm_e2e_noads", kind: "paid", delta: 0, at },
       { reason: "pass", ref: "dm_e2e_pass", kind: "paid", delta: 0, at },
     ];
     if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", JSON.stringify({ state: { entries, accountId: null, token: null }, version: 2 }));
@@ -169,11 +161,6 @@ test("store: bought no-ads shows as owned; a running pass shows its end date and
   const earn = page.getByRole("region", { name: "크레딧 모으기" });
   await expect(earn).toBeVisible();
   await expect(earn.getByText(/보상형 광고/)).toHaveCount(0);
-  const noAds = page.locator("#noads");
-  if (ADS) {
-    await expect(noAds.getByText("구매함", { exact: true })).toBeVisible();
-    await expect(noAds.getByRole("button")).toHaveCount(0);
-  } else await expect(noAds).toHaveCount(0);
 });
 
 test("payment pages: a canceled payment says so and leads back to the store", async ({ page }) => {
@@ -182,22 +169,6 @@ test("payment pages: a canceled payment says so and leads back to the store", as
   await expect(page.getByText("결제를 취소했습니다")).toBeVisible();
   await page.getByRole("link", { name: "다시 시도" }).click();
   await expect(page).toHaveURL(/\/store\/$/);
-});
-
-test("payment pages: a second no-ads payment says ad removal is already bought", async ({ page }) => {
-  test.skip(!CREDITS || !ADS, "needs credits and an ad unit (no-ads is sold)");
-  await page.addInitScript(() => {
-    const entries = [
-      { reason: "welcome", ref: "1", kind: "free", delta: 30, at: "2026-12-01T00:00:00.000Z" },
-      { reason: "noAds", ref: "dm_e2e_noads", kind: "paid", delta: 0, at: "2026-12-01T00:00:00.000Z" },
-    ];
-    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", JSON.stringify({ state: { entries, accountId: "a", token: "t" }, version: 2 }));
-  });
-  // The server refuses the second no-ads order before Toss takes any money.
-  await page.route("**/v1/payments/confirm", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "already" }) }));
-  await page.goto("/store/success/?paymentKey=pk_2&orderId=dm_e2e_noads2&amount=4900");
-  await expect(page.getByText("이미 광고 제거를 구매했어요")).toBeVisible();
-  await expect(page.getByText("이미 처리됐습니다.")).toHaveCount(0);
 });
 
 test("credits off: every game is open, no balance or store, terms sell nothing", async ({ page }) => {

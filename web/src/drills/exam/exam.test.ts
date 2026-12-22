@@ -4,7 +4,7 @@ import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { GROUPS, groupFor } from "@/lib/groups";
 import { getVariant } from "@/poker/variants/registry";
 import { drillFor } from "../registry";
-import { certificateName, EXAM_GAMES, EXAM_QUESTIONS, examPlan, examResult, isExamSeed, NAME_MAX, PASS_PERCENT, randomExamSeed } from "./exam";
+import { EXAM_GAMES, EXAM_QUESTIONS, examPlan, examResult, isExamSeed, PASS_PERCENT, randomExamSeed } from "./exam";
 
 const rng = createRng("exam-test");
 const seeds = Array.from({ length: 200 }, () => randomExamSeed(rng));
@@ -58,12 +58,5 @@ describe("mock exam", () => {
     expect(examResult(row(20, 20)).passed).toBe(true);
     expect(examResult([])).toEqual({ right: 0, questions: 0, percent: 0, passed: false });
     expect(examResult([{ score: 0, possible: 0 }]).passed).toBe(false);
-  });
-
-  it("cleans the name on the certificate", () => {
-    expect(certificateName("  홍  길동 \n")).toBe("홍 길동");
-    expect(certificateName("a\u0007b")).toBe("ab");
-    expect([...certificateName("가".repeat(40))].length).toBe(NAME_MAX);
-    expect(certificateName("   ")).toBe("");
   });
 });

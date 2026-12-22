@@ -44,8 +44,6 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         `크레딧 100: ${priceKo("c100")}`,
         `크레딧 270: ${priceKo("c270")}`,
-        `크레딧 600: ${priceKo("c600")}`,
-        `광고 제거: ${priceKo("noads")}. 한 번 사면 계속 유지되며, 배너와 ${GAMES_PER_AD}판마다 나오는 광고를 없앱니다. 보상형 광고는 원할 때 계속 볼 수 있습니다.`,
         `30일 이용권: ${priceKo("pass30")}. 결제한 때부터 ${PASS_DAYS}일 동안 판마다 크레딧을 쓰지 않고, 광고가 나오지 않습니다. 이용권이 남아 있을 때 또 사면 끝나는 날부터 ${PASS_DAYS}일을 이어 붙입니다.`,
       ],
     },
@@ -61,7 +59,6 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       title: "청약철회 · 환불",
       points: [
         `크레딧 팩: 구매 후 ${REFUND_DAYS}일 안에 충전 크레딧을 쓰지 않았으면 전액 환불합니다. 그 밖에는 남은 충전 크레딧의 비율만큼 결제 금액을 돌려드립니다(원 단위 버림).`,
-        `광고 제거: 구매 후 ${REFUND_DAYS}일 안이면 전액 환불합니다. ${REFUND_DAYS}일이 지나면 환불하지 않습니다.`,
         `30일 이용권: 결제 후 ${REFUND_DAYS}일 안이고 그 이용권으로 한 판도 하지 않았으면 전액 환불합니다. 그 밖에는(판을 했거나 ${REFUND_DAYS}일이 지났으면) 아직 쓰지 않은 날의 비율만큼 환불합니다(일 단위 내림). 이어 붙여 아직 시작하지 않은 이용권은 전액 환불합니다. 환불하면 그 이용권은 바로 끝납니다.`,
         "무료로 받은 크레딧과 하루 무료 판은 환불 대상이 아닙니다. 이미 시작한 판에 쓴 크레딧은 돌려드리지 않습니다.",
         "환불은 상점의 결제 내역에서 '환불 문의'를 누르거나, 주문 번호를 적어 아래 연락처로 신청해 주세요. 결제한 수단으로 취소됩니다.",
@@ -78,7 +75,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "변경 · 중단",
       points: [
-        "가격이나 받는 양을 바꿀 때는 앱에 미리 알립니다. 이미 산 크레딧, 광고 제거, 이용권에는 영향이 없습니다.",
+        "가격이나 받는 양을 바꿀 때는 앱에 미리 알립니다. 이미 산 크레딧과 이용권에는 영향이 없습니다.",
         "서비스를 중단할 때는 30일 전에 알리고, 남은 충전 크레딧과 이용권의 남은 날만큼 환불합니다.",
       ],
     },
@@ -116,8 +113,6 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         `100 credits: ${priceEn("c100")}`,
         `270 credits: ${priceEn("c270")}`,
-        `600 credits: ${priceEn("c600")}`,
-        `Remove ads: ${priceEn("noads")}. Bought once, kept for good: no banners and no ad every ${GAMES_PER_AD} games. Rewarded ads stay available if you want them.`,
         `30-day pass: ${priceEn("pass30")}. For ${PASS_DAYS} days from payment, rounds cost no credits and no ads appear. Buying again while one runs adds ${PASS_DAYS} days after it ends.`,
       ],
     },
@@ -133,7 +128,6 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       title: "Withdrawal and refunds",
       points: [
         `Credit packs: refunded in full if none of the bought credits were used within ${REFUND_DAYS} days of purchase. Otherwise the unused share of bought credits is refunded pro rata (rounded down to the won).`,
-        `Remove ads: refunded in full within ${REFUND_DAYS} days of purchase. Not refunded after ${REFUND_DAYS} days.`,
         `30-day pass: refunded in full within ${REFUND_DAYS} days of payment if no round was played with it. Otherwise (a round was played or ${REFUND_DAYS} days have passed) the unused days are refunded pro rata (whole days, rounded down). A pass added after another that has not started yet is refunded in full. A refunded pass ends at once.`,
         "Free credits and the daily free rounds are not refundable. Credits spent on rounds already started are not given back.",
         "To ask for a refund, use \"Ask for a refund\" under Payments in the store, or send your order number to the contact below. The payment is canceled on the method used.",
@@ -150,7 +144,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Changes and closing",
       points: [
-        "Changes to prices or rewards are announced in the app first. Credits, ad removal and passes already bought are not affected.",
+        "Changes to prices or rewards are announced in the app first. Credits and passes already bought are not affected.",
         "If the service closes, it is announced 30 days ahead and unused bought credits and the days left on a pass are refunded.",
       ],
     },

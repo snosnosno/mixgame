@@ -10,16 +10,14 @@ import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
 import { useAccess, useCreditToday, useCredits, useCreditState } from "@/stores/credits";
 import { PageShell } from "../Shell";
-import { ADS_ENABLED, BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
+import { BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
 
 type Product = (typeof PRODUCTS)[number];
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
 /** No-ads is sold only when the build shows some ad: no banner unit and no rewarded unit means nothing to remove. */
-const NO_ADS_SOLD = ADS_ENABLED || REWARDED_ENABLED;
-
-/** One store section (a link target: /store/#credits, #noads, #pass), its refund rule under it. */
+/** One store section (a link target: /store/#credits, #pass), its refund rule under it. */
 function Section({ id, title, refund, children }: { id: string; title: string; refund: MessageKey; children: ReactNode }) {
   const { t } = useI18n();
   return (
@@ -98,7 +96,7 @@ function Orders() {
   if (!remoteMode() || (!failed && !orders?.length)) return null;
   const orderItem = (o: PaidOrder) => {
     const kind = productById(o.productId)?.kind;
-    return kind === "noAds" ? t("noAdsTitle") : kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(o.credits));
+    return kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(o.credits));
   };
   const mail = (o: PaidOrder) =>
     `mailto:${BUSINESS.email}?subject=${encodeURIComponent(`${t("refundMailTitle")} ${o.orderId}`)}&body=${encodeURIComponent(`${t("orderNo")}: ${o.orderId}\n${t("storeAccount")}: ${accountId ?? ""}\n`)}`;
@@ -243,15 +241,11 @@ export function Store() {
     setBusy(false);
   };
   const date = (iso: string) => new Date(iso).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { year: "numeric", month: "long", day: "numeric" });
-  const [noAds] = byKind("noAds");
   const [pass] = byKind("pass");
   const earnList: { label: string; n: string }[] = [
     // A pass hides the rewarded ad button (RewardedAdButton), so its row goes too.
     ...(REWARDED_ENABLED && !passOn ? [{ label: t("earn_ad").replace("{cap}", String(AD_CAP)), n: `+${EARN.ad}` }] : []),
     { label: t("earn_daily"), n: `+${EARN.daily}` },
-    { label: t("earn_daily7"), n: `+${EARN.daily7}` },
-    { label: t("earn_badge"), n: `+${EARN.badge}` },
-    { label: t("earn_rank"), n: `+${EARN.rank}` },
   ];
   const history = entries.filter((e) => !SILENT.includes(e.reason));
 
@@ -286,7 +280,7 @@ export function Store() {
         <Account notice={loginNotice} />
 
         <Section id="credits" title={t("storeBuy")} refund="refundCredits">
-          <ul className="grid grid-cols-3 gap-2">
+          <ul className="grid grid-cols-2 gap-2">
             {byKind("credits").map((p) => (
               <li key={p.id}>
                 <button
@@ -304,20 +298,6 @@ export function Store() {
             ))}
           </ul>
         </Section>
-
-        {NO_ADS_SOLD && (
-          <ItemSection
-            id="noads"
-            product={noAds}
-            title={t("noAdsTitle")}
-            body={t("noAdsBody")}
-            refund="refundNoAds"
-            status={state.noAds ? t("noAdsOwned") : null}
-            action={state.noAds ? null : t("buyAt").replace("{price}", won(noAds.price, lang))}
-            busy={busy}
-            onBuy={onBuy}
-          />
-        )}
 
         <ItemSection
           id="pass"

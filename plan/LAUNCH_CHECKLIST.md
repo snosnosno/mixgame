@@ -107,7 +107,7 @@ npm run server:setup
 
 - **카카오 애드핏** (배너, 홈·결과 화면): https://adfit.kakao.com → 매체 등록 → 승인 후 광고 단위 ID → Variables `NEXT_PUBLIC_ADFIT_UNIT`
 - **Google Ad Manager** (보상형 광고, 크레딧 +2): https://admanager.google.com → 광고 단위(보상형) → 경로(`/12345678/dealer-master-rewarded` 모양) → Variables `NEXT_PUBLIC_REWARDED_AD_UNIT`
-- 둘 다 없어도 앱은 동작합니다. 광고 단위가 없으면 광고 제거 상품도 상점에 나오지 않습니다.
+- 둘 다 없어도 앱은 동작합니다.
 
 ## 6. 법률 자문 1회 (결정 B8)
 

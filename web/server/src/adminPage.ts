@@ -39,7 +39,7 @@ const ERRORS = {
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
   hasPurchase: "이용 중인 이용권이나 환불할 수 있는 광고 제거가 있습니다. 환불한 뒤 삭제해 주세요.",
 };
-const REASONS = { welcome: "첫 방문", daily: "오늘의 믹스", daily7: "7일 연속", badge: "배지", rank: "승급", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", theme: "테마", streakGuard: "연속 기록 보호권", noAds: "광고 제거", pass: "이용권" };
+const REASONS = { welcome: "첫 방문", daily: "오늘의 믹스", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", theme: "테마", pass: "이용권" };
 const STATUS = { paid: "결제 완료", refunded: "환불 완료" };
 const num = (n) => Number(n).toLocaleString("ko-KR");
 const time = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }) : "-");
@@ -91,7 +91,7 @@ async function open(q) {
   account = r.account;
   $("account").hidden = false;
   $("who").textContent = r.account.id + (r.account.deleted ? " (삭제됨)" : "") + ", 가입 " + time(r.account.createdAt) + (r.member ? ", 회원 " + r.member.email : ", 비회원");
-  $("balance").textContent = "적립 " + num(r.state.free) + ", 충전 " + num(r.state.paid) + (r.state.noAds ? ", 광고 제거" : "") + (r.state.passUntil ? ", 이용권 ~" + time(r.state.passUntil) : "");
+  $("balance").textContent = "적립 " + num(r.state.free) + ", 충전 " + num(r.state.paid) + (r.state.passUntil ? ", 이용권 ~" + time(r.state.passUntil) : "");
   fill("orders", r.orders.map((o) => {
     const back = o.refunds.reduce((n, x) => n + x.amount, 0);
     const pending = o.refunds.find((x) => x.status === "pending");

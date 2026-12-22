@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
-import { replay } from "@/credits/ledger";
 import { track } from "@/lib/analytics";
 import { useCredits } from "@/stores/credits";
 import { PageShell } from "../Shell";
@@ -45,10 +44,8 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
       return;
     }
     void confirm({ paymentKey, orderId, amount }).then((r) => {
-      // The server refuses a second no-ads order with "already" before Toss takes the money.
       track(r.ok ? "buy-done" : "buy-fail", r.ok ? ((r.credits ?? 0) > 0 ? "credits" : "item") : "");
-      const noAdsTwice = !r.ok && r.error === "already" && replay(useCredits.getState().entries).noAds;
-      setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : { state: "failed", message: noAdsTwice ? t("payAlreadyNoAds") : errorText(r.error) });
+      setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : { state: "failed", message: errorText(r.error) });
       // Drop the payment key from the address bar so a shared or bookmarked link carries nothing.
       window.history.replaceState(null, "", window.location.pathname);
     });

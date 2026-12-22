@@ -22,13 +22,12 @@ import { IconChevron, IconHiLow, IconPlay } from "../Icons";
 import { AutoExplain, DrillPause, ExplainExtra, ExplainNext, usePauseHolders } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
-import { badgeStates, newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
-import { claimProgress } from "@/stores/credits";
+import { newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
 import { useNotes } from "@/stores/notes";
 import type { NoteQuestion } from "@/drills/notes/notes";
 import { ReportLink } from "../ReportLink";
 import { useToday } from "@/lib/useToday";
-import { AdBanner, CreditsGained, LockGate, PlayCost, RewardedAdButton } from "../credits/Credits";
+import { AdBanner, LockGate, PlayCost, RewardedAdButton } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { AdGate } from "../AdGate";
 import { countGame } from "@/ads/gate";
@@ -78,7 +77,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [rewards, setRewards] = useState<{ before: ProgressStats; after: ProgressStats } | null>(null);
   // A streak milestone banner (3, 5, 10 … in a row), cleared after a moment.
   const [milestone, setMilestone] = useState<number | null>(null);
-  const [creditsGained, setCreditsGained] = useState(0);
   // With credits on, each round is paid when it starts: pass, today's free rounds, then a credit.
   const today = useToday();
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
@@ -139,10 +137,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     countGame();
     setIsNewBest(newBest);
     setRewards({ before, after });
-    void (async () => {
-      const n = await claimProgress(badgeStates(after).filter((b) => b.earned).map((b) => b.id), rankFor(after.xp).index);
-      setCreditsGained(n);
-    })();
     if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
     track("drill-finish", variant, drill);
   });
@@ -158,7 +152,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     if (step === "busy") return;
     if (step === "ad") return go("ad");
     if (step !== "ok") return go("start");
-    setCreditsGained(0);
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
     rulesRef.current = urlRules.current ?? savedRules;
@@ -334,7 +327,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
           {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
-          <CreditsGained n={creditsGained} />
           <RewardedAdButton quiet />
           {total > 0 && today && (
             <ShareResult

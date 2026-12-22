@@ -17,8 +17,8 @@ import { IconCalendar } from "../Icons";
 import { AdGate } from "../AdGate";
 import { adDue, countGame } from "@/ads/gate";
 import { progressNow } from "../Progress";
-import { badgeStates, dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
-import { claimProgress, earnCredits, useAdFree } from "@/stores/credits";
+import { dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
+import { earnCredits, useAdFree } from "@/stores/credits";
 import { DailyResult, DailyStart, DailyStatus, Interstitial } from "./DailyParts";
 import { drillName, makeQuestion, noteMiss, noteQuestion, possibleOf, scoreOf, uiOf, type Played } from "./segments";
 
@@ -123,10 +123,7 @@ export function DailyRunner() {
     const streak = dailyStreak(useSettings.getState().daily, p.date);
     setRewards({ before, after, streak });
     void (async () => {
-      let n = await earnCredits("daily", p.date);
-      if (streak > 0 && streak % 7 === 0) n += await earnCredits("daily7", p.date);
-      n += await claimProgress(badgeStates(after).filter((b) => b.earned).map((b) => b.id), rankFor(after.xp).index);
-      setCreditsGained(n);
+      setCreditsGained(await earnCredits("daily", p.date));
     })();
     if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
     track("daily-finish", p.mix);

@@ -11,13 +11,13 @@ const seedPlays = (page: Page, plays: number) =>
 test.describe("iPhone Safari", () => {
   test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" });
 
-  test("install card: after a few games, explains the Share menu, and 'later' keeps it away", async ({ page }) => {
+  test("install card: after a few games, explains the Share menu, and 'close' keeps it away for good", async ({ page }) => {
     await seedPlays(page, 3);
     await page.goto("/");
     const card = page.getByRole("note", { name: /홈 화면에 추가/ });
     await expect(card).toContainText("홈 화면에 추가");
     await expect(card.getByRole("button", { name: "추가하기" })).toHaveCount(0);
-    await card.getByRole("button", { name: "나중에" }).click();
+    await card.getByRole("button", { name: "닫기" }).click();
     await expect(card).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
