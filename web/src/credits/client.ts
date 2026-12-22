@@ -9,6 +9,9 @@ export const CREDITS_API = (process.env.NEXT_PUBLIC_CREDITS_API ?? "").replace(/
 /** Toss Payments client key (test_ck_… / live_ck_…). Purchases need it and the server. */
 export const TOSS_CLIENT_KEY = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "";
 
+/** A test key opens the real payment window but charges nothing: the store has to say so. */
+export const TEST_PAYMENTS = TOSS_CLIENT_KEY.startsWith("test_");
+
 export const remoteMode = () => CREDITS_API !== "";
 /** Buying also needs member login (ADR-0008): the server refuses orders without it. */
 export const canBuy = () => remoteMode() && TOSS_CLIENT_KEY !== "" && authEnabled();

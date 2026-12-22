@@ -37,7 +37,7 @@ const ERRORS = {
   refundPending: "토스의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
   cancelFailed: "토스가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", tossUnavailable: "토스에서 결제를 조회하지 못했습니다.",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
-  hasPurchase: "이용 중인 이용권이나 환불할 수 있는 광고 제거가 있습니다. 환불한 뒤 삭제해 주세요.",
+  hasPurchase: "이용 중인 이용권이 있습니다. 환불한 뒤 삭제해 주세요.",
 };
 const REASONS = { welcome: "첫 방문", daily: "오늘의 믹스", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", theme: "테마", pass: "이용권" };
 const STATUS = { paid: "결제 완료", refunded: "환불 완료" };
@@ -98,7 +98,7 @@ async function open(q) {
     const can = pending || o.refundable;
     const actions = group();
     if (o.status === "paid" && can.amount > 0) actions.append(button(pending ? "환불 다시 요청" : num(can.amount) + "원 환불", "danger", async () => {
-      if (!confirm(num(can.amount) + "원을 환불하고 " + (can.credits > 0 ? num(can.credits) + " 크레딧을 회수합니다." : "광고 제거·이용권을 끝냅니다.") + " 되돌릴 수 없습니다.")) return;
+      if (!confirm(num(can.amount) + "원을 환불하고 " + (can.credits > 0 ? num(can.credits) + " 크레딧을 회수합니다." : "이용권을 끝냅니다.") + " 되돌릴 수 없습니다.")) return;
       const d = await api("refund", { orderId: o.orderId });
       await open(account.id); await loadStats();
       say(num(d.amount) + "원을 환불했습니다.");

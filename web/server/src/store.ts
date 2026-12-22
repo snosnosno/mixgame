@@ -162,7 +162,7 @@ export class Store {
     return this.all<Order>(`SELECT ${ORDER} FROM orders WHERE status <> 'created' ORDER BY paid_at DESC LIMIT ?`, limit);
   }
 
-  /** Records a payment Toss approved together with what it bought (credits, no-ads or a pass), once. */
+  /** Records a payment Toss approved together with what it bought (credits or a pass), once. */
   async markPaid(order: Order, paymentKey: string, at: string) {
     await this.db.batch([
       this.db.prepare("UPDATE orders SET status = 'paid', payment_key = ?, paid_at = ? WHERE order_id = ? AND status = 'created'").bind(paymentKey, at, order.orderId),
@@ -179,7 +179,7 @@ export class Store {
   }
 
   /**
-   * Takes the credits back and writes the refund down, together. No-ads and passes get a refund entry
+   * Takes the credits back and writes the refund down, together. Passes get a refund entry
    * of 0 credits: replay ends them at once, even while the refund is pending. False when that refund
    * already exists.
    */
@@ -196,7 +196,7 @@ export class Store {
     }
   }
 
-  /** Gives the held credits (or the no-ads / pass) back: Toss refused the refund. Only this very try (`at`), and only while pending. */
+  /** Gives the held credits (or the pass) back: Toss refused the refund. Only this very try (`at`), and only while pending. */
   async dropRefund(order: Order, { ref, at }: Refund) {
     await this.db.batch([
       this.db

@@ -40,6 +40,8 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
 
+**배포 전에 `NEXT_PUBLIC_CREDITS_ENABLED` 값을 확인합니다.** `1`이면 `web-out`도 상점이 열린 빌드입니다(2026-12-22 현재 `1`이고 토스 키는 테스트 키). 테스트 키로 켜면 돈을 내지 않고 크레딧과 이용권을 받을 수 있으며, 상점에 테스트 결제라는 안내가 나옵니다.
+
 변수는 빌드할 때 들어갑니다. 값을 바꾸면 CI를 다시 실행하고, 그 실행의 `web-out`을 배포해야 사이트에 반영됩니다.
 
 크레딧을 켜는 순서:
@@ -67,4 +69,4 @@ Cloudflare → Workers & Pages → dealer-master → Custom domains에서 연결
 도메인을 바꾸면 `server/wrangler.jsonc`의 `ALLOWED_ORIGINS`에도 새 주소를 넣고 서버를 다시 배포합니다.
 
 ## 예전 GitHub Pages
-이전 Flutter 앱(`lib/`, `docs/`)은 3.13.0에서 main에서 지웠고 GitHub Pages도 껐습니다(2026-12-22 사용자 결정, plan/01-product.md D7). 옛 코드는 `archive/flutter-app` 브랜치(지우기 직전 main)에 있습니다.
+이전 Flutter 앱(`lib/`, `docs/`)은 3.13.0에서 main에서 지웠습니다(2026-12-22 사용자 결정, plan/01-product.md D7). **GitHub Pages는 아직 켜져 있어** 옛 사이트(snosnosno.github.io/mixgame)가 열리고, main에 합칠 때마다 `pages build and deployment`가 실패합니다. 저장소 Settings → Pages에서 직접 꺼야 합니다. 옛 코드는 `archive/flutter-app` 브랜치(지우기 직전 main)에 있습니다.

@@ -63,12 +63,6 @@ export const IconHeart = ({ className = "h-4 w-4" }: P) => (
   </svg>
 );
 
-export const IconShuffle = ({ className = "h-5 w-5" }: P) => (
-  <svg {...base} className={className}>
-    <path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c1.6 0 2.8-1.6 3.9-3.6M13.1 9.6C14.2 8.4 15.4 7 17 7h3M18 4.5L20.5 7 18 9.5M18 14.5l2.5 2.5-2.5 2.5" />
-  </svg>
-);
-
 export const IconHistory = ({ className = "h-5 w-5" }: P) => (
   <svg {...base} className={className}>
     <path d="M4.5 12a7.5 7.5 0 101.9-5M4.5 4.5V8H8M12 8v4l2.5 2" />
@@ -128,14 +122,6 @@ export const IconHiLow = ({ className = "h-9 w-9" }: P) => (
     <path d="M16.5 5v14M12.8 15.3l3.7 3.7 3.7-3.7" />
     <circle cx="7.5" cy="19.2" r="1" fill="currentColor" />
     <circle cx="16.5" cy="4.8" r="1" fill="currentColor" />
-  </svg>
-);
-
-export const IconChips = ({ className = "h-9 w-9" }: P) => (
-  <svg {...base} strokeWidth={1.6} className={className}>
-    <ellipse cx="12" cy="7" rx="7.5" ry="3" fill="currentColor" fillOpacity="0.15" />
-    <path d="M4.5 7v3.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V7M4.5 10.5V14c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-3.5M4.5 14v3.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V14" />
-    <path d="M9 7h6" />
   </svg>
 );
 

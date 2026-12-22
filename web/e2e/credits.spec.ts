@@ -114,6 +114,19 @@ test("a locked player is not made to watch the forced ad first: play again goes 
   await expect(page.getByRole("heading", { name: "광고 보고 계속하기" })).toHaveCount(0);
 });
 
+test("home on a phone: the app name stays on one line beside the credit balance", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    await expect(page.getByText("무료 3판 남음")).toBeVisible();
+    const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+    const chip = await page.locator('header a[href^="/store/"]').boundingBox();
+    expect(title!.height).toBeLessThan(30);
+    expect(title!.x + title!.width).toBeLessThanOrEqual(chip!.x);
+  }
+});
+
 test("store: two packs and the 30-day pass; buying needs the server", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
   await page.addInitScript((v) => {
