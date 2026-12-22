@@ -24,6 +24,11 @@ export const COSTS = { play: 1, theme: 50 } as const;
 /** Credits an operator grants by hand for a ruling report found right (admin page, owner decision 2026-12-22). */
 export const REPORT_REWARD = 20;
 
+/** Table themes sold for credits; their colours are `[data-theme]` in globals.css. */
+export const THEMES = ["navy", "burgundy"] as const;
+export type ThemeId = (typeof THEMES)[number];
+export const isThemeId = (v: unknown): v is ThemeId => THEMES.some((id) => id === v);
+
 export type SinkId = keyof typeof COSTS;
 
 /** Rounds a day that cost nothing (the server counts the day in Korea time). */

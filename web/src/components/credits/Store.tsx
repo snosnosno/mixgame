@@ -10,6 +10,7 @@ import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
 import { useAccess, useCreditToday, useCredits, useCreditState } from "@/stores/credits";
 import { PageShell } from "../Shell";
+import { Themes } from "./Themes";
 import { BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
@@ -316,6 +317,8 @@ export function Store() {
         />
 
         <BuyNotice />
+
+        <Themes />
 
         <section className="panel p-4" aria-labelledby="earn-title">
           <h2 id="earn-title" className="mb-2 text-lg font-extrabold">

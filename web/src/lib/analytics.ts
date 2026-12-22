@@ -35,6 +35,7 @@ export type DrillEvent =
   | "buy-done" // /credits | /item
   | "buy-fail"
   | "buy-cancel"
+  | "theme-buy" // /<theme id>
   | "ad-watch"
   | "ad-result" // /<granted | skipped | unfilled | error …>
   | "signup"

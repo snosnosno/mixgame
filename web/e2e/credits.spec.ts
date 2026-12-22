@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { endGame } from "./helpers";
 
@@ -224,4 +225,60 @@ test("a start screen waiting for the credit server says so instead of staying bl
   test.skip(!CREDITS, "credits are off");
   // The exported page is the waiting state: what a first visitor sees until the server answers.
   for (const path of [DRILL, "/exam/"]) expect(await (await request.get(path)).text(), path).toContain("시작 화면을 준비하는 중…");
+});
+
+test("store: a table theme is previewed, bought once for 50 credits and kept", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  // 630 credits.
+  const { origins } = JSON.parse(readFileSync("e2e/unlocked.json", "utf8"));
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
+  }, origins[0].localStorage[0].value);
+  const html = page.locator("html");
+  const themes = page.getByRole("region", { name: "테이블 테마" });
+  const balance = page.getByRole("region", { name: "보유 크레딧" });
+  await page.goto("/store/");
+  await expect(balance).toContainText("630");
+
+  // A preview costs nothing and ends when it is turned off or the page is left.
+  await themes.getByRole("button", { name: "네이비 미리 보기" }).click();
+  await expect(html).toHaveAttribute("data-theme", "navy");
+  await themes.getByRole("button", { name: "네이비 그만 보기" }).click();
+  await expect(html).not.toHaveAttribute("data-theme");
+  await themes.getByRole("button", { name: "버건디 미리 보기" }).click();
+  await page.getByRole("link", { name: "이용약관 · 환불 규정" }).last().click();
+  await expect(page.getByText("테이블 테마는 하나에 50크레딧", { exact: false })).toBeVisible();
+  await expect(html).not.toHaveAttribute("data-theme");
+
+  await page.goto("/store/");
+  await themes.getByRole("button", { name: "네이비 미리 보기" }).click();
+  await themes.getByRole("button", { name: "네이비 50크레딧에 구매" }).click();
+  await expect(themes.getByText("사용 중")).toBeVisible();
+  await expect(balance).toContainText("580");
+  await expect(html).toHaveAttribute("data-theme", "navy");
+
+  // Kept on every page and after a reload; switching back and forth is free.
+  await page.goto("/games/plo/showdown/");
+  await expect(html).toHaveAttribute("data-theme", "navy");
+  await page.goto("/store/");
+  await themes.getByRole("button", { name: "기본 사용" }).click();
+  await expect(html).not.toHaveAttribute("data-theme");
+  await themes.getByRole("button", { name: "네이비 사용" }).click();
+  await expect(html).toHaveAttribute("data-theme", "navy");
+  await expect(balance).toContainText("580");
+});
+
+test("store: a theme can't be bought without 50 credits, and a picked theme needs to be owned", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  await page.addInitScript((v) => {
+    localStorage.setItem("mixgame-credits", v);
+    localStorage.setItem("mixgame-v2", JSON.stringify({ state: { lang: "ko", sound: false, theme: "navy", records: {}, daily: {}, houseRules: {} }, version: 2 }));
+  }, seed(5, 0));
+  await page.goto("/store/");
+  const themes = page.getByRole("region", { name: "테이블 테마" });
+  await expect(page.getByRole("region", { name: "보유 크레딧" })).toContainText("25");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+  await themes.getByRole("button", { name: "네이비 미리 보기" }).click();
+  await expect(themes.getByText("25크레딧이 더 필요합니다")).toBeVisible();
+  await expect(themes.getByRole("button", { name: "네이비 50크레딧에 구매" })).toBeDisabled();
 });

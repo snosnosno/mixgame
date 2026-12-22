@@ -3,12 +3,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
-import { PRODUCTS } from "@/credits/catalog";
-import { accessFor, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
+import { PRODUCTS, type ThemeId } from "@/credits/catalog";
+import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
 import { accessToken, auth } from "@/auth/supabase";
 import { useToday } from "@/lib/useToday";
+import { useSettings } from "./settings";
 
 export const CREDITS_KEY = "mixgame-credits";
 
@@ -265,6 +266,19 @@ export function useAdFree(): boolean {
   if (!CREDITS_ENABLED) return false;
   const { passUntil } = replay(entries);
   return passUntil !== null && Date.parse(passUntil) > new Date().getTime();
+}
+
+/** The theme on screen: the picked one, while this account owns it (another account on this device may not). */
+export function useActiveTheme(): ThemeId | null {
+  const picked = useSettings((s) => s.theme);
+  const owned = useCredits((s) => picked !== null && boughtTheme(s.entries, picked));
+  return CREDITS_ENABLED && owned ? picked : null;
+}
+
+/** Paints the page in a theme; null is the default felt. */
+export function paintTheme(id: ThemeId | null) {
+  if (id) document.documentElement.dataset.theme = id;
+  else delete document.documentElement.dataset.theme;
 }
 
 /** Earns one source and returns the credits it added (0 when capped, already earned or offline). */

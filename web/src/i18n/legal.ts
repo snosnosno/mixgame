@@ -1,6 +1,6 @@
 import { GAMES_PER_AD } from "@/ads/gate";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import { FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
+import { COSTS, FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
 import type { GuideSection } from "./guides";
 
 /**
@@ -32,8 +32,9 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "크레딧",
       points: [
-        "크레딧은 이 앱 안에서 연습 판에만 쓰는 이용권입니다. 현금으로 바꾸거나, 다른 사람에게 보내거나, 선물할 수 없습니다.",
+        "크레딧은 이 앱 안에서 연습 판과 테이블 테마에만 쓰는 이용권입니다. 현금으로 바꾸거나, 다른 사람에게 보내거나, 선물할 수 없습니다.",
         "무료로 받은 크레딧(적립)과 결제로 산 크레딧(충전)을 따로 기록합니다. 쓸 때는 적립 크레딧부터 차감합니다.",
+        `테이블 테마는 하나에 ${COSTS.theme}크레딧이고, 한 번 사면 그 계정에서 계속 씁니다. 화면 색만 바뀌고 문제나 점수에는 영향이 없습니다.`,
         "받는 양은 항목마다 미리 정해져 있고, 무작위로 주는 보상은 없습니다.",
         "보상형 광고(Google Ad Manager 제공)는 원할 때만 직접 열어 보며, 끝까지 본 경우에만 정해진 크레딧을 적립합니다. 하루 횟수에 제한이 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.",
         "충전 크레딧의 유효기간은 구매일부터 5년, 적립 크레딧은 받은 날부터 1년입니다.",
@@ -60,7 +61,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         `크레딧 팩: 구매 후 ${REFUND_DAYS}일 안에 충전 크레딧을 쓰지 않았으면 전액 환불합니다. 그 밖에는 남은 충전 크레딧의 비율만큼 결제 금액을 돌려드립니다(원 단위 버림).`,
         `30일 이용권: 결제 후 ${REFUND_DAYS}일 안이고 그 이용권으로 한 판도 하지 않았으면 전액 환불합니다. 그 밖에는(판을 했거나 ${REFUND_DAYS}일이 지났으면) 아직 쓰지 않은 날의 비율만큼 환불합니다(일 단위 내림). 이어 붙여 아직 시작하지 않은 이용권은 전액 환불합니다. 환불하면 그 이용권은 바로 끝납니다.`,
-        "무료로 받은 크레딧과 하루 무료 판은 환불 대상이 아닙니다. 이미 시작한 판에 쓴 크레딧은 돌려드리지 않습니다.",
+        "무료로 받은 크레딧과 하루 무료 판은 환불 대상이 아닙니다. 이미 시작한 판과 산 테마에 쓴 크레딧은 돌려드리지 않습니다.",
         "환불은 상점의 결제 내역에서 '환불 문의'를 누르거나, 주문 번호를 적어 아래 연락처로 신청해 주세요. 결제한 수단으로 취소됩니다.",
       ],
     },
@@ -101,8 +102,9 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Credits",
       points: [
-        "Credits are used inside this app for practice rounds only. They cannot be exchanged for money, sent to someone else, or gifted.",
+        "Credits are used inside this app for practice rounds and table themes only. They cannot be exchanged for money, sent to someone else, or gifted.",
         "Earned (free) credits and bought credits are kept apart. Earned credits are spent first.",
+        `A table theme costs ${COSTS.theme} credits once and stays with the account. It changes colours only, never the questions or scores.`,
         "Every reward is a fixed amount; there are no random rewards.",
         "Rewarded ads (served by Google Ad Manager) play only when you start one, and pay a fixed amount only when watched to the end, a few times a day. They are hidden while a 30-day pass runs.",
         "Bought credits are valid for 5 years from purchase, earned credits for 1 year.",
@@ -129,7 +131,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         `Credit packs: refunded in full if none of the bought credits were used within ${REFUND_DAYS} days of purchase. Otherwise the unused share of bought credits is refunded pro rata (rounded down to the won).`,
         `30-day pass: refunded in full within ${REFUND_DAYS} days of payment if no round was played with it. Otherwise (a round was played or ${REFUND_DAYS} days have passed) the unused days are refunded pro rata (whole days, rounded down). A pass added after another that has not started yet is refunded in full. A refunded pass ends at once.`,
-        "Free credits and the daily free rounds are not refundable. Credits spent on rounds already started are not given back.",
+        "Free credits and the daily free rounds are not refundable. Credits spent on rounds already started or on themes are not given back.",
         "To ask for a refund, use \"Ask for a refund\" under Payments in the store, or send your order number to the contact below. The payment is canceled on the method used.",
       ],
     },
