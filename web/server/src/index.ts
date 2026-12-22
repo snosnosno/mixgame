@@ -117,8 +117,11 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     if (await over(env.LIMIT_ACCOUNTS, ip)) return error("tooSoon", 429);
     const id = `a_${randomId(12)}`;
     const token = randomId(32);
-    await store.createAccount(id, await sha256(token), at);
-    return json({ accountId: id, token }, 201);
+    // The welcome credits and the ledger go out with the account: a first visit waits for one call, not three.
+    const welcome = earn([], "welcome", "", today, at);
+    const entries = welcome.ok ? welcome.entries : [];
+    await store.createAccount(id, await sha256(token), at, entries);
+    return json({ accountId: id, token, entries }, 201);
   }
 
   if (path === "/admin" && req.method === "GET") return adminPage();

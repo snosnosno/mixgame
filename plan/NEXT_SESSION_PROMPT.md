@@ -1,4 +1,4 @@
-# 다음 세션 프롬프트 (3.13.2 이후)
+# 다음 세션 프롬프트 (3.13.3 이후)
 
 아래 블록을 새 세션에 그대로 붙여 넣습니다. "이번에 할 일"만 원하는 대로 바꾸면 됩니다.
 
@@ -20,7 +20,7 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 
 ## 지금 상태
 - 실사이트: https://dealermaster.site (Cloudflare Pages `dealer-master`, 예비 주소 https://dealer-master.pages.dev)
-- 버전 3.13.2. GitHub 변수 NEXT_PUBLIC_CREDITS_ENABLED가 1이고 토스 키는 테스트 키라서, 지금 web-out은 상점이 테스트 결제로 열린 빌드야. 확인한 상태는 plan/LAUNCH_CHECKLIST.md 맨 위에 있어.
+- 버전 3.13.3. GitHub 변수 NEXT_PUBLIC_CREDITS_ENABLED가 1이고 토스 키는 테스트 키라서, 지금 web-out은 상점이 테스트 결제로 열린 빌드야. 확인한 상태는 plan/LAUNCH_CHECKLIST.md 맨 위에 있어.
 - 3.10~3.12에서 추가: 규칙 가이드 /learn/, 모의 시험 /exam/, 오답 노트 /notes/, 소개 /about/, 홈 화면 추가 안내, 판정 오류 신고 링크(문의 메일 NEXT_PUBLIC_SUPPORT_EMAIL이 있어야 보임). 출시 노트는 plan/RELEASE_NOTES_3.1x.0.md.
 - 판 시작 크레딧 처리는 모든 화면이 components/credits/usePaidStart.ts, 오늘의 믹스·모의 시험은 components/daily/segments.ts를 같이 써.
 - 출시에 남은 일은 모두 내 신청·설정이고 순서는 plan/LAUNCH_CHECKLIST.md, 신청서 초안은 plan/launch/ 에 있어.

@@ -67,8 +67,12 @@ export class Store {
     return this.db.prepare("INSERT OR IGNORE INTO ledger (account_id, reason, ref, kind, delta, at) VALUES (?, ?, ?, ?, ?, ?)").bind(accountId, e.reason, e.ref, e.kind, e.delta, e.at);
   }
 
-  async createAccount(id: string, tokenHash: string, at: string) {
-    await this.db.prepare("INSERT INTO accounts (id, token_hash, created_at) VALUES (?, ?, ?)").bind(id, tokenHash, at).run();
+  /** A new account together with its first ledger entries. */
+  async createAccount(id: string, tokenHash: string, at: string, entries: readonly Entry[]) {
+    await this.db.batch([
+      this.db.prepare("INSERT INTO accounts (id, token_hash, created_at) VALUES (?, ?, ?)").bind(id, tokenHash, at),
+      ...entries.map((e) => this.insertEntry(id, e)),
+    ]);
   }
 
   async accountByToken(tokenHash: string): Promise<string | null> {

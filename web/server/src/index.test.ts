@@ -83,9 +83,11 @@ async function call(method: string, path: string, opts: { token?: string; body?:
   return { status: res.status, headers: res.headers, json: (await res.json().catch(() => null)) as Record<string, unknown> };
 }
 
+/** An account with an empty ledger: these tests count credits from zero. */
 async function newAccount() {
   const r = await call("POST", "/v1/accounts");
   expect(r.status).toBe(201);
+  await env.DB.prepare("DELETE FROM ledger WHERE account_id = ?").bind(r.json.accountId).run();
   return { id: r.json.accountId as string, token: r.json.token as string };
 }
 
@@ -143,6 +145,15 @@ describe("limits and faults", () => {
     expect((await call("GET", "/v1/state", { token: a.token })).status).toBe(429);
     expect((await call("POST", "/v1/admin/stats", { token: "guess" })).status).toBe(401);
     expect((await call("POST", "/v1/admin/stats", { token: "guess" })).status).toBe(429);
+  });
+  it("a new account comes with the welcome credits and its ledger in one answer, once", async () => {
+    const r = await call("POST", "/v1/accounts");
+    expect(balance(r).free).toBe(30);
+    const token = r.json.token as string;
+    expect((await call("GET", "/v1/state", { token })).json.entries).toEqual(r.json.entries);
+    // An app from before this change still asks for them: no second bonus.
+    expect((await call("POST", "/v1/earn", { token, body: { source: "welcome" } })).status).toBe(409);
+    expect(balance(await call("GET", "/v1/state", { token })).free).toBe(30);
   });
   it("a server fault still answers with CORS headers", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
