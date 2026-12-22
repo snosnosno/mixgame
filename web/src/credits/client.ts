@@ -57,7 +57,8 @@ export interface PaidOrder {
 export const api = {
   createAccount: async () => {
     const r = await request("/v1/accounts", { method: "POST" });
-    return { accountId: String(r.accountId), token: String(r.token) };
+    // Empty from a server that does not send the ledger yet.
+    return { accountId: String(r.accountId), token: String(r.token), entries: sanitizeEntries(r.entries) };
   },
   state: async (token: string) => {
     const r = await request("/v1/state", { token });

@@ -44,7 +44,7 @@ describe("credits store", () => {
     const { client, credits } = await load("https://credits.test");
     const supa = await import("@/auth/supabase");
     vi.spyOn(supa, "accessToken").mockResolvedValue(null);
-    vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a2", token: "fresh" });
+    vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a2", token: "fresh", entries: [] });
     vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a2", member: null, entries: [] });
     vi.spyOn(client.api, "earn").mockResolvedValue([]);
     credits.useCredits.setState({ token: null, accountId: "a1", member: { email: "me@example.com" } });
@@ -84,13 +84,36 @@ describe("credits store", () => {
     credits.useCredits.setState({ token: null, online: false });
     const welcome = { reason: "welcome", ref: "", kind: "free" as const, delta: 30, at: "2026-12-16T00:00:00.000Z" };
     const free = { reason: "freePlay", ref: "2026-12-16#p1234567", kind: "free" as const, delta: 0, at: "2026-12-16T00:00:01.000Z" };
-    vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a1", token: "tok" });
+    vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a1", token: "tok", entries: [] });
     vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", member: null, entries: [] });
     vi.spyOn(client.api, "earn").mockResolvedValue([welcome]);
     const spend = vi.spyOn(client.api, "spend").mockResolvedValue([welcome, free]);
     expect(await credits.useCredits.getState().play("p1234567")).toEqual({ ok: true });
     expect(spend).toHaveBeenCalledWith("tok", "play", "p1234567");
     expect(credits.useCredits.getState().entries).toEqual([welcome, free]);
+  });
+
+  it("first visit: an account that comes with its ledger needs no second call", async () => {
+    const { credits } = await load("https://credits.test");
+    const welcome = { reason: "welcome", ref: "1", kind: "free" as const, delta: 30, at: "2026-12-16T00:00:00.000Z" };
+    const fetched = vi.fn(async () => Response.json({ accountId: "a1", token: "tok", entries: [welcome] }, { status: 201 }));
+    vi.stubGlobal("fetch", fetched);
+    credits.useCredits.setState({ online: false });
+    await credits.useCredits.getState().init();
+    expect(fetched).toHaveBeenCalledTimes(1);
+    expect(credits.useCredits.getState()).toMatchObject({ accountId: "a1", token: "tok", entries: [welcome], online: true, ready: true });
+  });
+
+  it("first visit on a server from before that: the ledger and the welcome credits are still asked for", async () => {
+    const { client, credits } = await load("https://credits.test");
+    const welcome = { reason: "welcome", ref: "1", kind: "free" as const, delta: 30, at: "2026-12-16T00:00:00.000Z" };
+    vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a1", token: "tok", entries: [] });
+    const state = vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", member: null, entries: [] });
+    const earn = vi.spyOn(client.api, "earn").mockResolvedValue([welcome]);
+    await credits.useCredits.getState().init();
+    expect(state).toHaveBeenCalledTimes(1);
+    expect(earn).toHaveBeenCalledWith("tok", "welcome", "");
+    expect(credits.useCredits.getState().entries).toEqual([welcome]);
   });
 
   it("keeps a version-1 save's account and ledger and drops its trials", async () => {

@@ -17,7 +17,7 @@
 | 메서드 | 경로 | 인증 | 내용 |
 |---|---|---|---|
 | GET | `/v1/health` | - | 상태 확인 |
-| POST | `/v1/accounts` | - | 익명 계정 생성 → `{accountId, token}` |
+| POST | `/v1/accounts` | - | 익명 계정 생성과 환영 크레딧 적립 → `{accountId, token, entries}` |
 | GET | `/v1/state` | Bearer 토큰 | `{accountId, member, entries}`. `member`는 회원이면 `{email}`, 아니면 `null` |
 | POST | `/v1/auth/link` | Bearer 익명 토큰 + `X-Supabase-Token` | 로그인한 Supabase 사용자를 이 기기의 익명 계정에 연결(`linked: "new"`, 익명 토큰은 무효가 됨)하거나, 이미 연결된 계정을 알려 줍니다(`"existing"`). 새로 연결하려면 토큰의 `user_metadata.agreed_at`(가입 동의)이 있어야 합니다 |
 | POST | `/v1/earn` | Bearer 토큰 | `{source, key}` 보상 적립(규칙·상한은 서버가 판정) |

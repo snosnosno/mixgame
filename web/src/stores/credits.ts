@@ -92,16 +92,18 @@ export const useCredits = create<CreditsStore>()(
             set({ ready: true });
             return;
           }
+          let fresh = false; // the new account came with its ledger
           if (remoteMode() && !get().token && !get().member) {
             try {
               const a = await api.createAccount();
-              set({ accountId: a.accountId, token: a.token, entries: [] });
+              fresh = a.entries.length > 0;
+              set({ accountId: a.accountId, token: a.token, entries: a.entries, online: true });
             } catch {
               set({ online: false, ready: true });
               return;
             }
           }
-          if (remoteMode()) await get().refresh();
+          if (remoteMode() && !fresh) await get().refresh();
           if (!get().entries.some((e) => e.reason === "welcome")) await get().earn("welcome");
           set({ ready: true });
         },
