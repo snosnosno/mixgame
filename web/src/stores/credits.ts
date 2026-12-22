@@ -230,7 +230,7 @@ export const useCredits = create<CreditsStore>()(
   ),
 );
 
-/** Balances, the no-ads flag and the pass end, replayed from the ledger. */
+/** Balances and the pass end, replayed from the ledger. */
 export const useCreditState = (): CreditState => {
   const entries = useCredits((s) => s.entries);
   return replay(entries);

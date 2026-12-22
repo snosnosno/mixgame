@@ -18,6 +18,18 @@
 
 ---
 
+## 지금 상태 (2026-12-22에 직접 확인)
+
+- [x] 문의 메일, Supabase 주소·키, 크레딧 서버 주소, 토스 테스트 클라이언트 키가 GitHub Variables에 있음
+- [x] Supabase JWT 서명키가 ES256(1단계의 1번)
+- [x] 크레딧 서버가 응답함(`/v1/health`). 3.13.0에서 상품과 보상이 바뀌었으니 `npm run server:setup`으로 **다시 배포해야** 합니다
+- [ ] 문의 전화 `NEXT_PUBLIC_SUPPORT_PHONE`이 없음 (표시 의무)
+- [ ] **실사이트 상점은 테스트 결제로 열어 둠**(2026-12-22 사용자 결정, `NEXT_PUBLIC_CREDITS_ENABLED=1`). 상점에 테스트 결제 안내가 나옵니다. 정식 판매 때 서버와 GitHub 변수의 토스 키를 함께 라이브로 바꿉니다(7단계)
+- [ ] 옛 Flutter 사이트(GitHub Pages)가 아직 열림: 저장소 Settings → Pages에서 끄기
+- 확인하지 못함: Supabase 주소 설정·메일 문구, SMTP, 토스 심사, 광고, 법률 자문
+
+---
+
 ## 0. 문의 연락처 (전자상거래법 표시 의무)
 
 GitHub 저장소 → Settings → Secrets and variables → Actions → **Variables** 탭 → New repository variable
@@ -90,7 +102,7 @@ npm run server:setup
 1. 가입 → **전자결제 신청**. 결제수단은 카드·간편결제(토스페이·카카오페이·네이버페이) 정도면 충분합니다. 정기결제(빌링)는 필요 없습니다.
 2. 신청서의 서비스 설명·판매 상품·환불 규정은 `plan/launch/toss-application.md`를 복사해 씁니다.
 3. 서류는 토스가 요청하는 대로 올립니다(개인사업자는 보통 사업자등록증, 대표자 신분증, 정산 계좌 사본).
-4. **심사용 사이트 주소**: 실사이트는 아직 무료라 상점이 닫혀 있습니다. 심사관에게는 상점이 열린 사이트를 보여 줍니다.
+4. **심사용 사이트 주소**: 실사이트를 무료로 두면 상점이 닫혀 있습니다. 심사관에게는 상점이 열린 사이트를 보여 줍니다.
    - main CI 실행의 `web-out-review` 묶음을 받아 `review` 브랜치로 올리면 `https://review.dealer-master.pages.dev` 가 됩니다:
      ```bash
      gh run download <main CI 실행 번호> --repo snosnosno/mixgame -n web-out-review -D review-out

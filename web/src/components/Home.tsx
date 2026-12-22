@@ -66,8 +66,8 @@ export function Home({ version }: { version: string }) {
       <header className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- static svg logo */}
-          <img src="/logo.svg" alt="" width={36} height={36} className="h-8 w-8 shrink-0 max-[379px]:hidden sm:h-9 sm:w-9" />
-          <h1 className="text-lg font-black leading-tight tracking-tight sm:text-xl">{t("appTitle")}</h1>
+          <img src="/logo.svg" alt="" width={36} height={36} className={`h-8 w-8 shrink-0 sm:h-9 sm:w-9 ${CREDITS_ENABLED ? "max-[429px]:hidden" : "max-[379px]:hidden"}`} />
+          <h1 className="whitespace-nowrap text-lg font-black leading-tight tracking-tight sm:text-xl">{t("appTitle")}</h1>
         </span>
         <div className="flex shrink-0 gap-1 sm:gap-1.5">
           <CreditChip />

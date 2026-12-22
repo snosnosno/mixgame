@@ -58,7 +58,7 @@ export async function refundOrder(c: PaymentContext, order: Order, reason: strin
   let refund = refunds.find((r) => r.status === "pending");
   if (!refund) {
     const { credits, amount } = refundFor(await c.store.entries(order.accountId), order, refundedWon(refunds), c.at);
-    // No-ads and passes hold no credits: their refund ends them instead (store.addRefund).
+    // Passes hold no credits: their refund ends them instead (store.addRefund).
     if (amount === 0 || (productById(order.productId)?.kind === "credits" && credits === 0)) return { ok: false, status: 409, error: "nothingToRefund" };
     refund = { ref: nextRef(order.orderId, refunds), orderId: order.orderId, credits, amount, reason, status: "pending", at: c.at };
     if (!(await c.store.addRefund(order, refund))) return { ok: false, status: 409, error: "busy" };

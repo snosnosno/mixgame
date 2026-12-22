@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
-import { api, canBuy, remoteMode, type PaidOrder } from "@/credits/client";
+import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder } from "@/credits/client";
 import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
 import { useAccess, useCreditToday, useCredits, useCreditState } from "@/stores/credits";
@@ -16,7 +16,6 @@ import { Account } from "./Account";
 
 type Product = (typeof PRODUCTS)[number];
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
-/** No-ads is sold only when the build shows some ad: no banner unit and no rewarded unit means nothing to remove. */
 /** One store section (a link target: /store/#credits, #pass), its refund rule under it. */
 function Section({ id, title, refund, children }: { id: string; title: string; refund: MessageKey; children: ReactNode }) {
   const { t } = useI18n();
@@ -31,7 +30,7 @@ function Section({ id, title, refund, children }: { id: string; title: string; r
   );
 }
 
-/** A one-off product (no-ads, the pass): what it does, its price, and a buy button or its status. */
+/** A one-off product (the pass): what it does, its price, and a buy button or its status. */
 function ItemSection({
   id,
   product,
@@ -213,7 +212,7 @@ export function StoreClosed() {
 /** Ledger entries worth listing: rounds paid by free rounds or a pass move no credits. */
 const SILENT = ["freePlay", "passPlay"];
 
-/** S13: the store — balance, credit packs, no-ads, the 30-day pass, ways to earn, history and recovery. */
+/** S13: the store — balance, credit packs, the 30-day pass, ways to earn, history and recovery. */
 export function Store() {
   const { lang, t } = useI18n();
   const state = useCreditState();
@@ -271,6 +270,11 @@ export function Store() {
         </section>
         {!online && <p className="rounded-xl bg-lose/15 px-3 py-2 text-sm text-red-100">{t("storeOffline")}</p>}
         {!canBuy() && <p className="px-1 text-xs text-white/60">{t("storeBuyUnavailable")}</p>}
+        {canBuy() && TEST_PAYMENTS && (
+          <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2 text-sm leading-snug">
+            {t("storeTestPayments")}
+          </p>
+        )}
         {message && (
           <p role="alert" className="rounded-xl bg-lose/15 px-3 py-2 text-sm font-bold text-red-100">
             {message}
@@ -349,7 +353,7 @@ export function Store() {
                       {t(`reason_${e.reason}` as MessageKey) || e.reason}
                       <span className="tabular ml-2 text-xs text-white/45">{e.at.slice(0, 10)}</span>
                     </span>
-                    {/* A no-ads or pass purchase moves no credits: no number. */}
+                    {/* A pass purchase moves no credits: no number. */}
                     {e.delta !== 0 && (
                       <b className={`tabular shrink-0 ${e.delta > 0 ? "text-win" : "text-white/70"}`}>
                         {e.delta > 0 ? "+" : ""}
