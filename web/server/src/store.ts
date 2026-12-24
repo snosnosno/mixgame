@@ -180,8 +180,14 @@ export class Store {
     return this.all<Order>(`SELECT ${ORDER} FROM orders WHERE account_id = ? AND status <> 'created' ORDER BY created_at DESC LIMIT 50`, accountId);
   }
 
-  recentOrders(limit: number): Promise<Order[]> {
-    return this.all<Order>(`SELECT ${ORDER} FROM orders WHERE status <> 'created' ORDER BY paid_at DESC LIMIT ?`, limit);
+  /** The operator's list: refunds waiting for an answer first, then the newest. */
+  recentOrders(limit: number): Promise<(Order & { email: string | null; pending: number })[]> {
+    return this.all(
+      `SELECT ${ORDER}, (SELECT email FROM members m WHERE m.account_id = orders.account_id) AS email,
+              EXISTS (SELECT 1 FROM refunds r WHERE r.order_id = orders.order_id AND r.status = 'pending') AS pending
+       FROM orders WHERE status <> 'created' ORDER BY pending DESC, paid_at DESC LIMIT ?`,
+      limit,
+    );
   }
 
   /** Records a payment Toss approved together with what it bought (credits or a pass), once. */
