@@ -32,6 +32,7 @@
 | GET·POST | `/v1/payapp/return` | - | 결제를 마친 브라우저를 앱의 결과 화면으로 돌려보냅니다 |
 | GET | `/admin` | - | 운영자 화면(토큰은 화면에서 입력) |
 | POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문 |
+| POST | `/v1/admin/visits` | Bearer ADMIN_TOKEN | `{days?}` GoatCounter에서 읽은 조회·유입·인기 페이지·이벤트·방문 환경 합계. 키가 없으면 `visitsOff` |
 | POST | `/v1/admin/account` | Bearer ADMIN_TOKEN | `{q}` 계정 번호, 회원 이메일 또는 주문 번호로 잔액·주문·내역 조회 |
 | POST | `/v1/admin/refund` | Bearer ADMIN_TOKEN | `{orderId, reason?}` 크레딧 팩: 크레딧을 먼저 회수하고 남은 충전분 비율로 토스 취소. 이용권: 0크레딧 `refund` 항목을 넣어 효과를 멈추고(대기 중에도 멈춤) 환불 규정의 금액으로 토스 취소 |
 | POST | `/v1/admin/resolve-refund` | Bearer ADMIN_TOKEN | `{orderId, canceled}` 답을 못 받은 페이앱 환불을 운영자가 확인해 끝내기 |
@@ -86,6 +87,7 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 
 ## 운영
 - **테스트 결제**: 토스 테스트 키(`test_ck`/`test_sk`)로 실제 결제창을 띄우면 돈이 나가지 않습니다. 상점 → 충전 → 성공 화면 → 잔액 확인 → 관리자 환불까지 한 번 해 봅니다.
+- **방문 통계**: GoatCounter(`mixgame`)의 사용자 이름 → API에서 통계 읽기 권한만 켠 키를 만들고 `npx wrangler secret put GOATCOUNTER_TOKEN -c server/wrangler.jsonc`로 넣습니다. 날짜는 GoatCounter 계정의 시간대로 나뉘므로 설정에서 Asia/Seoul로 맞춥니다. 키가 없거나 GoatCounter가 멈춰도 나머지 운영자 기능은 그대로 됩니다.
 - **운영자 화면**: `https://<Worker 주소>/admin`을 열고 ADMIN_TOKEN을 넣습니다. 토큰은 그 탭을 닫으면 사라집니다.
 - **환불**: 문의 메일의 주문 번호(`dm_…`)로 찾아 "환불"을 누릅니다. 크레딧 팩은 남은 충전 크레딧만큼, 이용권은 환불 규정(ADR-0007 §8)의 금액만큼 계산해 토스 취소까지 한 번에 합니다.
   - 이용권은 크레딧이 없으므로 원장에 0크레딧 `refund` 항목을 넣어 그 이용권 기간을 멈춥니다. 환불이 대기(`pending`) 중일 때도 이미 멈춰 있습니다. 앞 이용권을 환불하면 뒤에 이어 붙인 이용권은 그 환불 시각부터 이어집니다.

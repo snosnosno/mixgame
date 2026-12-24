@@ -41,6 +41,13 @@ th { color: var(--sub); font-weight: 500; } .n { text-align: right; }
 summary { font-weight: 600; cursor: pointer; min-height: 24px; } details[open] summary { margin-bottom: 12px; }
 #status { position: fixed; left: 16px; right: 16px; bottom: 24px; margin: 0 auto; width: fit-content; padding: 12px 20px; border-radius: 8px; background: #171717; color: #fff; font-weight: 500; cursor: pointer; }
 #status.bad { background: var(--bad); } #status:empty { visibility: hidden; }
+.periods button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+section .figures div { padding: 0; border: 0; } #visits[aria-busy="true"] { opacity: .5; }
+.trend { display: flex; align-items: end; gap: 2px; height: 96px; border-bottom: 1px solid var(--line); } .trend i { flex: 1; min-height: 1px; background: var(--accent); border-radius: 2px 2px 0 0; }
+.ends { display: flex; justify-content: space-between; margin-bottom: 24px; }
+.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px 32px; } .lists h4 { font-size: 15px; margin: 0 0 8px; }
+.lists ul { list-style: none; margin: 0; padding: 0; } .lists li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 4px 0; font-size: 14px; }
+.lists li i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: #a9c3b5; }
 code { font: 13px Consolas, Menlo, monospace; } [hidden] { display: none !important; }
 `;
 
@@ -56,6 +63,9 @@ const ERRORS = {
   refundCheck: "페이앱의 답이 분명하지 않습니다. 크레딧은 회수해 두었습니다. 주문에 나온 안내를 따라 주세요.",
   providerOff: "페이앱 연동 키가 서버에 없습니다.", noLookup: "페이앱 결제는 조회할 수 없습니다.",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
+  visitsOff: "방문 통계 읽기 키(GOATCOUNTER_TOKEN)가 서버에 아직 없습니다. 키를 넣으면 여기에 숫자가 나옵니다.",
+  visitsKey: "GoatCounter가 읽기 키를 받아들이지 않았습니다. 키와 통계 읽기 권한을 확인해 주세요.",
+  visitsFailed: "GoatCounter에서 숫자를 받지 못했습니다. 잠시 뒤 기간을 다시 눌러 주세요.",
   hasPurchase: "이용 중인 이용권이 있습니다. 환불한 뒤 삭제해 주세요.",
 };
 const REASONS = { welcome: "가입 환영", daily: "오늘의 믹스", ad: "광고 시청", purchase: "결제 충전", refund: "환불 회수", admin: "운영자 지급", freePlay: "무료 판", passPlay: "이용권 판", play: "연습 한 판", theme: "테마 구매", pass: "이용권 시작" };
@@ -102,8 +112,10 @@ function button(text, kind, work) {
 const list = (id, nodes, empty) => $(id).replaceChildren(...(nodes.length ? nodes : [el("p", "sub", empty)]));
 const figures = (id, items) => $(id).replaceChildren(...items.map(([label, value, note]) => el("div", "", el("dt", "", label), el("dd", "big", value), el("dd", "sub", note))));
 
+let daily = [];
 async function loadStats() {
   const s = await api("stats", { days: 30 });
+  daily = s.days;
   const total = (k) => s.days.reduce((n, d) => n + d[k], 0);
   const today = s.days.find((d) => d.day === new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })) || { orders: 0, sales: 0, accounts: 0, plays: 0 };
   figures("summary", [
@@ -119,6 +131,65 @@ async function loadStats() {
     return row;
   }), "아직 결제가 없습니다.");
   $("days").replaceChildren(...s.days.map((d) => el("tr", "", el("td", "", d.day), ...["orders", "sales", "refunds", "accounts", "plays", "earned", "spent", "ads"].map((k) => el("td", "n", num(d[k]))))));
+}
+
+const PAGES = { "/": "첫 화면", "/about": "소개", "/account/reset": "비밀번호 재설정", "/board-reading": "보드 읽기", "/calculator": "계산기", "/daily": "오늘의 믹스", "/exam": "모의시험", "/hi-low": "하이로", "/learn": "규칙 가이드", "/notes": "오답 노트", "/pot-limit": "팟 리밋", "/privacy": "개인정보처리방침", "/refund": "환불 안내", "/stats": "내 기록", "/store": "상점", "/store/success": "결제 완료 화면", "/store/fail": "결제 실패 화면", "/terms": "이용약관", "/tools/pot-calculator": "팟 계산기", "/tools/side-pot-calculator": "사이드 팟 계산기" };
+const SIZES = { phone: "휴대폰", tablet: "태블릿", desktop: "컴퓨터", desktophd: "큰 화면 컴퓨터", unknown: "알 수 없음" };
+const FLOW = { "store-view": "상점 보기", "buy-click": "구매 누름", "buy-login": "로그인 필요로 멈춤", "buy-done": "결제 완료", "buy-fail": "결제 실패", "buy-cancel": "결제 취소" };
+const USE = { signup: "가입", login: "로그인", "drill-start": "연습 시작", "drill-finish": "연습 완료", "daily-start": "오늘의 믹스 시작", "daily-finish": "오늘의 믹스 완료", "exam-start": "모의시험 시작", "exam-finish": "모의시험 완료", paywall: "무료 판을 다 씀", share: "결과 공유", installed: "앱 설치" };
+const country = (code) => { try { return new Intl.DisplayNames("ko", { type: "region" }).of(code); } catch { return code || "알 수 없음"; } };
+const source = (name) => (name === "" ? "직접 접속, 알 수 없음" : name === "share" ? "공유 링크" : name);
+const daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+
+/** 이름, 숫자, 가장 큰 값에 견준 막대. */
+function ranking(title, rows, empty) {
+  const top = Math.max(1, ...rows.map((r) => r.count));
+  const items = rows.map((r) => {
+    const bar = el("i", "");
+    bar.style.width = (r.count / top) * 100 + "%";
+    return el("li", "", el("span", "", r.name), el("strong", "", num(r.count)), bar);
+  });
+  return el("div", "", el("h4", "", title), items.length ? el("ul", "", ...items) : el("p", "sub", empty || "아직 없습니다."));
+}
+let asked = 0;
+/** 매출과 따로 읽는다: 방문 통계가 안 나와도 다른 일은 할 수 있어야 한다. */
+async function loadVisits(days) {
+  const mine = ++asked;
+  for (const b of document.querySelectorAll(".periods button")) b.setAttribute("aria-pressed", String(Number(b.dataset.days) === days));
+  $("visits").setAttribute("aria-busy", "true");
+  let v, failed;
+  try { v = await api("visits", { days }); } catch (e) { failed = e.message; }
+  if (mine !== asked) return; // 그사이 다른 기간을 눌렀다
+  $("visits").removeAttribute("aria-busy");
+  if (failed) return $("visits").replaceChildren(el("p", "sub", failed));
+  const named = (rows, name) => rows.map((r) => ({ name: name(r.name), count: r.count }));
+  const events = (names) => Object.entries(names).map(([k, name]) => ({ name, count: v.events[k] || 0 }));
+  const top = Math.max(1, ...v.days.map((d) => d.count));
+  const trend = el("div", "trend", ...v.days.map((d) => {
+    const bar = el("i", "");
+    bar.style.height = (d.count / top) * 100 + "%";
+    bar.title = d.name + ": " + num(d.count);
+    return bar;
+  }));
+  trend.setAttribute("role", "img");
+  trend.setAttribute("aria-label", "날짜별 조회: " + v.days.map((d) => d.name + " " + num(d.count)).join(", "));
+  const totals = el("dl", "figures gap");
+  totals.id = "totals";
+  const lists = el("div", "lists",
+    ranking("유입(어디서 왔나)", named(v.refs, source)),
+    ranking("인기 페이지", named(v.pages, (p) => PAGES[p] || p)),
+    ranking("구매 흐름", events(FLOW)),
+    ranking("국가", named(v.countries, country)),
+    ranking("기기", named(v.sizes, (s) => SIZES[s] || s)),
+    ranking("브라우저", v.browsers),
+    ranking("이용", events(USE)));
+  $("visits").replaceChildren(totals, ...(v.days.length > 1 ? [trend, el("div", "ends sub", el("span", "", v.days[0].name), el("span", "", v.days.at(-1).name))] : []), lists,
+    ...(v.more ? [el("p", "sub", "페이지가 많아 드물게 본 일부는 빠졌습니다.")] : []));
+  figures("totals", [
+    ["페이지 조회", num(v.total), "같은 방문에서 같은 페이지는 한 번"],
+    ["새 계정", num(daily.filter((d) => d.day >= daysAgo(days - 1)).reduce((n, d) => n + d.accounts, 0)), "처음 온 기기에 하나씩"],
+    ["가입", num(v.events.signup || 0), "이메일로 가입한 횟수"],
+  ]);
 }
 
 function orderCard(o, who) {
@@ -186,12 +257,14 @@ async function openAccount(q, push) {
 async function enter() {
   await loadStats();
   $("login").hidden = true; $("app").hidden = false; $("logout").hidden = false;
+  loadVisits(7);
   if (history.state && history.state.id) await openAccount(history.state.id);
 }
 $("login").onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem(KEY, $("token").value.trim()); $("token").value = ""; run(e.submitter, enter); };
 $("logout").onclick = () => { sessionStorage.removeItem(KEY); history.replaceState(null, ""); location.reload(); };
 $("status").onclick = () => say("");
-$("reload").onclick = (e) => run(e.target, async () => { await loadStats(); say("새로 불러왔습니다."); });
+$("reload").onclick = (e) => run(e.target, async () => { await loadStats(); loadVisits(Number(document.querySelector(".periods [aria-pressed=true]").dataset.days)); say("새로 불러왔습니다."); });
+for (const b of document.querySelectorAll(".periods button")) b.onclick = () => loadVisits(Number(b.dataset.days));
 $("back").onclick = () => { history.pushState(null, ""); show("home"); };
 onpopstate = (e) => {
   if ($("app").hidden) return;
@@ -234,6 +307,8 @@ const BODY = `
 <form id="search" class="gap"><label>손님 찾기 <input id="q" required maxlength="254" autocomplete="off" placeholder="이메일, 주문 번호, 계정 번호"></label><button>찾기</button></form>
 <dl class="figures gap" id="summary"></dl>
 <section aria-labelledby="h-recent"><div class="bar head"><h3 id="h-recent">최근 주문</h3><button id="reload" class="plain" type="button">새로 고침</button></div><div id="recent"></div></section>
+<section aria-labelledby="h-visits"><div class="bar head"><h3 id="h-visits">방문 통계</h3><div class="bar periods" role="group" aria-label="기간"><button class="plain" type="button" data-days="1" aria-pressed="false">오늘</button><button class="plain" type="button" data-days="7" aria-pressed="true">7일</button><button class="plain" type="button" data-days="30" aria-pressed="false">30일</button></div></div>
+<div id="visits"><p class="sub">불러오는 중입니다.</p></div></section>
 <section aria-labelledby="h-stats"><h3 id="h-stats">일별 현황(최근 30일)</h3>
 <div class="scroll" tabindex="0" role="region" aria-labelledby="h-stats"><table>${th("날짜,#결제,#매출,#환불,#새 계정,#연습 판,#무료 적립,#크레딧 사용,#광고 시청")}<tbody id="days"></tbody></table></div></section>
 </div>

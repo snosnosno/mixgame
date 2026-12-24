@@ -184,6 +184,67 @@ describe("limits and faults", () => {
   });
 });
 
+describe("visits (GoatCounter)", () => {
+  const visits = (days?: number) => call("POST", "/v1/admin/visits", { admin: true, body: { days } });
+  const hit = (path_id: number, path: string, count: number, event = false) => ({ path_id, path, count, event, stats: [{ day: "2026-12-11", daily: count - 1 }, { day: "2026-12-12", daily: 1 }] });
+
+  it("needs the operator's token, and says so when no key is set", async () => {
+    expect((await call("POST", "/v1/admin/visits", { token: "guess" })).status).toBe(401);
+    expect(await visits()).toMatchObject({ status: 503, json: { error: "visitsOff" } });
+    expect(tossCalls).toEqual([]);
+  });
+  it("adds up pages and events over every batch, and asks for referrers of pages only", async () => {
+    env.GOATCOUNTER_TOKEN = "gc-key";
+    tossReply = (url) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith("/hits")) {
+        return u.searchParams.has("exclude_paths")
+          ? Response.json({ hits: [hit(3, "/games/plo/?ref=share", 2), hit(4, "drill-start/plo/showdown", 6, true)], more: false })
+          : Response.json({ hits: [hit(1, "/games/plo", 5), hit(2, "drill-start/horse", 4, true)], more: true });
+      }
+      if (u.pathname.endsWith("/toprefs")) return Response.json({ stats: [{ id: "", name: "", count: 3 }, { name: "app.example/daily", count: 9 }, { name: "Google", count: 4 }] });
+      if (u.pathname.endsWith("/sizes")) return Response.json({ stats: [{ id: "phone", name: "", count: 7 }, { id: "tablet", name: "", count: 0 }] });
+      return Response.json({ stats: [{ id: "KR", name: "South Korea", count: 7 }] });
+    };
+    expect(await visits(7)).toMatchObject({
+      status: 200,
+      json: {
+        total: 7,
+        days: [{ name: "2026-12-11", count: 5 }, { name: "2026-12-12", count: 2 }],
+        pages: [{ name: "/games/plo", count: 7 }],
+        events: { "drill-start": 10 },
+        refs: [{ name: "Google", count: 4 }, { name: "", count: 3 }],
+        countries: [{ name: "KR", count: 7 }],
+        sizes: [{ name: "phone", count: 7 }],
+        browsers: [{ name: "South Korea", count: 7 }],
+        more: false,
+      },
+    });
+    const asked = tossCalls.map((c) => new URL(c.url).searchParams);
+    // Seven days with today, from midnight in Korea.
+    expect(asked[0].get("start")).toBe("2026-12-05T15:00:00.000Z");
+    expect(asked[1].get("exclude_paths")).toBe("1,2");
+    expect(asked.slice(2).map((q) => q.get("include_paths"))).toEqual(["1,3", "1,3", "1,3", "1,3"]);
+    expect(tossCalls.every((c) => c.headers.Authorization === "Bearer gc-key")).toBe(true);
+  });
+  it("no visits yet is an answer, not a fault", async () => {
+    env.GOATCOUNTER_TOKEN = "gc-key";
+    tossReply = () => Response.json({ hits: null, more: false });
+    expect(await visits()).toMatchObject({ status: 200, json: { total: 0, days: [], refs: [] } });
+    expect(tossCalls).toHaveLength(1);
+  });
+  it("tells a refused key from a broken answer, and waits when told to slow down", async () => {
+    env.GOATCOUNTER_TOKEN = "gc-key";
+    tossReply = () => new Response("{}", { status: 403 });
+    expect(await visits()).toMatchObject({ status: 502, json: { error: "visitsKey" } });
+    tossReply = () => new Response("<html>", { status: 200 });
+    expect(await visits()).toMatchObject({ status: 502, json: { error: "visitsFailed" } });
+    let asked = 0;
+    tossReply = () => (asked++ ? Response.json({ hits: [], more: false }) : new Response("{}", { status: 429 }));
+    expect((await visits()).status).toBe(200);
+  });
+});
+
 describe("earning and spending", () => {
   it("applies the shared rules with Korea's date", async () => {
     const a = await newMember();

@@ -31,6 +31,8 @@ export interface Env {
   PAYAPP_REQUESTKEY?: string;
   /** Bearer token for /v1/admin/*, set with `wrangler secret put`. */
   ADMIN_TOKEN: string;
+  /** GoatCounter API key that may only read statistics, set with `wrangler secret put`. Unset: no visit numbers on the operator page. */
+  GOATCOUNTER_TOKEN?: string;
   /** Comma-separated origins allowed to call the API, e.g. "https://dealermaster.site". */
   ALLOWED_ORIGINS: string;
   /** Supabase project URL (https://<ref>.supabase.co): members log in there (plan/adr/0008-member-login.md). Unset: no members, no purchases. */
@@ -139,7 +141,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   if (path === "/admin" && req.method === "GET") return adminPage();
   if (path.startsWith("/v1/admin/")) {
     if (await over(env.LIMIT_API, `admin:${ip}`)) return error("tooSoon", 429);
-    return admin(req, env.ADMIN_TOKEN, path, today, payments);
+    return admin(req, env.ADMIN_TOKEN, path, today, payments, { token: env.GOATCOUNTER_TOKEN?.trim(), ownHosts: allowedOrigins(env).map((o) => new URL(o).host) });
   }
 
   // Toss tells about approvals and cancellations. The body only says which order to look up at Toss,

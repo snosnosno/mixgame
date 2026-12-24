@@ -2,22 +2,38 @@ import { refundFor, replay } from "../../src/credits/ledger";
 import { bearer, body, error, json, sameText, str } from "./http";
 import { refundedWon, refundOrder, syncOrder, type PaymentContext } from "./payments";
 import { resolveRefund } from "./payappOrders";
+import { readVisits, VisitsError } from "./visits";
 
 /** A short or missing token would be guessable: the operator API stays shut. */
 const allowed = (req: Request, token: string | undefined) => !!token && token.length >= 16 && sameText(bearer(req), token);
 
-/** Operator API behind ADMIN_TOKEN: statistics, accounts, refunds, grants. The page is adminPage.ts. */
-export async function admin(req: Request, token: string | undefined, path: string, today: string, c: PaymentContext): Promise<Response> {
+/** The first of the last `days` days in Korea, today included. */
+function firstDay(today: string, wanted: unknown) {
+  const days = Math.min(92, Math.max(1, Math.trunc(Number(wanted)) || 30));
+  return new Date(Date.parse(`${today}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Operator API behind ADMIN_TOKEN: statistics, visits, accounts, refunds, grants. The page is adminPage.ts. */
+export async function admin(req: Request, token: string | undefined, path: string, today: string, c: PaymentContext, visits: { token?: string; ownHosts: string[] }): Promise<Response> {
   if (!allowed(req, token)) return error("unauthorized", 401);
   if (req.method !== "POST") return error("notFound", 404);
   const { store, at } = c;
   const b = await body(req);
 
   if (path === "/v1/admin/stats") {
-    const days = Math.min(92, Math.max(1, Math.trunc(Number(b.days)) || 30));
-    const from = new Date(Date.parse(`${today}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
-    const [stats, unspentPaid, orders] = await Promise.all([store.stats(from), store.unspentPaid(), store.recentOrders(20)]);
+    const [stats, unspentPaid, orders] = await Promise.all([store.stats(firstDay(today, b.days)), store.unspentPaid(), store.recentOrders(20)]);
     return json({ days: stats, unspentPaid, orders });
+  }
+
+  // Apart from the statistics: when GoatCounter is slow or down, sales and refunds still work.
+  if (path === "/v1/admin/visits") {
+    if (!visits.token) return error("visitsOff", 503);
+    try {
+      return json(await readVisits(c.fetcher, visits.token, new Date(`${firstDay(today, b.days)}T00:00:00+09:00`).toISOString(), at, visits.ownHosts));
+    } catch (e) {
+      if (e instanceof VisitsError) return error(e.message, 502);
+      throw e;
+    }
   }
 
   if (path === "/v1/admin/account") {
