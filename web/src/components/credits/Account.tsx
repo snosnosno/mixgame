@@ -39,11 +39,11 @@ function SignedIn({ email }: { email: string }) {
 }
 
 /** Log in or sign up with email and password (ADR-0008). After either, this device's account is linked. */
-function SignInForm() {
+function SignInForm({ first }: { first: "login" | "signup" }) {
   const { t } = useI18n();
   const link = useCredits((s) => s.link);
   const errorText = useCreditError();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">(first);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -218,7 +218,7 @@ export function Account({ notice }: { notice: string }) {
   return (
     <section id="account" className="panel flex scroll-mt-20 flex-col gap-3 p-4" aria-labelledby="account-title">
       <h2 id="account-title" className="text-lg font-extrabold">
-        {t(PAYAPP && !member ? "account_optionalTitle" : "account_title")}
+        {t("account_title")}
       </h2>
       {notice && !member && (
         <p role="alert" className="rounded-xl bg-gold-400/15 px-3 py-2 text-sm font-bold text-gold-100">
@@ -237,8 +237,9 @@ export function Account({ notice }: { notice: string }) {
         />
       ) : (
         <>
-          {!notice && <p className="text-sm leading-snug text-white/75">{t(PAYAPP ? "account_optionalIntro" : "account_intro")}</p>}
-          <SignInForm />
+          {!notice && <p className="text-sm leading-snug text-white/75">{t("account_intro")}</p>}
+          {/* Sent here by a buy button: most are new, so start with the sign-up. */}
+          <SignInForm key={PAYAPP && notice ? "buy" : "idle"} first={PAYAPP && notice ? "signup" : "login"} />
         </>
       )}
     </section>

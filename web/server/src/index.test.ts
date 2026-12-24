@@ -625,45 +625,14 @@ describe("PayApp (ADR-0009)", () => {
     expect(JSON.stringify(await env.DB.prepare("SELECT * FROM orders").all())).not.toContain("01012345678");
   });
 
-  it("refuses a bad phone number, and everything while the keys are not set", async () => {
+  it("refuses a bad phone number, a missing login, and everything while the keys are not set", async () => {
     const a = await newMember();
     for (const phone of ["", "0212345678", "010123", undefined]) expect((await order(a.token, { phone })).json.error).toBe("badPhone");
+    expect((await order(a.anonymous)).status).toBe(401);
     env.PAYAPP_REQUESTKEY = "";
     expect((await order(a.token)).json.error).toBe("providerOff");
     expect((await notice("dm_x")).status).toBe(403);
     expect(tossCalls).toHaveLength(0);
-  });
-
-  it("sells without a login; signing up afterwards keeps the purchase", async () => {
-    const a = await newAccount();
-    const orderId = (await order(a.token)).json.orderId as string;
-    await notice(orderId);
-    expect(balance(await call("GET", "/v1/state", { token: a.token })).paid).toBe(100);
-    // Logging in to an account made elsewhere would leave the bought credits behind: refused.
-    const m = await newMember();
-    expect(await call("POST", "/v1/auth/link", { token: a.token, supabase: m.token })).toMatchObject({ status: 409, json: { error: "hasPurchase" } });
-    expect(balance(await call("GET", "/v1/state", { token: a.token })).paid).toBe(100);
-    const jwt = await supabaseToken("u-later");
-    expect((await call("POST", "/v1/auth/link", { token: a.token, supabase: jwt })).json.linked).toBe("new");
-    expect(balance(await call("GET", "/v1/state", { token: jwt })).paid).toBe(100);
-    expect((await refund(orderId)).status).not.toBe(401);
-  });
-
-  it("a running pass bought without a login also stops the switch, until it ends", async () => {
-    const a = await newAccount();
-    await notice((await order(a.token, { productId: "pass30" })).json.orderId as string, { price: "6900" });
-    const m = await newMember();
-    expect((await call("POST", "/v1/auth/link", { token: a.token, supabase: m.token })).json.error).toBe("hasPurchase");
-    now = new Date(now.getTime() + 31 * 86_400_000);
-    expect((await call("POST", "/v1/auth/link", { token: a.token, supabase: await supabaseToken(m.sub) })).json.linked).toBe("existing");
-  });
-
-  it("counts payment requests per address, however many accounts ask", async () => {
-    const seen: string[] = [];
-    const [a, b] = [await newAccount(), await newAccount()];
-    env.LIMIT_ACCOUNTS = { limit: async ({ key }) => ({ success: (seen.push(key), seen.filter((k) => k === key).length <= 1) }) };
-    expect((await order(a.token)).status).toBe(201);
-    expect((await order(b.token)).status).toBe(429);
   });
 
   it("a refused payment request is an error, not a payment page", async () => {

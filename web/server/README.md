@@ -23,7 +23,7 @@
 | POST | `/v1/auth/link` | Bearer 익명 토큰 + `X-Supabase-Token` | 로그인한 Supabase 사용자를 이 기기의 익명 계정에 연결(`linked: "new"`, 익명 토큰은 무효가 됨)하거나, 이미 연결된 계정을 알려 줍니다(`"existing"`). 새로 연결하려면 토큰의 `user_metadata.agreed_at`(가입 동의)이 있어야 합니다 |
 | POST | `/v1/earn` | Bearer 토큰 | `{source, key}` 보상 적립(규칙·상한은 서버가 판정) |
 | POST | `/v1/spend` | Bearer 토큰 | `{sink: "play", target: 판 ID}` 한 판 시작. 이용권 → 오늘 무료 판(한국 날짜로 3판) → 1크레딧 순서로 내고, 같은 판 ID는 한 번만 셉니다 |
-| POST | `/v1/orders` | Bearer 토큰(토스는 회원만) | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 페이앱은 `{productId, provider: "payapp", phone}` → `payUrl` 추가. 휴대폰 번호는 저장하지 않습니다. 토스는 회원이 아니면 `403 loginRequired`, 페이앱은 비회원도 삽니다(ADR-0010) |
+| POST | `/v1/orders` | Bearer 회원 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 페이앱은 `{productId, provider: "payapp", phone}` → `payUrl` 추가. 휴대폰 번호는 저장하지 않습니다. 회원이 아니면 `403 loginRequired` |
 | POST | `/v1/payments/confirm` | Bearer 토큰 | `{paymentKey, orderId, amount}` 금액을 대조하고 토스에 승인을 요청합니다. 같은 주문은 한 번만 충전합니다 |
 | GET | `/v1/orders` | Bearer 토큰 | 내 결제 내역(주문 번호, 환불액) |
 | POST | `/v1/webhooks/toss` | - | 토스 결제 상태 알림. 본문의 주문 번호로 토스에 다시 조회해 반영합니다 |

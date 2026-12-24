@@ -6,7 +6,6 @@ import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { useCredits } from "@/stores/credits";
 import { PageShell } from "../Shell";
-import { PAYAPP } from "@/credits/enabled";
 import { practiceToResume, useCreditError } from "./Credits";
 
 type View = { state: "working" } | { state: "done"; credits: number } | { state: "failed"; message: string } | { state: "canceled" } | { state: "waiting" } | { state: "elsewhere" };
@@ -20,7 +19,6 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
   const { t } = useI18n();
   const ready = useCredits((s) => s.ready);
   const confirm = useCredits((s) => s.confirm);
-  const member = useCredits((s) => s.member);
   const awaitPaid = useCredits((s) => s.awaitPaid);
   const errorText = useCreditError();
   const [view, setView] = useState<View>({ state: "working" });
@@ -92,14 +90,6 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
           <Link href={resume} className="btn-primary w-full">
             {t("payResume")}
           </Link>
-        )}
-        {view.state === "done" && PAYAPP && !member && (
-          <p className="break-keep text-xs leading-snug text-white/70">
-            {t("payKeep")}{" "}
-            <Link href="/store/#account" className="font-bold text-gold-300 underline underline-offset-4">
-              {t("payKeepLink")}
-            </Link>
-          </p>
         )}
         {view.state !== "working" && (
           <Link href="/store/" className={`${view.state === "done" ? "btn-ghost" : "btn-primary"} w-full`}>

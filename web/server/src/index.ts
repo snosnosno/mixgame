@@ -189,14 +189,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     if (!user) return error("badLogin", 401);
     const linked = await store.accountOfUser(user.sub);
     // Already a member elsewhere: that account, not this device's anonymous credits (no welcome bonus farming).
-    if (linked) {
-      // Bought without a login on this device: switching accounts would strand what was paid for.
-      if (accountId && !isMember) {
-        const { paid, passUntil } = replay(await store.entries(accountId));
-        if (paid > 0 || (passUntil && Date.parse(passUntil) > now.getTime())) return error("hasPurchase", 409);
-      }
-      return json({ accountId: linked, linked: "existing" });
-    }
+    if (linked) return json({ accountId: linked, linked: "existing" });
     if (!accountId || isMember) return error("unauthorized", 401);
     if (!user.agreedAt) return error("agreeRequired");
     if (!(await store.link(accountId, { userId: user.sub, email: user.email, agreedAt: user.agreedAt }, at))) {
@@ -246,18 +239,15 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   }
 
   if (path === "/v1/orders" && post) {
+    // Buying needs a login (ADR-0008): the payment belongs to someone who can get it back.
+    if (!isMember) return error("loginRequired", 403);
     const b = await body(req);
-    // Through Toss buying needs a login (ADR-0008). Through PayApp it does not (ADR-0010): the recovery
-    // code, or signing up later, carries the purchase over, and the order number finds it for a refund.
-    if (!isMember && b.provider !== "payapp") return error("loginRequired", 403);
     const product = productById(b.productId);
     if (!product) return error("badProduct");
     const provider = b.provider === "payapp" ? "payapp" : "toss";
     const phone = mobileNumber(b.phone);
     if (provider === "payapp" && !payments.payapp) return error("providerOff", 503);
     if (provider === "payapp" && !phone) return error("badPhone");
-    // Anonymous accounts are free to make, so payment requests are also counted per address.
-    if (provider === "payapp" && (await over(env.LIMIT_ACCOUNTS, `order:${ip}`))) return error("tooSoon", 429);
     const orderId = `dm_${randomId(18)}`;
     await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider }, at);
     if (provider === "payapp" && payments.payapp) {

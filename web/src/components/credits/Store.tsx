@@ -19,6 +19,27 @@ import { PaySheet } from "./PaySheet";
 
 type Product = (typeof PRODUCTS)[number];
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
+const PICK_KEY = "dm-pick";
+const PICK_MS = 3_600_000;
+/** Remembers what a logged-out player wanted to buy, on the device: a confirmation mail may open a new tab. */
+function rememberPick(id: string) {
+  try {
+    localStorage.setItem(PICK_KEY, JSON.stringify({ id, at: Date.now() }));
+  } catch {
+    // Storage blocked: the player picks again after logging in.
+  }
+}
+/** The product to go on with, once, for an hour. */
+function takePick(): unknown {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PICK_KEY) ?? "null") as { id?: unknown; at?: unknown } | null;
+    localStorage.removeItem(PICK_KEY);
+    return saved && typeof saved.at === "number" && Date.now() - saved.at < PICK_MS ? saved.id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** One store section (a link target: /store/#credits, #pass), its refund rule under it. */
 function Section({ id, title, refund, children }: { id: string; title: string; refund: MessageKey; children: ReactNode }) {
   const { t } = useI18n();
@@ -230,15 +251,23 @@ export function Store() {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Product | null>(null);
   useEffect(() => track("store-view"), []);
+  // Logged in after picking a product (also back from the confirmation mail): go on to pay for it.
+  useEffect(() => {
+    if (!PAYAPP || !member) return;
+    const p = productById(takePick());
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this device's storage once the login is there
+    if (p) setPicked(p);
+  }, [member]);
   const onBuy = async (p: Product) => {
-    if (PAYAPP) {
-      setPicked(p);
-      return;
-    }
     if (!member) {
       track("buy-login", p.id);
-      setLoginNotice(t("account_loginToBuy"));
+      if (PAYAPP) rememberPick(p.id);
+      setLoginNotice(t(PAYAPP ? "account_thenPay" : "account_loginToBuy"));
       document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (PAYAPP) {
+      setPicked(p);
       return;
     }
     setBusy(true);
@@ -289,7 +318,7 @@ export function Store() {
           </p>
         )}
 
-        {!PAYAPP && <Account notice={loginNotice} />}
+        <Account notice={loginNotice} />
 
         <Section id="credits" title={t("storeBuy")} refund="refundCredits">
           <ul className="grid grid-cols-2 gap-2">
@@ -377,9 +406,6 @@ export function Store() {
         </section>
 
         <Orders />
-
-        {/* Through PayApp a login is optional: it only carries purchases to other devices. */}
-        {PAYAPP && <Account notice="" />}
 
         <Recovery />
 

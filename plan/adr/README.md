@@ -9,8 +9,7 @@
 | [0005](0005-credits-server.md) | 크레딧 원장과 결제 서버: 공유 TS 원장 + Cloudflare Worker·D1 + 토스페이먼츠 | Accepted |
 | [0006](0006-full-paid-operations.md) | 전 종목 크레딧화와 운영 장치: 환불 순서, 토스 동기화, 횟수 제한, 운영자 화면 | 부분 대체 (§1 → 0007) |
 | [0007](0007-per-play-credits.md) | 판당 크레딧, 광고 제거, 30일 이용권 | Accepted |
-| [0008](0008-member-login.md) | 회원 로그인 (Supabase Auth, 이메일+비밀번호), 구매할 때만 필수 | 부분 대체 (페이앱 → 0010) |
+| [0008](0008-member-login.md) | 회원 로그인 (Supabase Auth, 이메일+비밀번호), 구매할 때만 필수 | Accepted |
 | [0009](0009-payapp.md) | 페이앱 결제: 토스와 골라 쓰기, 통보로만 충전, 답 없는 환불은 운영자가 확인 | Accepted |
-| [0010](0010-guest-purchase.md) | 페이앱은 가입 없이 구매, 가입은 선택 | Accepted |
 
 형식: 상태 · 날짜 · 결정자 → 배경 → 결정 → 검토한 대안 → 트레이드오프 → 결과 → 후속 작업.

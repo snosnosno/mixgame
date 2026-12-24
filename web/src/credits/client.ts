@@ -14,8 +14,8 @@ export const TOSS_CLIENT_KEY = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "";
 export const TEST_PAYMENTS = !PAYAPP && TOSS_CLIENT_KEY.startsWith("test_");
 
 export const remoteMode = () => CREDITS_API !== "";
-/** Through Toss buying also needs member login (ADR-0008); through PayApp it does not (ADR-0010). */
-export const canBuy = () => remoteMode() && (PAYAPP || (TOSS_CLIENT_KEY !== "" && authEnabled()));
+/** Buying also needs member login (ADR-0008): the server refuses orders without it. */
+export const canBuy = () => remoteMode() && (PAYAPP || TOSS_CLIENT_KEY !== "") && authEnabled();
 
 export class ApiError extends Error {
   constructor(
