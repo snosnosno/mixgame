@@ -15,5 +15,13 @@ export async function body(req: Request, max = 4096): Promise<Record<string, unk
   }
 }
 
+/** Compares without stopping at the first difference. */
+export function sameText(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 export const str = (v: unknown, max = 200) => (typeof v === "string" && v.length <= max ? v : "");
 export const bearer = (req: Request) => (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");

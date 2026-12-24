@@ -1,6 +1,6 @@
 # 출시 체크리스트 — 사용자가 할 일만
 
-코드·문서·스크립트는 모두 준비돼 있습니다(2026-12-20). 아래는 **계정 가입, 신청, 값 붙여 넣기**처럼 사장님만 할 수 있는 일입니다.
+결제는 **페이앱 실결제**로 받습니다(`plan/adr/0009-payapp.md`). 아래는 **계정 가입, 신청, 값 붙여 넣기**처럼 사장님만 할 수 있는 일입니다.
 순서대로 하면 됩니다. 각 단계의 신청서에 쓸 문장은 `plan/launch/`에 초안이 있습니다.
 
 | 단계 | 할 일 | 걸리는 시간 | 기다림 |
@@ -8,25 +8,29 @@
 | 0 | 문의 연락처 넣기 | 5분 | 없음 |
 | 1 | Supabase 설정(로그인) | 20분 | 없음 |
 | 2 | 메일 발송(SMTP) 연결 | 20분 | DNS 반영 몇 시간 |
-| 3 | 크레딧 서버 배포 | 10분 | 없음 |
-| 4 | 토스페이먼츠 가맹 신청 | 30분 | **심사 수일~2주** |
-| 5 | 광고 신청(애드핏, Ad Manager) | 각 20분 | **심사 수일~수주** |
+| 3 | 페이앱 심사와 업종 승인 | 30분 | **페이앱 심사 기간** |
+| 4 | 페이앱으로 전환(변수 → 서버 → 사이트 → 토스 키 삭제) | 30분 | CI 약 5분씩 |
+| 5 | 광고 신청(애드핏 제휴 문의, Ad Manager) | 각 20분 | **심사 수일~수주** |
 | 6 | 법률 자문 1회 | 1시간 | 예약 |
-| 7 | 시작일 공지 → 판매 시작 | 10분 | 공지 후 7일 |
+| 7 | 실제 결제와 환불 확인 | 10분 | 없음 |
 
-4·5·6은 기다리는 시간이 길어서 **0~3을 끝내기 전에 먼저 신청해 두어도 됩니다.**
+3·5·6은 기다리는 시간이 길어서 먼저 신청해 두어도 됩니다. **2와 3이 끝나기 전에는 4로 가지 않습니다.**
 
 ---
 
-## 지금 상태 (2026-12-22에 직접 확인)
+## 지금 상태 (2026-12-24에 직접 확인)
 
-- [x] 문의 메일, Supabase 주소·키, 크레딧 서버 주소, 토스 테스트 클라이언트 키가 GitHub Variables에 있음
-- [x] Supabase JWT 서명키가 ES256(1단계의 1번)
-- [x] 크레딧 서버가 응답함(`/v1/health`). 2026-12-22에 3.13.3 코드로 다시 배포했습니다
+- [x] 문의 메일, Supabase 주소·키, 크레딧 서버 주소가 GitHub Variables에 있음
+- [x] 크레딧 서버가 응답함(`/v1/health`)
+- [x] 토스 테스트 결제로 충전된 계정 0개, 남은 충전 크레딧 0, 이용권 0개(운영 DB 집계). 회수할 것이 없습니다. 4단계 직전에 한 번 더 셉니다
 - [ ] 문의 전화 `NEXT_PUBLIC_SUPPORT_PHONE`이 없음 (표시 의무)
-- [ ] **실사이트 상점은 테스트 결제로 열어 둠**(2026-12-22 사용자 결정, `NEXT_PUBLIC_CREDITS_ENABLED=1`). 상점에 테스트 결제 안내가 나옵니다. 정식 판매 때 서버와 GitHub 변수의 토스 키를 함께 라이브로 바꿉니다(7단계)
-- [ ] 옛 Flutter 사이트(GitHub Pages)가 아직 열림: 저장소 Settings → Pages에서 끄기
-- 확인하지 못함: Supabase 주소 설정·메일 문구, SMTP, 토스 심사, 광고, 법률 자문
+- [ ] `NEXT_PUBLIC_PAYMENT_PROVIDER`가 없음 → 지금 빌드는 토스
+- [x] 서버의 `TOSS_SECRET_KEY`(테스트 키)를 지움 → 토스 테스트 결제로 무료 충전할 수 없음. 전환 전까지 실사이트 상점은 토스 화면이 나오지만 결제는 실패합니다
+- [ ] 서버에 `ADMIN_TOKEN`이 없어 운영자 화면을 쓸 수 없음 → 4단계의 `server:setup`이 새로 만들어 **한 번만** 보여 줍니다
+- [ ] 가입 확인 메일이 나간 기록이 없고 Resend용 DNS 레코드도 없음 → 2단계 필요
+- [ ] **자동 배포는 꺼져 있음**: GitHub Secrets가 없어 `deploy` 작업이 "성공"으로 보여도 배포는 건너뜁니다. main에 합친 뒤 4단계의 명령으로 직접 배포합니다
+- [ ] 옛 Flutter 사이트(GitHub Pages): 저장소 Settings → Pages에서 끄기
+- 확인하지 못함: 페이앱 심사·업종 승인, Supabase 주소 설정·메일 문구, SMTP, 실제 페이앱 결제·환불, 광고, 법률 자문
 
 ---
 
@@ -82,57 +86,62 @@ Supabase 기본 메일은 **프로젝트 팀원 주소로만, 시간당 몇 통�
    - Host `smtp.resend.com`, Port `465`, Username `resend`, Password = 3의 API 키
 5. Authentication → Rate Limits → "emails sent per hour"를 `30` 정도로 올립니다.
 
-## 3. 크레딧 서버 배포 — 명령 하나
+확인: **팀원이 아닌 이메일**로 실사이트에서 가입해 확인 메일이 오는지 봅니다. 구매는 로그인해야 하므로 메일이 오지 않으면 손님이 살 수 없습니다.
 
-PC에서 `web/` 폴더를 열고:
-```bash
-npm ci
-npm run server:setup
-```
-스크립트가 순서대로 합니다: Cloudflare 로그인(브라우저 창) → 데이터베이스 생성 → 테이블 생성 → 배포 → 운영자 토큰 생성(**한 번만 보여 줌, 비밀번호 관리자에 저장**) → 토스 시크릿 키(있으면 붙여 넣기, 없으면 건너뛰기) → 상태 확인.
+## 3. 페이앱 심사와 업종 승인
 
-끝나면 화면에 나온 값을 넣습니다:
-- GitHub Variables: `NEXT_PUBLIC_CREDITS_API` = 나온 Worker 주소
-- `server/wrangler.jsonc`에 데이터베이스 id가 적힙니다. 커밋해서 올려 주세요(공개해도 되는 값).
+1. 판매자 가입 뒤 심사와 업종 승인이 **모두 끝났는지** 페이앱에서 확인합니다.
+2. 서비스 설명·판매 상품·환불 규정을 물으면 `plan/launch/toss-application.md`의 문장을 씁니다. 토스 전용 내용(결제창 연동, 심사용 주소, 테스트 결제)은 뺍니다. 페이앱에는 테스트 결제가 없습니다.
+3. 판매자 관리 → 설정 → 연동정보에 네 값이 있는지 확인합니다: 판매자 아이디, 연동 KEY, 연동 VALUE, 결제 KEY. **채팅·파일·GitHub에 적지 않고** 4단계에서 터미널에만 붙여 넣습니다.
 
-토스 키를 나중에 받으면 같은 명령을 다시 실행하면 그 단계만 합니다. 서버 코드가 바뀐 뒤에도 같은 명령을 실행합니다.
+통보 주소는 주문마다 서버가 보내므로 페이앱에 따로 등록하지 않습니다.
 
-## 4. 토스페이먼츠 가맹 신청 — https://www.tosspayments.com
+## 4. 페이앱으로 전환
 
-1. 가입 → **전자결제 신청**. 결제수단은 카드·간편결제(토스페이·카카오페이·네이버페이) 정도면 충분합니다. 정기결제(빌링)는 필요 없습니다.
-2. 신청서의 서비스 설명·판매 상품·환불 규정은 `plan/launch/toss-application.md`를 복사해 씁니다.
-3. 서류는 토스가 요청하는 대로 올립니다(개인사업자는 보통 사업자등록증, 대표자 신분증, 정산 계좌 사본).
-4. **심사용 사이트 주소**: 실사이트를 무료로 두면 상점이 닫혀 있습니다. 심사관에게는 상점이 열린 사이트를 보여 줍니다.
-   - main CI 실행의 `web-out-review` 묶음을 받아 `review` 브랜치로 올리면 `https://review.dealer-master.pages.dev` 가 됩니다:
-     ```bash
-     gh run download <main CI 실행 번호> --repo snosnosno/mixgame -n web-out-review -D review-out
-     npx wrangler pages deploy review-out --project-name=dealer-master --branch=review
-     ```
-   - 신청서의 "사이트 URL"에는 `https://dealermaster.site`, 상품 확인 경로에는 `https://review.dealer-master.pages.dev/store/` 를 적습니다.
-5. 테스트 키가 나오면(개발자센터 → API 키 → **API 개별 연동 키**):
-   - `test_sk_…` → `npm run server:setup` 다시 실행해 6단계에서 붙여 넣기
-   - `test_ck_…` → GitHub Variables `NEXT_PUBLIC_TOSS_CLIENT_KEY`
-   - 개발자센터 → 웹훅 → URL `https://<Worker 주소>/v1/webhooks/toss`, 이벤트 `PAYMENT_STATUS_CHANGED`
-6. 심사 사이트에서 **테스트 결제 한 번**: 가입 → 상점 → 100크레딧 → 결제(테스트라 돈이 나가지 않음) → 잔액 확인 → `https://<Worker 주소>/admin`에서 그 주문 환불. 이게 되면 결제 경로 전체가 확인된 것입니다.
+서버만 새 버전인 시간을 줄이려고 PR의 CI 통과를 먼저 확인하고 이어서 진행합니다.
+
+1. **GitHub Variables**: `NEXT_PUBLIC_PAYMENT_PROVIDER` = `payapp`, `NEXT_PUBLIC_SUPPORT_PHONE` = 문의 전화. 변수는 빌드할 때 들어가므로 병합 **전에** 넣습니다.
+2. **서버 배포**: PR 브랜치의 `web/` 폴더에서
+   ```bash
+   npm run server:setup
+   ```
+   Cloudflare 로그인 → 마이그레이션(`0004_payapp.sql`) → 배포 → 운영자 토큰 생성(**한 번만 보여 줌, 비밀번호 관리자에 저장**) → 6단계(토스 키)는 `N` → 7단계에서 `y`를 누르고 페이앱 네 값을 하나씩 붙여 넣기 → 상태 확인.
+   비밀값은 **이름**만 확인합니다: `npx wrangler secret list -c server/wrangler.jsonc` → `PAYAPP_USERID`, `PAYAPP_LINKKEY`, `PAYAPP_LINKVAL`, `PAYAPP_REQUESTKEY`
+3. **PR 병합 → 사이트 배포**: main CI의 check·e2e가 통과하면 그 실행의 `web-out`을 올립니다(Windows에서 만든 `out/`은 올리지 않습니다).
+   ```bash
+   gh run download <main CI 실행 번호> --repo snosnosno/mixgame -n web-out -D <새 폴더>
+   npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=main
+   ```
+4. **실사이트 확인**: `/store/`에 테스트 결제 안내가 없고, 로그인한 뒤 상품을 누르면 휴대폰 번호 입력 → 페이앱 결제 화면으로 이어지는지 봅니다.
+5. **토스 키 삭제**(2026-12-24 완료, 이름 목록에 없는지만 확인): 남아 있으면 옛 화면이나 API로 토스 테스트 결제를 해 무료로 충전할 수 있습니다.
+   ```bash
+   npx wrangler secret delete TOSS_SECRET_KEY -c server/wrangler.jsonc
+   ```
+   GitHub Variables의 `NEXT_PUBLIC_TOSS_CLIENT_KEY`도 지웁니다.
+
+### 문제가 생기면
+- **새 결제 막기**: `npx wrangler secret delete PAYAPP_USERID -c server/wrangler.jsonc`. 페이앱 구매가 막힙니다. 이미 결제한 손님의 통보와 환불도 함께 멈추므로, 통보가 다시 오는 동안(5분 간격 10번) 원인을 고치고 `npx wrangler secret put PAYAPP_USERID -c server/wrangler.jsonc`로 되돌립니다.
+- **사이트 되돌리기**: Cloudflare Pages에서 이전 배포로 되돌리면 토스 테스트 상점이 다시 나옵니다. **서버의 `TOSS_SECRET_KEY`가 지워진 상태에서만** 되돌립니다. 키가 있으면 무료 충전이 다시 열립니다.
+- 마이그레이션은 열만 추가하고 옛 서버 코드도 그대로 동작하므로 되돌리지 않습니다.
 
 ## 5. 광고 신청 (`plan/launch/ads-application.md`)
 
-- **카카오 애드핏** (배너, 홈·결과 화면): https://adfit.kakao.com → 매체 등록 → 승인 후 광고 단위 ID → Variables `NEXT_PUBLIC_ADFIT_UNIT`
+- **카카오 애드핏** (배너, 홈·결과 화면): 바로 가입할 수 없습니다. [제휴 문의](https://with.kakao.com/proposition?type=service&page=adfit) → 승인 → **인증코드** → 가입 → 매체 등록 → 광고 단위 ID → Variables `NEXT_PUBLIC_ADFIT_UNIT`. 사행성 콘텐츠 제한으로 반려될 수 있고, 반려된 매체는 재심사를 받을 수 없습니다.
 - **Google Ad Manager** (보상형 광고, 크레딧 +2): https://admanager.google.com → 광고 단위(보상형) → 경로(`/12345678/dealer-master-rewarded` 모양) → Variables `NEXT_PUBLIC_REWARDED_AD_UNIT`
-- 둘 다 없어도 앱은 동작합니다.
+- 둘 다 없어도 앱은 동작합니다. 변수를 넣은 뒤에는 main CI를 다시 실행하고 4단계 3번처럼 배포합니다.
 
 ## 6. 법률 자문 1회 (결정 B8)
 
 `plan/launch/legal-review-questions.md` 질문지와 약관·환불 규정 주소를 보내고 1회 상담합니다. 바꿀 문구가 나오면 다음 세션에 알려 주세요. 약관·환불 화면에 반영합니다.
 
-## 7. 시작일 공지 → 판매 시작
+## 7. 실제 결제와 환불 확인
 
-1. Variables `NEXT_PUBLIC_CREDITS_FROM` = 시작일(예: `2027-01-15`, **오늘부터 7일 넘게 뒤**) → CI 다시 실행 → `web-out` 배포. 홈에 안내가 나옵니다.
-2. 시작일에:
-   - `npm run server:setup` → 토스 키를 `live_sk_…`로 바꾸기 (`npx wrangler secret put TOSS_SECRET_KEY -c server/wrangler.jsonc`)
-   - Variables `NEXT_PUBLIC_TOSS_CLIENT_KEY` = `live_ck_…`, `NEXT_PUBLIC_CREDITS_ENABLED` = `1`
-   - CI 다시 실행 → `web-out` 배포 (`plan/NEXT_SESSION_PROMPT.md`의 배포 순서)
-3. 실사이트에서 실제로 3,900원 결제 → 관리자 화면에서 환불까지 한 번 해 봅니다.
+페이앱에는 테스트 모드가 없어 실제로 결제해 확인합니다.
+
+1. 실사이트에서 로그인 → 100크레딧(3,900원) 결제 → 결과 화면과 잔액에 100크레딧이 들어왔는지 확인
+2. `https://<Worker 주소>/admin` → 그 주문 환불 → 크레딧 회수와 환불 상태, 페이앱 관리자의 취소 확인
+3. 환불의 답을 받지 못했다고 나오면 페이앱 관리자에서 취소 여부를 먼저 봅니다(`web/server/README.md` "페이앱으로 받기")
+4. 크레딧을 일부 쓴 뒤의 **부분 환불**은 첫 사례 때 페이앱의 취소 금액과 크레딧 회수가 맞는지 따로 확인합니다(ADR-0009 Consequences)
 
 ---
 
@@ -140,6 +149,6 @@ npm run server:setup
 
 | 값 | 어디에 | 공개 여부 |
 |---|---|---|
-| Supabase URL·publishable 키, Worker 주소, 토스 `…_ck_…`, 광고 단위, 연락처 | GitHub **Variables** | 공개(페이지에 실림) |
-| 토스 `…_sk_…`, ADMIN_TOKEN | Cloudflare Worker secret (`npm run server:setup`) | **비밀** — 채팅·파일·GitHub에 쓰지 않기 |
+| Supabase URL·publishable 키, Worker 주소, 결제사 이름(`payapp`), 광고 단위, 연락처 | GitHub **Variables** | 공개(페이지에 실림) |
+| 페이앱 네 값, ADMIN_TOKEN | Cloudflare Worker secret (`npm run server:setup`) | **비밀** — 채팅·파일·GitHub에 쓰지 않기 |
 | Resend API 키 | Supabase SMTP 설정 | **비밀** |

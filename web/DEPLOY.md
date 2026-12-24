@@ -9,7 +9,11 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
    - 주소: `https://dealermaster.site` (가비아 등록, 예비 주소 `https://dealer-master.pages.dev`)
    - 프로젝트가 없으면 처음 배포 때 만듭니다.
 
-시크릿이 없으면 `deploy` 작업은 건너뜁니다(실패로 표시되지 않음).
+시크릿이 없으면 `deploy` 작업은 건너뜁니다(실패로 표시되지 않음). **2026-12-24 현재 시크릿이 없어 자동 배포는 꺼져 있습니다.** main CI가 통과하면 그 실행의 `web-out`을 직접 올립니다(Windows에서 만든 `out/`은 파일 이름이 달라 404가 나므로 올리지 않습니다).
+```bash
+gh run download <main CI 실행 번호> --repo snosnosno/mixgame -n web-out -D <새 폴더>
+npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=main
+```
 
 ## 처음 한 번 (5분)
 
@@ -36,6 +40,7 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
 | `NEXT_PUBLIC_CREDITS_FROM` | 시작일(`2027-01-15`) | 크레딧을 켜기 7일 전까지. 홈에 안내가 나옴 |
 | `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·전 종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 3판마다 보상형 광고를 봅니다 |
 | `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
+| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `payapp`(페이앱) 또는 비움(토스) | 페이앱으로 받을 때 |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 | 토스 키 발급 뒤 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
@@ -44,11 +49,7 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
 
 변수는 빌드할 때 들어갑니다. 값을 바꾸면 CI를 다시 실행하고, 그 실행의 `web-out`을 배포해야 사이트에 반영됩니다.
 
-크레딧을 켜는 순서:
-1. 서버를 테스트 키로 배포하고 웹훅을 등록합니다(`server/README.md`).
-2. `NEXT_PUBLIC_CREDITS_FROM`에 시작일을 넣어 배포합니다. 시작일은 7일 뒤보다 늦게 잡습니다.
-3. 테스트 결제 → 충전 확인 → `/admin`에서 환불까지 해 봅니다.
-4. 시작일에 서버의 `TOSS_SECRET_KEY`와 `NEXT_PUBLIC_TOSS_CLIENT_KEY`를 라이브 키로 바꾸고, `NEXT_PUBLIC_CREDITS_ENABLED=1`로 빌드해 배포합니다.
+페이앱 실결제로 바꾸는 순서와 되돌리는 방법은 `plan/LAUNCH_CHECKLIST.md` 4단계에 있습니다.
 
 `NEXT_PUBLIC_CREDITS_API` 없이 켜면 구매는 막히고 기기 안에서만 적립되므로, 판매하려면 서버를 먼저 배포합니다.
 

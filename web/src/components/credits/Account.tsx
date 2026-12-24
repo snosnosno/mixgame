@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { PAYAPP } from "@/credits/enabled";
 import { track } from "@/lib/analytics";
 import { auth, authEnabled, returnUrl } from "@/auth/supabase";
-import { useCredits } from "@/stores/credits";
+import { EARN } from "@/credits/catalog";
+import { useCredits, useSignupBonus } from "@/stores/credits";
 import { remoteMode } from "@/credits/client";
 import { useCreditError } from "./Credits";
 
@@ -38,11 +40,11 @@ function SignedIn({ email }: { email: string }) {
 }
 
 /** Log in or sign up with email and password (ADR-0008). After either, this device's account is linked. */
-function SignInForm() {
+function SignInForm({ first }: { first: "login" | "signup" }) {
   const { t } = useI18n();
   const link = useCredits((s) => s.link);
   const errorText = useCreditError();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">(first);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -198,7 +200,17 @@ export function Account({ notice }: { notice: string }) {
   const { t } = useI18n();
   const member = useCredits((s) => s.member);
   const ready = useCredits((s) => s.ready);
+  const bonus = useSignupBonus();
   const [pending, setPending] = useState<string | null>(null);
+  // Sent here by "sign up for credits" (/store/#signup): open on the sign-up and scroll to it (the section is not there on load).
+  const [toSignup, setToSignup] = useState(false);
+  useEffect(() => {
+    if (window.location.hash !== "#signup") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the address
+    setToSignup(true);
+    document.getElementById("account")?.scrollIntoView({ block: "start" });
+  }, []);
+  const signupFirst = toSignup || (PAYAPP && notice !== "");
   useEffect(() => {
     if (!authEnabled() || !remoteMode() || member || !ready) return;
     let here = true;
@@ -236,8 +248,10 @@ export function Account({ notice }: { notice: string }) {
         />
       ) : (
         <>
+          {bonus && <p className="text-sm font-extrabold text-gold-200">🎁 {t("signupBonus").replace("{n}", String(EARN.welcome))}</p>}
           {!notice && <p className="text-sm leading-snug text-white/75">{t("account_intro")}</p>}
-          <SignInForm />
+          {/* Sent here by a buy button: most are new, so start with the sign-up. */}
+          <SignInForm key={signupFirst ? "signup" : "login"} first={signupFirst ? "signup" : "login"} />
         </>
       )}
     </section>

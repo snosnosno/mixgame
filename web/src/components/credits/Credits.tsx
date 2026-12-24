@@ -8,7 +8,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, AD_GAP_MS, EARN, FREE_PLAYS, PRODUCTS } from "@/credits/catalog";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
-import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFreePlaysLeft } from "@/stores/credits";
+import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFreePlaysLeft, useSignupBonus } from "@/stores/credits";
 
 export const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLocaleString("ko-KR")}원` : `₩${n.toLocaleString("en-US")}`);
 
@@ -17,9 +17,9 @@ export function useBuy() {
   const { t } = useI18n();
   const buy = useCredits((s) => s.buy);
   const errorText = useCreditError();
-  return async (p: (typeof PRODUCTS)[number]) => {
+  return async (p: (typeof PRODUCTS)[number], phone = "") => {
     const item = p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
-    const r = await buy(p.id, `${t("appTitle")} ${item}`);
+    const r = await buy(p.id, `${t("appTitle")} ${item}`, phone);
     return r.ok ? "" : errorText(r.error);
   };
 }
@@ -42,8 +42,27 @@ export function useCreditError() {
   const { t } = useI18n();
   return (code: string) => {
     const key = `creditError_${code}` as MessageKey;
-    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin"].includes(code) ? key : "creditError_generic");
+    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "badPhone"].includes(code) ? key : "creditError_generic");
   };
+}
+
+const RETURN_KEY = "dm-return";
+/** Remembers the practice a player left to buy, for this tab. */
+export function rememberPractice() {
+  try {
+    sessionStorage.setItem(RETURN_KEY, window.location.pathname);
+  } catch {
+    // Storage blocked: the result page offers the home page instead.
+  }
+}
+/** Where to go on practising after buying: the practice left, or home. */
+export function practiceToResume(): string {
+  try {
+    const path = sessionStorage.getItem(RETURN_KEY) ?? "";
+    return /^\/(games|exam)\/[\w/-]*$/.test(path) ? path : "/";
+  } catch {
+    return "/";
+  }
 }
 
 /** Header chip: balance, links to the store. */
@@ -85,6 +104,7 @@ export function PlayCost({ today }: { today: string | null }) {
  */
 export function LockGate() {
   const { t } = useI18n();
+  const bonus = useSignupBonus();
   useEffect(() => track("paywall"), []);
   return (
     <div className="panel mx-auto mt-6 flex w-full max-w-md animate-pop flex-col items-center gap-4 px-5 pb-5 pt-6 text-center" role="region" aria-label={t("lockBadge")}>
@@ -92,13 +112,18 @@ export function LockGate() {
         🔒
       </span>
       <h2 className="text-xl font-black tracking-tight">{t("lockOutTitle")}</h2>
-      <p className="text-balance break-keep text-sm leading-snug text-white/75">{t(REWARDED_ENABLED ? "lockOutBody" : "lockOutBodyNoAd")}</p>
+      <p className="text-balance break-keep text-sm leading-snug text-white/75">{bonus ? t("lockOutBodyBonus").replace("{n}", String(EARN.welcome)) : t(REWARDED_ENABLED ? "lockOutBody" : "lockOutBodyNoAd")}</p>
       <RewardedAdButton />
       <div className="flex w-full flex-col gap-2">
-        <Link href="/store/#credits" className="btn-primary">
+        {bonus && (
+          <Link href="/store/#signup" className="btn-primary" onClick={rememberPractice}>
+            <span aria-hidden>🎁</span> {t("signupBonus").replace("{n}", String(EARN.welcome))}
+          </Link>
+        )}
+        <Link href="/store/#credits" className={bonus ? "btn-ghost" : "btn-primary"} onClick={rememberPractice}>
           {t("lockBuyCredits")}
         </Link>
-        <Link href="/store/#pass" className="btn-ghost">
+        <Link href="/store/#pass" className="btn-ghost" onClick={rememberPractice}>
           {t("lockBuyPass")}
         </Link>
         <Link href="/daily/" className="btn-ghost">
@@ -106,6 +131,24 @@ export function LockGate() {
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Before the first round, without a login: what is free, and what signing up adds. */
+export function SignupCard() {
+  const { t } = useI18n();
+  return (
+    <section role="note" aria-label={t("signupTitle")} className="-mb-2 flex animate-fade-up items-start gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-3 py-3">
+      <span aria-hidden className="text-2xl leading-none">
+        🎁
+      </span>
+      <div className="flex flex-col gap-1 break-keep">
+        <p className="text-sm font-extrabold leading-snug text-gold-100">{t("signupFree").replace("{free}", String(FREE_PLAYS))}</p>
+        <Link href="/store/#signup" className="inline-flex min-h-11 items-center text-sm font-bold text-gold-300 underline underline-offset-4">
+          {t("signupBonus").replace("{n}", String(EARN.welcome))}
+        </Link>
+      </div>
+    </section>
   );
 }
 

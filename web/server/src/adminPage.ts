@@ -35,11 +35,13 @@ const ERRORS = {
   unauthorized: "관리자 토큰이 맞지 않습니다.", notFound: "찾지 못했습니다.", badOrder: "환불할 수 없는 주문입니다.",
   nothingToRefund: "돌려줄 금액이 없습니다.", busy: "다른 처리와 겹쳤습니다. 다시 눌러 주세요.", tooSoon: "요청이 많습니다. 1분 뒤에 다시 해 주세요.",
   refundPending: "토스의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
-  cancelFailed: "토스가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", tossUnavailable: "토스에서 결제를 조회하지 못했습니다.",
+  cancelFailed: "결제사가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", tossUnavailable: "토스에서 결제를 조회하지 못했습니다.",
+  refundCheck: "페이앱의 답이 분명하지 않습니다. 크레딧은 회수해 두었습니다. 페이앱 판매자 관리에서 취소됐는지 확인한 뒤 '취소됨' 또는 '취소 안 됨'을 눌러 주세요.",
+  providerOff: "페이앱 연동 키가 서버에 없습니다.", noLookup: "페이앱 결제는 조회할 수 없습니다.",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
   hasPurchase: "이용 중인 이용권이 있습니다. 환불한 뒤 삭제해 주세요.",
 };
-const REASONS = { welcome: "첫 방문", daily: "오늘의 믹스", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", theme: "테마", pass: "이용권" };
+const REASONS = { welcome: "환영", daily: "오늘의 믹스", ad: "광고", purchase: "충전", refund: "환불", admin: "지급", freePlay: "무료 판", passPlay: "이용권 판", play: "판", theme: "테마", pass: "이용권" };
 const STATUS = { paid: "결제 완료", refunded: "환불 완료" };
 const num = (n) => Number(n).toLocaleString("ko-KR");
 const time = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }) : "-");
@@ -103,8 +105,14 @@ async function open(q) {
       await open(account.id); await loadStats();
       say(num(d.amount) + "원을 환불했습니다.");
     }));
-    actions.append(button("토스와 맞추기", "plain", async () => { await api("sync", { orderId: o.orderId }); await open(account.id); say("토스의 결제 상태와 맞췄습니다."); }));
-    return [cell(time(o.paidAt)), cell(code(o.orderId)), cell(num(o.credits), 1), cell(num(o.amount), 1), cell(num(back), 1), cell(pending ? "환불 확인 중" : STATUS[o.status]), cell(actions)];
+    if (o.provider === "payapp" && pending) for (const [text, canceled] of [["취소됨", true], ["취소 안 됨", false]]) actions.append(button(text, "plain", async () => {
+      if (!confirm(canceled ? "페이앱에서 취소된 것을 확인했나요? 환불 완료로 바꿉니다." : "페이앱에서 취소되지 않은 것을 확인했나요? 크레딧을 돌려줍니다.")) return;
+      await api("resolve-refund", { orderId: o.orderId, canceled });
+      await open(account.id); await loadStats();
+      say(canceled ? "환불 완료로 바꿨습니다." : "크레딧을 되돌렸습니다.");
+    }));
+    if (o.provider !== "payapp") actions.append(button("토스와 맞추기", "plain", async () => { await api("sync", { orderId: o.orderId }); await open(account.id); say("토스의 결제 상태와 맞췄습니다."); }));
+    return [cell(time(o.paidAt)), cell(group(code(o.orderId), " " + (o.provider === "payapp" ? "페이앱" : "토스"))), cell(num(o.credits), 1), cell(num(o.amount), 1), cell(num(back), 1), cell(pending ? "환불 확인 중" : STATUS[o.status]), cell(actions)];
   }), "결제한 주문이 없습니다.", 7);
   fill("entries", r.entries.map((e) => [cell(time(e.at)), cell(REASONS[e.reason] || e.reason), cell(code(e.ref)), cell(e.kind === "paid" ? "충전" : "적립"), cell((e.delta > 0 ? "+" : "") + num(e.delta), 1)]), "내역이 없습니다.", 5);
   say("계정을 열었습니다.");

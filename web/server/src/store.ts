@@ -14,6 +14,8 @@ export interface D1Like {
   batch(statements: D1Statement[]): Promise<{ meta: { changes: number } }[]>;
 }
 
+export type Provider = "toss" | "payapp";
+
 export interface Order {
   orderId: string;
   accountId: string;
@@ -21,7 +23,11 @@ export interface Order {
   credits: number;
   amount: number;
   status: "created" | "paid" | "refunded";
+  /** Toss's payment key, or PayApp's request number once paid. */
   paymentKey: string | null;
+  provider: Provider;
+  /** PayApp's request number (mul_no), known before the payment. */
+  requestNo: string | null;
   createdAt: string;
   paidAt: string | null;
 }
@@ -34,6 +40,8 @@ export interface Refund {
   reason: string;
   status: "pending" | "done";
   at: string;
+  /** The PayApp partial cancel this row stands for. */
+  eventNo?: string | null;
 }
 
 /** One Korean day on the operator page. */
@@ -50,8 +58,8 @@ export interface DayStats {
 }
 type DayRow = Partial<DayStats> & { day: string };
 
-const ORDER = "order_id AS orderId, account_id AS accountId, product_id AS productId, credits, amount, status, payment_key AS paymentKey, created_at AS createdAt, paid_at AS paidAt";
-const REFUND = "ref, order_id AS orderId, credits, amount, reason, status, at";
+const ORDER = "order_id AS orderId, account_id AS accountId, product_id AS productId, credits, amount, status, payment_key AS paymentKey, provider, request_no AS requestNo, created_at AS createdAt, paid_at AS paidAt";
+const REFUND = "ref, order_id AS orderId, credits, amount, reason, status, at, event_no AS eventNo";
 /** Timestamps are UTC; the service's day is Korea's. */
 const DAY = (column: string) => `date(${column}, '+9 hours')`;
 
@@ -146,11 +154,21 @@ export class Store {
     await this.db.batch(entries.map((e) => this.db.prepare("DELETE FROM ledger WHERE account_id = ? AND reason = ? AND ref = ? AND kind = ?").bind(accountId, e.reason, e.ref, e.kind)));
   }
 
-  async createOrder(o: Pick<Order, "orderId" | "accountId" | "productId" | "credits" | "amount">, at: string) {
+  async createOrder(o: Pick<Order, "orderId" | "accountId" | "productId" | "credits" | "amount" | "provider">, at: string) {
     await this.db
-      .prepare("INSERT INTO orders (order_id, account_id, product_id, credits, amount, status, created_at) VALUES (?, ?, ?, ?, ?, 'created', ?)")
-      .bind(o.orderId, o.accountId, o.productId, o.credits, o.amount, at)
+      .prepare("INSERT INTO orders (order_id, account_id, product_id, credits, amount, provider, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'created', ?)")
+      .bind(o.orderId, o.accountId, o.productId, o.credits, o.amount, o.provider, at)
       .run();
+  }
+
+  /** Remembers PayApp's number for the payment it was asked for. */
+  async setRequestNo(orderId: string, requestNo: string) {
+    await this.db.prepare("UPDATE orders SET request_no = ? WHERE order_id = ?").bind(requestNo, orderId).run();
+  }
+
+  /** Ties a refund to PayApp's partial cancel. */
+  async nameRefund(ref: string, eventNo: string) {
+    await this.db.prepare("UPDATE refunds SET event_no = ? WHERE ref = ? AND event_no IS NULL").bind(eventNo, ref).run();
   }
 
   order(orderId: string): Promise<Order | null> {
@@ -190,7 +208,7 @@ export class Store {
   async addRefund(order: Order, r: Refund): Promise<boolean> {
     try {
       await this.db.batch([
-        this.db.prepare("INSERT INTO refunds (ref, order_id, credits, amount, reason, status, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(r.ref, r.orderId, r.credits, r.amount, r.reason, r.status, r.at),
+        this.db.prepare("INSERT INTO refunds (ref, order_id, credits, amount, reason, status, at, event_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(r.ref, r.orderId, r.credits, r.amount, r.reason, r.status, r.at, r.eventNo ?? null),
         ...(r.credits > 0 || productById(order.productId)?.kind !== "credits" ? [this.insertEntry(order.accountId, refundEntry(r.ref, r.credits, r.at))] : []),
       ]);
       return true;

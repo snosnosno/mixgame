@@ -3,18 +3,19 @@
  * mode: the same ledger rules on the device, no purchases (plan/adr/0005-credits-server.md).
  */
 import { authEnabled } from "@/auth/supabase";
+import { PAYAPP } from "./enabled";
 import { sanitizeEntries, type Entry } from "./ledger";
 
 export const CREDITS_API = (process.env.NEXT_PUBLIC_CREDITS_API ?? "").replace(/\/+$/, "");
-/** Toss Payments client key (test_ck_… / live_ck_…). Purchases need it and the server. */
+/** Toss Payments client key (test_ck_… / live_ck_…). Purchases through Toss need it and the server. */
 export const TOSS_CLIENT_KEY = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "";
 
-/** A test key opens the real payment window but charges nothing: the store has to say so. */
-export const TEST_PAYMENTS = TOSS_CLIENT_KEY.startsWith("test_");
+/** A Toss test key opens the real payment window but charges nothing: the store has to say so. PayApp has no test mode. */
+export const TEST_PAYMENTS = !PAYAPP && TOSS_CLIENT_KEY.startsWith("test_");
 
 export const remoteMode = () => CREDITS_API !== "";
 /** Buying also needs member login (ADR-0008): the server refuses orders without it. */
-export const canBuy = () => remoteMode() && TOSS_CLIENT_KEY !== "" && authEnabled();
+export const canBuy = () => remoteMode() && (PAYAPP || TOSS_CLIENT_KEY !== "") && authEnabled();
 
 export class ApiError extends Error {
   constructor(
@@ -82,9 +83,15 @@ export const api = {
       ? orders.map((o) => ({ orderId: String(o?.orderId), productId: String(o?.productId ?? ""), credits: Number(o?.credits), amount: Number(o?.amount), paidAt: String(o?.paidAt ?? ""), refunded: Number(o?.refunded) }))
       : [];
   },
-  order: async (token: string, productId: string) => {
-    const r = await request("/v1/orders", { method: "POST", token, body: { productId } });
-    return { orderId: String(r.orderId), amount: Number(r.amount), credits: Number(r.credits) };
+  /** `phone`: PayApp needs the buyer's mobile number; the answer then has its payment page. */
+  order: async (token: string, productId: string, phone = "") => {
+    const r = await request("/v1/orders", { method: "POST", token, body: PAYAPP ? { productId, provider: "payapp", phone } : { productId } });
+    return { orderId: String(r.orderId), amount: Number(r.amount), credits: Number(r.credits), payUrl: typeof r.payUrl === "string" ? r.payUrl : "" };
+  },
+  /** One of the player's orders: "created" until the provider has told the server about the payment. */
+  orderStatus: async (token: string, orderId: string) => {
+    const r = await request(`/v1/orders/${encodeURIComponent(orderId)}`, { token });
+    return { status: String(r.status), credits: Number(r.credits), entries: sanitizeEntries(r.entries) };
   },
   confirm: async (token: string, p: { paymentKey: string; orderId: string; amount: number }) => {
     const r = await request("/v1/payments/confirm", { method: "POST", token, body: p });
@@ -112,7 +119,12 @@ function loadToss(): Promise<TossPaymentsGlobal> {
 }
 
 /** Opens the payment window; the player comes back to /store/success/ or /store/fail/. */
-export async function openPayment(order: { orderId: string; amount: number; orderName: string }) {
+export async function openPayment(order: { orderId: string; amount: number; orderName: string; payUrl: string }) {
+  if (PAYAPP) {
+    if (!/^https?:\/\//.test(order.payUrl)) throw new Error("payapp");
+    window.location.assign(order.payUrl);
+    return;
+  }
   const TossPayments = await loadToss();
   const payment = TossPayments(TOSS_CLIENT_KEY).payment({ customerKey: TossPayments.ANONYMOUS });
   await payment.requestPayment({

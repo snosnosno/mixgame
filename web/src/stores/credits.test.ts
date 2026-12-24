@@ -104,16 +104,15 @@ describe("credits store", () => {
     expect(credits.useCredits.getState()).toMatchObject({ accountId: "a1", token: "tok", entries: [welcome], online: true, ready: true });
   });
 
-  it("first visit on a server from before that: the ledger and the welcome credits are still asked for", async () => {
+  it("first visit with a server: an empty ledger is final, the welcome credits wait for the sign-up", async () => {
     const { client, credits } = await load("https://credits.test");
-    const welcome = { reason: "welcome", ref: "1", kind: "free" as const, delta: 30, at: "2026-12-16T00:00:00.000Z" };
     vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a1", token: "tok", entries: [] });
-    const state = vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", member: null, entries: [] });
-    const earn = vi.spyOn(client.api, "earn").mockResolvedValue([welcome]);
+    const state = vi.spyOn(client.api, "state");
+    const earn = vi.spyOn(client.api, "earn");
     await credits.useCredits.getState().init();
-    expect(state).toHaveBeenCalledTimes(1);
-    expect(earn).toHaveBeenCalledWith("tok", "welcome", "");
-    expect(credits.useCredits.getState().entries).toEqual([welcome]);
+    expect(state).not.toHaveBeenCalled();
+    expect(earn).not.toHaveBeenCalled();
+    expect(credits.useCredits.getState()).toMatchObject({ token: "tok", entries: [], ready: true });
   });
 
   it("keeps a version-1 save's account and ledger and drops its trials", async () => {

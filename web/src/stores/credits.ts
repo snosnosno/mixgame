@@ -7,7 +7,7 @@ import { PRODUCTS, type ThemeId } from "@/credits/catalog";
 import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
-import { accessToken, auth } from "@/auth/supabase";
+import { accessToken, auth, authEnabled } from "@/auth/supabase";
 import { useToday } from "@/lib/useToday";
 import { useSettings } from "./settings";
 
@@ -33,7 +33,10 @@ interface CreditsStore {
   spend: (sink: string, target?: string) => Promise<CreditResult>;
   /** Starts a round: pass, today's free round or a credit. The same playId again is free. */
   play: (playId: string) => Promise<CreditResult>;
-  buy: (productId: string, orderName: string) => Promise<CreditResult>;
+  /** `phone`: only PayApp asks for it. */
+  buy: (productId: string, orderName: string, phone?: string) => Promise<CreditResult>;
+  /** Waits for the payment provider's notice to reach the server (PayApp). "waiting": not yet. */
+  awaitPaid: (orderId: string) => Promise<CreditResult & { credits?: number }>;
   confirm: (p: { paymentKey: string; orderId: string; amount: number }) => Promise<CreditResult & { credits?: number }>;
   /** Moves this device to another account with its recovery code (remote mode). */
   restore: (token: string) => Promise<CreditResult>;
@@ -44,6 +47,10 @@ interface CreditsStore {
   /** The token calls go with: the member's access token, or the anonymous one. */
   currentToken: () => Promise<string | null>;
 }
+
+/** How long the result page waits for PayApp's notice: usually there before the player is, about 30 s at most. */
+const PAID_TRIES = 15;
+const PAID_EVERY_MS = 2000;
 
 /** The day the credit ledger counts free rounds and ads on: the server's (Korea) in remote mode, the device's in local mode. */
 export const creditToday = (now: Date) => (remoteMode() ? koreaToday(now) : localDateString(now));
@@ -97,7 +104,7 @@ export const useCredits = create<CreditsStore>()(
           if (remoteMode() && !get().token && !get().member) {
             try {
               const a = await api.createAccount();
-              fresh = a.entries.length > 0;
+              fresh = true;
               set({ accountId: a.accountId, token: a.token, entries: a.entries, online: true });
             } catch {
               set({ online: false, ready: true });
@@ -105,7 +112,8 @@ export const useCredits = create<CreditsStore>()(
             }
           }
           if (remoteMode() && !fresh) await get().refresh();
-          if (!get().entries.some((e) => e.reason === "welcome")) await get().earn("welcome");
+          // With a server they come with the sign-up (ADR-0010).
+          if (!remoteMode() && !get().entries.some((e) => e.reason === "welcome")) await get().earn("welcome");
           set({ ready: true });
         },
 
@@ -144,14 +152,14 @@ export const useCredits = create<CreditsStore>()(
           return get().spend("play", playId);
         },
 
-        buy: async (productId, orderName) => {
+        buy: async (productId, orderName, phone = "") => {
           if (!get().member) return { ok: false, error: "loginRequired" };
           const token = await get().currentToken();
           if (!remoteMode() || !token) return { ok: false, error: "noAccount" };
           if (!PRODUCTS.some((p) => p.id === productId)) return { ok: false, error: "badProduct" };
           try {
-            const order = await api.order(token, productId);
-            await openPayment({ orderId: order.orderId, amount: order.amount, orderName });
+            const order = await api.order(token, productId, phone);
+            await openPayment({ orderId: order.orderId, amount: order.amount, orderName, payUrl: order.payUrl });
             return { ok: true };
           } catch (e) {
             return fail(e);
@@ -168,6 +176,27 @@ export const useCredits = create<CreditsStore>()(
           } catch (e) {
             return fail(e);
           }
+        },
+
+        awaitPaid: async (orderId) => {
+          let last: CreditResult = { ok: false, error: "waiting" };
+          for (let i = 0; i < PAID_TRIES; i++) {
+            if (i > 0) await new Promise((r) => setTimeout(r, PAID_EVERY_MS));
+            const token = await get().currentToken();
+            if (!token) return { ok: false, error: "noAccount" };
+            try {
+              const r = await api.orderStatus(token, orderId);
+              set({ entries: r.entries, online: true });
+              if (r.status === "paid") return { ok: true, credits: r.credits };
+              if (r.status === "refunded") return { ok: false, error: "error" };
+              last = { ok: false, error: "waiting" };
+            } catch (e) {
+              last = fail(e);
+              // Not this account's order: asking again won't help.
+              if (e instanceof ApiError && e.status === 404) return last;
+            }
+          }
+          return last;
         },
 
         link: async () => {
@@ -232,6 +261,12 @@ export const useCredits = create<CreditsStore>()(
     },
   ),
 );
+
+/** Whether signing up would bring the welcome credits: an anonymous account that never got them. */
+export function useSignupBonus(): boolean {
+  const open = useCredits((s) => s.ready && !s.member && !s.entries.some((e) => e.reason === "welcome"));
+  return CREDITS_ENABLED && remoteMode() && authEnabled() && open;
+}
 
 /** Balances and the pass end, replayed from the ledger. */
 export const useCreditState = (): CreditState => {

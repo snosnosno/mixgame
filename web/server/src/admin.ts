@@ -1,14 +1,7 @@
 import { refundFor, replay } from "../../src/credits/ledger";
-import { bearer, body, error, json, str } from "./http";
+import { bearer, body, error, json, sameText, str } from "./http";
 import { refundedWon, refundOrder, syncOrder, type PaymentContext } from "./payments";
-
-/** Compares without stopping at the first difference. */
-function sameText(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
+import { resolveRefund } from "./payappOrders";
 
 /** A short or missing token would be guessable: the operator API stays shut. */
 const allowed = (req: Request, token: string | undefined) => !!token && token.length >= 16 && sameText(bearer(req), token);
@@ -55,8 +48,16 @@ export async function admin(req: Request, token: string | undefined, path: strin
 
   if (path === "/v1/admin/sync") {
     const orderId = str(b.orderId, 64);
-    if (!(await store.order(orderId))) return error("badOrder", 404);
+    const order = await store.order(orderId);
+    if (!order) return error("badOrder", 404);
+    if (order.provider !== "toss") return error("noLookup", 409);
     return (await syncOrder(c, orderId)) ? json({ ok: true }) : error("tossUnavailable", 502);
+  }
+
+  if (path === "/v1/admin/resolve-refund") {
+    const order = await store.order(str(b.orderId, 64));
+    if (!order || typeof b.canceled !== "boolean") return error("badOrder", 404);
+    return (await resolveRefund(c, order, b.canceled)) ? json({ ok: true }) : error("badOrder", 404);
   }
 
   if (path === "/v1/admin/grant") {
