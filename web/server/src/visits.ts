@@ -57,12 +57,14 @@ async function get(fetcher: typeof fetch, token: string, path: string, query: Re
   }
 }
 
-/** Adds up rows of the same name, largest first. */
-function ranked(rows: readonly Row[]): Row[] {
+/** Adds up rows of the same name. */
+function summed(rows: readonly Row[]): Row[] {
   const sums = new Map<string, number>();
   for (const r of rows) sums.set(r.name, (sums.get(r.name) ?? 0) + r.count);
-  return [...sums].map(([name, count]) => ({ name, count })).filter((r) => r.count > 0).sort((a, b) => b.count - a.count);
+  return [...sums].map(([name, count]) => ({ name, count }));
 }
+/** The same, largest first and without the zeros. */
+const ranked = (rows: readonly Row[]) => summed(rows).filter((r) => r.count > 0).sort((a, b) => b.count - a.count);
 
 /** "/games/plo/?ref=share" and "/games/plo" are one page. */
 const pageName = (path: string) => path.split("?")[0].replace(/\/+$/, "") || "/";
@@ -91,7 +93,7 @@ export async function readVisits(fetcher: typeof fetch, token: string, start: st
   const byName = (rows: Stat[]) => ranked(rows.map((s) => ({ name: s.name, count: s.count })));
   return {
     total: views.reduce((n, h) => n + h.count, 0),
-    days: ranked(views.flatMap((h) => h.stats.map((s) => ({ name: s.day, count: s.daily })))).sort((a, b) => a.name.localeCompare(b.name)),
+    days: summed(views.flatMap((h) => h.stats.map((s) => ({ name: s.day, count: s.daily })))).sort((a, b) => a.name.localeCompare(b.name)),
     pages: ranked(views.map((h) => ({ name: pageName(h.path), count: h.count }))).slice(0, 10),
     events: Object.fromEntries(ranked(hits.filter((h) => h.event).map((h) => ({ name: h.path.replace(/^\//, "").split("/")[0], count: h.count }))).map((r) => [r.name, r.count])),
     refs: byName(refs).filter((r) => !ownHosts.includes(r.name.split("/")[0])).slice(0, 10),
