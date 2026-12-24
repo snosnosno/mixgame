@@ -99,6 +99,7 @@ async function newMember() {
   const token = await supabaseToken(sub);
   const r = await call("POST", "/v1/auth/link", { token: a.token, supabase: token });
   expect(r.json).toEqual({ accountId: a.id, linked: "new" });
+  await env.DB.prepare("DELETE FROM ledger WHERE account_id = ?").bind(a.id).run();
   return { id: a.id, token, sub, anonymous: a.token };
 }
 
@@ -146,14 +147,27 @@ describe("limits and faults", () => {
     expect((await call("POST", "/v1/admin/stats", { token: "guess" })).status).toBe(401);
     expect((await call("POST", "/v1/admin/stats", { token: "guess" })).status).toBe(429);
   });
-  it("a new account comes with the welcome credits and its ledger in one answer, once", async () => {
+  it("welcome credits come with the sign-up, once: a new anonymous account has none and cannot ask for them", async () => {
     const r = await call("POST", "/v1/accounts");
-    expect(balance(r).free).toBe(30);
+    expect(r.json.entries).toEqual([]);
     const token = r.json.token as string;
-    expect((await call("GET", "/v1/state", { token })).json.entries).toEqual(r.json.entries);
-    // An app from before this change still asks for them: no second bonus.
-    expect((await call("POST", "/v1/earn", { token, body: { source: "welcome" } })).status).toBe(409);
-    expect(balance(await call("GET", "/v1/state", { token })).free).toBe(30);
+    expect(await call("POST", "/v1/earn", { token, body: { source: "welcome" } })).toMatchObject({ status: 403, json: { error: "loginRequired" } });
+    await call("POST", "/v1/earn", { token, body: { source: "ad" } });
+    const jwt = await supabaseToken("u-welcome");
+    expect((await call("POST", "/v1/auth/link", { token, supabase: jwt })).json.linked).toBe("new");
+    expect(balance(await call("GET", "/v1/state", { token: jwt })).free).toBe(32);
+    expect((await call("POST", "/v1/earn", { token: jwt, body: { source: "welcome" } })).status).toBe(409);
+    // Clearing the browser and logging in again: the same account, no second bonus.
+    const again = await newAccount();
+    expect((await call("POST", "/v1/auth/link", { token: again.token, supabase: jwt })).json.linked).toBe("existing");
+    expect(balance(await call("GET", "/v1/state", { token: jwt })).free).toBe(32);
+  });
+  it("an account that got its welcome credits on the first visit, as before, gets no more when signing up", async () => {
+    const a = await newAccount();
+    await env.DB.prepare("INSERT INTO ledger (account_id, reason, ref, kind, delta, at) VALUES (?, 'welcome', '1', 'free', 30, ?)").bind(a.id, now.toISOString()).run();
+    const jwt = await supabaseToken("u-early");
+    await call("POST", "/v1/auth/link", { token: a.token, supabase: jwt });
+    expect(balance(await call("GET", "/v1/state", { token: jwt })).free).toBe(30);
   });
   it("a server fault still answers with CORS headers", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -172,14 +186,15 @@ describe("limits and faults", () => {
 
 describe("earning and spending", () => {
   it("applies the shared rules with Korea's date", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     expect(balance(await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } })).free).toBe(30);
     expect((await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } })).status).toBe(409);
     // 2026-12-12 15:30 UTC is already the 13th in Korea.
     now = new Date("2026-12-12T15:30:00Z");
+    const token = await supabaseToken(a.sub);
     expect(koreaToday(now)).toBe("2026-12-13");
-    expect((await call("POST", "/v1/earn", { token: a.token, body: { source: "daily", key: "2026-12-10" } })).json.error).toBe("badKey");
-    expect((await call("POST", "/v1/earn", { token: a.token, body: { source: "daily", key: "2026-12-13" } })).status).toBe(200);
+    expect((await call("POST", "/v1/earn", { token, body: { source: "daily", key: "2026-12-10" } })).json.error).toBe("badKey");
+    expect((await call("POST", "/v1/earn", { token, body: { source: "daily", key: "2026-12-13" } })).status).toBe(200);
   });
   it("ad rewards follow the server's clock: a second one within 30 s is refused", async () => {
     const a = await newAccount();
@@ -191,7 +206,7 @@ describe("earning and spending", () => {
   });
 
   it("plays: three free, then credits; the same play twice is charged once", async () => {
-    const a = await newAccount();
+    const a = await newMember();
     await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } });
     for (const id of ["play-0001", "play-0002", "play-0003", "play-0004"]) await play(a.token, id);
     expect(balance(await call("GET", "/v1/state", { token: a.token })).total).toBe(29);
@@ -533,20 +548,20 @@ describe("buying credits", () => {
 describe("members (ADR-0008)", () => {
   it("signing up keeps this device's credits and retires its recovery code", async () => {
     const a = await newAccount();
-    await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } });
+    await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } });
     const before = balance(await call("GET", "/v1/state", { token: a.token })).total;
     const jwt = await supabaseToken("u-new");
     expect((await call("POST", "/v1/auth/link", { token: a.token, supabase: jwt })).json).toEqual({ accountId: a.id, linked: "new" });
     const state = await call("GET", "/v1/state", { token: jwt });
     expect(state.json.member).toEqual({ email: "u-new@example.com" });
-    expect(balance(state).total).toBe(before);
+    expect(balance(state).total).toBe(before + 30); // and the welcome credits
     expect((await call("GET", "/v1/state", { token: a.token })).status).toBe(401);
   });
 
   it("logging in on another device uses the member's account and leaves that device's credits apart", async () => {
     const m = await newMember();
     const other = await newAccount();
-    await call("POST", "/v1/earn", { token: other.token, body: { source: "welcome" } });
+    await call("POST", "/v1/earn", { token: other.token, body: { source: "ad" } });
     expect((await call("POST", "/v1/auth/link", { token: other.token, supabase: m.token })).json).toEqual({ accountId: m.id, linked: "existing" });
     expect(balance(await call("GET", "/v1/state", { token: m.token })).total).toBe(0);
   });

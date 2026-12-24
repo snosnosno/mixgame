@@ -7,7 +7,7 @@ import { PRODUCTS, type ThemeId } from "@/credits/catalog";
 import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
-import { accessToken, auth } from "@/auth/supabase";
+import { accessToken, auth, authEnabled } from "@/auth/supabase";
 import { useToday } from "@/lib/useToday";
 import { useSettings } from "./settings";
 
@@ -104,7 +104,7 @@ export const useCredits = create<CreditsStore>()(
           if (remoteMode() && !get().token && !get().member) {
             try {
               const a = await api.createAccount();
-              fresh = a.entries.length > 0;
+              fresh = true;
               set({ accountId: a.accountId, token: a.token, entries: a.entries, online: true });
             } catch {
               set({ online: false, ready: true });
@@ -112,7 +112,8 @@ export const useCredits = create<CreditsStore>()(
             }
           }
           if (remoteMode() && !fresh) await get().refresh();
-          if (!get().entries.some((e) => e.reason === "welcome")) await get().earn("welcome");
+          // With a server they come with the sign-up (ADR-0010).
+          if (!remoteMode() && !get().entries.some((e) => e.reason === "welcome")) await get().earn("welcome");
           set({ ready: true });
         },
 
@@ -260,6 +261,12 @@ export const useCredits = create<CreditsStore>()(
     },
   ),
 );
+
+/** Whether signing up would bring the welcome credits: an anonymous account that never got them. */
+export function useSignupBonus(): boolean {
+  const open = useCredits((s) => s.ready && !s.member && !s.entries.some((e) => e.reason === "welcome"));
+  return CREDITS_ENABLED && remoteMode() && authEnabled() && open;
+}
 
 /** Balances and the pass end, replayed from the ledger. */
 export const useCreditState = (): CreditState => {

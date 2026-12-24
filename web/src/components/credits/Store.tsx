@@ -9,7 +9,7 @@ import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder } from "@/credit
 import { PAYAPP } from "@/credits/enabled";
 import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
-import { useAccess, useCreditToday, useCredits, useCreditState } from "@/stores/credits";
+import { useAccess, useCreditToday, useCredits, useCreditState, useSignupBonus } from "@/stores/credits";
 import { PageShell } from "../Shell";
 import { Themes } from "./Themes";
 import { BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
@@ -244,6 +244,7 @@ export function Store() {
   const online = useCredits((s) => s.online);
   const buy = useBuy();
   const today = useCreditToday();
+  const bonus = useSignupBonus();
   const passOn = useAccess(today) === "pass";
   const member = useCredits((s) => s.member);
   const [message, setMessage] = useState("");
@@ -281,6 +282,7 @@ export function Store() {
   const earnList: { label: string; n: string }[] = [
     // A pass hides the rewarded ad button (RewardedAdButton), so its row goes too.
     ...(REWARDED_ENABLED && !passOn ? [{ label: t("earn_ad").replace("{cap}", String(AD_CAP)), n: `+${EARN.ad}` }] : []),
+    ...(bonus ? [{ label: t("earn_signup"), n: `+${EARN.welcome}` }] : []),
     { label: t("earn_daily"), n: `+${EARN.daily}` },
   ];
   const history = entries.filter((e) => !SILENT.includes(e.reason));

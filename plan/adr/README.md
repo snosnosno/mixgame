@@ -11,5 +11,6 @@
 | [0007](0007-per-play-credits.md) | 판당 크레딧, 광고 제거, 30일 이용권 | Accepted |
 | [0008](0008-member-login.md) | 회원 로그인 (Supabase Auth, 이메일+비밀번호), 구매할 때만 필수 | Accepted |
 | [0009](0009-payapp.md) | 페이앱 결제: 토스와 골라 쓰기, 통보로만 충전, 답 없는 환불은 운영자가 확인 | Accepted |
+| [0010](0010-welcome-on-signup.md) | 환영 30크레딧은 첫 방문이 아니라 가입할 때 | Accepted |
 
 형식: 상태 · 날짜 · 결정자 → 배경 → 결정 → 검토한 대안 → 트레이드오프 → 결과 → 후속 작업.

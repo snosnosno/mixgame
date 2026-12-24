@@ -35,7 +35,7 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   /** Supabase project URL (https://<ref>.supabase.co): members log in there (plan/adr/0008-member-login.md). Unset: no members, no purchases. */
   SUPABASE_URL?: string;
-  /** New accounts per address: each one gets a welcome bonus. */
+  /** New accounts per address: each one gets free rounds. */
   LIMIT_ACCOUNTS?: RateLimiter;
   /** Calls with a token, per address, before the token is looked up. Wide: a class shares one address. */
   LIMIT_IP?: RateLimiter;
@@ -131,11 +131,9 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     if (await over(env.LIMIT_ACCOUNTS, ip)) return error("tooSoon", 429);
     const id = `a_${randomId(12)}`;
     const token = randomId(32);
-    // The welcome credits and the ledger go out with the account: a first visit waits for one call, not three.
-    const welcome = earn([], "welcome", "", today, at);
-    const entries = welcome.ok ? welcome.entries : [];
-    await store.createAccount(id, await sha256(token), at, entries);
-    return json({ accountId: id, token, entries }, 201);
+    // No welcome credits yet (ADR-0010): clearing the browser's data would hand them out again.
+    await store.createAccount(id, await sha256(token), at, []);
+    return json({ accountId: id, token, entries: [] }, 201);
   }
 
   if (path === "/admin" && req.method === "GET") return adminPage();
@@ -196,6 +194,9 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
       const again = await store.accountOfUser(user.sub);
       return again ? json({ accountId: again, linked: "existing" }) : error("unauthorized", 401);
     }
+    // The welcome credits come with the sign-up, once per account (one that got them on its first visit gets no more).
+    const welcome = earn(await store.entries(accountId), "welcome", "", today, at);
+    if (welcome.ok) await store.addEntries(accountId, welcome.entries);
     return json({ accountId, linked: "new" });
   }
 
@@ -209,6 +210,8 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
 
   if (path === "/v1/earn" && post) {
     const b = await body(req);
+    // Older apps ask on the first visit; the credits come with the sign-up now.
+    if (b.source === "welcome" && !isMember) return error("loginRequired", 403);
     const rule = (before: readonly Entry[]) => earn(before, str(b.source, 16), str(b.key, 40), today, at);
     const r = rule(await entries());
     const failed = r.ok ? await record(store, accountId, r.entries, rule) : r.error;
