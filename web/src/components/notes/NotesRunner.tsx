@@ -180,7 +180,7 @@ export function NotesRunner() {
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2">
+          <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2 flat:mb-1!">
             <div className="flex min-w-0 flex-1 gap-1" aria-hidden>
               {queue.map((n, i) => (
                 <span key={noteKey(n)} className={`h-1.5 flex-1 rounded-full ${i < index ? "bg-gold-400" : i === index ? "bg-gold-200" : "bg-black/35"}`} />

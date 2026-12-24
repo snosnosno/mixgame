@@ -83,7 +83,7 @@ function HandCards({ q, reveal }: { q: HandQuestion; reveal: boolean }) {
   const mark = (c: string): CardMark => (!reveal ? "idle" : q.best.cards.includes(c) ? "best" : "unused");
   const props = { mark, deal: dealIn && !reveal };
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 flat:flex-row flat:flex-wrap flat:justify-center flat:[zoom:0.72]">
       <CardRow label={t("communityCards")} cards={q.board} width={widths.board} {...props} />
       <CardRow label={t("yourCards")} cards={q.hole} width={widths.hole} dealOffset={q.board.length} {...props} />
     </div>
@@ -94,7 +94,7 @@ function Options({ q, a, onChoose }: { q: HandNameQuestion; a: HandNameAnswer; o
   const { lang, t } = useI18n();
   const done = a.choice !== null;
   return (
-    <div className="grid grid-cols-2 gap-2.5" role="group" aria-label={t("askHandName")}>
+    <div className="grid grid-cols-2 gap-2.5 flat:grid-cols-4" role="group" aria-label={t("askHandName")}>
       {q.options.map((p, i) => {
         const right = i === q.answer;
         const chosen = i === a.choice;

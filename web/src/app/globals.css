@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./pretendard.css";
 
+/* A phone held sideways: very little height, so the bars get thin and the table and answers share it. */
+@custom-variant flat (@media (orientation: landscape) and (max-height: 500px));
+
 /*
  * Design tokens — "card room": deep emerald felt, brass accents, ivory cards.
  */
