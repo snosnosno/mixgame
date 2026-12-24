@@ -54,3 +54,26 @@ for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "pl
     }
   });
 }
+
+for (const game of ["plo/potLimit", "nlhe/handName", "plo/handName", "27td/fixedLimit", "shortdeck/noLimit"]) {
+  test(`${game}: a phone held sideways shows the question and every answer button without scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto(`/games/${game}/?seed=AUDIT1&players=6`);
+    await page.getByRole("button", { name: "시작", exact: true }).click();
+    const skip = page.getByRole("button", { name: "건너뛰기" });
+    if (await skip.count()) await skip.click();
+    await expect(page.locator("[data-ask]")).toBeInViewport({ ratio: 1 });
+    for (const b of await page.locator("[data-dock] button").all()) await expect(b).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("a small phone: the seat asked about is not behind the keypad", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 600 });
+  await page.goto("/games/plo/potLimit/?seed=AUDIT1&players=6");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  const skip = page.getByRole("button", { name: "건너뛰기" });
+  if (await skip.count()) await skip.click();
+  const pad = (await page.locator("[data-dock]").boundingBox())!;
+  const seat = (await page.locator('[data-seat][aria-current="true"]').boundingBox())!;
+  expect(seat.y + seat.height).toBeLessThanOrEqual(pad.y);
+});

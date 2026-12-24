@@ -52,7 +52,7 @@ export function PageShell({
   return (
     <div className="flex min-h-dvh w-full flex-col">
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/70 backdrop-blur-xl">
-        <div className={`mx-auto flex h-16 w-full ${width} items-center gap-2 px-3`}>
+        <div className={`mx-auto flex h-16 w-full flat:h-12 ${width} items-center gap-2 px-3`}>
           {onBack ? (
             <button type="button" onClick={onBack} className={iconBtn} aria-label={t("back")}>
               <IconBack />
@@ -82,7 +82,7 @@ export function PageShell({
           {right ?? <SettingsButtons />}
         </div>
       </header>
-      <main className={`mx-auto flex w-full ${width} flex-1 flex-col px-3 pb-8 pt-4 has-[[data-dock]]:pb-0 sm:has-[[data-dock]]:pb-4 [@media(max-height:760px)]:pt-2 sm:px-5`}>{children}</main>
+      <main className={`mx-auto flex w-full ${width} flex-1 flex-col px-3 pb-8 pt-4 has-[[data-dock]]:pb-0 sm:has-[[data-dock]]:pb-4 [@media(max-height:760px)]:pt-2 flat:pt-1! sm:px-5`}>{children}</main>
     </div>
   );
 }
@@ -186,8 +186,8 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
-    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2">
-      <div className="panel flex items-baseline gap-2 px-4 py-2 [@media(max-height:760px)]:py-1.5">
+    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2 flat:mb-1!">
+      <div className="panel flex items-baseline gap-2 px-4 py-2 [@media(max-height:760px)]:py-1.5 flat:py-0.5!">
         <span className="eyebrow">{t("score")}</span>
         <span key={score} className="tabular animate-pop text-2xl font-extrabold leading-none text-gold-300">
           {score}
@@ -205,7 +205,7 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }
           style={{ width: `${(remaining / total) * 100}%` }}
         />
       </div>
-      <div className={`relative h-12 w-12 shrink-0 [@media(max-height:760px)]:h-10 [@media(max-height:760px)]:w-10 ${low ? "animate-shake text-lose" : "text-gold-300"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
+      <div className={`relative h-12 w-12 shrink-0 [@media(max-height:760px)]:h-10 [@media(max-height:760px)]:w-10 flat:h-8! flat:w-8! ${low ? "animate-shake text-lose" : "text-gold-300"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
         <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
           <circle cx="18" cy="18" r={r} fill="rgb(0 0 0 / 0.35)" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
           <circle

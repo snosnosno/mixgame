@@ -13,7 +13,7 @@ export function Dock({ children, tall, className = "", ref }: { children: ReactN
       <div
         ref={ref}
         data-dock
-        className={`sticky bottom-0 z-30 -mx-3 shrink-0 border-t border-white/[0.08] bg-felt-950/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border ${tall ? "[@media(orientation:landscape)_and_(max-height:500px)]:static" : ""} ${className}`}
+        className={`sticky bottom-0 z-30 -mx-3 shrink-0 border-t border-white/[0.08] bg-felt-950/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border ${tall ? "flat:static" : ""} ${className}`}
       >
         {children}
       </div>

@@ -96,8 +96,8 @@ export function DailyStatus({ plan, segment, n, score, elapsed }: { plan: DailyP
   const { t } = useI18n();
   const s = plan.segments[segment];
   return (
-    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2">
-      <div className="panel flex items-baseline gap-2 px-4 py-2 [@media(max-height:760px)]:py-1.5">
+    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2 flat:mb-1!">
+      <div className="panel flex items-baseline gap-2 px-4 py-2 [@media(max-height:760px)]:py-1.5 flat:py-0.5!">
         <span className="eyebrow">{t("score")}</span>
         <span key={score} className="tabular animate-pop text-2xl font-extrabold leading-none text-gold-300">
           {score}

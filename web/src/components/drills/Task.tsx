@@ -9,10 +9,10 @@ import type { ReactNode } from "react";
  */
 export function Task({ ask, how, note, still }: { ask: ReactNode; how?: ReactNode; note?: ReactNode; still?: boolean }) {
   return (
-    <div data-task className={`${still ? "md:sticky" : "sticky"} top-[4.25rem] z-[25] mb-3 [@media(max-height:760px)]:mb-2 [@media(orientation:landscape)_and_(max-height:500px)]:static rounded-2xl border-[1.5px] border-gold-400/70 bg-felt-950/95 px-3 py-2 [@media(max-height:760px)]:py-1.5 text-center shadow-lift`}>
+    <div data-task className={`${still ? "md:sticky" : "sticky"} top-[4.25rem] z-[25] mb-3 [@media(max-height:760px)]:mb-2 flat:static flat:mb-1! flat:flex flat:items-baseline flat:justify-center flat:gap-3 flat:py-1! rounded-2xl border-[1.5px] border-gold-400/70 bg-felt-950/95 px-3 py-2 [@media(max-height:760px)]:py-1.5 text-center shadow-lift`}>
       {note && <p className="eyebrow">{note}</p>}
-      <p data-ask className="flex items-center justify-center gap-2 text-balance break-keep text-[22px] font-black leading-tight text-gold-200 sm:text-[28px]">{ask}</p>
-      {how && <p className="text-balance break-keep mt-0.5 text-sm font-semibold leading-snug text-white/90 sm:text-base">{how}</p>}
+      <p data-ask className="flex items-center justify-center gap-2 text-balance break-keep text-[22px] font-black leading-tight text-gold-200 sm:text-[28px] flat:shrink-0 flat:text-lg!">{ask}</p>
+      {how && <p className="text-balance break-keep mt-0.5 text-sm font-semibold leading-snug text-white/90 sm:text-base flat:mt-0 flat:min-w-0 flat:text-sm!">{how}</p>}
     </div>
   );
 }
@@ -23,9 +23,9 @@ export function Task({ ask, how, note, still }: { ask: ReactNode; how?: ReactNod
  */
 export function Split({ table, children, fit = "max-sm:[&_section]:max-h-[max(min(29dvh,calc(100dvh-27.1rem)),calc(100dvh-35rem))]" }: { table: ReactNode; children: ReactNode; fit?: string }) {
   return (
-    <div className="max-md:flex max-md:flex-1 max-md:flex-col md:grid md:grid-cols-2 md:items-start md:gap-5">
-      <div className={`md:sticky md:top-40 md:[&_section]:aspect-[5/4] ${fit}`}>{table}</div>
-      <div className="max-md:contents">{children}</div>
+    <div className="max-md:flex max-md:flex-1 max-md:flex-col md:grid md:grid-cols-2 md:items-start md:gap-5 flat:grid! flat:grid-cols-2 flat:items-start flat:gap-3">
+      <div className={`md:sticky md:top-40 md:[&_section]:aspect-[5/4] flat:top-13 flat:[&_section]:max-h-[calc(100dvh-9rem)]! ${fit}`}>{table}</div>
+      <div className="max-md:contents flat:block!">{children}</div>
     </div>
   );
 }

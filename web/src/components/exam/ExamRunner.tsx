@@ -217,7 +217,7 @@ export function ExamRunner() {
 function ExamStatus({ done, at }: { done: number; at: number }) {
   const { t } = useI18n();
   return (
-    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2">
+    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2 flat:mb-1!">
       <div className="min-w-0 flex-1">
         <div className="flex gap-0.5" aria-hidden>
           {Array.from({ length: EXAM_QUESTIONS }, (_, i) => (

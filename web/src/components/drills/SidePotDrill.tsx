@@ -210,11 +210,11 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
     <>
       <Task still ask={t("spAsk")} how={t("spHint")} />
       {/* Wide screens: the table on the left, the pot builder and keypad on the right (both stay in view). */}
-      <div className="max-md:flex max-md:flex-1 max-md:flex-col md:grid md:grid-cols-2 md:items-start md:gap-5">
-        <div className="md:sticky md:top-40">
+      <div className="max-md:flex max-md:flex-1 max-md:flex-col md:grid md:grid-cols-2 md:items-start md:gap-5 flat:grid! flat:grid-cols-2 flat:items-start flat:gap-3">
+        <div className="md:sticky md:top-40 flat:sticky flat:top-13 flat:[&_section]:max-h-[calc(100dvh-9rem)]!">
           <SPTable q={q} rows={rows} active={cur} onToggle={(s) => toggle(cur, s)} />
         </div>
-        <div className="max-md:contents">
+        <div className="max-md:contents flat:block!">
           <ol ref={listRef} className="space-y-2">
             {rows.map((row, k) => (
               <PotRow key={k} q={q} index={k} row={row} active={k === cur} onSelect={() => setActive(k)} onToggle={(s) => toggle(k, s)} onRemove={rows.length > 1 ? () => remove(k) : undefined} />
