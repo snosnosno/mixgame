@@ -168,8 +168,8 @@ export function BetTable({
     <section
       ref={box}
       aria-label={label}
-      className={`relative mx-auto [container-type:size] aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] sm:aspect-[16/11] sm:max-h-[56dvh] ${
-        large ? "max-w-2xl" : "max-w-lg"
+      className={`relative mx-auto [container-type:size] aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] sm:aspect-[16/11] ${
+        large ? "max-w-2xl sm:max-h-[50dvh]" : "max-w-lg sm:max-h-[56dvh]"
       }`}
     >
       {/* rail + felt */}

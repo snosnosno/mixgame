@@ -127,6 +127,8 @@ export function NotesRunner() {
       game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined}
       icon={<IconHistory className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? leave : undefined}
+      view={`${phase}:${index}`}
+      wide={phase === "playing"}
     >
       {phase === "start" && (
         <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-4 p-5 text-center">
@@ -178,7 +180,7 @@ export function NotesRunner() {
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          <div className="mb-3 flex items-center gap-3">
+          <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2">
             <div className="flex min-w-0 flex-1 gap-1" aria-hidden>
               {queue.map((n, i) => (
                 <span key={noteKey(n)} className={`h-1.5 flex-1 rounded-full ${i < index ? "bg-gold-400" : i === index ? "bg-gold-200" : "bg-black/35"}`} />

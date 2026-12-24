@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useSettings } from "@/stores/settings";
 import { GAME_SECONDS } from "@/lib/useCountdown";
@@ -20,10 +20,12 @@ export function PageShell({
   backHref = "/",
   right,
   titleTag: Title = "h1",
+  view,
+  wide,
   children,
 }: {
   title: string;
-  /** The poker game being played: shown large, with the title under it. */
+  /** The poker game being played: its full name large, then its tag and the title (the drill) under it. */
   game?: { short: string; name: string };
   icon?: ReactNode;
   /** Called instead of going back (e.g. to leave a running game). */
@@ -33,13 +35,24 @@ export function PageShell({
   right?: ReactNode;
   /** "p" when the page has its own h1 (a guide's title), so there is only one. */
   titleTag?: "h1" | "p";
+  /** What is on screen (phase, question): a new one starts at the top, not where the last one was scrolled to. */
+  view?: string;
+  /** Play screens: more room on a computer. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const { t } = useI18n();
+  const lastView = useRef(view);
+  useLayoutEffect(() => {
+    if (lastView.current === view) return;
+    lastView.current = view;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [view]);
+  const width = wide ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
   return (
     <div className="flex min-h-dvh w-full flex-col">
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-3xl items-center gap-2 px-3">
+        <div className={`mx-auto flex h-16 w-full ${width} items-center gap-2 px-3`}>
           {onBack ? (
             <button type="button" onClick={onBack} className={iconBtn} aria-label={t("back")}>
               <IconBack />
@@ -49,14 +62,15 @@ export function PageShell({
               <IconBack />
             </Link>
           )}
-          <Title className="flex min-w-0 flex-1 items-center gap-2 text-[17px] font-bold tracking-tight">
+          <Title className={`flex min-w-0 flex-1 items-center gap-2 font-bold tracking-tight ${wide ? "text-xl" : "text-[17px]"}`}>
             {game ? (
               <span className="min-w-0">
-                <span className="flex items-baseline gap-1.5 leading-none">
-                  <span className="shrink-0 text-[26px] font-black text-gold-300">{game.short}</span>
-                  {game.name !== game.short && <span className="truncate text-[13px] leading-tight text-white/85">{game.name}</span>}
+                {/* Long names (double board HI/LO) go smaller and onto two lines instead of being cut. */}
+                <span className={`block break-keep font-black leading-[1.15] text-gold-300 ${game.name.length > 17 ? "text-[15px] sm:text-[22px]" : game.name.length > 9 ? "text-[17px] sm:text-[22px]" : "text-[22px]"}`}>{game.name}</span>
+                <span className="mt-0.5 flex items-center gap-1.5 leading-tight">
+                  {game.name !== game.short && <span className="shrink-0 rounded-md bg-gold-400 px-1.5 text-xs font-extrabold leading-[1.4] text-felt-950">{game.short}</span>}
+                  <span className="truncate text-[15px] text-white">{title}</span>
                 </span>
-                <span className="mt-1 block truncate text-[13px] leading-tight text-white/75">{title}</span>
               </span>
             ) : (
               <>
@@ -68,7 +82,7 @@ export function PageShell({
           {right ?? <SettingsButtons />}
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-3 pb-8 pt-4 sm:px-5">{children}</main>
+      <main className={`mx-auto flex w-full ${width} flex-1 flex-col px-3 pb-8 pt-4 has-[[data-dock]]:pb-0 sm:has-[[data-dock]]:pb-4 [@media(max-height:760px)]:pt-2 sm:px-5`}>{children}</main>
     </div>
   );
 }
@@ -172,8 +186,8 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
-    <div className="mb-4 flex items-center gap-3">
-      <div className="panel flex items-baseline gap-2 px-4 py-2">
+    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2">
+      <div className="panel flex items-baseline gap-2 px-4 py-2 [@media(max-height:760px)]:py-1.5">
         <span className="eyebrow">{t("score")}</span>
         <span key={score} className="tabular animate-pop text-2xl font-extrabold leading-none text-gold-300">
           {score}
@@ -191,7 +205,7 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }
           style={{ width: `${(remaining / total) * 100}%` }}
         />
       </div>
-      <div className={`relative h-12 w-12 shrink-0 ${low ? "animate-shake text-lose" : "text-gold-300"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
+      <div className={`relative h-12 w-12 shrink-0 [@media(max-height:760px)]:h-10 [@media(max-height:760px)]:w-10 ${low ? "animate-shake text-lose" : "text-gold-300"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
         <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
           <circle cx="18" cy="18" r={r} fill="rgb(0 0 0 / 0.35)" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
           <circle

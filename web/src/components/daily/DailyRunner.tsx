@@ -10,6 +10,7 @@ import { useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
 import { DEFAULT_MIX, dailyPlan, isMixId, type DailyPlan, type MixId } from "@/drills/daily/daily";
 import { PageShell } from "../Shell";
+import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
@@ -164,7 +165,7 @@ export function DailyRunner() {
   const score = plan ? log.reduce((s, e) => s + scoreOf(plan, e), 0) : 0;
 
   return (
-    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave}>
+    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave} view={`${phase}:${segment}:${current?.n}`} wide={phase === "intro" || phase === "playing"}>
       {phase === "start" && (
         <DailyStart
           plan={shownPlan}
@@ -189,7 +190,7 @@ export function DailyRunner() {
             (() => {
               const ui = uiOf(plan, current.segment);
               return (
-                <div data-first={current.n === 1 || undefined}>
+                <div data-first={current.n === 1 || undefined} className={PLAY_AREA}>
                   <ui.Play key={`${current.segment}:${current.n}`} spec={getVariant(plan.segments[current.segment].variant)} q={current.q} a={current.a} onChange={answer} />
                 </div>
               );

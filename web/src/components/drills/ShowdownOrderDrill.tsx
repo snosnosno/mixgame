@@ -1,5 +1,6 @@
 "use client";
 
+import { Dock } from "../Dock";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -239,8 +240,8 @@ function AllFaceUp({ q, a, ready, onPick }: { q: ShowdownOrderQuestion; a: SOAns
   const tone =
     a.pick === null ? "border-white/15 text-white/85" : picked ? (right ? "border-win bg-win/15 text-win" : "border-lose bg-lose/15 text-lose") : right ? "border-win/60 text-win" : "border-white/10 text-white/40";
   return (
-    <div className="mb-2 flex justify-center">
-      <button type="button" disabled={!onPick || !ready} onClick={onPick} className={`min-h-11 rounded-full border px-5 text-sm font-bold transition active:scale-95 disabled:cursor-default ${tone}`}>
+    <div className="flex justify-center">
+      <button type="button" disabled={!onPick || !ready} onClick={onPick} className={`min-h-12 w-full rounded-xl border px-5 text-[15px] font-bold sm:max-w-64 transition active:scale-95 disabled:cursor-default ${tone}`}>
         {t("soAllFaceUp")}
       </button>
     </div>
@@ -257,12 +258,14 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: ShowdownOrderQuestion;
       <SOTable q={q} a={a} shown={replay.shown} onPick={done ? undefined : (seat) => onChange({ pick: seat })} />
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
       <Earlier q={q} />
-      <AllFaceUp q={q} a={a} ready={!replay.replaying} onPick={done ? undefined : () => onChange({ pick: ALL_FACE_UP })} />
       {done && (
         <div className="mt-2">
           <Verdict q={q} a={a} />
         </div>
       )}
+      <Dock>
+        <AllFaceUp q={q} a={a} ready={!replay.replaying} onPick={done ? undefined : () => onChange({ pick: ALL_FACE_UP })} />
+      </Dock>
     </>
   );
 }

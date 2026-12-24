@@ -15,6 +15,7 @@ import type { DrillId } from "@/poker/variants/spec";
 import { drillFor, parseSeed } from "@/drills/registry";
 import { BlindPicker, PageShell, PlayerCountPicker, StartScreen, StatusBar, StreakBanner } from "../Shell";
 import { GameOverPanel } from "../GameOver";
+import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
 import { ShareResult } from "../ShareResult";
 import { usePreloadDeck } from "../PlayingCard";
@@ -250,6 +251,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       icon={<IconHiLow className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
       backHref={common ? "/" : `/games/${variant}/`}
+      view={`${phase}:${current?.n}`}
+      wide={phase === "playing"}
     >
       {phase === "start" && gate === "wait" && <StartWait />}
 
@@ -290,7 +293,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          <div ref={questionRef} tabIndex={-1} data-first={current.n === 1 || undefined} className="scroll-mb-28 outline-none">
+          <div ref={questionRef} tabIndex={-1} data-first={current.n === 1 || undefined} className={`${PLAY_AREA} scroll-mb-28 outline-none ${waiting ? "[&_[data-dock]]:static" : ""}`}>
           {explain ? (
             <AutoExplain.Provider value>
               <ExplainNext.Provider value={nextQuestion}>
@@ -304,7 +307,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           )}
           </div>
           {waiting && (
-            <div className="sticky bottom-0 z-30 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border">
+            // While it shows, the answered Dock above lets go of the bottom (static, on the wrapper).
+            <div data-dock className="sticky bottom-0 z-30 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border">
               <button type="button" className="btn-ghost flex-1" onClick={() => setExplain((e) => !e)}>
                 {t(explain ? "backToTable" : "showExplain")}
               </button>

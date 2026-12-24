@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { answerOf, isAnswered, isCorrect, noLimitPoints, shortAllIns, startNoLimit, type NLAnswer, type NLQuestion } from "@/drills/noLimit/noLimit";
+import { Dock } from "../Dock";
 import { formatAmount, NumPad } from "../NumPad";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
@@ -114,22 +115,22 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: NLQuestion; a: N
         ) : q.kind === "minRaise" ? (
           <NumPad value={entry} onChange={setEntry} label={t("nlMinRaiseLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={<ActionTicker q={q} className="mb-1.5" />} />
         ) : q.chips ? (
-          <div className="mt-2 grid grid-cols-3 gap-2">
+          <Dock className="grid grid-cols-3 gap-2">
             {q.chips.options.map((to) => (
               <button key={to} type="button" className="btn-ghost min-h-14 px-1 text-[15px] leading-tight" onClick={() => onChange({ value: to })}>
                 {chipTotalText(t, q, to)}
               </button>
             ))}
-          </div>
+          </Dock>
         ) : (
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <Dock className="grid grid-cols-2 gap-2.5">
             <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: true })}>
               {t("nlYesRaise")}
             </button>
             <button type="button" className="btn-ghost min-h-14 text-base" onClick={() => onChange({ value: false })}>
               {t("nlNoRaise")}
             </button>
-          </div>
+          </Dock>
         )}
       </Split>
     </>

@@ -210,11 +210,11 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
     <>
       <Task still ask={t("spAsk")} how={t("spHint")} />
       {/* Wide screens: the table on the left, the pot builder and keypad on the right (both stay in view). */}
-      <div className="md:grid md:grid-cols-2 md:items-start md:gap-5">
+      <div className="max-md:flex max-md:flex-1 max-md:flex-col md:grid md:grid-cols-2 md:items-start md:gap-5">
         <div className="md:sticky md:top-40">
           <SPTable q={q} rows={rows} active={cur} onToggle={(s) => toggle(cur, s)} />
         </div>
-        <div>
+        <div className="max-md:contents">
           <ol ref={listRef} className="space-y-2">
             {rows.map((row, k) => (
               <PotRow key={k} q={q} index={k} row={row} active={k === cur} onSelect={() => setActive(k)} onToggle={(s) => toggle(k, s)} onRemove={rows.length > 1 ? () => remove(k) : undefined} />
@@ -233,6 +233,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
             submitLabel={t("spCheck")}
             // The pot rows above grow as pots are added: a pinned pad would cover them.
             pinned={false}
+            hideDisplay
             compact
           />
         </div>

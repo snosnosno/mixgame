@@ -4,6 +4,7 @@ import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
+import { Dock } from "../Dock";
 import { useCardWidths } from "@/lib/useCardWidth";
 import type { LowRule, VariantSpec } from "@/poker/variants/spec";
 import { LowWhy } from "./LowWhy";
@@ -82,12 +83,15 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
   const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
   return (
-    <>
-      {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} title={q.board2 && t("boardNo").replace("{n}", "1")} />}
-      {q.board2 && <Board cards={q.board2} width={widths.board} deal={dealIn && !reveal} title={t("boardNo").replace("{n}", "2")} />}
+    // Wide play screens: the two boards side by side and one more hand across, so the table needs no scrolling.
+    <div className="@container">
+      <div className="@min-[60rem]:flex @min-[60rem]:justify-center @min-[60rem]:gap-6">
+        {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} title={q.board2 && t("boardNo").replace("{n}", "1")} />}
+        {q.board2 && <Board cards={q.board2} width={widths.board} deal={dealIn && !reveal} title={t("boardNo").replace("{n}", "2")} />}
+      </div>
       {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
       {q.draws && <p className="eyebrow mb-2 text-center">{t("drawRounds").replace("{n}", String(q.draws[0]?.length ?? 0))}</p>}
-      <div className={`grid ${stud ? "grid-cols-1 gap-2" : columns === 3 ? "grid-cols-3 gap-3" : "grid-cols-2 gap-3"}`}>
+      <div className={`grid ${stud ? "grid-cols-1 gap-2 @min-[60rem]:grid-cols-2" : columns === 3 ? "grid-cols-3 gap-3" : "grid-cols-2 gap-3 @min-[60rem]:grid-cols-3"}`}>
         {q.hands.map((hand, seat) => (
           <PlayerTile
             key={hand.join()}
@@ -118,7 +122,7 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
           />
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -190,12 +194,14 @@ function Ask({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   // Double board: "보드 1 승자는?" (one side a board) or "보드 1 하이 승자는?" (HI/LO).
   const ownBoard = side.board ? sides.filter((s) => s.board === side.board).length : 0;
   const key: MessageKey = sides.length === 1 || ownBoard === 1 ? (ownBoard ? "selectHalfAll" : "selectWinner") : side.half === "high" ? "selectHighAll" : noWinner ? "selectLowAll" : "selectHalfAll";
+  // The question large, its "(all on a split)" smaller: the two fit one line on a phone.
+  const [question, hint] = t(key).replace("{half}", halfName(t, side, sides)).split(" (");
   const board = ownBoard > 1 ? `${t("boardNo").replace("{n}", String(side.board))} ` : "";
   return (
     <Task
       ask={
         <>
-          {sides.length > 1 && halfBadge(side, sides)} <span className={side.half === "high" ? undefined : "text-low"}>{board}{t(key).replace("{half}", halfName(t, side, sides))}</span>
+          {sides.length > 1 && halfBadge(side, sides)} <span className={side.half === "high" ? undefined : "text-low"}>{board}{question} {hint && <span className="text-[0.68em] font-bold">({hint}</span>}</span>
         </>
       }
       how={a.stage >= sides.length ? undefined : t(noWinner ? "howShowdownLow" : "howShowdown")}
@@ -210,8 +216,7 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
   const ans = a.answers[a.stage];
   const prev = a.stage > 0 ? a.answers[a.stage - 1] : null;
   return (
-    // Pinned: on a long table the button stays in reach.
-    <div className="sticky bottom-0 z-30 -mx-3 space-y-2 [@media(orientation:landscape)_and_(max-height:500px)]:static border-t border-white/[0.08] bg-felt-950/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 text-center text-sm sm:mx-0 sm:rounded-2xl sm:border">
+    <Dock className="space-y-2 text-center text-sm">
       {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>{halfTag(sides[a.stage - 1], sides)} {prev.status === "correct" ? "✓" : "✗"}</p>}
       <div className="flex items-center justify-center gap-2">
         {canHaveNoWinner(side.rule) && (
@@ -224,7 +229,7 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
           {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>
       </div>
-    </div>
+    </Dock>
   );
 }
 
@@ -350,7 +355,13 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: ShowdownQuestion
     <>
       <Ask q={q} a={a} />
       <Table spec={spec} q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
-      <div className="mt-3">{done ? <Result q={q} a={a} /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}</div>
+      {done ? (
+        <div className="mt-3">
+          <Result q={q} a={a} />
+        </div>
+      ) : (
+        <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />
+      )}
     </>
   );
 }

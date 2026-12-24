@@ -3,6 +3,7 @@
 import { useAutoExplain } from "@/lib/drillPause";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { Dock } from "../Dock";
 import { useCardWidths } from "@/lib/useCardWidth";
 import { describeRuleHand, formatTitle } from "@/poker/eval/describe";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
@@ -93,7 +94,7 @@ function Options({ q, a, onChoose }: { q: HandNameQuestion; a: HandNameAnswer; o
   const { lang, t } = useI18n();
   const done = a.choice !== null;
   return (
-    <div className="mt-4 grid grid-cols-2 gap-2.5" role="group" aria-label={t("askHandName")}>
+    <div className="grid grid-cols-2 gap-2.5" role="group" aria-label={t("askHandName")}>
       {q.options.map((p, i) => {
         const right = i === q.answer;
         const chosen = i === a.choice;
@@ -136,7 +137,9 @@ function HandNamePlay({ spec, q, a, onChange }: { spec: VariantSpec; q: HandName
         how={done ? undefined : t("howOption")}
       />
       <HandCards q={q} reveal={done} />
-      <Options q={q} a={a} onChoose={done ? undefined : (choice) => onChange({ choice })} />
+      <Dock tall>
+        <Options q={q} a={a} onChoose={done ? undefined : (choice) => onChange({ choice })} />
+      </Dock>
     </>
   );
 }
@@ -146,7 +149,9 @@ function HandNameReview({ spec, q, a }: { spec: VariantSpec; q: HandNameQuestion
   return (
     <>
       <HandCards q={q} reveal />
-      <Options q={q} a={a} />
+      <div className="mt-4">
+        <Options q={q} a={a} />
+      </div>
       <div className="mt-4">
         <ExplainButton>
           <HandExplain spec={spec} q={q} misread={q.misread ? formatTitle(q.misread, lang) : null} />
