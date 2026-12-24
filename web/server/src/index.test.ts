@@ -749,6 +749,19 @@ describe("PayApp (ADR-0009)", () => {
     expect((await a.state()).paid).toBe(0);
   });
 
+  it("the operator's list says who bought, and puts a refund waiting for an answer first", async () => {
+    const waiting = await buyer();
+    now = new Date(now.getTime() + 60_000);
+    const newer = await buyer();
+    tossReply = () => new Response("oops", { status: 500 });
+    await refund(waiting.orderId);
+    const { orders } = (await call("POST", "/v1/admin/stats", { admin: true, body: {} })).json;
+    expect(orders).toMatchObject([
+      { orderId: waiting.orderId, pending: 1, email: expect.stringContaining("@") },
+      { orderId: newer.orderId, pending: 0, email: expect.stringContaining("@") },
+    ]);
+  });
+
   it("no answer to a full refund: asking again is safe, and a refusal then proves nothing", async () => {
     const a = await buyer();
     tossReply = () => new Response("oops", { status: 500 });
