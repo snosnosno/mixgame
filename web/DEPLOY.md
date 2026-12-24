@@ -36,6 +36,7 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
 | `NEXT_PUBLIC_CREDITS_FROM` | 시작일(`2027-01-15`) | 크레딧을 켜기 7일 전까지. 홈에 안내가 나옴 |
 | `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·전 종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 3판마다 보상형 광고를 봅니다 |
 | `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
+| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `payapp`(페이앱) 또는 비움(토스) | 페이앱으로 받을 때 |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 | 토스 키 발급 뒤 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |

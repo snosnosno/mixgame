@@ -1,6 +1,6 @@
 /**
  * Credits server (Cloudflare Worker + D1): anonymous accounts, the credit ledger, credit purchases
- * with Toss Payments, the Toss webhook, and the operator page (admin.ts, adminPage.ts). Every credit rule comes from src/credits, the same
+ * with Toss Payments or PayApp and their webhooks, and the operator page (admin.ts, adminPage.ts). Every credit rule comes from src/credits, the same
  * code the app runs. plan/adr/0005-credits-server.md has the design, server/README.md the setup.
  */
 import { productById } from "../../src/credits/catalog";
@@ -8,6 +8,8 @@ import { earn, koreaToday, replay, spend, type Entry, type LedgerResult } from "
 import { admin } from "./admin";
 import { adminPage } from "./adminPage";
 import { bearer, body, error, json, str } from "./http";
+import { mobileNumber, requestPayment, type PayAppKeys } from "./payapp";
+import { applyNotice } from "./payappOrders";
 import { syncOrder, type PaymentContext } from "./payments";
 import { Store, type D1Like } from "./store";
 import { jwksFrom, verifyJwt, isJwt, type KeySource } from "./supabaseAuth";
@@ -22,6 +24,11 @@ export interface Env {
   DB: D1Like;
   /** Toss Payments secret key (test_sk_… or live_sk_…), set with `wrangler secret put`. */
   TOSS_SECRET_KEY: string;
+  /** PayApp, all four from 판매자 관리 > 설정 > 연동정보, set with `wrangler secret put`. Any missing: no PayApp purchases. */
+  PAYAPP_USERID?: string;
+  PAYAPP_LINKKEY?: string;
+  PAYAPP_LINKVAL?: string;
+  PAYAPP_REQUESTKEY?: string;
   /** Bearer token for /v1/admin/*, set with `wrangler secret put`. */
   ADMIN_TOKEN: string;
   /** Comma-separated origins allowed to call the API, e.g. "https://dealermaster.site". */
@@ -51,10 +58,16 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const allowedOrigins = (env: Env) => env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
+
+function payappKeys(env: Env): PayAppKeys | null {
+  const [userid, linkkey, linkval, requestkey] = [env.PAYAPP_USERID, env.PAYAPP_LINKKEY, env.PAYAPP_LINKVAL, env.PAYAPP_REQUESTKEY].map((v) => v?.trim());
+  return userid && linkkey && linkval && requestkey ? { userid, linkkey, linkval, requestkey } : null;
+}
+
 function cors(req: Request, env: Env): Record<string, string> {
   const origin = req.headers.get("Origin") ?? "";
-  const allowed = env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
-  if (!allowed.includes(origin)) return {};
+  if (!allowedOrigins(env).includes(origin)) return {};
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -106,10 +119,11 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   const today = koreaToday(now);
   const fetcher = deps.fetcher ?? fetch;
   const store = new Store(env.DB);
-  const path = new URL(req.url).pathname;
+  const url = new URL(req.url);
+  const path = url.pathname;
   const post = req.method === "POST";
   const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
-  const payments: PaymentContext = { store, secretKey: env.TOSS_SECRET_KEY, at, fetcher };
+  const payments: PaymentContext = { store, secretKey: env.TOSS_SECRET_KEY, payapp: payappKeys(env), at, fetcher };
 
   if (path === "/v1/health") return json({ ok: true });
 
@@ -136,8 +150,25 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     if (await over(env.LIMIT_API, `webhook:${ip}`)) return error("tooSoon", 429);
     const { data } = await body(req, 65_536);
     const orderId = str(typeof data === "object" && data !== null ? (data as Record<string, unknown>).orderId : "", 64);
-    if (!orderId || !(await store.order(orderId))) return json({ ok: true });
+    if (!orderId || (await store.order(orderId))?.provider !== "toss") return json({ ok: true });
     return (await syncOrder(payments, orderId)) ? json({ ok: true }) : error("tossUnavailable", 502);
+  }
+
+  // PayApp's notices carry the result themselves and are checked against our keys (payapp.ts).
+  // Anything but 200 "SUCCESS" makes PayApp send the notice again.
+  if (path === "/v1/webhooks/payapp" && post) {
+    if (await over(env.LIMIT_API, `webhook:${ip}`)) return new Response("FAIL", { status: 429 });
+    const text = await req.text();
+    const result = text.length > 65_536 ? "forged" : await applyNotice(payments, new URLSearchParams(text));
+    return result === "ok" ? new Response("SUCCESS") : new Response("FAIL", { status: result === "forged" ? 403 : 409 });
+  }
+
+  // After paying, PayApp sends the browser here with a POST, which the static site cannot take: pass it on as a GET.
+  if (path === "/v1/payapp/return" && (post || req.method === "GET")) {
+    const site = url.searchParams.get("site") ?? "";
+    const orderId = url.searchParams.get("orderId") ?? "";
+    if (!allowedOrigins(env).includes(site)) return error("badReturn");
+    return new Response(null, { status: 303, headers: { Location: `${site}/store/success/?provider=payapp&orderId=${encodeURIComponent(orderId.slice(0, 64))}` } });
   }
 
   // Everything else needs the account's token: a member's Supabase access token, or an anonymous one.
@@ -210,11 +241,45 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   if (path === "/v1/orders" && post) {
     // Buying needs a login (ADR-0008): the payment belongs to someone who can get it back.
     if (!isMember) return error("loginRequired", 403);
-    const product = productById((await body(req)).productId);
+    const b = await body(req);
+    const product = productById(b.productId);
     if (!product) return error("badProduct");
+    const provider = b.provider === "payapp" ? "payapp" : "toss";
+    const phone = mobileNumber(b.phone);
+    if (provider === "payapp" && !payments.payapp) return error("providerOff", 503);
+    if (provider === "payapp" && !phone) return error("badPhone");
     const orderId = `dm_${randomId(18)}`;
-    await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price }, at);
+    await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider }, at);
+    if (provider === "payapp" && payments.payapp) {
+      // The phone number goes to PayApp, which requires it, and is not kept here.
+      const site = req.headers.get("Origin") ?? "";
+      const r = await requestPayment(
+        payments.payapp,
+        {
+          orderId,
+          name: product.kind === "pass" ? "딜러 마스터 30일 이용권" : `딜러 마스터 크레딧 ${product.credits}`,
+          amount: product.price,
+          phone,
+          feedbackUrl: `${url.origin}/v1/webhooks/payapp`,
+          returnUrl: `${url.origin}/v1/payapp/return?site=${encodeURIComponent(allowedOrigins(env).includes(site) ? site : (allowedOrigins(env)[0] ?? ""))}&orderId=${orderId}`,
+        },
+        fetcher,
+      );
+      if (!r.ok || !r.body.mul_no || !/^https?:\/\//.test(r.body.payurl ?? "")) {
+        console.error("payapp payrequest failed", orderId, r.ok ? "no payurl" : `${r.code} ${r.message}`);
+        return error("paymentFailed", 502);
+      }
+      await store.setRequestNo(orderId, r.body.mul_no);
+      return json({ orderId, amount: product.price, credits: product.credits, productId: product.id, payUrl: r.body.payurl }, 201);
+    }
     return json({ orderId, amount: product.price, credits: product.credits, productId: product.id }, 201);
+  }
+
+  // The result page asks until PayApp's notice has arrived.
+  if (path.startsWith("/v1/orders/") && req.method === "GET") {
+    const order = await store.order(path.slice("/v1/orders/".length, 80));
+    if (!order || order.accountId !== accountId) return error("badOrder", 404);
+    return json({ status: order.status, credits: order.credits, entries: await entries() });
   }
 
   if (path === "/v1/payments/confirm" && post) {
@@ -222,7 +287,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const orderId = str(b.orderId, 64);
     const paymentKey = str(b.paymentKey, 200);
     const order = orderId ? await store.order(orderId) : null;
-    if (!order || order.accountId !== accountId || !paymentKey) return error("badOrder", 404);
+    if (!order || order.accountId !== accountId || order.provider !== "toss" || !paymentKey) return error("badOrder", 404);
     // The amount in the success URL can be edited: it must be the order's own amount.
     if (Number(b.amount) !== order.amount) return error("amountMismatch");
     if (order.status === "created") {

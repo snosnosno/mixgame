@@ -17,9 +17,9 @@ export function useBuy() {
   const { t } = useI18n();
   const buy = useCredits((s) => s.buy);
   const errorText = useCreditError();
-  return async (p: (typeof PRODUCTS)[number]) => {
+  return async (p: (typeof PRODUCTS)[number], phone = "") => {
     const item = p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
-    const r = await buy(p.id, `${t("appTitle")} ${item}`);
+    const r = await buy(p.id, `${t("appTitle")} ${item}`, phone);
     return r.ok ? "" : errorText(r.error);
   };
 }
@@ -42,7 +42,7 @@ export function useCreditError() {
   const { t } = useI18n();
   return (code: string) => {
     const key = `creditError_${code}` as MessageKey;
-    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin"].includes(code) ? key : "creditError_generic");
+    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "badPhone"].includes(code) ? key : "creditError_generic");
   };
 }
 

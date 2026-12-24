@@ -7,6 +7,7 @@
 - `src/index.ts`: 라우트(`handle`). 원장 규칙은 `../src/credits/`의 앱 코드를 그대로 씁니다.
 - `src/store.ts`: D1 접근(계정·원장·주문·환불)
 - `src/toss.ts`: 토스페이먼츠 승인·취소·조회
+- `src/payapp.ts`, `src/payappOrders.ts`: 페이앱 결제요청·취소, 결제통보 검증과 반영 (`plan/adr/0009-payapp.md`)
 - `src/payments.ts`: 환불과, 토스의 결제 상태에 원장 맞추기
 - `src/admin.ts`, `src/adminPage.ts`: 운영자 API와 화면
 - `src/supabaseAuth.ts`: 회원 로그인 토큰(Supabase JWT, ES256/RS256)을 공개키(JWKS)로 검증 (`plan/adr/0008-member-login.md`)
@@ -22,14 +23,18 @@
 | POST | `/v1/auth/link` | Bearer 익명 토큰 + `X-Supabase-Token` | 로그인한 Supabase 사용자를 이 기기의 익명 계정에 연결(`linked: "new"`, 익명 토큰은 무효가 됨)하거나, 이미 연결된 계정을 알려 줍니다(`"existing"`). 새로 연결하려면 토큰의 `user_metadata.agreed_at`(가입 동의)이 있어야 합니다 |
 | POST | `/v1/earn` | Bearer 토큰 | `{source, key}` 보상 적립(규칙·상한은 서버가 판정) |
 | POST | `/v1/spend` | Bearer 토큰 | `{sink: "play", target: 판 ID}` 한 판 시작. 이용권 → 오늘 무료 판(한국 날짜로 3판) → 1크레딧 순서로 내고, 같은 판 ID는 한 번만 셉니다 |
-| POST | `/v1/orders` | Bearer 회원 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 회원이 아니면 `403 loginRequired` |
+| POST | `/v1/orders` | Bearer 회원 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 페이앱은 `{productId, provider: "payapp", phone}` → `payUrl` 추가. 휴대폰 번호는 저장하지 않습니다. 회원이 아니면 `403 loginRequired` |
 | POST | `/v1/payments/confirm` | Bearer 토큰 | `{paymentKey, orderId, amount}` 금액을 대조하고 토스에 승인을 요청합니다. 같은 주문은 한 번만 충전합니다 |
 | GET | `/v1/orders` | Bearer 토큰 | 내 결제 내역(주문 번호, 환불액) |
 | POST | `/v1/webhooks/toss` | - | 토스 결제 상태 알림. 본문의 주문 번호로 토스에 다시 조회해 반영합니다 |
+| GET | `/v1/orders/{orderId}` | Bearer 토큰 | 내 주문의 상태. 페이앱 결과 화면이 통보가 올 때까지 확인합니다 |
+| POST | `/v1/webhooks/payapp` | 페이앱 연동 키·해시 | 페이앱 결제통보. 맞으면 `SUCCESS`, 아니면 `FAIL`(페이앱이 다시 보냄) |
+| GET·POST | `/v1/payapp/return` | - | 결제를 마친 브라우저를 앱의 결과 화면으로 돌려보냅니다 |
 | GET | `/admin` | - | 운영자 화면(토큰은 화면에서 입력) |
 | POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문 |
 | POST | `/v1/admin/account` | Bearer ADMIN_TOKEN | `{q}` 계정 번호, 회원 이메일 또는 주문 번호로 잔액·주문·내역 조회 |
 | POST | `/v1/admin/refund` | Bearer ADMIN_TOKEN | `{orderId, reason?}` 크레딧 팩: 크레딧을 먼저 회수하고 남은 충전분 비율로 토스 취소. 이용권: 0크레딧 `refund` 항목을 넣어 효과를 멈추고(대기 중에도 멈춤) 환불 규정의 금액으로 토스 취소 |
+| POST | `/v1/admin/resolve-refund` | Bearer ADMIN_TOKEN | `{orderId, canceled}` 답을 못 받은 페이앱 환불을 운영자가 확인해 끝내기 |
 | POST | `/v1/admin/sync` | Bearer ADMIN_TOKEN | `{orderId}` 토스의 결제 상태와 맞추기 |
 | POST | `/v1/admin/delete-account` | Bearer ADMIN_TOKEN | `{accountId}` 크레딧 내역 삭제(주문·환불 기록은 보관). 충전 크레딧이나 대기 중인 환불이 있으면 `hasPaidCredits`, 이용 중인 이용권이 있으면 `hasPurchase`로 거절 |
 | POST | `/v1/admin/grant` | Bearer ADMIN_TOKEN | `{accountId, ref, credits}` 수동 지급(오류 신고 보상 등, 1~1000. 같은 ref는 한 번만) |
@@ -58,6 +63,7 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 | `NEXT_PUBLIC_CREDITS_API` | Worker 주소 (예: `https://dealer-master-credits.<계정>.workers.dev`) | 로컬 모드(구매 불가) |
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://tmktvtyjmaaafnsmyiya.supabase.co` | 로그인 없음 → 구매 불가 |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase의 publishable 키(`sb_publishable_…`, 공개용) | 로그인 없음 → 구매 불가 |
+| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `payapp`이면 페이앱으로 받습니다. 약관·개인정보 문구도 함께 바뀝니다 | 토스페이먼츠 |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 `test_ck_…` / `live_ck_…`(시크릿 키와 같은 API 개별 연동 키 쌍) | 구매 버튼 비활성 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 배너 광고 없음 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Google Ad Manager 보상형 광고 단위 경로 (예: `/12345678/dealer-master-rewarded`) | 보상형 광고 없음. 설정하면 빌드가 GPT 도메인을 CSP에 넣습니다 |
@@ -67,6 +73,16 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 사업자 정보(상호·대표자·사업자등록번호·통신판매업 신고번호·주소)는 `src/lib/business.ts`에 있습니다.
 
 `NEXT_PUBLIC_CREDITS_API`를 넣으면 빌드가 그 출처를 CSP `connect-src`에 자동으로 넣습니다(`scripts/build-sw.mjs`).
+
+## 페이앱으로 받기
+1. `npm run server:setup`을 실행해 페이앱 판매자 관리 > 설정 > 연동정보의 네 값을 넣습니다(`PAYAPP_USERID`, `PAYAPP_LINKKEY`, `PAYAPP_LINKVAL`, `PAYAPP_REQUESTKEY`). 하나라도 없으면 페이앱 구매는 막혀 있습니다.
+2. GitHub Variables에 `NEXT_PUBLIC_PAYMENT_PROVIDER` = `payapp`을 넣고 앱을 다시 배포합니다. 변수를 지우면 토스로 돌아갑니다.
+3. 통보 주소는 주문마다 서버가 보내므로 페이앱 관리자에 따로 등록하지 않습니다.
+
+- **테스트 모드가 없습니다.** 첫 확인은 가장 싼 상품(3,900원)을 실제로 결제하고 운영자 화면에서 환불합니다.
+- **통보가 오지 않으면 충전되지 않습니다.** 페이앱 매뉴얼에 조회 API가 없어 "맞추기"를 할 수 없습니다. 통보는 5분 간격으로 10번까지 다시 옵니다. 그래도 안 오면 페이앱 관리자에서 결제를 확인하고 취소하거나, 크레딧은 "지급"으로 넣습니다.
+- **환불 답을 받지 못했을 때:** 페이앱 관리자에서 취소 여부를 보고 "취소됨" 또는 "취소 안 됨"을 누릅니다. 통보가 오면 저절로 끝납니다. 부분 환불은 두 번 나갈 수 있어 서버가 다시 보내지 않습니다.
+- **정산이 끝난 결제**는 API로 취소되지 않습니다. "거절"이 나오면 페이앱 관리자에서 정산금을 반환하고 취소를 요청합니다. 취소되면 통보로 크레딧이 회수됩니다.
 
 ## 운영
 - **테스트 결제**: 토스 테스트 키(`test_ck`/`test_sk`)로 실제 결제창을 띄우면 돈이 나가지 않습니다. 상점 → 충전 → 성공 화면 → 잔액 확인 → 관리자 환불까지 한 번 해 봅니다.

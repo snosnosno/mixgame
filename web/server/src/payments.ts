@@ -1,11 +1,15 @@
 import { productById } from "../../src/credits/catalog";
 import { refundFor, replay } from "../../src/credits/ledger";
 import type { Order, Refund, Store } from "./store";
+import type { PayAppKeys } from "./payapp";
+import { cancelHeld } from "./payappOrders";
 import { cancelPayment, outcomeUnknown, paymentOfOrder } from "./toss";
 
 export interface PaymentContext {
   store: Store;
   secretKey: string;
+  /** null: PayApp is not set up. */
+  payapp: PayAppKeys | null;
   at: string;
   fetcher: typeof fetch;
 }
@@ -13,6 +17,15 @@ export interface PaymentContext {
 export const refundedWon = (refunds: readonly Refund[]) => refunds.reduce((s, r) => s + r.amount, 0);
 /** One past the highest number in use: a dropped refund may leave a gap. */
 const nextRef = (orderId: string, refunds: readonly Refund[]) => `${orderId}:${1 + Math.max(-1, ...refunds.map((r) => Number(r.ref.slice(orderId.length + 1))))}`;
+
+/** Records money the provider gave back without us, with the credits it bought. False: another event took the number. */
+export async function takeBack(c: PaymentContext, order: Order, amount: number, reason: string, eventNo: string | null = null): Promise<boolean> {
+  // The operator may cancel more than is unspent; the balance still never goes below zero.
+  const paid = replay(await c.store.entries(order.accountId)).paid;
+  const credits = Math.max(0, Math.min(Math.ceil((order.credits * amount) / order.amount), paid));
+  const ref = nextRef(order.orderId, await c.store.refunds(order.orderId));
+  return c.store.addRefund(order, { ref, orderId: order.orderId, credits, amount, reason, status: "done", at: c.at, eventNo });
+}
 
 /**
  * Brings an order in line with Toss: adds the credits of an approved payment we never recorded
@@ -22,7 +35,7 @@ const nextRef = (orderId: string, refunds: readonly Refund[]) => `${orderId}:${1
  */
 export async function syncOrder(c: PaymentContext, orderId: string): Promise<boolean> {
   const order = await c.store.order(orderId);
-  if (!order) return false;
+  if (!order || order.provider !== "toss") return false;
   const r = await paymentOfOrder(c.secretKey, orderId, c.fetcher);
   if (!r.ok) return false;
   const { status, paymentKey, totalAmount, balanceAmount } = r.body;
@@ -34,11 +47,8 @@ export async function syncOrder(c: PaymentContext, orderId: string): Promise<boo
   const refunds = await c.store.refunds(orderId);
   const extra = canceled - refundedWon(refunds);
   if (extra > 0) {
-    // The operator may cancel more than is unspent; the balance still never goes below zero.
-    const paid = replay(await c.store.entries(order.accountId)).paid;
-    const credits = Math.max(0, Math.min(Math.ceil((order.credits * extra) / order.amount), paid));
     // Another event took the number: report failure, so that Toss sends this one again.
-    if (!(await c.store.addRefund(order, { ref: nextRef(orderId, refunds), orderId, credits, amount: extra, reason: "토스에서 취소", status: "done", at: c.at }))) return false;
+    if (!(await takeBack(c, order, extra, "토스에서 취소"))) return false;
   }
   // Toss has canceled at least what we hold: anything pending went through.
   if (canceled > 0 && extra >= 0) await c.store.settleRefunds(orderId, balanceAmount === 0);
@@ -56,6 +66,7 @@ export async function refundOrder(c: PaymentContext, order: Order, reason: strin
   if (order.status !== "paid" || !order.paymentKey) return { ok: false, status: 404, error: "badOrder" };
   const refunds = await c.store.refunds(order.orderId);
   let refund = refunds.find((r) => r.status === "pending");
+  const again = !!refund;
   if (!refund) {
     const { credits, amount } = refundFor(await c.store.entries(order.accountId), order, refundedWon(refunds), c.at);
     // Passes hold no credits: their refund ends them instead (store.addRefund).
@@ -68,6 +79,7 @@ export async function refundOrder(c: PaymentContext, order: Order, reason: strin
       return { ok: false, status: 409, error: "busy" };
     }
   }
+  if (order.provider === "payapp") return cancelHeld(c, order, refund, again);
   const { ref, credits, amount, at } = refund;
   const r = await cancelPayment(
     c.secretKey,
