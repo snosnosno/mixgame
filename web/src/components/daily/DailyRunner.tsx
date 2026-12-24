@@ -164,7 +164,7 @@ export function DailyRunner() {
   const score = plan ? log.reduce((s, e) => s + scoreOf(plan, e), 0) : 0;
 
   return (
-    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave}>
+    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave} view={`${phase}:${segment}:${current?.n}`} wide={phase === "intro" || phase === "playing"}>
       {phase === "start" && (
         <DailyStart
           plan={shownPlan}

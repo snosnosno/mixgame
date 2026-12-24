@@ -1385,7 +1385,7 @@ export const en: Record<MessageKey, string> = {
   poGive: "Stack a {chip} chip",
   poStack: "Stack {n}",
   poStackGive: "Stack {n}: {amount}",
-  poSplitInto: "Split between how many?",
+  poSplitInto: "Split into",
   poCountHint: "First pick how many players to split between. You get one stack each.",
   poBreak: "Make change",
   poBreakChip: "Break a {chip} chip",

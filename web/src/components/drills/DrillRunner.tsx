@@ -250,6 +250,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       icon={<IconHiLow className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
       backHref={common ? "/" : `/games/${variant}/`}
+      view={`${phase}:${current?.n}`}
+      wide={phase === "playing"}
     >
       {phase === "start" && gate === "wait" && <StartWait />}
 

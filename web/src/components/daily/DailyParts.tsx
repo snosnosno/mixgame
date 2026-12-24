@@ -96,8 +96,8 @@ export function DailyStatus({ plan, segment, n, score, elapsed }: { plan: DailyP
   const { t } = useI18n();
   const s = plan.segments[segment];
   return (
-    <div className="mb-3 flex items-center gap-3">
-      <div className="panel flex items-baseline gap-2 px-4 py-2">
+    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2">
+      <div className="panel flex items-baseline gap-2 px-4 py-2 [@media(max-height:760px)]:py-1.5">
         <span className="eyebrow">{t("score")}</span>
         <span key={score} className="tabular animate-pop text-2xl font-extrabold leading-none text-gold-300">
           {score}
@@ -129,9 +129,9 @@ export function Interstitial({ plan, segment }: { plan: DailyPlan; segment: numb
     <div role="status" className="flex flex-1 animate-pop flex-col items-center justify-center gap-3 py-10 text-center">
       <p className="eyebrow">{fill(t("dailyGameOf"), { n: segment + 1, total: plan.segments.length })}</p>
       <p className="text-6xl font-black tracking-tight text-gold-300 drop-shadow">{spec.short}</p>
-      <p className="text-xl font-extrabold">{spec.name[lang]}</p>
+      <p className="text-balance break-keep text-3xl font-black">{spec.name[lang]}</p>
       <VariantBadges spec={spec} size="md" />
-      <p className="rounded-full border border-white/15 bg-white/[0.06] px-4 py-1 text-sm font-bold text-white/85">{drillName(t, s.drill)}</p>
+      <p className="rounded-full border border-white/15 bg-white/[0.06] px-5 py-1.5 text-xl font-extrabold text-white">{drillName(t, s.drill)}</p>
     </div>
   );
 }

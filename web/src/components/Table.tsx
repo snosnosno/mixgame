@@ -124,7 +124,7 @@ export function PlayerTile({
 export function Badge({ children, tone }: { children: ReactNode; tone: "gold" | "sky" }) {
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-px text-[10px] font-extrabold tracking-wide ${
+      className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-px text-[10px] font-extrabold tracking-wide ${
         tone === "gold" ? "bg-gold-400 text-felt-950" : "bg-low text-felt-950"
       }`}
     >

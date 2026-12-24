@@ -82,12 +82,15 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
   const [dealIn] = useState(!reveal);
   const explain = reveal ? explainShowdown(q, lang) : null;
   return (
-    <>
-      {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} title={q.board2 && t("boardNo").replace("{n}", "1")} />}
-      {q.board2 && <Board cards={q.board2} width={widths.board} deal={dealIn && !reveal} title={t("boardNo").replace("{n}", "2")} />}
+    // Wide play screens: the two boards side by side and one more hand across, so the table needs no scrolling.
+    <div className="@container">
+      <div className="@min-[60rem]:flex @min-[60rem]:justify-center @min-[60rem]:gap-6">
+        {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} title={q.board2 && t("boardNo").replace("{n}", "1")} />}
+        {q.board2 && <Board cards={q.board2} width={widths.board} deal={dealIn && !reveal} title={t("boardNo").replace("{n}", "2")} />}
+      </div>
       {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
       {q.draws && <p className="eyebrow mb-2 text-center">{t("drawRounds").replace("{n}", String(q.draws[0]?.length ?? 0))}</p>}
-      <div className={`grid ${stud ? "grid-cols-1 gap-2" : columns === 3 ? "grid-cols-3 gap-3" : "grid-cols-2 gap-3"}`}>
+      <div className={`grid ${stud ? "grid-cols-1 gap-2 @min-[60rem]:grid-cols-2" : columns === 3 ? "grid-cols-3 gap-3" : "grid-cols-2 gap-3 @min-[60rem]:grid-cols-3"}`}>
         {q.hands.map((hand, seat) => (
           <PlayerTile
             key={hand.join()}
@@ -118,7 +121,7 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
           />
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -190,12 +193,14 @@ function Ask({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   // Double board: "보드 1 승자는?" (one side a board) or "보드 1 하이 승자는?" (HI/LO).
   const ownBoard = side.board ? sides.filter((s) => s.board === side.board).length : 0;
   const key: MessageKey = sides.length === 1 || ownBoard === 1 ? (ownBoard ? "selectHalfAll" : "selectWinner") : side.half === "high" ? "selectHighAll" : noWinner ? "selectLowAll" : "selectHalfAll";
+  // The question large, its "(all on a split)" smaller: the two fit one line on a phone.
+  const [question, hint] = t(key).replace("{half}", halfName(t, side, sides)).split(" (");
   const board = ownBoard > 1 ? `${t("boardNo").replace("{n}", String(side.board))} ` : "";
   return (
     <Task
       ask={
         <>
-          {sides.length > 1 && halfBadge(side, sides)} <span className={side.half === "high" ? undefined : "text-low"}>{board}{t(key).replace("{half}", halfName(t, side, sides))}</span>
+          {sides.length > 1 && halfBadge(side, sides)} <span className={side.half === "high" ? undefined : "text-low"}>{board}{question} {hint && <span className="text-[0.68em] font-bold">({hint}</span>}</span>
         </>
       }
       how={a.stage >= sides.length ? undefined : t(noWinner ? "howShowdownLow" : "howShowdown")}

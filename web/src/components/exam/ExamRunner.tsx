@@ -116,6 +116,8 @@ export function ExamRunner() {
       game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined}
       icon={<IconCrown className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? leave : undefined}
+      view={`${phase}:${current?.segment}:${current?.n}`}
+      wide={phase === "playing"}
     >
       {phase === "start" && waiting && <StartWait />}
       {phase === "start" && locked && <LockGate />}
@@ -214,7 +216,7 @@ export function ExamRunner() {
 function ExamStatus({ done, at }: { done: number; at: number }) {
   const { t } = useI18n();
   return (
-    <div className="mb-3 flex items-center gap-3">
+    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2">
       <div className="min-w-0 flex-1">
         <div className="flex gap-0.5" aria-hidden>
           {Array.from({ length: EXAM_QUESTIONS }, (_, i) => (
