@@ -35,3 +35,22 @@ for (const size of SIZES) {
     });
   }
 }
+
+// One of each kind of answer: keypad, choices, confirm, chips.
+for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "plo8db/showdown", "stud/showdown", "plo8/lowCompare", "nlhe/handName", "nlhe/payout", "nlhe/sidePot", "nlhe/showdownOrder", "27td/drawShortage"]) {
+  test(`${game}: the answer buttons stay at the bottom of the screen, scrolled or not`, async ({ page }) => {
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await page.goto(`/games/${game}/?seed=AUDIT1&players=6`);
+      await page.getByRole("button", { name: "시작", exact: true }).click();
+      await expect(page.locator("[data-ask]")).toBeVisible();
+      const skip = page.getByRole("button", { name: "건너뛰기" });
+      if (await skip.count()) await skip.click();
+      const dock = page.locator("[data-dock]");
+      for (const y of [0, 100000]) {
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await expect.poll(async () => { const b = (await dock.boundingBox())!; return Math.round(b.y + b.height); }).toBe(size.height);
+      }
+    }
+  });
+}

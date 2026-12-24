@@ -4,6 +4,7 @@ import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
+import { Dock } from "../Dock";
 import { useCardWidths } from "@/lib/useCardWidth";
 import type { LowRule, VariantSpec } from "@/poker/variants/spec";
 import { LowWhy } from "./LowWhy";
@@ -215,8 +216,7 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
   const ans = a.answers[a.stage];
   const prev = a.stage > 0 ? a.answers[a.stage - 1] : null;
   return (
-    // Pinned: on a long table the button stays in reach.
-    <div className="sticky bottom-0 z-30 -mx-3 space-y-2 [@media(orientation:landscape)_and_(max-height:500px)]:static border-t border-white/[0.08] bg-felt-950/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 text-center text-sm sm:mx-0 sm:rounded-2xl sm:border">
+    <Dock className="space-y-2 text-center text-sm">
       {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>{halfTag(sides[a.stage - 1], sides)} {prev.status === "correct" ? "✓" : "✗"}</p>}
       <div className="flex items-center justify-center gap-2">
         {canHaveNoWinner(side.rule) && (
@@ -229,7 +229,7 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
           {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>
       </div>
-    </div>
+    </Dock>
   );
 }
 
@@ -355,7 +355,13 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: ShowdownQuestion
     <>
       <Ask q={q} a={a} />
       <Table spec={spec} q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
-      <div className="mt-3">{done ? <Result q={q} a={a} /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}</div>
+      {done ? (
+        <div className="mt-3">
+          <Result q={q} a={a} />
+        </div>
+      ) : (
+        <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />
+      )}
     </>
   );
 }

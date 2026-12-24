@@ -82,7 +82,7 @@ export function PageShell({
           {right ?? <SettingsButtons />}
         </div>
       </header>
-      <main className={`mx-auto flex w-full ${width} flex-1 flex-col px-3 pb-8 pt-4 [@media(max-height:760px)]:pt-2 sm:px-5`}>{children}</main>
+      <main className={`mx-auto flex w-full ${width} flex-1 flex-col px-3 pb-8 pt-4 has-[[data-dock]]:pb-0 sm:has-[[data-dock]]:pb-4 [@media(max-height:760px)]:pt-2 sm:px-5`}>{children}</main>
     </div>
   );
 }

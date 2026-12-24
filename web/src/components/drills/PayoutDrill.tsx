@@ -2,6 +2,7 @@
 
 import { useAutoExplain } from "@/lib/drillPause";
 import { useRef, useState } from "react";
+import { Dock } from "../Dock";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { playSound } from "@/lib/sound";
@@ -244,8 +245,6 @@ function GiveLine({ q, a, active }: { q: PayoutQuestion; a: PayoutAnswer; active
   );
 }
 
-const PAD = "sticky bottom-0 z-30 -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl sm:mx-0 sm:rounded-2xl sm:border";
-
 /** Undo, everything left to the winner picked, and done: pinned to the thumb zone. */
 function PushControls({ inPot, done, canUndo, onRest, onUndo, onSubmit }: { inPot: number; done: boolean; canUndo: boolean; onRest: () => void; onUndo: () => void; onSubmit: () => void }) {
   const { t } = useI18n();
@@ -447,7 +446,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
           )}
           {mode === "chips" ? <Rows q={q} a={a} piles={felt.piles} onSelect={give} fresh={fresh} drag={drag} ready={(stacks[cur]?.length ?? 0) > 0} /> : <Rows q={q} a={a} piles={felt.piles} active={active} onSelect={setActive} fresh={fresh} />}
           {mode === "chips" ? (
-            <div className={PAD}>
+            <Dock>
               <ModeTabs
                 mode={mode}
                 onMode={(m) => {
@@ -471,7 +470,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
                 }}
                 onSubmit={submit}
               />
-            </div>
+            </Dock>
           ) : (
             <NumPad
               value={a.values[active]}

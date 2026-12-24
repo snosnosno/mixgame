@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { Dock } from "./Dock";
 import { useI18n } from "@/i18n/useI18n";
 
 /** Longest amount the pad accepts (digits). */
@@ -37,11 +38,11 @@ export function NumPad({
   top?: ReactNode;
   /** Shares the line with the amount: an answer that is not a number, without making the pad taller. */
   beside?: ReactNode;
-  /** The amount is already shown in `top` (e.g. the row being filled), so no display line. */
+  /** The amount is already shown on the page (e.g. the row being filled), so no display line. */
   hideDisplay?: boolean;
   /** Words on the submit key (default "submit"). */
   submitLabel?: string;
-  /** false: the pad sits in the page instead of pinned to the bottom (long forms above it). */
+  /** false: the keys sit in the page (long forms above them) and only the submit key stays at the bottom. */
   pinned?: boolean;
 }) {
   const { t } = useI18n();
@@ -80,8 +81,13 @@ export function NumPad({
   const digit = `${key} border border-white/10 bg-white/[0.07] hover:bg-white/[0.14]`;
   const amount = value === "" ? "" : formatAmount(Number(value));
 
-  return (
-    <div ref={padRef} className={`${pinned ? "sticky bottom-0 z-30 [@media(orientation:landscape)_and_(max-height:500px)]:static" : "relative"} -mx-3 mt-3 border-t border-white/[0.08] bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl [@media(max-height:760px)]:pt-2 sm:mx-0 sm:rounded-2xl sm:border`}>
+  const submitKey = (
+    <button type="button" className={`${key} btn-primary col-span-3 text-lg ${pinned ? "" : "w-full"}`} disabled={disabled || value === ""} onClick={submit}>
+      {submitLabel ?? t("submit")}
+    </button>
+  );
+  const pad = (
+    <>
       {top}
       <div hidden={hideDisplay} className="mb-2.5 flex items-center gap-1.5 [@media(max-height:760px)]:mb-2">
         {beside}
@@ -108,13 +114,25 @@ export function NumPad({
             {d}
           </button>
         ))}
-        <button type="button" className={digit} disabled={disabled} onClick={() => push("0")}>
+        <button type="button" className={`${digit} ${pinned ? "" : "col-span-4"}`} disabled={disabled} onClick={() => push("0")}>
           0
         </button>
-        <button type="button" className={`${key} btn-primary col-span-3 text-lg`} disabled={disabled || value === ""} onClick={submit}>
-          {submitLabel ?? t("submit")}
-        </button>
+        {pinned && submitKey}
       </div>
-    </div>
+    </>
+  );
+  if (pinned)
+    return (
+      <Dock ref={padRef} tall className="[@media(max-height:760px)]:pt-2">
+        {pad}
+      </Dock>
+    );
+  return (
+    <>
+      <div ref={padRef} className="mt-3">
+        {pad}
+      </div>
+      <Dock>{submitKey}</Dock>
+    </>
   );
 }

@@ -3,6 +3,7 @@
 import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { Dock } from "../Dock";
 import { useCardWidths } from "@/lib/useCardWidth";
 import { describeRuleHand } from "@/poker/eval/describe";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
@@ -65,7 +66,7 @@ function Choices({ q, a, onChoose }: { q: LowCompareQuestion; a: LowCompareAnswe
   const done = a.choice !== null;
   const extra = choicesFor(q.rule).filter((c) => c === "tie" || c === "none");
   return (
-    <div className="mt-3 flex justify-center gap-2.5">
+    <div className="flex justify-center gap-2.5">
       {extra.map((c) => {
         const right = q.answer === c;
         const chosen = a.choice === c;
@@ -108,7 +109,9 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: LowCompareQuesti
     <>
       <Prompt spec={spec} done={a.choice !== null} />
       <Hands q={q} a={a} onChoose={choose} />
-      <Choices q={q} a={a} onChoose={choose} />
+      <Dock>
+        <Choices q={q} a={a} onChoose={choose} />
+      </Dock>
     </>
   );
 }

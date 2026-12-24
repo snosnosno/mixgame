@@ -23,7 +23,7 @@ export function Task({ ask, how, note, still }: { ask: ReactNode; how?: ReactNod
  */
 export function Split({ table, children, fit = "max-sm:[&_section]:max-h-[max(min(29dvh,calc(100dvh-27.1rem)),calc(100dvh-35rem))]" }: { table: ReactNode; children: ReactNode; fit?: string }) {
   return (
-    <div className="md:grid md:grid-cols-2 md:items-start md:gap-5">
+    <div className="max-md:flex max-md:flex-1 max-md:flex-col md:grid md:grid-cols-2 md:items-start md:gap-5">
       <div className={`md:sticky md:top-40 md:[&_section]:aspect-[5/4] ${fit}`}>{table}</div>
       <div className="max-md:contents">{children}</div>
     </div>

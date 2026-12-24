@@ -1,5 +1,6 @@
 "use client";
 
+import { Dock } from "../Dock";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -162,12 +163,14 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: DrawShortageQuestion; 
     <>
       <Ask q={q} done={a.pick !== null} />
       <ShortageTable q={q} after={done} />
-      <ShortageChoices actions={DRAW_SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} onPick={done ? undefined : (pick) => onChange({ pick })} />
       {done && (
         <div className="mx-auto mt-3 w-full max-w-md">
           <Verdict q={q} a={a} />
         </div>
       )}
+      <Dock>
+        <ShortageChoices actions={DRAW_SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} onPick={done ? undefined : (pick) => onChange({ pick })} />
+      </Dock>
     </>
   );
 }

@@ -10,6 +10,7 @@ import { useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
 import { DEFAULT_MIX, dailyPlan, isMixId, type DailyPlan, type MixId } from "@/drills/daily/daily";
 import { PageShell } from "../Shell";
+import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
@@ -189,7 +190,7 @@ export function DailyRunner() {
             (() => {
               const ui = uiOf(plan, current.segment);
               return (
-                <div data-first={current.n === 1 || undefined}>
+                <div data-first={current.n === 1 || undefined} className={PLAY_AREA}>
                   <ui.Play key={`${current.segment}:${current.n}`} spec={getVariant(plan.segments[current.segment].variant)} q={current.q} a={current.a} onChange={answer} />
                 </div>
               );
