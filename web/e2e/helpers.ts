@@ -30,10 +30,12 @@ export async function answerSomething(page: Page, k: number) {
     await submit.click();
     return;
   }
-  // Payout: push the whole pot to one winner, then push.
-  const rest = page.getByRole("button", { name: "남은 팟 전부" });
+  // Payout: one stack, the whole pot on it, pushed to the first winner, then push.
+  const rest = page.getByRole("button", { name: "남은 팟 전부 쌓기" });
   if (await rest.count()) {
+    await page.getByRole("group", { name: "몇 명에게 나눌까요?" }).getByRole("button", { name: "1", exact: true }).click();
     if (await rest.isEnabled()) await rest.click();
+    await page.getByRole("button", { name: /^\d+번 [\d,]+$/ }).first().click();
     await page.getByRole("button", { name: "분배 확인" }).click();
     return;
   }
