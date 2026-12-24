@@ -76,7 +76,7 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 
 ## 페이앱으로 받기
 1. `npm run server:setup`을 실행해 페이앱 판매자 관리 > 설정 > 연동정보의 네 값을 넣습니다(`PAYAPP_USERID`, `PAYAPP_LINKKEY`, `PAYAPP_LINKVAL`, `PAYAPP_REQUESTKEY`). 하나라도 없으면 페이앱 구매는 막혀 있습니다.
-2. GitHub Variables에 `NEXT_PUBLIC_PAYMENT_PROVIDER` = `payapp`을 넣고 앱을 다시 배포합니다. 변수를 지우면 토스로 돌아갑니다.
+2. GitHub Variables에 `NEXT_PUBLIC_PAYMENT_PROVIDER` = `payapp`을 넣고 앱을 다시 배포합니다. 변수를 지우면 토스로 돌아갑니다. 바꾼 뒤에는 서버의 `TOSS_SECRET_KEY`(테스트 키)를 지웁니다. 남아 있으면 토스 테스트 결제로 무료 충전이 됩니다(`plan/LAUNCH_CHECKLIST.md` 4단계).
 3. 통보 주소는 주문마다 서버가 보내므로 페이앱 관리자에 따로 등록하지 않습니다.
 
 - **테스트 모드가 없습니다.** 첫 확인은 가장 싼 상품(3,900원)을 실제로 결제하고 운영자 화면에서 환불합니다.
