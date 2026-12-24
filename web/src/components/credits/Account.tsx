@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { PAYAPP } from "@/credits/enabled";
 import { track } from "@/lib/analytics";
 import { auth, authEnabled, returnUrl } from "@/auth/supabase";
 import { useCredits } from "@/stores/credits";
@@ -217,7 +218,7 @@ export function Account({ notice }: { notice: string }) {
   return (
     <section id="account" className="panel flex scroll-mt-20 flex-col gap-3 p-4" aria-labelledby="account-title">
       <h2 id="account-title" className="text-lg font-extrabold">
-        {t("account_title")}
+        {t(PAYAPP && !member ? "account_optionalTitle" : "account_title")}
       </h2>
       {notice && !member && (
         <p role="alert" className="rounded-xl bg-gold-400/15 px-3 py-2 text-sm font-bold text-gold-100">
@@ -236,7 +237,7 @@ export function Account({ notice }: { notice: string }) {
         />
       ) : (
         <>
-          {!notice && <p className="text-sm leading-snug text-white/75">{t("account_intro")}</p>}
+          {!notice && <p className="text-sm leading-snug text-white/75">{t(PAYAPP ? "account_optionalIntro" : "account_intro")}</p>}
           <SignInForm />
         </>
       )}

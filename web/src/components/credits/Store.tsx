@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
@@ -15,6 +15,7 @@ import { Themes } from "./Themes";
 import { BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
+import { PaySheet } from "./PaySheet";
 
 type Product = (typeof PRODUCTS)[number];
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
@@ -227,28 +228,23 @@ export function Store() {
   const [message, setMessage] = useState("");
   const [loginNotice, setLoginNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [phoneError, setPhoneError] = useState("");
-  const phoneBox = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<Product | null>(null);
   useEffect(() => track("store-view"), []);
   const onBuy = async (p: Product) => {
+    if (PAYAPP) {
+      setPicked(p);
+      return;
+    }
     if (!member) {
       track("buy-login", p.id);
       setLoginNotice(t("account_loginToBuy"));
       document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    // PayApp needs a number; the server checks it again.
-    if (PAYAPP && !/^01[016789]\d{7,8}$/.test(phone.replace(/[\s-]/g, ""))) {
-      setPhoneError(t("creditError_badPhone"));
-      phoneBox.current?.focus();
-      return;
-    }
-    setPhoneError("");
     setBusy(true);
     setMessage("");
     track("buy-click", p.id);
-    setMessage(await buy(p, phone));
+    setMessage(await buy(p));
     setBusy(false);
   };
   const date = (iso: string) => new Date(iso).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { year: "numeric", month: "long", day: "numeric" });
@@ -293,35 +289,7 @@ export function Store() {
           </p>
         )}
 
-        <Account notice={loginNotice} />
-
-        {PAYAPP && canBuy() && member && (
-          <div className="panel flex flex-col gap-2 p-4">
-            <label htmlFor="buy-phone" className="text-lg font-extrabold">
-              {t("buyPhone")}
-            </label>
-            <input
-              id="buy-phone"
-              ref={phoneBox}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel-national"
-              maxLength={20}
-              placeholder="010-0000-0000"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              aria-invalid={phoneError !== ""}
-              aria-describedby="phone-hint phone-error"
-              className="tabular h-11 rounded-lg border border-white/15 bg-black/30 px-3"
-            />
-            <p id="phone-hint" className="text-xs leading-snug text-white/70">
-              {t("buyPhoneHint")}
-            </p>
-            <p id="phone-error" role="alert" className="text-sm font-bold text-red-100 empty:hidden">
-              {phoneError}
-            </p>
-          </div>
-        )}
+        {!PAYAPP && <Account notice={loginNotice} />}
 
         <Section id="credits" title={t("storeBuy")} refund="refundCredits">
           <ul className="grid grid-cols-2 gap-2">
@@ -410,12 +378,16 @@ export function Store() {
 
         <Orders />
 
+        {/* Through PayApp a login is optional: it only carries purchases to other devices. */}
+        {PAYAPP && <Account notice="" />}
+
         <Recovery />
 
         <Link href="/terms/" className="self-center text-sm font-bold text-white/60 underline underline-offset-4 hover:text-white">
           {t("storeTerms")}
         </Link>
       </div>
+      {PAYAPP && <PaySheet product={picked} onClose={() => setPicked(null)} />}
     </PageShell>
   );
 }

@@ -74,7 +74,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       title: "계정 · 기기",
       points: [
         "게임과 무료 크레딧은 가입 없이 쓰며, 크레딧 내역은 이름·연락처 없이 만든 익명 계정에 저장됩니다.",
-        "구매하려면 이메일과 비밀번호로 가입해야 합니다. 가입하면 그 기기의 크레딧이 회원 계정으로 이어지고, 다른 기기에서는 로그인으로 같은 크레딧과 구매 내역을 씁니다. 비밀번호를 잊으면 가입한 이메일로 다시 정합니다.",
+        `${PAYAPP ? "구매도 가입 없이 할 수 있으며, 이메일과 비밀번호로 가입하는 것은 선택입니다." : "구매하려면 이메일과 비밀번호로 가입해야 합니다."} 가입하면 그 기기의 크레딧이 회원 계정으로 이어지고, 다른 기기에서는 로그인으로 같은 크레딧과 구매 내역을 씁니다. 비밀번호를 잊으면 가입한 이메일로 다시 정합니다.`,
         "가입하지 않았다면 기기를 바꾸거나 브라우저 데이터를 지웠을 때 상점의 복구 코드로 되찾을 수 있습니다. 가입하면 복구 코드는 더 이상 쓰이지 않습니다.",
       ],
     },
@@ -144,7 +144,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       title: "Account and devices",
       points: [
         "Games and free credits need no sign-up; credits are kept in an anonymous account, with no name or contact details.",
-        "Buying needs a sign-up with email and password. Signing up carries this device's credits into the member account; on other devices, logging in shows the same credits and purchases. A forgotten password is reset by email.",
+        `${PAYAPP ? "Buying needs no sign-up either; signing up with email and password is optional." : "Buying needs a sign-up with email and password."} Signing up carries this device's credits into the member account; on other devices, logging in shows the same credits and purchases. A forgotten password is reset by email.`,
         "Without a sign-up, the store's recovery code brings credits back on a new device or after clearing browser data. After signing up, the recovery code no longer works.",
       ],
     },
@@ -235,7 +235,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "1. 처리하는 개인정보와 목적",
       points: [
         CREDITS_ENABLED
-          ? `게임은 가입 없이 쓰며, 구매할 때만 이메일로 가입합니다. 이름·${PAYAPP ? "" : "연락처·"}주민등록번호는 받지 않습니다.`
+          ? `${PAYAPP ? "게임과 구매는 가입 없이 할 수 있고, 이메일 가입은 선택입니다." : "게임은 가입 없이 쓰며, 구매할 때만 이메일로 가입합니다."} 이름·${PAYAPP ? "" : "연락처·"}주민등록번호는 받지 않습니다.`
           : "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
         CREDITS_ENABLED
           ? "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다."
@@ -243,9 +243,9 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
         ...(CREDITS_ENABLED
           ? [
               "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
-              "회원(구매자): 이메일, 비밀번호(복원할 수 없는 해시값으로만 보관), 가입·로그인 기록, 약관 동의 시각. 로그인, 구매자 확인, 비밀번호 재설정에 씁니다.",
+              `회원(${PAYAPP ? "선택 가입" : "구매자"}): 이메일, 비밀번호(복원할 수 없는 해시값으로만 보관), 가입·로그인 기록, 약관 동의 시각. 로그인, 구매자 확인, 비밀번호 재설정에 씁니다.`,
               `결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 결제대행사(${PG.ko})가 처리하며 이 앱은 받지 않습니다.`,
-              ...(PAYAPP ? ["휴대폰 번호(구매할 때): 결제창을 여는 데 필요해 페이앱에 전달하고, 이 앱에는 저장하지 않습니다."] : []),
+              ...(PAYAPP ? ["휴대폰 번호(구매할 때): 결제창을 여는 데 필요해 페이앱에 전달합니다. 서버에는 저장하지 않고, 다음 구매를 위해 이용자의 브라우저에만 기억합니다."] : []),
             ]
           : []),
         "자동 수집: 접속 IP, 브라우저 정보, 접속 기록. 서비스 운영과 보안(호스팅 사업자 기록), 방문 통계(쿠키 없이 집계), 광고 제공(광고 사업자의 쿠키·광고 식별자)에 씁니다.",
@@ -341,7 +341,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "1. What we process and why",
       points: [
         CREDITS_ENABLED
-          ? `Games need no sign-up; only buying needs one, with an email. We never ask for your name${PAYAPP ? "" : ", contact details"} or ID numbers.`
+          ? `${PAYAPP ? "Playing and buying need no sign-up; signing up with an email is optional." : "Games need no sign-up; only buying needs one, with an email."} We never ask for your name${PAYAPP ? "" : ", contact details"} or ID numbers.`
           : "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
         CREDITS_ENABLED
           ? "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used."
@@ -349,9 +349,9 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
         ...(CREDITS_ENABLED
           ? [
               "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
-              "Members (buyers): email, password (kept only as a hash that can't be reversed), sign-up and login records, and when the terms were accepted. To log in, identify buyers and reset passwords.",
+              `Members (${PAYAPP ? "optional sign-up" : "buyers"}): email, password (kept only as a hash that can't be reversed), sign-up and login records, and when the terms were accepted. To log in, identify buyers and reset passwords.`,
               `Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by ${PG.en}; this app never receives them.`,
-              ...(PAYAPP ? ["Mobile number (when buying): passed to PayApp, which needs it to open the payment page. This app does not store it."] : []),
+              ...(PAYAPP ? ["Mobile number (when buying): passed to PayApp, which needs it to open the payment page. Our server does not store it; your own browser remembers it for the next purchase."] : []),
             ]
           : []),
         "Collected automatically: IP address, browser details and access logs, for running and securing the service (hosting logs), visit counts (cookieless) and ads (the ad networks' cookies and ad identifiers).",

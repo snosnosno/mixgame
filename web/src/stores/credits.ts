@@ -5,7 +5,7 @@ import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
 import { PRODUCTS, type ThemeId } from "@/credits/catalog";
 import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
-import { CREDITS_ENABLED } from "@/credits/enabled";
+import { CREDITS_ENABLED, PAYAPP } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
 import { accessToken, auth } from "@/auth/supabase";
 import { useToday } from "@/lib/useToday";
@@ -46,6 +46,12 @@ interface CreditsStore {
   signOut: () => Promise<void>;
   /** The token calls go with: the member's access token, or the anonymous one. */
   currentToken: () => Promise<string | null>;
+}
+
+/** Bought credits left, or a pass running: what a switch to another account would leave behind. */
+function holdsPurchase(entries: readonly Entry[]): boolean {
+  const { paid, passUntil } = replay(entries);
+  return paid > 0 || (passUntil !== null && Date.parse(passUntil) > Date.now());
 }
 
 /** How long the result page waits for PayApp's notice: usually there before the player is, about 30 s at most. */
@@ -152,7 +158,9 @@ export const useCredits = create<CreditsStore>()(
         },
 
         buy: async (productId, orderName, phone = "") => {
-          if (!get().member) return { ok: false, error: "loginRequired" };
+          if (!PAYAPP && !get().member) return { ok: false, error: "loginRequired" };
+          // The first visit was offline, so there is no account yet.
+          if (!get().token && !get().member) await get().init();
           const token = await get().currentToken();
           if (!remoteMode() || !token) return { ok: false, error: "noAccount" };
           if (!PRODUCTS.some((p) => p.id === productId)) return { ok: false, error: "badProduct" };
@@ -220,6 +228,8 @@ export const useCredits = create<CreditsStore>()(
             await get().refresh();
             return { ok: true, linked: r.linked };
           } catch (e) {
+            // Not switched: this device holds a purchase. End the login too, or the store would keep asking to link.
+            if (e instanceof ApiError && e.code === "hasPurchase") await (await auth()).signOut().catch(() => undefined);
             return fail(e);
           }
         },
@@ -231,6 +241,8 @@ export const useCredits = create<CreditsStore>()(
         },
 
         restore: async (token) => {
+          // Another account's code would replace the only key to what was bought here.
+          if (token.trim() !== get().token && holdsPurchase(get().entries)) return { ok: false, error: "hasPurchase" };
           try {
             const r = await api.state(token.trim());
             set({ token: token.trim(), accountId: r.accountId, entries: r.entries, online: true });

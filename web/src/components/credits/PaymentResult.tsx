@@ -6,9 +6,10 @@ import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { useCredits } from "@/stores/credits";
 import { PageShell } from "../Shell";
-import { useCreditError } from "./Credits";
+import { PAYAPP } from "@/credits/enabled";
+import { practiceToResume, useCreditError } from "./Credits";
 
-type View = { state: "working" } | { state: "done"; credits: number } | { state: "failed"; message: string } | { state: "canceled" } | { state: "waiting" };
+type View = { state: "working" } | { state: "done"; credits: number } | { state: "failed"; message: string } | { state: "canceled" } | { state: "waiting" } | { state: "elsewhere" };
 
 /**
  * Where the payment provider sends the player back. success: confirm the payment on the server (it checks
@@ -19,9 +20,11 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
   const { t } = useI18n();
   const ready = useCredits((s) => s.ready);
   const confirm = useCredits((s) => s.confirm);
+  const member = useCredits((s) => s.member);
   const awaitPaid = useCredits((s) => s.awaitPaid);
   const errorText = useCreditError();
   const [view, setView] = useState<View>({ state: "working" });
+  const [resume, setResume] = useState("/");
   const sent = useRef(false);
 
   useEffect(() => {
@@ -38,6 +41,7 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
     }
     if (!ready) return;
     sent.current = true;
+    setResume(practiceToResume());
     const orderId = q.get("orderId") ?? "";
     if (q.get("provider") === "payapp") {
       if (!orderId) {
@@ -48,7 +52,7 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
         // Not here yet is not a failure: the player has paid, and paying again would charge twice.
         const waiting = !r.ok && (r.error === "waiting" || r.error === "offline" || r.error === "tooSoon");
         if (!waiting) track(r.ok ? "buy-done" : "buy-fail", r.ok ? ((r.credits ?? 0) > 0 ? "credits" : "item") : "");
-        setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : waiting ? { state: "waiting" } : { state: "failed", message: errorText(r.error) });
+        setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : waiting ? { state: "waiting" } : r.error === "badOrder" ? { state: "elsewhere" } : { state: "failed", message: errorText(r.error) });
       });
       return;
     }
@@ -70,7 +74,7 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
     <PageShell title={t("payTitle")} backHref="/store/">
       <div className="panel mx-auto mt-8 flex w-full max-w-sm flex-col items-center gap-4 px-6 py-8 text-center" aria-live="polite">
         <span aria-hidden className="text-5xl">
-          {view.state === "working" || view.state === "waiting" ? "⏳" : view.state === "done" ? "🪙" : view.state === "canceled" ? "↩️" : "⚠️"}
+          {view.state === "working" || view.state === "waiting" || view.state === "elsewhere" ? "⏳" : view.state === "done" ? "🪙" : view.state === "canceled" ? "↩️" : "⚠️"}
         </span>
         <p className="text-xl font-black">
           {view.state === "working" && t("payConfirming")}
@@ -78,12 +82,28 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
           {view.state === "failed" && t("payFailed")}
           {view.state === "canceled" && t("payCanceled")}
           {view.state === "waiting" && t("payWaiting")}
+          {view.state === "elsewhere" && t("payElsewhere")}
         </p>
         {view.state === "waiting" && <p className="break-keep text-sm text-white/75">{t("payWaitingBody")}</p>}
+        {/* A card app may come back in another browser, which does not know this order. */}
+        {view.state === "elsewhere" && <p className="break-keep text-sm text-white/75">{t("payElsewhereBody")}</p>}
         {view.state === "failed" && view.message && <p className="text-sm text-white/70">{view.message}</p>}
+        {view.state === "done" && (
+          <Link href={resume} className="btn-primary w-full">
+            {t("payResume")}
+          </Link>
+        )}
+        {view.state === "done" && PAYAPP && !member && (
+          <p className="break-keep text-xs leading-snug text-white/70">
+            {t("payKeep")}{" "}
+            <Link href="/store/#account" className="font-bold text-gold-300 underline underline-offset-4">
+              {t("payKeepLink")}
+            </Link>
+          </p>
+        )}
         {view.state !== "working" && (
-          <Link href="/store/" className="btn-primary w-full">
-            {view.state === "done" || view.state === "waiting" ? t("payBack") : t("payRetry")}
+          <Link href="/store/" className={`${view.state === "done" ? "btn-ghost" : "btn-primary"} w-full`}>
+            {view.state === "done" || view.state === "waiting" || view.state === "elsewhere" ? t("payBack") : t("payRetry")}
           </Link>
         )}
       </div>

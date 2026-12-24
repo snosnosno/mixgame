@@ -42,8 +42,27 @@ export function useCreditError() {
   const { t } = useI18n();
   return (code: string) => {
     const key = `creditError_${code}` as MessageKey;
-    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "badPhone"].includes(code) ? key : "creditError_generic");
+    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "badPhone", "hasPurchase"].includes(code) ? key : "creditError_generic");
   };
+}
+
+const RETURN_KEY = "dm-return";
+/** Remembers the practice a player left to buy, for this tab. */
+export function rememberPractice() {
+  try {
+    sessionStorage.setItem(RETURN_KEY, window.location.pathname);
+  } catch {
+    // Storage blocked: the result page offers the home page instead.
+  }
+}
+/** Where to go on practising after buying: the practice left, or home. */
+export function practiceToResume(): string {
+  try {
+    const path = sessionStorage.getItem(RETURN_KEY) ?? "";
+    return /^\/(games|exam)\/[\w/-]*$/.test(path) ? path : "/";
+  } catch {
+    return "/";
+  }
 }
 
 /** Header chip: balance, links to the store. */
@@ -95,10 +114,10 @@ export function LockGate() {
       <p className="text-balance break-keep text-sm leading-snug text-white/75">{t(REWARDED_ENABLED ? "lockOutBody" : "lockOutBodyNoAd")}</p>
       <RewardedAdButton />
       <div className="flex w-full flex-col gap-2">
-        <Link href="/store/#credits" className="btn-primary">
+        <Link href="/store/#credits" className="btn-primary" onClick={rememberPractice}>
           {t("lockBuyCredits")}
         </Link>
-        <Link href="/store/#pass" className="btn-ghost">
+        <Link href="/store/#pass" className="btn-ghost" onClick={rememberPractice}>
           {t("lockBuyPass")}
         </Link>
         <Link href="/daily/" className="btn-ghost">
