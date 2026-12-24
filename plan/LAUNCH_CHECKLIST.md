@@ -25,7 +25,9 @@
 - [x] 토스 테스트 결제로 충전된 계정 0개, 남은 충전 크레딧 0, 이용권 0개(운영 DB 집계). 회수할 것이 없습니다. 4단계 직전에 한 번 더 셉니다
 - [ ] 문의 전화 `NEXT_PUBLIC_SUPPORT_PHONE`이 없음 (표시 의무)
 - [ ] `NEXT_PUBLIC_PAYMENT_PROVIDER`가 없음 → 지금 빌드는 토스
-- [ ] **실사이트 상점은 토스 테스트 결제로 열려 있음**(`NEXT_PUBLIC_CREDITS_ENABLED=1`, `test_ck_…`). 돈을 내지 않고 충전할 수 있으므로 4단계에서 닫습니다
+- [x] 서버의 `TOSS_SECRET_KEY`(테스트 키)를 지움 → 토스 테스트 결제로 무료 충전할 수 없음. 전환 전까지 실사이트 상점은 토스 화면이 나오지만 결제는 실패합니다
+- [ ] 서버에 `ADMIN_TOKEN`이 없어 운영자 화면을 쓸 수 없음 → 4단계의 `server:setup`이 새로 만들어 **한 번만** 보여 줍니다
+- [ ] 가입 확인 메일이 나간 기록이 없고 Resend용 DNS 레코드도 없음 → 2단계 필요
 - [ ] **자동 배포는 꺼져 있음**: GitHub Secrets가 없어 `deploy` 작업이 "성공"으로 보여도 배포는 건너뜁니다. main에 합친 뒤 4단계의 명령으로 직접 배포합니다
 - [ ] 옛 Flutter 사이트(GitHub Pages): 저장소 Settings → Pages에서 끄기
 - 확인하지 못함: 페이앱 심사·업종 승인, Supabase 주소 설정·메일 문구, SMTP, 실제 페이앱 결제·환불, 광고, 법률 자문
@@ -103,7 +105,7 @@ Supabase 기본 메일은 **프로젝트 팀원 주소로만, 시간당 몇 통�
    ```bash
    npm run server:setup
    ```
-   Cloudflare 로그인 → 마이그레이션(`0004_payapp.sql`) → 배포 → 7단계에서 `y`를 누르고 페이앱 네 값을 하나씩 붙여 넣기 → 상태 확인.
+   Cloudflare 로그인 → 마이그레이션(`0004_payapp.sql`) → 배포 → 운영자 토큰 생성(**한 번만 보여 줌, 비밀번호 관리자에 저장**) → 6단계(토스 키)는 `N` → 7단계에서 `y`를 누르고 페이앱 네 값을 하나씩 붙여 넣기 → 상태 확인.
    비밀값은 **이름**만 확인합니다: `npx wrangler secret list -c server/wrangler.jsonc` → `PAYAPP_USERID`, `PAYAPP_LINKKEY`, `PAYAPP_LINKVAL`, `PAYAPP_REQUESTKEY`
 3. **PR 병합 → 사이트 배포**: main CI의 check·e2e가 통과하면 그 실행의 `web-out`을 올립니다(Windows에서 만든 `out/`은 올리지 않습니다).
    ```bash
@@ -111,11 +113,11 @@ Supabase 기본 메일은 **프로젝트 팀원 주소로만, 시간당 몇 통�
    npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=main
    ```
 4. **실사이트 확인**: `/store/`에 테스트 결제 안내가 없고, 로그인한 뒤 상품을 누르면 휴대폰 번호 입력 → 페이앱 결제 화면으로 이어지는지 봅니다.
-5. **토스 키 삭제**: 남아 있으면 옛 화면이나 API로 토스 테스트 결제를 해 무료로 충전할 수 있습니다.
+5. **토스 키 삭제**(2026-12-24 완료, 이름 목록에 없는지만 확인): 남아 있으면 옛 화면이나 API로 토스 테스트 결제를 해 무료로 충전할 수 있습니다.
    ```bash
    npx wrangler secret delete TOSS_SECRET_KEY -c server/wrangler.jsonc
    ```
-   GitHub Variables의 `NEXT_PUBLIC_TOSS_CLIENT_KEY`도 지웁니다. 나중에 `server:setup`을 다시 실행하면 6단계(토스 키)는 `N`으로 건너뜁니다.
+   GitHub Variables의 `NEXT_PUBLIC_TOSS_CLIENT_KEY`도 지웁니다.
 
 ### 문제가 생기면
 - **새 결제 막기**: `npx wrangler secret delete PAYAPP_USERID -c server/wrangler.jsonc`. 페이앱 구매가 막힙니다. 이미 결제한 손님의 통보와 환불도 함께 멈추므로, 통보가 다시 오는 동안(5분 간격 10번) 원인을 고치고 `npx wrangler secret put PAYAPP_USERID -c server/wrangler.jsonc`로 되돌립니다.
