@@ -385,7 +385,11 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
   };
   const drag = useChipDrag(
     // Chips leave the pot only onto a stack: dropped on a winner, they go on the stack picked.
-    (from, to, d, n) => move(from, from === "pot" && typeof to === "number" ? stackAt(cur) : to, d, n),
+    (from, to, d, n) => {
+      if (!move(from, from === "pot" && typeof to === "number" ? stackAt(cur) : to, d, n)) return;
+      // The stack just built from the pot is the one picked.
+      if (from === "pot" && isStack(to)) setCur(Number(to.slice(1)));
+    },
     // A tap on the pot stacks on the stack picked; a tap on a stack's chip picks that stack.
     (from, d, n) => {
       if (isStack(from)) {

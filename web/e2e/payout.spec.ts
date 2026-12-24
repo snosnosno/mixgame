@@ -150,6 +150,18 @@ test("payout drill on a touch screen: a long press stacks every chip held, a chi
   await tray(1).tap();
   await expect.poll(() => amount(1)).toBe(held + 25_000);
   await expect(stackTray(page)).toHaveAccessibleName("스택 1 0");
+
+  // Any stack takes chips dragged from the pot, picked or not, and is picked by it.
+  await split(page, 3);
+  for (const n of [3, 2]) {
+    const [px, py] = await centre(page.getByRole("button", { name: "25,000 칩 쌓기", exact: true }));
+    const [sx, sy] = await centre(stackTray(page, n));
+    await touch("touchStart", px, py);
+    for (let k = 1; k <= 5; k++) await touch("touchMove", px + ((sx - px) * k) / 5, py + ((sy - py) * k) / 5);
+    await touch("touchEnd");
+    await expect(stackTray(page, n)).toHaveAccessibleName(`스택 ${n} 25,000`);
+    await expect(stackTray(page, n)).toHaveAttribute("aria-pressed", "true");
+  }
   await context.close();
 });
 
