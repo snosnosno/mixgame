@@ -62,12 +62,29 @@ interface GoatCounter {
 const counter = (): GoatCounter | undefined =>
   typeof window === "undefined" ? undefined : (window as unknown as { goatcounter?: GoatCounter }).goatcounter;
 
-/** Counts an event (no-op when analytics is off, blocked or not loaded yet). */
+/** Events from before count.js loaded: a screen opened directly counts itself first. Capped, as a blocked script never loads. */
+let waiting: string[] = [];
+
+/** Counts an event (no-op when analytics is off or blocked). */
 export function track(event: DrillEvent, ...parts: string[]) {
   try {
-    counter()?.count({ path: eventPath(event, ...parts), event: true });
+    const path = eventPath(event, ...parts);
+    const c = counter();
+    if (c?.count) c.count({ path, event: true });
+    else if (GOATCOUNTER_CODE && waiting.length < 20) waiting = [...waiting, path];
   } catch {
     // Analytics must never break a drill.
+  }
+}
+
+/** Sends the events that were waiting for count.js. */
+export function flushEvents() {
+  const paths = waiting;
+  waiting = [];
+  try {
+    for (const path of paths) counter()?.count({ path, event: true });
+  } catch {
+    // ignore
   }
 }
 

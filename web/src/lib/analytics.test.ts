@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { eventPath, track } from "./analytics";
+import { eventPath, flushEvents, track } from "./analytics";
 
 describe("analytics events", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -24,5 +24,15 @@ describe("analytics events", () => {
       throw new Error("blocked");
     });
     expect(() => track("signup")).not.toThrow();
+  });
+
+  it("keeps events from before the script loaded and sends them once", () => {
+    flushEvents();
+    track("store-view");
+    const count = vi.fn();
+    vi.stubGlobal("window", { goatcounter: { count } });
+    flushEvents();
+    flushEvents();
+    expect(count.mock.calls).toEqual([[{ path: "store-view", event: true }]]);
   });
 });

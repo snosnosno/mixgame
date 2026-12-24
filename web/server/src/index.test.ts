@@ -186,7 +186,7 @@ describe("limits and faults", () => {
 
 describe("visits (GoatCounter)", () => {
   const visits = (days?: number) => call("POST", "/v1/admin/visits", { admin: true, body: { days } });
-  const hit = (path_id: number, path: string, count: number, event = false) => ({ path_id, path, count, event, stats: [{ day: "2026-12-11", daily: count - 1 }, { day: "2026-12-12", daily: 1 }] });
+  const hit = (path_id: number, path: string, count: number, event = false) => ({ path_id, path, count, event, stats: [{ day: "2026-12-10", daily: 0 }, { day: "2026-12-11", daily: count - 1 }, { day: "2026-12-12", daily: 1 }] });
 
   it("needs the operator's token, and says so when no key is set", async () => {
     expect((await call("POST", "/v1/admin/visits", { token: "guess" })).status).toBe(401);
@@ -210,7 +210,8 @@ describe("visits (GoatCounter)", () => {
       status: 200,
       json: {
         total: 7,
-        days: [{ name: "2026-12-11", count: 5 }, { name: "2026-12-12", count: 2 }],
+        // A day nobody came stays in, or the chart would join the days around it.
+        days: [{ name: "2026-12-10", count: 0 }, { name: "2026-12-11", count: 5 }, { name: "2026-12-12", count: 2 }],
         pages: [{ name: "/games/plo", count: 7 }],
         events: { "drill-start": 10 },
         refs: [{ name: "Google", count: 4 }, { name: "", count: 3 }],
