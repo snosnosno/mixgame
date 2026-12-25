@@ -150,6 +150,15 @@ describe("all-in hand: scoring", () => {
     expect(allInHandMarks(q, play(q, { swap: true }))).toEqual({ amounts: true, eligible: false, winners: true, chips: true });
   });
 
+  it("a wrong amount in one pot does not hide players swapped into another", () => {
+    const [main, side] = play(q).pots.rows;
+    const rows = [
+      { amount: main.amount, eligible: side.eligible },
+      { amount: String(Number(side.amount) + 100), eligible: main.eligible },
+    ];
+    expect(allInHandMarks(q, { ...play(q), pots: { rows, submitted: true } })).toMatchObject({ amounts: false, eligible: false });
+  });
+
   it("the order of the pots and blank rows do not matter; an extra or missing pot does", () => {
     const right = play(q);
     const rows = right.pots.rows;

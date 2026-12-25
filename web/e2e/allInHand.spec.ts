@@ -85,7 +85,7 @@ test("a miss shows the answer and the hand goes on; the last hand leads to the r
   for (let n = 1; n <= 3; n++) {
     const q = deal("plo", seed, 4, n);
     await buildPots(page, q, 100);
-    await expect(page.getByText("오답", { exact: true })).toBeVisible();
+    await expect(page.locator("[data-verdict]").getByText("오답", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "정답", exact: true })).toContainText(pots(q)[0].amount.toLocaleString("en-US"));
     await next(page);
     await award(page, q, true);
@@ -106,6 +106,20 @@ test("a miss shows the answer and the hand goes on; the last hand leads to the r
   expect(state[1]).toHaveLength(3);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await expect(page.getByRole("region", { name: "내 팟", exact: true })).toBeVisible();
+
+  // From the missed questions: the same hands again, each step's verdict read out, focus kept in the question.
+  await page.goto("/notes/");
+  await page.getByRole("button", { name: "3문제 다시 풀기" }).click();
+  await expect(page.getByText("1 / 3")).toBeVisible();
+  const total = Number((await page.getByText(/^총 [\d,]+$/).innerText()).replace(/\D/g, ""));
+  const q = [1, 2, 3].map((n) => deal("plo", seed, 4, n)).find((x) => x.bets.result.total === total)!;
+  await buildPots(page, q);
+  await expect(page.locator('[aria-live="polite"]', { hasText: "정답!" })).toHaveCount(1);
+  await next(page);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  await award(page, q);
+  await page.getByRole("button", { name: "확인", exact: true }).click();
+  await expect(page.getByText("2 / 3")).toBeVisible();
 });
 
 test("keyboard only: one hand from the pots to the settlement", async ({ page }) => {

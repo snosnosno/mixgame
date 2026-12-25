@@ -6,7 +6,7 @@ import { showdownAmong } from "@/poker/showdown";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { buttonOrder, changedUp, payoutPoints, payoutPossible, startPayout, type PayoutAnswer, type PayoutQuestion } from "../payout/payout";
 import { dealShowdown, isDone as winnersDone, points as winnerPoints, possiblePoints as winnersPossible, startAttempt, type ShowdownAttempt, type ShowdownQuestion } from "../showdown/showdown";
-import { filledRows, generateSidePot, matchRows, SP_MAX_PLAYERS, SP_MIN_PLAYERS, SP_UNIT, startSidePot, type SidePotAnswer, type SidePotQuestion } from "../sidePot/sidePot";
+import { filledRows, generateSidePot, sidePotPoints, sidePotPossible, SP_MAX_PLAYERS, SP_MIN_PLAYERS, SP_UNIT, startSidePot, type SidePotAnswer, type SidePotQuestion } from "../sidePot/sidePot";
 import type { DrillDefinition, DrillOptions } from "../types";
 
 /**
@@ -128,6 +128,15 @@ export function stepAnswered(q: AllInHandQuestion, a: AllInHandAnswer): boolean 
   return payout ? payout.submitted : winnersDone(q.showdowns[pot], winners);
 }
 
+/** Whether the step just answered is right. */
+export function stepRight(q: AllInHandQuestion, a: AllInHandAnswer): boolean {
+  if (a.stage === "pots") return sidePotPoints(q.bets, a.pots) === sidePotPossible(q.bets);
+  if (a.stage !== "award") return allInHandPoints(q, a) === AH_POINTS;
+  const pot = potAt(a);
+  const { winners, payout } = a.awards[pot];
+  return payout ? payoutPoints(q.payouts[pot], payout) === payoutPossible(q.payouts[pot]) : winnerPoints(winners) === winnersPossible(q.showdowns[pot]);
+}
+
 /** "Continue": from a result to the next step. The same answer while the step is still open. */
 export function advance(q: AllInHandQuestion, a: AllInHandAnswer): AllInHandAnswer {
   if (!stepAnswered(q, a)) return a;
@@ -155,11 +164,14 @@ export function allInHandMarks(q: AllInHandQuestion, a: AllInHandAnswer): AllInH
   const seats = (xs: readonly number[]) => [...xs].sort((x, y) => x - y).join();
   const amounts = sameList(rows.map((r) => Number(r.amount)), pots.map((p) => p.amount));
   const groups = sameList(rows.map((r) => seats(r.eligible)), pots.map((p) => seats(p.eligible)));
-  // Right amounts with the right groups, but swapped between pots: the players are in the wrong pot.
-  const paired = matchRows(q.bets, { ...a.pots, rows }).every((k) => k !== null);
+  // The right groups, but swapped between pots: a row with a pot's amount needs the players of such a pot.
+  const paired = rows.every((r) => {
+    const same = pots.filter((p) => p.amount === Number(r.amount));
+    return same.length === 0 || same.some((p) => seats(p.eligible) === seats(r.eligible));
+  });
   const winners = a.awards.every((w, k) => winnerPoints(w.winners) === winnersPossible(q.showdowns[k]));
   const cuts = a.awards.every((w, k) => !isSplit(q, k) || (w.payout !== null && payoutPoints(q.payouts[k], w.payout) === payoutPossible(q.payouts[k])));
-  return { amounts, eligible: groups && (!amounts || paired), winners, chips: winners && cuts };
+  return { amounts, eligible: groups && paired, winners, chips: winners && cuts };
 }
 
 export const allInHandPoints = (q: AllInHandQuestion, a: AllInHandAnswer) => Object.values(allInHandMarks(q, a)).filter(Boolean).length;

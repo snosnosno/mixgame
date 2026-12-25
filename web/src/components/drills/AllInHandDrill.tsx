@@ -5,7 +5,7 @@ import { useAutoExplain } from "@/lib/drillPause";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { VariantSpec } from "@/poker/variants/spec";
-import { advance, AH_POINTS, allInHandMarks, allInHandPoints, isSplit, potAt, startAllInHand, stepAnswered, type AllInHandAnswer, type AllInHandMarks, type AllInHandQuestion, type AwardAnswer } from "@/drills/allInHand/allInHand";
+import { advance, AH_POINTS, allInHandMarks, allInHandPoints, isSplit, potAt, startAllInHand, stepAnswered, stepRight, type AllInHandAnswer, type AllInHandMarks, type AllInHandQuestion, type AwardAnswer } from "@/drills/allInHand/allInHand";
 import { formatAmount } from "../NumPad";
 import { fillText, potName, seatLabel } from "../PotBreakdown";
 import { Dock } from "../Dock";
@@ -73,15 +73,15 @@ function Award({ spec, q, a, onChange, pot }: PlayProps & { pot: number }) {
   const finished = awardOrder(q).filter((k) => a.awards[k].seen);
   return (
     <>
+      {!answered && finished.length > 0 && (
+        <p className="tabular mb-2 text-center text-xs font-semibold text-white/70">
+          {t("ahFinished")}: {finished.map((k, i) => <span key={k}>{i > 0 && " · "}<PotLine q={q} pot={k} /></span>)}
+        </p>
+      )}
       <ShowdownPlay key={`win${pot}`} spec={spec} q={q.showdowns[pot]} a={award.winners} onChange={(winners) => set({ winners })} only={potSeats(q, pot)} />
       {answered && (
         <p className="tabular mt-2 text-center text-base font-extrabold text-gold-200">
           {isSplit(q, pot) ? fillText(t("ahCutNext"), { pot: potName(t, pot), amount: q.payouts[pot].pot }) : <PotLine q={q} pot={pot} />}
-        </p>
-      )}
-      {!answered && finished.length > 0 && (
-        <p className="tabular mt-2 text-center text-xs font-semibold text-white/70">
-          {t("ahFinished")}: {finished.map((k, i) => <span key={k}>{i > 0 && " · "}<PotLine q={q} pot={k} /></span>)}
         </p>
       )}
     </>
@@ -167,6 +167,10 @@ function Play({ spec, q, a, onChange }: PlayProps) {
   }, [step, answered, a.stage]);
   return (
     <>
+      {/* The runner reads out finished questions only; each step's verdict is read out here. */}
+      <p aria-live="polite" className="sr-only">
+        {answered && a.stage !== "settle" && t(stepRight(q, a) ? "correctTitle" : "wrongTitle")}
+      </p>
       <Steps q={q} a={a} />
       {a.stage === "pots" ? (
         <PotBuilder q={q.bets} a={a.pots} button={q.button} fit={POTS_FIT} onChange={(pots) => onChange({ ...a, pots })} />
