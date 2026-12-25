@@ -92,7 +92,7 @@ function PotTabs({ rows, cur, onSelect, onAdd, onRemove }: { rows: SPRow[]; cur:
               >
                 <span className="block truncate text-[11px] font-bold text-white/75">
                   {name}
-                  {row.eligible.length > 0 && <span className="tabular ml-1 text-gold-200/90">({row.eligible.map((s) => s + 1).join("·")})</span>}
+                  {row.eligible.length > 0 && <span className="tabular ml-1 text-gold-200/90 max-sm:hidden">({row.eligible.map((s) => s + 1).join("·")})</span>}
                 </span>
                 <span className={`tabular block text-base font-black ${row.amount ? "text-gold-200" : "text-white/40"}`}>{amount}</span>
               </button>
@@ -132,8 +132,14 @@ function Verdict({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
   );
 }
 
-/** Building the pots, then the pots marked. `button`: the seat with the dealer button, where the hand has one. */
-export function PotBuilder({ q, a, onChange, button }: { q: SidePotQuestion; a: SidePotAnswer; onChange: (a: SidePotAnswer) => void; button?: number }) {
+/** The table on a phone: what is left above the pinned keypad. */
+const FIT = "max-sm:[&_section]:max-h-[max(min(29dvh,calc(100dvh-29rem)),calc(100dvh-37.5rem))]";
+
+/**
+ * Building the pots, then the pots marked. `button`: the seat with the dealer button, where the hand has
+ * one; `fit`: the table's height on a phone, when more than the question sits above it.
+ */
+export function PotBuilder({ q, a, onChange, button, fit = FIT }: { q: SidePotQuestion; a: SidePotAnswer; onChange: (a: SidePotAnswer) => void; button?: number; fit?: string }) {
   const { t } = useI18n();
   const [active, setActive] = useState(0);
   const rows = a.rows;
@@ -179,7 +185,7 @@ export function PotBuilder({ q, a, onChange, button }: { q: SidePotQuestion; a: 
     <>
       <Task still ask={t("spAsk")} how={t("spHint")} />
       <Split
-        fit="max-sm:[&_section]:max-h-[max(min(29dvh,calc(100dvh-29rem)),calc(100dvh-37.5rem))]"
+        fit={fit}
         table={<SPTable q={q} button={button} rows={rows} active={cur} onToggle={(s) => toggle(cur, s)} />}
       >
         <PotTabs rows={rows} cur={cur} onSelect={setActive} onAdd={add} onRemove={remove} />

@@ -26,6 +26,9 @@ const potSeats = (q: AllInHandQuestion, pot: number): PotSeats => ({
   folded: q.bets.seats.flatMap((s, seat) => (s.role === "fold" ? [seat] : [])),
 });
 
+/** The table above the keypad, with the line of steps over it. */
+const POTS_FIT = "max-sm:[&_section]:max-h-[max(min(27dvh,calc(100dvh-31rem)),calc(100dvh-39.5rem))]";
+
 /** Where the hand is: build the pots, each pot, settle. */
 function Steps({ q, a }: { q: AllInHandQuestion; a: AllInHandAnswer }) {
   const { t } = useI18n();
@@ -98,12 +101,12 @@ function Settlement({ q, a }: { q: AllInHandQuestion; a: AllInHandAnswer }) {
   const marks = allInHandMarks(q, a);
   const { returned } = q.bets.result;
   const total = q.bets.result.total;
-  /** Where a seat's chips came from: "메인팟 5,000 + 반환 3,000". */
+  /** Where a seat's chips came from: "메인팟 5,000", "반환 3,000". */
   const parts = (seat: number) =>
     [
       ...q.payouts.flatMap((p, k) => (p.split.amounts[seat] ? [`${potName(t, k)} ${formatAmount(p.split.amounts[seat])}`] : [])),
       ...(returned?.seat === seat ? [`${t("ahReturned")} ${formatAmount(returned.amount)}`] : []),
-    ].join(" + ");
+    ];
   return (
     <>
       <ul data-verdict className="mb-3 grid grid-cols-4 gap-1.5">
@@ -130,7 +133,9 @@ function Settlement({ q, a }: { q: AllInHandQuestion; a: AllInHandAnswer }) {
               <td className="px-2 py-2 text-right text-white/75">{formatAmount(q.bets.seats[seat].amount)}</td>
               <td className="px-3 py-2 text-right">
                 <b className={`text-base ${amount ? "text-gold-200" : "text-white/50"}`}>{formatAmount(amount)}</b>
-                {amount > 0 && <span className="block text-xs text-white/70">{parts(seat)}</span>}
+                {parts(seat).map((p) => (
+                  <span key={p} className="block text-xs text-white/70">{p}</span>
+                ))}
               </td>
             </tr>
           ))}
@@ -152,19 +157,19 @@ function Play({ spec, q, a, onChange }: PlayProps) {
   const pot = a.stage === "award" ? potAt(a) : -1;
   const answered = stepAnswered(q, a);
   const step = `${a.stage}${pot}${pot >= 0 && a.awards[pot].payout ? "cut" : ""}`;
-  // A new step starts at the top of the page; its result comes up at the bottom of a long table.
+  // A new step starts at the top of the page; its result comes up at the bottom, under the table.
   const shown = useRef(`${step}:false`);
   useEffect(() => {
     const now = `${step}:${answered}`;
     if (shown.current === now) return;
     shown.current = now;
-    window.scrollTo(0, answered && a.stage === "award" ? document.documentElement.scrollHeight : 0);
+    window.scrollTo(0, answered && a.stage !== "settle" ? document.documentElement.scrollHeight : 0);
   }, [step, answered, a.stage]);
   return (
     <>
       <Steps q={q} a={a} />
       {a.stage === "pots" ? (
-        <PotBuilder q={q.bets} a={a.pots} button={q.button} onChange={(pots) => onChange({ ...a, pots })} />
+        <PotBuilder q={q.bets} a={a.pots} button={q.button} fit={POTS_FIT} onChange={(pots) => onChange({ ...a, pots })} />
       ) : pot >= 0 ? (
         <Award spec={spec} q={q} a={a} onChange={onChange} pot={pot} />
       ) : (

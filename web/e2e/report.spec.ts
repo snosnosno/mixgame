@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { endGame } from "./helpers";
+import { endGame, tapSeats } from "./helpers";
 
 // The report link needs a support address in the build (NEXT_PUBLIC_SUPPORT_EMAIL).
 const EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
@@ -14,7 +14,7 @@ test("ruling report: after a miss and in review, a mail with the question's code
   await page.goto("/games/nlhe/sidePot/?seed=shot&players=5");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await pad(page, "100");
-  await page.getByRole("group", { name: "자격자" }).first().getByRole("button", { name: "1번", exact: true }).click();
+  await tapSeats(page, 1);
   await page.getByRole("button", { name: "팟 확인" }).click();
   await expect(page.getByText("오답", { exact: true })).toBeVisible();
   const report = page.getByRole("link", { name: "판정이 이상한가요? 신고하기" });

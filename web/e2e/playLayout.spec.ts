@@ -37,7 +37,7 @@ for (const size of SIZES) {
 }
 
 // One of each kind of answer: keypad, choices, confirm, chips.
-for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "plo8db/showdown", "stud/showdown", "plo8/lowCompare", "nlhe/handName", "nlhe/payout", "nlhe/sidePot", "nlhe/showdownOrder", "27td/drawShortage"]) {
+for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "plo8db/showdown", "stud/showdown", "plo8/lowCompare", "nlhe/handName", "nlhe/payout", "nlhe/sidePot", "nlhe/allInHand", "nlhe/showdownOrder", "27td/drawShortage"]) {
   test(`${game}: the answer buttons stay at the bottom of the screen, scrolled or not`, async ({ page }) => {
     for (const size of SIZES) {
       await page.setViewportSize(size);
