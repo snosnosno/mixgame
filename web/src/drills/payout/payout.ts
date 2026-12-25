@@ -247,7 +247,7 @@ export function payableAsIs(stacks: readonly ChipStack[], amounts: readonly numb
  * every colour from the pot's smallest to its largest (the largest may then be missing). Every colour divides the next one up, so the
  * amounts are exact.
  */
-function changedUp(stacks: readonly ChipStack[], amounts: readonly number[]): ChipStack[] {
+export function changedUp(stacks: readonly ChipStack[], amounts: readonly number[]): ChipStack[] {
   const [hi, lo] = [stacks[0].denomination, stacks[stacks.length - 1].denomination];
   const colours = CHIP_DENOMINATIONS.filter((d) => d >= lo && d <= hi);
   let pile = amounts.reduce<ChipStack[]>((p, amount) => chipsFor(amount, colours).stacks.reduce((q, c) => addChips(q, c.denomination, c.count), p), []);

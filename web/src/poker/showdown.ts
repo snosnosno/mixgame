@@ -112,6 +112,20 @@ function wholePotOf(sides: readonly Side[]): number[] | null {
   return same && first.length > 0 ? first : null;
 }
 
+/**
+ * The same showdown among some of the players only (a side pot): the others keep their seat but have
+ * no hand in it (null). One-board games.
+ */
+export function showdownAmong(result: ShowdownResult, seats: readonly number[]): ShowdownResult {
+  const among = <H extends AnyHand>(s: Side<H>): Side<H> => {
+    const perPlayer = s.perPlayer.map((h, i) => (seats.includes(i) ? h : null));
+    const top = best(perPlayer);
+    return { ...s, perPlayer, best: top, winners: top ? perPlayer.flatMap((h, i) => (h && compareScore(h.score, top.score) === 0 ? [i] : [])) : [] };
+  };
+  const sides = result.sides.map(among);
+  return { sides, high: result.high && among(result.high), low: result.low && among(result.low), wholePot: wholePotOf(sides) };
+}
+
 /** Judges a showdown for any variant: winners of each half, each player's best hand and its cards. */
 export function showdown(spec: VariantSpec, deal: Deal, rules: HouseRules = APT_HOUSE_RULES): ShowdownResult {
   if (deal.hands.length < 1) throw new Error("A showdown needs at least one player");

@@ -23,6 +23,8 @@ export interface DrillDefinition<Q> {
   playerRange(spec: VariantSpec): readonly [number, number];
   /** Blind levels the start screen offers (with "random"); absent = no blind choice. */
   blindLevels?: readonly { small: number; big: number }[];
+  /** The game ends after this many questions, with no clock; absent = the usual 60 seconds. */
+  questions?: number;
   /** Same spec + same rng sequence + same options → same question. */
   generate(spec: VariantSpec, rng: Rng, opts: DrillOptions): Q;
 }
