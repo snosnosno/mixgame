@@ -337,7 +337,7 @@ function Stacks({ stacks, cur, onSelect, drag, fresh }: { stacks: ChipPiles; cur
   );
 }
 
-function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswer; onChange: (a: PayoutAnswer) => void }) {
+export function PayoutPlay({ q, a, onChange }: { q: PayoutQuestion; a: PayoutAnswer; onChange: (a: PayoutAnswer) => void }) {
   const { t } = useI18n();
   const [active, setActive] = useState(0);
   const [mode, setMode] = useState<Mode>("chips");
@@ -596,6 +596,6 @@ export const payoutUI: DrillUI<PayoutQuestion, PayoutAnswer> = {
   isDone: (_q, a) => a.submitted,
   points: payoutPoints,
   possible: payoutPossible,
-  Play,
+  Play: PayoutPlay,
   Review,
 };

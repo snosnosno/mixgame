@@ -33,8 +33,8 @@ export function usePauseHolders(): [paused: boolean, pause: (holder: object, bus
 export const AutoExplain = createContext(false);
 export const useAutoExplain = () => useContext(AutoExplain);
 
-/** While a missed question waits, "next question" from inside the explanation sheet too. */
-export const ExplainNext = createContext<(() => void) | null>(null);
+/** While a missed question waits, "next question" from inside the explanation sheet too (`last`: on to the result). */
+export const ExplainNext = createContext<{ onNext: () => void; last: boolean } | null>(null);
 export const useExplainNext = () => useContext(ExplainNext);
 
 /** Extra content at the foot of the explanation sheet (the ruling report link). */

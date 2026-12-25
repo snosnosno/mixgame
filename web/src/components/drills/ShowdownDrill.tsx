@@ -71,7 +71,13 @@ export const tableColumns = (holeCards: number, players: number) => (holeCards <
 const STUD_BREAKS = [2, 6] as const;
 const STUD_OVERLAP = 0.2;
 
-function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
+/** One pot of several: the seats that can win it, and the seats whose cards are gone. */
+export interface PotSeats {
+  eligible: readonly number[];
+  folded: readonly number[];
+}
+
+export function ShowdownTable({ spec, q, a, reveal, onPick, only }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void; only?: PotSeats }) {
   const { lang, t } = useI18n();
   // Stud: down 2 · up 4 · down 1, set apart, one hand per line so the seven cards stay large.
   const stud = spec.family === "stud";
@@ -92,8 +98,13 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
       {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
       {q.draws && <p className="eyebrow mb-2 text-center">{t("drawRounds").replace("{n}", String(q.draws[0]?.length ?? 0))}</p>}
       <div className={`grid ${stud ? "grid-cols-1 gap-2 @min-[60rem]:grid-cols-2" : columns === 3 ? "grid-cols-3 gap-3" : "grid-cols-2 gap-3 @min-[60rem]:grid-cols-3"}`}>
-        {q.hands.map((hand, seat) => (
+        {q.hands.map((hand, seat) => {
+          const out = !!only && !only.eligible.includes(seat);
+          const folded = !!only?.folded.includes(seat);
+          return (
           <PlayerTile
+            out={out}
+            hand={folded ? <span className="flex flex-1 items-center text-sm font-bold text-white/70">{t("spRoleFold")}</span> : undefined}
             key={hand.join()}
             index={seat}
             row={stud}
@@ -104,7 +115,7 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
             state={tileState(q, a, seat, reveal)}
             badge={explain && explain.map((s, k) => s.winners.includes(seat) && <span key={k}>{halfBadge(s, explain)}</span>)}
             caption={
-              (q.draws || explain) && (
+              out ? !folded && t("ahNotEligible") : (q.draws || explain) && (
                 <>
                   {q.draws && <DrawChips draws={q.draws[seat]} />}
                   {explain?.map((s, half) => (
@@ -118,9 +129,10 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
                 </>
               )
             }
-            onClick={onPick ? () => onPick(seat) : undefined}
+            onClick={onPick && !out ? () => onPick(seat) : undefined}
           />
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -162,7 +174,7 @@ function Mark({ mark }: { mark: HalfMark }) {
   );
 }
 
-function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
+export function ShowdownMarks({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const { lang, t } = useI18n();
   const names = useNames();
   return (
@@ -233,8 +245,11 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
   );
 }
 
-/** Explanation of one finished question: per half, the winners, their hand, the cards and the rule. */
-export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
+/**
+ * Explanation of one finished question: per half, the winners, their hand, the cards and the rule.
+ * `payout` false: without the example of cutting a pot (the all-in hand has real ones).
+ */
+export function ShowdownExplain({ q, payout = true }: { q: ShowdownQuestion; payout?: boolean }) {
   const { lang, t } = useI18n();
   const names = useNames();
   const ruleText = useRuleText();
@@ -271,7 +286,7 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
           {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
         </section>
       ))}
-      <Payout q={q} />
+      {payout && <Payout q={q} />}
     </div>
   );
 }
@@ -349,15 +364,15 @@ function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
   );
 }
 
-function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; onChange: (a: ShowdownAttempt) => void }) {
+export function ShowdownPlay({ spec, q, a, onChange, only }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; onChange: (a: ShowdownAttempt) => void; only?: PotSeats }) {
   const done = isDone(q, a);
   return (
     <>
       <Ask q={q} a={a} />
-      <Table spec={spec} q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
+      <ShowdownTable spec={spec} q={q} a={a} only={only} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
       {done ? (
         <div className="mt-3">
-          <Result q={q} a={a} />
+          <ShowdownMarks q={q} a={a} />
         </div>
       ) : (
         <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />
@@ -371,9 +386,9 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: ShowdownQuestion; a: Sho
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
-      <Table spec={spec} q={q} a={a} reveal />
+      <ShowdownTable spec={spec} q={q} a={a} reveal />
       <div className="mt-3 space-y-2">
-        <Result q={q} a={a} />
+        <ShowdownMarks q={q} a={a} />
         <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
           <IconInfo className="h-4 w-4" /> {t("explanation")}
         </button>
@@ -391,6 +406,6 @@ export const showdownUI: DrillUI<ShowdownQuestion, ShowdownAttempt> = {
   isDone,
   points: (_q, a) => points(a),
   possible: possiblePoints,
-  Play,
+  Play: ShowdownPlay,
   Review,
 };

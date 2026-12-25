@@ -69,6 +69,7 @@ export function PlayerTile({
   breaks,
   hand,
   row,
+  out,
 }: {
   index: number;
   cards: string[];
@@ -86,6 +87,8 @@ export function PlayerTile({
   hand?: ReactNode;
   /** Name beside the cards instead of above them: one hand per line. */
   row?: boolean;
+  /** Not part of this pot: the tile stands back. */
+  out?: boolean;
 }) {
   const { t } = useI18n();
   const cardRow = hand ?? <CardRow cards={cards} width={width} overlap={overlap} breaks={breaks} highlightCards={highlightCards} dimOthers={!!highlightCards} deal={deal} />;
@@ -97,7 +100,7 @@ export function PlayerTile({
       aria-pressed={onClick ? state === "picked" : undefined}
       data-tap={(onClick && !disabled && state === "idle") || undefined}
       className={`group relative flex flex-col items-center gap-2 rounded-2xl border-[1.5px] px-2 pb-2.5 pt-2 transition duration-200
-        enabled:active:scale-[0.97] disabled:cursor-default ${tileStyles[state]}`}
+        enabled:active:scale-[0.97] disabled:cursor-default ${out ? "opacity-45" : ""} ${tileStyles[state]}`}
     >
       {row ? (
         <span className="flex items-center justify-center">

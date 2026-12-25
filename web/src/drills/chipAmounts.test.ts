@@ -7,7 +7,7 @@ import type { DrillId } from "@/poker/variants/spec";
 import { drillFor } from "./registry";
 
 /** Question fields that hold chips (bets, blinds, stacks, pots, shares). Counts and seats are left out. */
-const MONEY_KEYS = new Set(["small", "big", "bringIn", "ante", "to", "increase", "currentBet", "lastFull", "minRaiseTo", "faced", "deadPot", "behind", "own", "potMax", "answer", "unit", "amount", "pot", "each", "prior", "pulled", "added", "options", "total"]);
+const MONEY_KEYS = new Set(["small", "big", "bringIn", "ante", "to", "increase", "currentBet", "lastFull", "minRaiseTo", "faced", "deadPot", "behind", "own", "potMax", "answer", "unit", "amount", "pot", "each", "prior", "pulled", "added", "options", "total", "finals"]);
 
 function moneyIn(value: unknown, key: string | null, out: { key: string; value: number }[]) {
   if (typeof value === "number") {
@@ -17,7 +17,7 @@ function moneyIn(value: unknown, key: string | null, out: { key: string; value: 
   return out;
 }
 
-const BETTING_DRILLS: DrillId[] = ["noLimit", "potLimit", "fixedLimit", "sidePot", "payout", "showdownOrder"];
+const BETTING_DRILLS: DrillId[] = ["noLimit", "potLimit", "fixedLimit", "sidePot", "payout", "showdownOrder", "allInHand"];
 
 describe("chip set (smallest chip 100)", () => {
   it("breaks amounts into the fewest chips of the set", () => {

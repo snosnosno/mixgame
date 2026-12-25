@@ -12,7 +12,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconClose, IconInfo, IconPlus } from "../Icons";
 import { fillText, PotBreakdown, potName, seatLabel } from "../PotBreakdown";
-import { Task } from "./Task";
+import { Split, Task } from "./Task";
 import type { DrillUI } from "./types";
 
 type T = (key: MessageKey) => string;
@@ -37,7 +37,7 @@ const MAX_ROWS = 6;
  * pot (`rows`, `active`): its players are lit, seats with nothing left for it stand back, and tapping
  * a seat puts it in or out.
  */
-function SPTable({ q, rows, active = 0, onToggle }: { q: SidePotQuestion; rows?: SPRow[]; active?: number; onToggle?: (seat: number) => void }) {
+function SPTable({ q, button, rows, active = 0, onToggle }: { q: SidePotQuestion; button?: number; rows?: SPRow[]; active?: number; onToggle?: (seat: number) => void }) {
   const { t } = useI18n();
   const total = q.seats.reduce((s, x) => s + x.amount, 0);
   const inPot = rows && seatsWithChips(q, rows, active);
@@ -50,10 +50,9 @@ function SPTable({ q, rows, active = 0, onToggle }: { q: SidePotQuestion; rows?:
     dimBet: inPot && !inPot[seat],
     status: <span className={ROLE_TONE[s.role]}>{t(ROLE[s.role])}</span>,
   }));
-  // Shorter on phones so the answer rows show above the keypad.
   return (
-    <div className="max-sm:[&>section]:max-h-[33dvh]">
       <BetTable
+        button={button}
         seats={seats}
         onSeatClick={onToggle}
         label={t("spTableLabel")}
@@ -65,75 +64,53 @@ function SPTable({ q, rows, active = 0, onToggle }: { q: SidePotQuestion; rows?:
           </div>
         }
       />
-    </div>
   );
 }
 
-function SeatToggles({ q, row, onToggle, disabled }: { q: SidePotQuestion; row: SPRow; onToggle?: (seat: number) => void; disabled?: boolean }) {
+/** The pots so far on one line: tap one to edit it (its amount on the keypad, its players on the table). */
+function PotTabs({ rows, cur, onSelect, onAdd, onRemove }: { rows: SPRow[]; cur: number; onSelect: (k: number) => void; onAdd: () => void; onRemove: (k: number) => void }) {
   const { t } = useI18n();
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.children[cur]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [cur, rows.length]);
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("spEligible")}>
-      {q.seats.map((_, seat) => {
-        const on = row.eligible.includes(seat);
-        return (
-          <button
-            key={seat}
-            type="button"
-            aria-pressed={on}
-            disabled={disabled}
-            onClick={() => onToggle?.(seat)}
-            className={`tabular min-h-11 min-w-12 rounded-lg border px-2 text-sm font-bold transition ${
-              on ? "border-gold-400 bg-gold-400 text-felt-950" : "border-white/15 bg-white/[0.04] text-white/70 hover:bg-white/10"
-            } disabled:cursor-default`}
-          >
-            {seatLabel(t, seat)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** S8 PotRow: a pot's name and amount (tap to edit it on the keypad) and who can win it. */
-function PotRow({
-  q,
-  index,
-  row,
-  active,
-  onSelect,
-  onToggle,
-  onRemove,
-}: {
-  q: SidePotQuestion;
-  index: number;
-  row: SPRow;
-  active: boolean;
-  onSelect: () => void;
-  onToggle: (seat: number) => void;
-  onRemove?: () => void;
-}) {
-  const { t } = useI18n();
-  const name = potName(t, index);
-  return (
-    <li className={`scroll-mt-20 scroll-mb-76 rounded-2xl border p-2.5 transition ${active ? "border-gold-400/70 bg-gold-400/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
-      <div className="mb-2 flex items-center gap-2">
-        <button type="button" onClick={onSelect} aria-pressed={active} className="flex min-h-11 flex-1 items-center justify-between gap-2 rounded-xl px-2 text-left">
-          <span className="font-extrabold">{name}</span>
-          <span className={`tabular text-lg font-black ${row.amount ? "text-gold-200" : "text-white/30"}`}>{row.amount ? formatAmount(Number(row.amount)) : "—"}</span>
-        </button>
-        {onRemove && (
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={fillText(t("spRemovePot"), { pot: name })}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white/50 hover:bg-lose/15 hover:text-lose"
-          >
-            <IconClose className="h-4 w-4" />
-          </button>
-        )}
+    <div className="flex shrink-0 gap-1.5">
+      <div ref={list} role="group" aria-label={t("spMyPots")} className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+        {rows.map((row, k) => {
+          const name = potName(t, k);
+          const amount = row.amount ? formatAmount(Number(row.amount)) : "—";
+          const on = k === cur;
+          return (
+            <div key={k} className={`flex min-w-[5.25rem] flex-1 items-stretch rounded-xl border transition ${on ? "border-gold-400/70 bg-gold-400/[0.12]" : "border-white/10 bg-white/[0.03]"}`}>
+              <button
+                type="button"
+                aria-pressed={on}
+                aria-label={`${name} ${amount} · ${t("spEligible")} ${row.eligible.map((s) => seatLabel(t, s)).join(", ") || t("spNone")}`}
+                onClick={() => onSelect(k)}
+                className="min-h-12 min-w-0 flex-1 px-2 py-1 text-left leading-tight"
+              >
+                <span className="block truncate text-[11px] font-bold text-white/75">
+                  {name}
+                  {row.eligible.length > 0 && <span className="tabular ml-1 text-gold-200/90">({row.eligible.map((s) => s + 1).join("·")})</span>}
+                </span>
+                <span className={`tabular block text-base font-black ${row.amount ? "text-gold-200" : "text-white/40"}`}>{amount}</span>
+              </button>
+              {on && rows.length > 1 && (
+                <button type="button" onClick={() => onRemove(k)} aria-label={fillText(t("spRemovePot"), { pot: name })} className="inline-flex w-8 shrink-0 items-center justify-center text-white/60 hover:text-lose">
+                  <IconClose className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
-      <SeatToggles q={q} row={row} onToggle={onToggle} />
-    </li>
+      {rows.length < MAX_ROWS && (
+        <button type="button" onClick={onAdd} aria-label={t("spAddPot")} className="btn-ghost min-h-12 shrink-0 px-3">
+          <IconPlus className="h-4 w-4" /> <span className={rows.length > 1 ? "max-sm:hidden" : undefined}>{t("spAddPot")}</span>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -155,7 +132,8 @@ function Verdict({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
   );
 }
 
-function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: SidePotAnswer; onChange: (a: SidePotAnswer) => void }) {
+/** Building the pots, then the pots marked. `button`: the seat with the dealer button, where the hand has one. */
+export function PotBuilder({ q, a, onChange, button }: { q: SidePotQuestion; a: SidePotAnswer; onChange: (a: SidePotAnswer) => void; button?: number }) {
   const { t } = useI18n();
   const [active, setActive] = useState(0);
   const rows = a.rows;
@@ -180,20 +158,11 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
     setActive((x) => Math.max(0, x >= k ? x - 1 : x));
   };
   const cur = Math.min(active, rows.length - 1);
-  const listRef = useRef<HTMLOListElement>(null);
-  const shown = useRef(cur);
-  // Keep the row being edited above the sticky keypad (phones), e.g. right after "add pot".
-  // Not on the first render: the first row already fits, and the timer should stay in view.
-  useEffect(() => {
-    if (shown.current === cur) return;
-    shown.current = cur;
-    listRef.current?.children[cur]?.scrollIntoView({ block: "nearest" });
-  }, [cur]);
   if (a.submitted)
     return (
       <>
         <Task ask={t("spAsk")} />
-        <SPTable q={q} />
+        <SPTable q={q} button={button} />
         <div className="mt-2 space-y-2">
           <Verdict q={q} a={a} />
           <Compare q={q} a={a} />
@@ -209,41 +178,27 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
   return (
     <>
       <Task still ask={t("spAsk")} how={t("spHint")} />
-      {/* Wide screens: the table on the left, the pot builder and keypad on the right (both stay in view). */}
-      <div className="max-md:flex max-md:flex-1 max-md:flex-col md:grid md:grid-cols-2 md:items-start md:gap-5 flat:grid! flat:grid-cols-2 flat:items-start flat:gap-3">
-        <div className="md:sticky md:top-40 flat:sticky flat:top-13 flat:[&_section]:max-h-[calc(100dvh-9rem)]!">
-          <SPTable q={q} rows={rows} active={cur} onToggle={(s) => toggle(cur, s)} />
-        </div>
-        <div className="max-md:contents flat:block!">
-          <ol ref={listRef} className="space-y-2">
-            {rows.map((row, k) => (
-              <PotRow key={k} q={q} index={k} row={row} active={k === cur} onSelect={() => setActive(k)} onToggle={(s) => toggle(k, s)} onRemove={rows.length > 1 ? () => remove(k) : undefined} />
-            ))}
-          </ol>
-          {rows.length < MAX_ROWS && (
-            <button type="button" className="btn-ghost mx-auto mt-2 flex min-h-11" onClick={add}>
-              <IconPlus className="h-4 w-4" /> {t("spAddPot")}
-            </button>
-          )}
-          <NumPad
-            value={rows[cur].amount}
-            onChange={(v) => setRow(cur, { ...rows[cur], amount: v })}
-            label={fillText(t("spAmountLabel"), { pot: potName(t, cur) })}
-            onSubmit={submit}
-            submitLabel={t("spCheck")}
-            // The pot rows above grow as pots are added: a pinned pad would cover them.
-            pinned={false}
-            hideDisplay
-            compact
-          />
-        </div>
-      </div>
+      <Split
+        fit="max-sm:[&_section]:max-h-[max(min(29dvh,calc(100dvh-29rem)),calc(100dvh-37.5rem))]"
+        table={<SPTable q={q} button={button} rows={rows} active={cur} onToggle={(s) => toggle(cur, s)} />}
+      >
+        <PotTabs rows={rows} cur={cur} onSelect={setActive} onAdd={add} onRemove={remove} />
+        <NumPad
+          value={rows[cur].amount}
+          onChange={(v) => setRow(cur, { ...rows[cur], amount: v })}
+          label={fillText(t("spAmountLabel"), { pot: potName(t, cur) })}
+          onSubmit={submit}
+          submitLabel={t("spCheck")}
+          hideDisplay
+          compact
+        />
+      </Split>
     </>
   );
 }
 
 /** Your pots against the right ones, each marked. */
-function Compare({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
+export function Compare({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
   const { t } = useI18n();
   const mine = filledRows(a);
   const marks = matchRows(q, { ...a, rows: mine });
@@ -321,6 +276,6 @@ export const sidePotUI: DrillUI<SidePotQuestion, SidePotAnswer> = {
   isDone: (_q, a) => a.submitted,
   points: sidePotPoints,
   possible: sidePotPossible,
-  Play,
+  Play: PotBuilder,
   Review,
 };

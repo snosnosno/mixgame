@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { IconHistory, IconPlay } from "./Icons";
 
 export function GameOverPanel({
+  title,
   score,
   attempts,
   highScore,
@@ -14,6 +15,8 @@ export function GameOverPanel({
   onReview,
   children,
 }: {
+  /** Default "time's up". */
+  title?: string;
   score: number;
   attempts: number;
   highScore: number;
@@ -29,7 +32,7 @@ export function GameOverPanel({
   const accuracy = attempts > 0 ? Math.round((score / attempts) * 100) : 0;
   return (
     <div className="panel mx-auto mt-6 flex w-full max-w-sm animate-pop flex-col items-center gap-4 px-6 pb-6 pt-7 text-center">
-      <p className="eyebrow">{t("gameOver")}</p>
+      <p className="eyebrow">{title ?? t("gameOver")}</p>
       <div>
         <div className="tabular text-6xl font-black leading-none tracking-tight text-gold-300 drop-shadow">{score}</div>
         <div className="mt-1 text-sm text-white/60">{t("finalScore")}</div>

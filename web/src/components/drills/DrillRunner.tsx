@@ -44,6 +44,7 @@ type Played = { n: number; q: any; a: any };
 /**
  * Common shell for every drill (DrillRunner, plan/02-architecture.md §4): start screen, 60 s timer,
  * score, sounds, records and the review of every question with its explanation.
+ * A drill with `questions` ends after that many instead, with no clock.
  * Questions come from `seed:n`, so a seed in the URL (?seed=abc&players=4) replays the same game.
  */
 export function DrillRunner({ variant, drill }: { variant: string; drill: DrillId }) {
@@ -118,29 +119,39 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setPhase(p);
   };
 
-  const score = log.reduce((s, p) => s + ui.points(p.q, p.a), 0);
-  const total = log.reduce((s, p) => s + ui.possible(p.q), 0);
-  // Question types for the weakness analysis (drills that tag their questions).
-  const tags = ui.tag ? log.map((p) => ({ tag: ui.tag!(p.q), correct: ui.points(p.q, p.a) === ui.possible(p.q) })) : [];
+  const summarize = (played: Played[]) => {
+    const results = played.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
+    const streaks = results.reduce<number[]>((acc, ok) => [...acc, ok ? (acc.at(-1) ?? 0) + 1 : 0], []);
+    return {
+      score: played.reduce((s, p) => s + ui.points(p.q, p.a), 0),
+      total: played.reduce((s, p) => s + ui.possible(p.q), 0),
+      results,
+      streak: streaks.at(-1) ?? 0,
+      bestStreak: Math.max(0, ...streaks),
+      // Question types for the weakness analysis (drills that tag their questions).
+      tags: ui.tag ? played.map((p, i) => ({ tag: ui.tag!(p.q), correct: results[i] })) : [],
+    };
+  };
+  const { score, total, tags, results, streak, bestStreak } = summarize(log);
 
-  const results = log.map((p) => ui.points(p.q, p.a) === ui.possible(p.q));
-  const streaks = results.reduce<number[]>((acc, ok) => [...acc, ok ? (acc.at(-1) ?? 0) + 1 : 0], []);
-  const streak = streaks.at(-1) ?? 0;
-  const bestStreak = Math.max(0, ...streaks);
-
-  // useCountdown keeps the latest callback, so this sees the final score.
-  const timer = useCountdown(phase === "playing" && !waiting && !replaying, () => {
+  /** Ends the game and saves it, once. Takes the questions played: a timer set earlier sees an old `log`. */
+  const finish = (played: Played[]) => {
+    if (phaseRef.current !== "playing") return;
     go("over");
     setMilestone(null);
+    const end = summarize(played);
     const before = progressNow();
-    const newBest = submitResult(variant, drill, { players, score, total, tags, streak: bestStreak, questions: log.length });
+    const newBest = submitResult(variant, drill, { players, score: end.score, total: end.total, tags: end.tags, streak: end.bestStreak, questions: played.length });
     const after = progressNow();
     countGame();
     setIsNewBest(newBest);
     setRewards({ before, after });
     if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
     track("drill-finish", variant, drill);
-  });
+  };
+  // useCountdown keeps the latest callback, so this sees the final log.
+  const timer = useCountdown(phase === "playing" && !waiting && !replaying && !def.questions, () => finish(log));
+  const isLast = (n: number) => def.questions !== undefined && n >= def.questions;
 
   const question = (s: string, n: number): Played => {
     const q = def.generate(spec, createRng(`${s}:${n}`), { players, rules: rulesRef.current, bigBlind: bigBlind ?? undefined });
@@ -208,12 +219,14 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       return;
     }
     nextRef.current = setTimeout(() => {
-      if (phaseRef.current === "playing") setCurrent(question(seed, next.n + 1));
+      if (isLast(next.n)) finish([...log, next]);
+      else if (phaseRef.current === "playing") setCurrent(question(seed, next.n + 1));
     }, FEEDBACK_MS);
   };
 
   const nextQuestion = () => {
     if (!current || !seed) return;
+    if (isLast(current.n)) return finish(log);
     setWaiting(false);
     setExplain(false);
     setCurrent(question(seed, current.n + 1));
@@ -263,7 +276,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           icon={<IconHiLow className="h-9 w-9" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
           steps={t(`steps_${drill}` as MessageKey).split("|")}
-          note={`${t(ui.pointRule)} · ${t("startHowto")}`}
+          note={`${t(ui.pointRule)} · ${def.questions ? t("startHowtoN").replace("{n}", String(def.questions)) : t("startHowto")}`}
           highScore={best}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
@@ -288,7 +301,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
       {phase === "playing" && current && (
         <DrillPause.Provider value={pauseClock}>
-          <StatusBar score={score} remaining={timer.remaining} streak={streak} />
+          <StatusBar score={score} remaining={timer.remaining} streak={streak} hand={def.questions ? { n: current.n, of: def.questions } : undefined} />
           {milestone !== null && <StreakBanner key={milestone} streak={milestone} />}
           <p aria-live="polite" className="sr-only">
             {announce}
@@ -296,7 +309,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           <div ref={questionRef} tabIndex={-1} data-first={current.n === 1 || undefined} className={`${PLAY_AREA} scroll-mb-28 outline-none ${waiting ? "[&_[data-dock]]:static" : ""}`}>
           {explain ? (
             <AutoExplain.Provider value>
-              <ExplainNext.Provider value={nextQuestion}>
+              <ExplainNext.Provider value={{ onNext: nextQuestion, last: isLast(current.n) }}>
                 <ExplainExtra.Provider value={seed ? <ReportLink q={noteOf(seed, current.n, gameRules)} tone="light" /> : null}>
                   <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
                 </ExplainExtra.Provider>
@@ -313,7 +326,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
                 {t(explain ? "backToTable" : "showExplain")}
               </button>
               <button type="button" className="btn-primary flex-[1.4]" onClick={nextQuestion} autoFocus>
-                {t("nextQuestion")} <IconChevron className="h-4 w-4" />
+                {t(isLast(current.n) ? "seeResult" : "nextQuestion")} <IconChevron className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -322,6 +335,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
       {phase === "over" && (
         <GameOverPanel
+          title={def.questions ? t("roundDone") : undefined}
           score={score}
           attempts={total}
           highScore={record?.best[players] ?? 0}

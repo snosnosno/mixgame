@@ -23,8 +23,11 @@ export const QUESTIONS_PER_GAME = 3;
 export const DAILY_PLAYERS = 4;
 /** Drills every day has. POT! first: only the pot-limit games have it, and HORSE has just one of those. */
 const DAILY_MUSTS: readonly DrillId[] = ["potLimit", "showdown"];
-/** Drills no day has: the showdown order asks much the same question in every game. */
-const DAILY_SKIPS: readonly DrillId[] = ["showdownOrder"];
+/**
+ * Drills no day (and no mock exam) has: the showdown order asks much the same question in every game, and
+ * an all-in hand is several questions long. Taking one off this list changes the exams of numbers already shared.
+ */
+const DAILY_SKIPS: readonly DrillId[] = ["showdownOrder", "allInHand"];
 
 export interface DailySegment {
   variant: string;

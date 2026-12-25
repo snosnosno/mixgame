@@ -180,9 +180,10 @@ export function StreakBanner({ streak }: { streak: number }) {
   );
 }
 
-export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }: { score: number; remaining: number; total?: number; streak?: number }) {
+/** `hand`: a game of a set number of questions shows which one this is, in place of the clock. */
+export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0, hand }: { score: number; remaining: number; total?: number; streak?: number; hand?: { n: number; of: number } }) {
   const { t } = useI18n();
-  const low = remaining <= 10;
+  const low = !hand && remaining <= 10;
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
@@ -202,9 +203,12 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/35">
         <div
           className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${low ? "bg-lose" : "bg-gradient-to-r from-gold-500 to-gold-300"}`}
-          style={{ width: `${(remaining / total) * 100}%` }}
+          style={{ width: `${(hand ? hand.n / hand.of : remaining / total) * 100}%` }}
         />
       </div>
+      {hand ? (
+        <span className="tabular panel px-3 py-1.5 text-sm font-extrabold text-gold-200">{t("handOf").replace("{n}", String(hand.n)).replace("{of}", String(hand.of))}</span>
+      ) : (
       <div className={`relative h-12 w-12 shrink-0 [@media(max-height:760px)]:h-10 [@media(max-height:760px)]:w-10 flat:h-8! flat:w-8! ${low ? "animate-shake text-lose" : "text-gold-300"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
         <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
           <circle cx="18" cy="18" r={r} fill="rgb(0 0 0 / 0.35)" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
@@ -223,6 +227,7 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }
         </svg>
         <span className="tabular absolute inset-0 flex items-center justify-center text-sm font-extrabold">{remaining}</span>
       </div>
+      )}
     </div>
   );
 }

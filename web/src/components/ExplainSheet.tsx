@@ -40,8 +40,8 @@ export function ExplainSheet({ open, title, onClose, children }: { open: boolean
         {children}
         {extra && <div className="mt-3 flex justify-center">{extra}</div>}
         {next && (
-          <button type="button" className="btn-primary mt-4 w-full" onClick={next}>
-            {t("nextQuestion")} <IconChevron className="h-4 w-4" />
+          <button type="button" className="btn-primary mt-4 w-full" onClick={next.onNext}>
+            {t(next.last ? "seeResult" : "nextQuestion")} <IconChevron className="h-4 w-4" />
           </button>
         )}
       </div>
