@@ -17,7 +17,7 @@ import { dispose } from "./dispose";
 import { clamp, rollLift, smooth } from "./ease";
 import { buildButton, buildDeck, buildLights, buildTable } from "./furniture";
 import { placeLabels } from "./labels";
-import { darkRoom, FrameTuner, newRenderer, ring } from "./renderer";
+import { closeRenderer, darkRoom, FrameTuner, newRenderer, ring } from "./renderer";
 import type { Held, Motion, Options, Stage } from "./sceneTypes";
 import { ShuffleStage } from "./shuffleStage";
 import { cardBack, cardFace, plainFace } from "./textures";
@@ -78,7 +78,7 @@ export class DealingScene {
   constructor(private readonly opt: Options) {
     this.state = opt.state;
     this.layout = tableLayout(this.state.players, false, this.state.button);
-    this.renderer = newRenderer(opt.canvas);
+    this.renderer = newRenderer(opt.canvas, () => this.wake());
     this.tuner = new FrameTuner(this.renderer);
     darkRoom(this.scene, this.renderer);
 
@@ -795,6 +795,6 @@ export class DealingScene {
     dispose(this.scene);
     this.scene.environment?.dispose();
     this.faces.forEach((t) => t.dispose());
-    this.renderer.dispose();
+    closeRenderer(this.renderer);
   }
 }

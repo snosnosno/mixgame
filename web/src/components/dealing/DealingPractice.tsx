@@ -70,14 +70,14 @@ export function DealingPractice() {
     setLoading(false);
     setNo3d(!ready);
     if (!ready) return setPhase("start");
+    // Dealt before it is paid for.
+    const start = kind === "chips" ? null : withPrep(dealHand(players, kind === "any" ? anyKind(Math.random) : kind, randomSeed(), button !== undefined && button < players ? button : undefined));
     const step = await begin();
     if (step === "busy") return;
     if (step !== "ok") return setPhase(step === "ad" ? "ad" : "start");
     setRound(round + 1);
     track("dealing-start");
-    if (kind === "chips") return setPhase("playing");
-    const n = round + 1;
-    setHand({ n, start: withPrep(dealHand(players, kind === "any" ? anyKind(Math.random) : kind, randomSeed(), button !== undefined && button < players ? button : undefined)) });
+    if (start) setHand({ n: round + 1, start });
     setPhase("playing");
   };
 

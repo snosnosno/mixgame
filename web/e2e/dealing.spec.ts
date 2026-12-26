@@ -37,6 +37,8 @@ const open = async (page: Page, kind?: string, players = 6, digit?: number) => {
     await expect(table).toHaveAttribute("data-step", "deal");
   }
   const at = async (what: "deck" | "front" | "grab" | "aim") => {
+    // The step changes at once, but where things are only with the next frame: let one be drawn first.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(table).toHaveAttribute("data-moving", "0", { timeout: 15_000 });
     const box = (await table.boundingBox())!;
     const [x, y] = (await table.getAttribute(`data-${what}`))!.split(",").map(Number);
@@ -372,11 +374,27 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
     const kinds = await values();
     // One long pull cuts the whole stack into piles.
     if (n === 0) {
+      const first = (await desk.getAttribute("data-stacks"))!.split(",").map(Number);
       await cut(0, 30);
       expect(await left()).toEqual([0]);
       const group = kinds[0] === 25000 ? 4 : 5;
       const piles = Array.from({ length: Math.ceil(counts[0] / group) }, (_, k) => Math.min(group, counts[0] - k * group));
       await expect(page.getByText(`나눈 묶음: ${piles.join(", ")}`)).toBeAttached();
+      // The first pile lies where the stack stood: a tap spreads it, another squares it, and pulled to the left it is a stack again.
+      const box = (await desk.boundingBox())!;
+      const [x, y] = [box.x + first[0], box.y + Number((await desk.getAttribute("data-stacks"))!.split(",")[1]) - 4];
+      await page.mouse.click(x, y);
+      await expect(desk).toHaveAttribute("data-open", "0,0");
+      await left();
+      await page.mouse.click(x, y);
+      await expect(desk).toHaveAttribute("data-open", "");
+      await left();
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 60, y, { steps: 4 });
+      await page.mouse.up();
+      await expect.poll(left).toEqual(counts);
+      await cut(0, 30);
     }
     if (n === 1) {
       await desk.focus();

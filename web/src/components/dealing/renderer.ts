@@ -1,12 +1,20 @@
 import { ACESFilmicToneMapping, Color, Fog, Mesh, MeshBasicMaterial, PMREMGenerator, RingGeometry, WebGLRenderer, type Scene } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-export function newRenderer(canvas: HTMLCanvasElement) {
+/** `redraw`: a phone that took the 3D canvas away in the background gives it back empty. */
+export function newRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
   const r = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   r.toneMapping = ACESFilmicToneMapping;
   r.shadowMap.enabled = true;
+  canvas.addEventListener("webglcontextrestored", redraw);
   return r;
+}
+
+/** Browsers allow only a few 3D canvases: one that has left the page gives its place back at once. */
+export function closeRenderer(r: WebGLRenderer) {
+  r.dispose();
+  if (!r.domElement.isConnected) r.forceContextLoss();
 }
 
 /** A dark room with a little light of its own, for soft reflections. */
