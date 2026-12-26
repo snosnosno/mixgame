@@ -1,0 +1,262 @@
+import { CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { betSpot, CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
+import { distance, type Vec } from "@/dealing/pitch";
+import type { DealState } from "@/dealing/deal";
+import { uncalled } from "@/dealing/showdown";
+import { chipEdge, chipFace } from "./textures";
+
+const KINDS = [
+  { value: 100, base: "#1d1d20", spot: "#e8e2d2", label: "100" },
+  { value: 500, base: "#5b2a86", spot: "#f0d9ff", label: "500" },
+  { value: 1000, base: "#c98a13", spot: "#fff3cf", label: "1K" },
+  { value: 5000, base: "#a3222b", spot: "#ffe6dc", label: "5K" },
+] as const;
+/** The burn cards slide under the pot, so its chips stand a card's breadth above the cloth. */
+const POT_LIFT = 0.16;
+const GAP = 4.05;
+/** Columns of a pile stand close together, the first in the middle. */
+const CLUSTER: readonly Vec[] = [[0, 0], [1, 0], [0.5, -0.87], [-0.5, -0.87], [-1, 0], [-0.5, 0.87], [0.5, 0.87], [1.5, -0.87]].map(([x, z]) => ({ x: x * GAP, z: z * GAP }));
+const UP = new Vector3(0, 1, 0);
+
+type Column = { at: Vec; kinds: number[] };
+const repeat = (kind: number, n: number) => Array.from({ length: n }, () => kind);
+
+/** The fewest chips, biggest first (the bottom of a stack). */
+function fewest(amount: number): number[] {
+  let left = amount;
+  return [3, 2, 1, 0].flatMap((k) => {
+    const n = Math.floor(left / KINDS[k].value);
+    left -= n * KINDS[k].value;
+    return repeat(k, n);
+  });
+}
+
+const cut = (kinds: number[], high: number) => Array.from({ length: Math.ceil(kinds.length / high) }, (_, i) => kinds.slice(i * high, (i + 1) * high));
+const cluster = (columns: number[][]): Column[] => columns.map((kinds, i) => ({ kinds, at: CLUSTER[i % CLUSTER.length] }));
+const betColumns = (amount: number) => cluster(cut(fewest(amount), 14));
+const potColumns = (amount: number) => cluster([3, 2, 1, 0].flatMap((k) => cut(fewest(amount).filter((x) => x === k), 12)));
+
+/** A player's stack keeps some small change: one column of each kind, side by side. */
+function stackColumns(amount: number, out: Vec): Column[] {
+  let left = amount;
+  return KINDS.map(({ value }, k) => {
+    const next = KINDS[k + 1]?.value;
+    const odd = next ? (left % next) / value : left / value;
+    const n = next && left - odd * value >= next ? odd + next / value : odd;
+    left -= n * value;
+    const side = (k - 1.5) * 4.2;
+    return { kinds: repeat(k, n), at: { x: -out.z * side, z: out.x * side } };
+  });
+}
+
+type Key = `${"stack" | "bet" | "extra" | "pot"}:${number}`;
+export type MoveFn = (ms: number, step: (u: number) => void, end?: () => void) => void;
+
+class Pile extends Group {
+  constructor(
+    readonly amount: number,
+    meshes: InstancedMesh[],
+  ) {
+    super();
+    if (meshes.length > 0) this.add(...meshes);
+  }
+  dispose() {
+    this.removeFromParent();
+    for (const m of this.children) (m as InstancedMesh).dispose();
+  }
+}
+
+/** Every chip on the table. At rest it shows the hand's amounts; chips on the way are extra piles. */
+export class ChipBank extends Group {
+  private readonly shape = new CylinderGeometry(CHIP.r, CHIP.r, CHIP.h * 0.97, 32);
+  private readonly looks = KINDS.map(({ base, spot, label }) => {
+    const face = new MeshStandardMaterial({ map: chipFace(base, spot, label), roughness: 0.62 });
+    return [new MeshStandardMaterial({ map: chipEdge(base, spot), roughness: 0.62 }), face, face];
+  });
+  private piles = new Map<Key, Pile>();
+  /** Places whose chips are still on their way: they change when those arrive. */
+  private waiting: Key[] = [];
+  private landed: { pile: Pile; to: Key }[] = [];
+  private held: { pile: Pile; key: Key }[] = [];
+
+  constructor(
+    private readonly move: MoveFn,
+    private l: TableLayout,
+    private s: DealState,
+  ) {
+    super();
+    this.show(s);
+  }
+
+  /** The table changed shape: everything goes to its new place. */
+  place(l: TableLayout) {
+    this.l = l;
+    this.held = [];
+    this.piles.forEach((p) => p.dispose());
+    this.piles = new Map();
+    this.show(this.s);
+  }
+
+  private make(columns: Column[], amount: number): Pile {
+    const meshes = KINDS.flatMap((_, k) => {
+      const spots = columns.flatMap(({ at, kinds }) => kinds.flatMap((kind, i) => (kind === k ? [{ at, i }] : [])));
+      if (spots.length === 0) return [];
+      const mesh = new InstancedMesh(this.shape, this.looks[k], spots.length);
+      spots.forEach(({ at, i }, n) => {
+        // Uneven like chips put down by hand, but the same every time it is drawn.
+        const wobble = (m: number) => (((i * 37 + k * 11 + m) % 9) / 9 - 0.5) * 0.16;
+        mesh.setMatrixAt(n, new Matrix4().compose(new Vector3(at.x + wobble(1), CHIP.h * (i + 0.5), at.z + wobble(5)), new Quaternion().setFromAxisAngle(UP, i * 1.7 + k), new Vector3(1, 1, 1)));
+      });
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return [mesh];
+    });
+    return new Pile(amount, meshes);
+  }
+
+  private home(key: Key): Vector3 {
+    const [kind, n] = [key.split(":")[0], Number(key.split(":")[1])];
+    const p = kind === "stack" ? stackSpot(this.l, n) : kind === "bet" ? betSpot(this.l, n) : kind === "extra" ? extraSpot(this.l, n) : this.l.pots[n];
+    return new Vector3(p.x, kind === "pot" ? POT_LIFT : 0, p.z);
+  }
+
+  private amounts(): [Key, number][] {
+    const s = this.s;
+    const extra = s.step === "return" ? uncalled(s) : null;
+    return [
+      ...s.stacks.map((n, i): [Key, number] => [`stack:${i}`, n]),
+      ...s.front.map((n, i): [Key, number] => [`bet:${i}`, n - (extra?.seat === i ? extra.amount : 0)]),
+      ...s.front.map((_, i): [Key, number] => [`extra:${i}`, extra?.seat === i ? extra.amount : 0]),
+      ...this.l.pots.map((_, k): [Key, number] => [`pot:${k}`, s.pots[k] ?? 0]),
+    ];
+  }
+
+  /** Bring every pile that is not waiting for chips in line with the hand. */
+  show(s: DealState) {
+    this.s = s;
+    for (const [key, amount] of this.amounts()) {
+      const old = this.piles.get(key);
+      if (this.waiting.includes(key) || (key.startsWith("extra") && this.waiting.includes(`bet:${Number(key.slice(6))}`)) || (old?.amount ?? 0) === amount) continue;
+      old?.dispose();
+      this.piles.delete(key);
+      if (amount === 0) continue;
+      const pile = this.make(key.startsWith("stack") ? stackColumns(amount, this.l.out[Number(key.slice(6))]) : key.startsWith("pot") ? potColumns(amount) : betColumns(amount), amount);
+      pile.position.copy(this.home(key));
+      this.piles.set(key, pile);
+      this.add(pile);
+    }
+  }
+
+  /** Slide a pile that no longer belongs to a place to `to`; what lies there changes when it arrives. */
+  private send(pile: Pile, to: Key, ms: number, landed?: () => void) {
+    this.add(pile);
+    const from = pile.position.clone();
+    const goal = this.home(to);
+    this.waiting = [...this.waiting, to];
+    this.move(
+      ms,
+      (u) => pile.position.lerpVectors(from, goal, 1 - (1 - u) ** 2.2),
+      () => {
+        this.landed = [...this.landed, { pile, to }];
+        this.arrive([to]);
+        landed?.();
+      },
+    );
+  }
+
+  /** One load has reached each of `keys`. Chips that landed stay in sight until the last load is there. */
+  private arrive(keys: readonly Key[]) {
+    for (const key of keys) this.waiting = this.waiting.filter((_, i) => i !== this.waiting.indexOf(key));
+    const done = this.landed.filter(({ to }) => !this.waiting.includes(to));
+    this.landed = this.landed.filter((x) => !done.includes(x));
+    for (const { pile } of done) pile.dispose();
+    this.show(this.s);
+  }
+
+  /** The player puts `amount` more in front. */
+  bet(s: DealState, seat: number, amount: number, landed: () => void) {
+    const pile = this.make(betColumns(amount), amount);
+    pile.position.copy(this.home(`stack:${seat}`));
+    this.send(pile, `bet:${seat}`, 380, landed);
+    this.show(s);
+  }
+
+  /** The seat whose bet lies at `p`, if it is not still on its way. */
+  betAt(p: Vec): number | null {
+    const near = this.s.front.flatMap((f, i) => {
+      const spots = this.piles.has(`extra:${i}`) ? [betSpot(this.l, i), extraSpot(this.l, i)] : [betSpot(this.l, i)];
+      const d = Math.min(...spots.map((q) => distance(p, q)));
+      return f > 0 && d < 4.6 && !this.waiting.includes(`bet:${i}`) ? [{ i, d }] : [];
+    });
+    return near.length > 0 ? near.reduce((a, b) => (a.d <= b.d ? a : b)).i : null;
+  }
+
+  potAt(p: Vec): number | null {
+    const k = this.l.pots.findIndex((q, i) => this.piles.has(`pot:${i}`) && !this.waiting.includes(`pot:${i}`) && distance(p, q) < 6.5);
+    return k < 0 ? null : k;
+  }
+
+  /** Chips under the hand: they follow it until they are sent somewhere or put back. */
+  lift(kind: "bet" | "extra" | "pot", n: number) {
+    const key: Key = `${kind}:${n}`;
+    const pile = this.piles.get(key);
+    if (pile && !this.held.some((h) => h.key === key)) this.held = [...this.held, { pile, key }];
+  }
+
+  /** The seats whose bets are in the hand. */
+  lifted = () => this.held.map((h) => Number(h.key.split(":")[1]));
+
+  carry(at: Vec) {
+    this.held.forEach(({ pile }, i) => {
+      const c = CLUSTER[i % CLUSTER.length];
+      pile.position.x += (at.x + c.x - pile.position.x) * 0.4;
+      pile.position.z += (at.z + c.z - pile.position.z) * 0.4;
+    });
+  }
+
+  putBack() {
+    const back = this.held.map(({ pile, key }) => ({ pile, from: pile.position.clone(), to: this.home(key) }));
+    this.held = [];
+    this.move(240, (u) => back.forEach(({ pile, from, to }) => pile.position.lerpVectors(from, to, 1 - (1 - u) ** 2)));
+  }
+
+  /** Let go of the held chips; from here on they are only a sight on the way to `to`. */
+  private release(to: Key, ms: number) {
+    const gone = this.held;
+    this.held = [];
+    for (const { pile, key } of gone) {
+      this.piles.delete(key);
+      this.send(pile, to, ms);
+    }
+  }
+
+  /** The held bets go into the pot. A new side pot is made when they are there. */
+  collect(s: DealState) {
+    const pots = this.l.pots.map((_, k): Key => `pot:${k}`);
+    this.waiting = [...this.waiting, ...pots];
+    this.release("pot:0", 320);
+    this.show(s);
+    this.move(330, () => {}, () => this.arrive(pots));
+  }
+
+  /** The held uncalled chips go back to the player. */
+  giveBack(s: DealState, seat: number) {
+    this.release(`stack:${seat}`, 320);
+    this.show(s);
+  }
+
+  /** `amount` of the held pot goes to the winner; the rest slides back. */
+  pay(s: DealState, seat: number, amount: number) {
+    const at = this.held[0]?.pile.position.clone();
+    const key = this.held[0]?.key;
+    const share = this.make(potColumns(amount), amount);
+    if (at) share.position.copy(at);
+    this.held = [];
+    this.send(share, `stack:${seat}`, 520);
+    this.show(s);
+    const rest = key && this.piles.get(key);
+    if (!rest || !at) return;
+    const to = this.home(key);
+    this.move(320, (u) => rest.position.lerpVectors(at, to, 1 - (1 - u) ** 2));
+  }
+}

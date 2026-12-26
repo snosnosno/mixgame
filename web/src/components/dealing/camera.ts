@@ -34,7 +34,7 @@ function fit(spots: readonly Vec[], aspect: number, angle: number): View {
 
 export function buildViews(l: TableLayout, aspect: number, tall: boolean): { table: View; board: View } {
   const angle = tall ? 0.98 : 0.8;
-  return { table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pot, l.burn, l.deck], aspect, angle + 0.08) };
+  return { table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
 }
 
 export const newCamera = () => new PerspectiveCamera(FOV, 1, 5, 900);
