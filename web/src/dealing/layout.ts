@@ -1,4 +1,4 @@
-import type { Place } from "./firstBoard";
+import type { Place } from "./deal";
 import type { Target, Vec } from "./pitch";
 
 /** Real sizes in cm (poker card 63 × 88 mm, casino chip 39 mm). */
@@ -14,7 +14,12 @@ export interface TableLayout {
   rx: number;
   rz: number;
   deck: Vec;
+  /** The middle of the pot. */
+  pot: Vec;
+  /** The first burn card: its far end is tucked under the pot. */
   burn: Vec;
+  /** Open cloth in front of the dealer: where to tap, and where the turn may be opened first. */
+  front: Vec;
   /** Five board places, left to right. */
   board: Vec[];
   /** Where each seat's cards stop, seat 0 at the dealer's left, going round clockwise. */
@@ -39,11 +44,14 @@ export function tableLayout(players: number, tall: boolean): TableLayout {
   }
   // The narrow table has bets level with its middle: the board lies nearer the dealer there.
   const boardZ = tall ? 8 : -2;
+  const pot = tall ? { x: 14, z: 20 } : { x: 18, z: 14 };
   return {
     rx,
     rz,
     deck: { x: 0, z: rz * (tall ? 0.6 : 0.58) },
-    burn: { x: tall ? 13 : 17, z: rz * (tall ? 0.4 : 0.42) },
+    pot,
+    burn: { x: pot.x, z: pot.z + 5 },
+    front: { x: 0, z: tall ? 21 : 13 },
     board: Array.from({ length: 5 }, (_, i) => ({ x: (i - 2) * BOARD_STEP, z: boardZ })),
     seats,
     out,
@@ -54,5 +62,10 @@ export const betSpot = (l: TableLayout, seat: number): Vec => ({ x: l.seats[seat
 
 export const seatTargets = (l: TableLayout): Target<Place>[] => l.seats.map((s, place) => ({ ...s, place, radius: 10 }));
 export const burnTarget = (l: TableLayout): Target<Place> => ({ ...l.burn, place: "burn", radius: 8 });
-/** The flop is stacked on the first board place; letting go anywhere on the board counts. */
-export const boardTarget = (l: TableLayout): Target<Place> => ({ ...l.board[1], place: "board", radius: 13 });
+/** Burn cards lie apart, so they can be counted. */
+export const burnSpot = (l: TableLayout, k: number): Vec => ({ x: l.burn.x + k * 1.7, z: l.burn.z });
+/** The flop is stacked on the first board place; the turn and river go to the fourth and fifth. */
+export const boardSpot = (l: TableLayout, k: number): Vec => l.board[k < 3 ? 0 : Math.min(k, 4)];
+/** With `out` cards on the board, letting go anywhere near the next place counts. */
+export const boardTarget = (l: TableLayout, out = 0): Target<Place> => ({ ...l.board[out < 3 ? 1 : Math.min(out, 4)], place: "board", radius: 13 });
+export const FRONT_RADIUS = 6;

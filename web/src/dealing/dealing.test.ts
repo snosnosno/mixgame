@@ -1,21 +1,41 @@
 import { describe, expect, it } from "vitest";
 import { FULL_DECK } from "@/poker/core/cards";
 import { createRng } from "@/poker/core/rng";
-import { expectedAction, nextSeat, perform, startFirstBoard, type DealAction, type FirstBoard } from "./firstBoard";
-import { betSpot, boardTarget, burnTarget, CARD, CHIP, seatTargets, tableLayout } from "./layout";
+import { boardCards, expectedAction, nextSeat, perform, startDeal, type DealAction, type DealState } from "./deal";
+import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, CARD, CHIP, FRONT_RADIUS, seatTargets, tableLayout } from "./layout";
 import { aimAt, distance, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime } from "./pitch";
 
-const cards = (s: FirstBoard) => [...s.stub, ...s.hands.flat(), ...s.burns, ...s.board];
-const until = (s: FirstBoard, step: FirstBoard["step"]) => {
+const cards = (s: DealState) => [...s.stub, ...s.hands.flat(), ...s.burns, ...s.board];
+const until = (s: DealState, step: DealState["step"]) => {
   let at = s;
   while (at.step !== step) at = perform(at, expectedAction(at)!).state;
   return at;
 };
 
-describe("first card to flop", () => {
-  it("runs to the flop for every table size, with 52 different cards throughout", () => {
+const steps = (s: DealState, front: boolean) => {
+  const seen: string[] = [];
+  let at = s;
+  for (let a = expectedAction(at); a; a = expectedAction(at)) {
+    if (at.step !== seen.at(-1)) seen.push(at.step);
+    at = perform(at, a.type === "card" ? { ...a, front } : a).state;
+  }
+  return { seen: seen.join(" "), at };
+};
+
+describe("first card to river", () => {
+  it("taps and burns before every street, and the turn and river may be opened either way", () => {
+    const s = startDeal(6, createRng("streets"));
+    const straight = steps(s, false);
+    const front = steps(s, true);
+    expect(straight.seen).toBe("deal tap burn flop flip spread tap burn turn tap burn river");
+    expect(front.seen).toBe("deal tap burn flop flip spread tap burn turn place tap burn river place");
+    expect(front.at).toEqual(straight.at);
+    expect(straight.at.board).toEqual(boardCards(s));
+  });
+
+  it("runs to the river for every table size, with 52 different cards throughout", () => {
     for (let players = 2; players <= 9; players++) {
-      let s = startFirstBoard(players, createRng(`deal:${players}`));
+      let s = startDeal(players, createRng(`deal:${players}`));
       const order: number[] = [];
       for (let a = expectedAction(s); a; a = expectedAction(s)) {
         if (a.type === "card" && typeof a.to === "number") order.push(a.to);
@@ -28,18 +48,22 @@ describe("first card to flop", () => {
       expect(order[players - 1]).toBe(s.button);
       expect(order.slice(players)).toEqual(order.slice(0, players));
       expect(s.hands.every((h) => h.length === 2)).toBe(true);
-      expect([s.burns.length, s.board.length, s.stub.length]).toEqual([1, 3, 52 - players * 2 - 4]);
+      expect([s.burns.length, s.board.length, s.stub.length]).toEqual([3, 5, 52 - players * 2 - 8]);
     }
   });
 
   it("names the mistake and changes nothing, so dealing goes on", () => {
-    const s = startFirstBoard(6, createRng("x"));
+    const s = startDeal(6, createRng("x"));
     const seat = nextSeat(s)!;
-    const cases: [FirstBoard, DealAction, string][] = [
+    const cases: [DealState, DealAction, string][] = [
       [s, { type: "card", to: (seat + 1) % 6 }, "wrongSeat"],
       [s, { type: "card", to: "burn" }, "dealFirst"],
       [s, { type: "card", to: "board" }, "dealFirst"],
+      [until(s, "tap"), { type: "card", to: "burn" }, "tapFirst"],
+      [until(s, "tap"), { type: "card", to: "board" }, "tapFirst"],
       [until(s, "burn"), { type: "card", to: "board" }, "burnFirst"],
+      [until(s, "turn"), { type: "card", to: "burn" }, "alreadyBurned"],
+      [perform(until(s, "turn"), { type: "card", to: "board", front: true }).state, { type: "card", to: "burn" }, "placeFirst"],
       [until(s, "burn"), { type: "card", to: 0 }, "dealtAlready"],
       [until(s, "flop"), { type: "card", to: "burn" }, "alreadyBurned"],
       [until(s, "flop"), { type: "flip" }, "flopFirst"],
@@ -66,6 +90,23 @@ describe("pitching", () => {
           expect(placeAt(p, [...seatTargets(l), burnTarget(l), boardTarget(l)])?.place).toBe(i);
         });
       }
+  });
+
+  it("burn, turn, river and the cloth in front are told apart, thrown or set down", () => {
+    for (const tall of [true, false]) {
+      const l = tableLayout(6, tall);
+      for (const out of [0, 3, 4]) {
+        const thrown = [burnTarget(l), boardTarget(l, out)];
+        for (const t of thrown) {
+          expect(aimAt(l.deck, { x: t.x - l.deck.x, z: t.z - l.deck.z }, thrown)?.place).toBe(t.place);
+          expect(placeAt(t, thrown)?.place).toBe(t.place);
+          expect(distance(t, l.front)).toBeGreaterThan(t.radius);
+        }
+      }
+      expect(distance(l.front, l.deck)).toBeGreaterThan(FRONT_RADIUS + CARD.h / 2);
+      expect(boardSpot(l, 9)).toEqual(l.board[4]);
+      expect(burnSpot(l, 2).x + CARD.w / 2).toBeLessThan(l.rx * 0.7);
+    }
   });
 
   it("cards of neighbouring seats, the burn and the board do not lie on each other", () => {

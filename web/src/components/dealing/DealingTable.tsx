@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
-import { nextSeat, perform, startFirstBoard, type DealAction, type DealMistake, type DealOutcome, type FirstBoard } from "@/dealing/firstBoard";
+import { nextSeat, perform, startDeal, type DealAction, type DealMistake, type DealOutcome, type DealState } from "@/dealing/deal";
 import { PageShell } from "../Shell";
 import type { DealingScene } from "./scene";
 
@@ -13,20 +13,20 @@ const PLAYERS = 6;
 const HINT_AFTER = 2;
 const NOTE_MS = 2600;
 
-/** One hand from the first card to the flop, dealt by hand on a 3D table (plan/2026-12-26-holdem-dealing-design.md, step 1). */
+/** One hand from the first card to the river, dealt by hand on a 3D table (plan/2026-12-26-holdem-dealing-design.md, step 1). */
 export function DealingTable() {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<DealingScene | null>(null);
   const [hand, setHand] = useState(1);
-  const [state, setState] = useState<FirstBoard | null>(null);
+  const [state, setState] = useState<DealState | null>(null);
   const [mistake, setMistake] = useState<{ why: DealMistake; id: number } | null>(null);
   const [mistakes, setMistakes] = useState(0);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let gone = false;
-    let current = startFirstBoard(PLAYERS, Math.random);
+    let current = startDeal(PLAYERS, Math.random);
     let wrongHere = 0;
     const act = (a: DealAction): DealOutcome => {
       const r = perform(current, a);
@@ -65,7 +65,8 @@ export function DealingTable() {
   }, [mistake]);
 
   const seat = state && nextSeat(state);
-  const step = state ? fill(t(`dealStep_${state.step}` as MessageKey), { n: seat === null ? "" : seat + 1, k: (state.board.length ?? 0) + 1 }) : t("dealLoading");
+  const stepKey = state?.step === "tap" && state.board.length > 0 ? "tapNext" : state?.step;
+  const step = state ? fill(t(`dealStep_${stepKey}` as MessageKey), { n: seat === null ? "" : seat + 1, k: (state.board.length ?? 0) + 1 }) : t("dealLoading");
   const done = state?.step === "done";
 
   return (

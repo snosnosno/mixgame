@@ -7,7 +7,7 @@ import {
   ExtrudeGeometry,
   Group,
   InstancedMesh,
-  Matrix4,
+  MathUtils, Matrix4,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -118,10 +118,76 @@ const CHIP_KINDS = [
   { base: "#a3222b", spot: "#ffe6dc", label: "5K" },
 ] as const;
 
-/** Players' stacks behind their cards and the two blinds in front, as in a game about to start. */
+const CHIP_SHAPE = () => new CylinderGeometry(CHIP.r, CHIP.r, CHIP.h * 0.97, 40);
+
+function chipMesh(kind: number, count: number, shape = CHIP_SHAPE()): InstancedMesh {
+  const { base, spot, label } = CHIP_KINDS[kind];
+  const face = new MeshStandardMaterial({ map: chipFace(base, spot, label), roughness: 0.62 });
+  const mesh = new InstancedMesh(shape, [new MeshStandardMaterial({ map: chipEdge(base, spot), roughness: 0.62 }), face, face], count);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Where a player's stack of one kind stands, behind the cards. */
+const stackSpot = (l: TableLayout, seat: number, kind: number) => {
+  const [s, o] = [l.seats[seat], l.out[seat]];
+  return { x: s.x + o.x * 8.2 - o.z * (kind - 1.5) * 4.2, z: s.z + o.z * 8.2 + o.x * (kind - 1.5) * 4.2 };
+};
+const stackHeight = (seat: number, kind: number) => 5 + ((seat * 7 + kind * 5) % 11);
+
+/** The burn cards slide under the pot, so its chips stand a card's breadth above the cloth. */
+const POT_LIFT = 0.16;
+const POT_PILES = [
+  { x: -2.1, z: 1 },
+  { x: 2.1, z: 1 },
+  { x: 0, z: -2.6 },
+];
+
+export interface Bets {
+  mesh: InstancedMesh;
+  /** 0: only the blinds are out; about halfway everybody has called; 1: it is all in the pot. */
+  gather: (u: number) => void;
+}
+
+/** The chips of the first round of betting: two from every player. */
+export function buildBets(l: TableLayout, button: number): Bets {
+  const players = l.seats.length;
+  // Heads-up the button posts the small blind (house rules).
+  const small = players === 2 ? button : (button + 1) % players;
+  const posted = (seat: number) => (seat === small ? 1 : seat === (small + 1) % players ? 2 : 0);
+  const chips = l.seats.flatMap((_, seat) =>
+    [0, 1].map((k) => {
+      const i = seat * 2 + k;
+      const [home, bet, pile] = [stackSpot(l, seat, 0), betSpot(l, seat), POT_PILES[i % 3]];
+      const front = new Vector3(bet.x, CHIP.h * (k + 0.5), bet.z);
+      return {
+        from: k < posted(seat) ? front : new Vector3(home.x, CHIP.h * (stackHeight(seat, 0) + 1.5 - k), home.z),
+        front,
+        pot: new Vector3(l.pot.x + pile.x, POT_LIFT + CHIP.h * (Math.floor(i / 3) + 0.5), l.pot.z + pile.z),
+        turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), i * 1.7),
+      };
+    }),
+  );
+  const mesh = chipMesh(0, chips.length);
+  // The chips travel; the bounds measured on the first frame would hide them.
+  mesh.frustumCulled = false;
+  const one = new Vector3(1, 1, 1);
+  const part = (u: number, from: number, to: number) => MathUtils.smoothstep(u, from, to);
+  const gather = (u: number) => {
+    chips.forEach((c, i) => {
+      const at = c.from.clone().lerp(c.front, part(u, 0, 0.4)).lerp(c.pot, part(u, 0.5, 1));
+      mesh.setMatrixAt(i, new Matrix4().compose(at, c.turn, one));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  gather(0);
+  return { mesh, gather };
+}
+
+/** Players' stacks behind their cards, and the dealer button. */
 export function buildChips(l: TableLayout, button: number): Group {
   const group = new Group();
-  const players = l.seats.length;
   const at: Matrix4[][] = CHIP_KINDS.map(() => []);
   const spin = new Quaternion();
   const up = new Vector3(0, 1, 0);
@@ -132,27 +198,17 @@ export function buildChips(l: TableLayout, button: number): Group {
       at[kind].push(new Matrix4().compose(new Vector3(x + jitter(), CHIP.h * (i + 0.5), z + jitter()), spin.clone(), new Vector3(1, 1, 1)));
     }
   };
-  l.seats.forEach((s, seat) => {
-    const out = l.out[seat];
-    const side = { x: -out.z, z: out.x };
-    CHIP_KINDS.forEach((_, k) => stack(k, 5 + ((seat * 7 + k * 5) % 11), s.x + out.x * 8.2 + side.x * (k - 1.5) * 4.2, s.z + out.z * 8.2 + side.z * (k - 1.5) * 4.2));
-  });
-  // Heads-up the button posts the small blind (house rules).
-  const small = players === 2 ? button : (button + 1) % players;
-  const bet = (seat: number, count: number) => {
-    const p = betSpot(l, seat);
-    stack(0, count, p.x, p.z);
-  };
-  bet(small, 1);
-  bet((small + 1) % players, 2);
+  l.seats.forEach((_, seat) =>
+    CHIP_KINDS.forEach((_, k) => {
+      const p = stackSpot(l, seat, k);
+      stack(k, stackHeight(seat, k), p.x, p.z);
+    }),
+  );
 
-  const shape = new CylinderGeometry(CHIP.r, CHIP.r, CHIP.h * 0.97, 40);
-  CHIP_KINDS.forEach((kind, k) => {
-    const face = new MeshStandardMaterial({ map: chipFace(kind.base, kind.spot, kind.label), roughness: 0.62 });
-    const mesh = new InstancedMesh(shape, [new MeshStandardMaterial({ map: chipEdge(kind.base, kind.spot), roughness: 0.62 }), face, face], at[k].length);
+  const shape = CHIP_SHAPE();
+  CHIP_KINDS.forEach((_, k) => {
+    const mesh = chipMesh(k, at[k].length, shape);
     at[k].forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
     group.add(mesh);
   });
 
