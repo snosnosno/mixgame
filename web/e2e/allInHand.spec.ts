@@ -32,9 +32,11 @@ async function buildPots(page: Page, q: AllInHandQuestion, slip = 0) {
   await page.getByRole("button", { name: "팟 확인" }).click();
 }
 
-/** Awards every pot, the last side pot first. `slip`: names a wrong winner in the first one. */
-async function award(page: Page, q: AllInHandQuestion, slip = false) {
-  for (let k = pots(q).length - 1; k >= 0; k--) {
+/** Awards every pot, the last side pot first or, with `mainFirst`, the other way round. `slip`: names a wrong winner in the last side pot. */
+async function award(page: Page, q: AllInHandQuestion, slip = false, mainFirst = false) {
+  const order = [...pots(q).keys()];
+  for (const k of mainFirst ? order : order.reverse()) {
+    if (mainFirst) await page.getByRole("list", { name: "진행 단계" }).getByRole("button", { name: k === 0 ? /^메인팟/ : new RegExp(`^사이드팟 ${k}`) }).click();
     for (const [i, side] of q.showdowns[k].result.sides.entries()) {
       // Everyone wins: naming one of them is the miss.
       if (slip && i === 0 && k === pots(q).length - 1) await playerTile(page, (pots(q)[k].eligible.find((s) => !side.winners.includes(s)) ?? side.winners[0]) + 1).click();
@@ -120,6 +122,18 @@ test("a miss shows the answer and the hand goes on; the last hand leads to the r
   await award(page, q);
   await page.getByRole("button", { name: "확인", exact: true }).click();
   await expect(page.getByText("2 / 3")).toBeVisible();
+});
+
+test("main pot first: every pot can be taken in any order, for full marks", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const seed = seedWhere("nlhe", 5, (qs) => pots(qs[0]).length === 3 && split(qs[0]));
+  const q = deal("nlhe", seed, 5, 1);
+  await begin(page, "nlhe", seed, 5);
+  await buildPots(page, q);
+  await next(page);
+  await expect(page.getByText("어느 팟부터 해도 됩니다", { exact: false })).toBeVisible();
+  await award(page, q, false, true);
+  await expect(page.locator("[data-verdict]")).toHaveText(/✓.*✓.*✓.*✓/);
 });
 
 test("keyboard only: one hand from the pots to the settlement", async ({ page }) => {

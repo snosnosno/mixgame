@@ -5,7 +5,7 @@ import { useAutoExplain } from "@/lib/drillPause";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { VariantSpec } from "@/poker/variants/spec";
-import { advance, AH_POINTS, allInHandMarks, allInHandPoints, isSplit, potAt, startAllInHand, stepAnswered, stepRight, type AllInHandAnswer, type AllInHandMarks, type AllInHandQuestion, type AwardAnswer } from "@/drills/allInHand/allInHand";
+import { advance, AH_POINTS, allInHandMarks, allInHandPoints, canChoosePot, choosePot, isSplit, potAt, startAllInHand, stepAnswered, stepRight, type AllInHandAnswer, type AllInHandMarks, type AllInHandQuestion, type AwardAnswer } from "@/drills/allInHand/allInHand";
 import { formatAmount } from "../NumPad";
 import { fillText, potName, seatLabel } from "../PotBreakdown";
 import { Dock } from "../Dock";
@@ -19,7 +19,7 @@ import type { DrillUI } from "./types";
 
 type PlayProps = { spec: VariantSpec; q: AllInHandQuestion; a: AllInHandAnswer; onChange: (a: AllInHandAnswer) => void };
 
-/** Pots in the order they are awarded: the last side pot first, the main pot at the end. */
+/** Pots in the order they are listed: the last side pot first, the main pot at the end. The dealer may take any first. */
 const awardOrder = (q: AllInHandQuestion) => q.payouts.map((_, k) => k).reverse();
 const potSeats = (q: AllInHandQuestion, pot: number): PotSeats => ({
   eligible: q.bets.result.pots[pot].eligible,
@@ -29,8 +29,8 @@ const potSeats = (q: AllInHandQuestion, pot: number): PotSeats => ({
 /** The table above the keypad, with the line of steps over it. */
 const POTS_FIT = "max-sm:[&_section]:max-h-[max(min(27dvh,calc(100dvh-31rem)),calc(100dvh-39.5rem))]";
 
-/** Where the hand is: build the pots, each pot, settle. */
-function Steps({ q, a }: { q: AllInHandQuestion; a: AllInHandAnswer }) {
+/** Where the hand is: build the pots, each pot (tap one to award it first), settle. */
+function Steps({ q, a, onChange }: Omit<PlayProps, "spec">) {
   const { t } = useI18n();
   const list = useRef<HTMLOListElement>(null);
   const order = awardOrder(q);
@@ -39,19 +39,33 @@ function Steps({ q, a }: { q: AllInHandQuestion; a: AllInHandAnswer }) {
   useEffect(() => {
     list.current?.children[at]?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [at]);
+  const awarding = a.stage === "award";
+  const choose = canChoosePot(q, a);
   return (
     <ol ref={list} aria-label={t("ahSteps")} className="mb-2 flex shrink-0 gap-1 overflow-x-auto text-[11px] font-bold leading-none">
-      {names.map((name, i) => (
-        <li
-          key={i}
-          aria-current={i === at ? "step" : undefined}
-          className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 ${i === at ? "bg-gold-400 text-felt-950" : i < at ? "bg-win/20 text-win" : "bg-white/10 text-white/70"}`}
-        >
-          {i < at && <span aria-hidden>✓</span>}
-          {name}
-          {i === at && a.stage === "award" && <span className="tabular">{formatAmount(q.payouts[potAt(a)].pot)}</span>}
-        </li>
-      ))}
+      {names.map((name, i) => {
+        const pot = order[i - 1];
+        const done = pot === undefined ? i < at : a.awards[pot].seen;
+        const look = `flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 ${awarding ? "min-h-11" : "py-1.5"} ${i === at ? "bg-gold-400 text-felt-950" : done ? "bg-win/20 text-win" : "bg-white/10 text-white/70"}`;
+        const label = (
+          <>
+            {done && <span aria-hidden>✓</span>}
+            {name}
+            {i === at && awarding && <span className="tabular">{formatAmount(q.payouts[potAt(a)].pot)}</span>}
+          </>
+        );
+        return (
+          <li key={i} aria-current={i === at ? "step" : undefined} className="flex flex-1">
+            {awarding && pot !== undefined && !done ? (
+              <button type="button" disabled={!choose} aria-pressed={i === at} className={`${look} ${choose && i !== at ? "ring-1 ring-inset ring-white/40" : ""}`} onClick={() => onChange(choosePot(q, a, pot))}>
+                {label}
+              </button>
+            ) : (
+              <span className={look}>{label}</span>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -73,6 +87,7 @@ function Award({ spec, q, a, onChange, pot }: PlayProps & { pot: number }) {
   const finished = awardOrder(q).filter((k) => a.awards[k].seen);
   return (
     <>
+      {canChoosePot(q, a) && a.awards.filter((w) => !w.seen).length > 1 && <p className="mb-2 text-center text-xs text-white/70">{t("ahAnyOrder")}</p>}
       {!answered && finished.length > 0 && (
         <p className="tabular mb-2 text-center text-xs font-semibold text-white/70">
           {t("ahFinished")}: {finished.map((k, i) => <span key={k}>{i > 0 && " · "}<PotLine q={q} pot={k} /></span>)}
@@ -171,7 +186,7 @@ function Play({ spec, q, a, onChange }: PlayProps) {
       <p aria-live="polite" className="sr-only">
         {answered && a.stage !== "settle" && t(stepRight(q, a) ? "correctTitle" : "wrongTitle")}
       </p>
-      <Steps q={q} a={a} />
+      <Steps q={q} a={a} onChange={onChange} />
       {a.stage === "pots" ? (
         <PotBuilder q={q.bets} a={a.pots} button={q.button} fit={POTS_FIT} onChange={(pots) => onChange({ ...a, pots })} />
       ) : pot >= 0 ? (

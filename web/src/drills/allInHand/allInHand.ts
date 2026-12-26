@@ -11,7 +11,7 @@ import type { DrillDefinition, DrillOptions } from "../types";
 
 /**
  * All-in hand (plan/2026-12-25-all-in-hand-design.md): one all-in hand from the bets to the last chip.
- * The dealer builds the pots, then awards them from the last side pot down to the main pot: picks the
+ * The dealer builds the pots, then awards them in any order (the last side pot is offered first): picks the
  * winners and, when two or more seats get chips, cuts the pot. Every step is marked and the next one
  * starts from the right answer, so one slip does not spoil the rest.
  *
@@ -42,8 +42,10 @@ export interface AllInHandAnswer {
   /** "done": the settlement was read too. */
   stage: "pots" | "award" | "settle" | "done";
   pots: SidePotAnswer;
-  /** Per pot, main pot first; answered from the last one to the first. */
+  /** Per pot, main pot first; answered in any order. */
   awards: AwardAnswer[];
+  /** The pot the dealer chose to award next; without one, the last still open. */
+  pot?: number;
 }
 
 export const AH_QUESTIONS = 3;
@@ -116,8 +118,14 @@ export const startAllInHand = (q: AllInHandQuestion): AllInHandAnswer => ({
   awards: q.showdowns.map((s) => ({ winners: startAttempt(s), payout: null, seen: false })),
 });
 
-/** The pot being awarded: the last side pot first, the main pot at the end (-1 once all are). */
-export const potAt = (a: AllInHandAnswer) => a.awards.findLastIndex((w) => !w.seen);
+/** The pot being awarded: the one chosen, or else the last still open (-1 once all are done). */
+export const potAt = (a: AllInHandAnswer) => (a.pot !== undefined && !a.awards[a.pot].seen ? a.pot : a.awards.findLastIndex((w) => !w.seen));
+
+/** Another pot can be taken up now: not while a result is on screen or a pot is being cut. */
+export const canChoosePot = (q: AllInHandQuestion, a: AllInHandAnswer) => a.stage === "award" && !stepAnswered(q, a) && !a.awards[potAt(a)].payout;
+
+/** Takes up another open pot first; what was picked in this one is kept. */
+export const choosePot = (q: AllInHandQuestion, a: AllInHandAnswer, pot: number): AllInHandAnswer => (canChoosePot(q, a) && !a.awards[pot].seen ? { ...a, pot } : a);
 
 /** The step on screen has been answered: its result shows until the dealer goes on. */
 export function stepAnswered(q: AllInHandQuestion, a: AllInHandAnswer): boolean {

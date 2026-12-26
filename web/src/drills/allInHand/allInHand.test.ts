@@ -6,7 +6,7 @@ import { getVariant } from "@/poker/variants/registry";
 import { worth } from "../payout/payout";
 import { confirmPicks, declareNoWinner, isDone as winnersDone, pickSeat, type ShowdownQuestion } from "../showdown/showdown";
 import type { SidePotQuestion, SPRole } from "../sidePot/sidePot";
-import { advance, allInHandMarks, allInHandPoints, buildAllInHand, generateAllInHand, isSplit, potAt, startAllInHand, stepAnswered, type AllInHandAnswer, type AllInHandQuestion } from "./allInHand";
+import { advance, allInHandMarks, allInHandPoints, buildAllInHand, canChoosePot, choosePot, generateAllInHand, isSplit, potAt, startAllInHand, stepAnswered, type AllInHandAnswer, type AllInHandQuestion } from "./allInHand";
 
 const GAMES = ["nlhe", "plo", "plo8"];
 const deal = (game: string, players: number, n: number) => generateAllInHand(getVariant(game), createRng(`ah-${game}-${players}:${n}`), { players });
@@ -36,7 +36,7 @@ interface Slips {
 }
 
 /** Plays a hand to the end, right but for the slips asked for. */
-function play(q: AllInHandQuestion, slip: Slips = {}): AllInHandAnswer {
+function play(q: AllInHandQuestion, slip: Slips = {}, order: number[] = []): AllInHandAnswer {
   const pots = q.bets.result.pots;
   const rows = pots.map((p, k) => ({
     amount: String(p.amount + (slip.amount && k === 0 ? 100 : 0)),
@@ -45,7 +45,9 @@ function play(q: AllInHandQuestion, slip: Slips = {}): AllInHandAnswer {
   let a: AllInHandAnswer = { ...startAllInHand(q), pots: { rows, submitted: true } };
   a = advance(q, a);
   let slipped = false;
+  const left = [...order];
   while (a.stage === "award") {
+    if (left.length && canChoosePot(q, a)) a = choosePot(q, a, left.shift()!);
     const k = potAt(a);
     const s = q.showdowns[k];
     let { winners, payout } = a.awards[k];
@@ -114,7 +116,7 @@ describe("all-in hand: the design's example", () => {
     expect(q.finals).toEqual([5000, 3000, 13000, 0]);
   });
 
-  it("goes from the last side pot to the main pot, cutting chips only where the pot is split", () => {
+  it("offers the last side pot first, then the main pot, cutting chips only where the pot is split", () => {
     let a = startAllInHand(q);
     expect(advance(q, a)).toBe(a); // not answered yet
     a = advance(q, { ...a, pots: { ...a.pots, submitted: true } });
@@ -127,6 +129,40 @@ describe("all-in hand: the design's example", () => {
     expect(a.stage).toBe("award");
     expect(a.awards[0].payout).toEqual({ values: ["", ""], submitted: false });
     expect(stepAnswered(q, a)).toBe(false);
+  });
+});
+
+describe("all-in hand: pots in any order", () => {
+  const q = example();
+  const awarding = advance(q, { ...startAllInHand(q), pots: { rows: [], submitted: true } });
+
+  it("scores the same whichever pot goes first", () => {
+    const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    for (const game of GAMES)
+      for (let n = 0; n < 20; n++) {
+        const hand = deal(game, 5, n);
+        const count = hand.payouts.length;
+        for (const order of orders) expect(allInHandPoints(hand, play(hand, {}, order.filter((k) => k < count)))).toBe(4);
+      }
+  });
+
+  it("the main pot can go first; the side pot is still to come, with its picks kept", () => {
+    const picked = { ...awarding, awards: awarding.awards.map((w, k) => (k === 1 ? { ...w, winners: pickSeat(q.showdowns[1], w.winners, 2) } : w)) };
+    const main = choosePot(q, picked, 0);
+    expect(potAt(main)).toBe(0);
+    expect(main.awards[1]).toEqual(picked.awards[1]);
+    const done = { ...main, awards: main.awards.map((w, k) => (k === 0 ? { ...w, seen: true } : w)) };
+    expect(potAt(done)).toBe(1);
+    expect(choosePot(q, done, 0)).toBe(done); // already awarded
+  });
+
+  it("no other pot while a result shows or a pot is being cut", () => {
+    const main = choosePot(q, awarding, 0);
+    const won = { ...main, awards: main.awards.map((w, k) => (k === 0 ? { ...w, winners: confirmPicks(q.showdowns[0], [0, 2].reduce((x, s) => pickSeat(q.showdowns[0], x, s), w.winners)) } : w)) };
+    expect(choosePot(q, won, 1)).toBe(won);
+    const cutting = advance(q, won);
+    expect(cutting.awards[0].payout).not.toBeNull();
+    expect(choosePot(q, cutting, 1)).toBe(cutting);
   });
 });
 
