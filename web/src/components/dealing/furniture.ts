@@ -70,7 +70,6 @@ export function buildTable(l: TableLayout): Group {
   const floor = new Mesh(new PlaneGeometry(1200, 1200), new MeshStandardMaterial({ color: "#1a0d0c", roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -75;
-  floor.receiveShadow = true;
   table.add(top, wood, rail, floor);
   return table;
 }

@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { CARD, type TableLayout } from "@/dealing/layout";
 import type { Vec } from "@/dealing/pitch";
+import { prepSpots } from "@/dealing/shuffle";
 
 export interface View {
   position: Vector3;
@@ -32,9 +33,11 @@ function fit(spots: readonly Vec[], aspect: number, angle: number): View {
   return { position: target.clone().addScaledVector(dir, dist), target };
 }
 
-export function buildViews(l: TableLayout, aspect: number, tall: boolean): { table: View; board: View } {
+export function buildViews(l: TableLayout, aspect: number, tall: boolean): { table: View; board: View; prep: View } {
   const angle = tall ? 0.98 : 0.8;
-  return { table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
+  const s = prepSpots(l);
+  const prep = fit([...s.rows.flatMap((r) => [{ x: r.from - 2, z: r.z }, { x: r.to + 2, z: r.z }]), s.cut, s.strip], aspect, angle + 0.05);
+  return { prep, table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
 }
 
 export const newCamera = () => new PerspectiveCamera(FOV, 1, 5, 900);

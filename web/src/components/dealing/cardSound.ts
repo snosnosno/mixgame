@@ -1,7 +1,7 @@
 import { useSettings } from "@/stores/settings";
 
 /** Paper, chips and a knuckle on felt, made from filtered noise (no audio files): each sound is a list of short brushes. */
-export type CardSound = "pick" | "pitch" | "land" | "flip" | "spread" | "knock" | "chips";
+export type CardSound = "pick" | "pitch" | "land" | "flip" | "spread" | "knock" | "chips" | "rub" | "riffle" | "square";
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -34,6 +34,12 @@ const brushes: Record<CardSound, readonly Brush[]> = {
   knock: [
     { at: 0, dur: 0.09, from: 190, to: 90, gain: 1 },
     { at: 0, dur: 0.02, from: 900, to: 500, gain: 0.25 },
+  ],
+  rub: [{ at: 0, dur: 0.14, from: 2400, to: 1500, gain: 0.09 }],
+  riffle: [{ at: 0, dur: 0.022, from: 3400, to: 1900, gain: 0.2 }],
+  square: [
+    { at: 0, dur: 0.12, from: 4200, to: 2000, gain: 0.14 },
+    { at: 0.12, dur: 0.05, from: 1500, to: 700, gain: 0.3 },
   ],
   chips: [0, 0.05, 0.09, 0.16, 0.21, 0.3].map((at) => ({ at, dur: 0.03, from: 5600, to: 4300, gain: 0.16 })),
 };

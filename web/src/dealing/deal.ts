@@ -3,6 +3,7 @@ import { randomSeed } from "@/poker/core/rng";
 import { act, type NLAction, type NLTable } from "@/poker/betting/noLimit";
 import { BLINDS, canBet, live, nextToAct, openStreet, openTable, smallBlind } from "./betting";
 import { decide } from "./players";
+import { PREP, type PrepMove } from "./shuffle";
 import { nextToShow, payouts, potsOf, uncalled, type Payout } from "./showdown";
 
 /**
@@ -13,9 +14,10 @@ import { nextToShow, payouts, potsOf, uncalled, type Payout } from "./showdown";
  * A move out of order changes nothing and says why, so the hand goes on.
  */
 export type Place = number | "burn" | "board";
-export type DealStep = "deal" | "bet" | "muck" | "return" | "collect" | "tap" | "burn" | "flop" | "flip" | "spread" | "turn" | "river" | "place" | "show" | "push" | "done";
+export type DealStep = PrepMove | "deal" | "bet" | "muck" | "return" | "collect" | "tap" | "burn" | "flop" | "flip" | "spread" | "turn" | "river" | "place" | "show" | "push" | "done";
 /** `front`: the turn or river is opened in front of the dealer first, then slid into line ("place"). Both ways are right. */
 export type DealAction =
+  | { type: "prep"; move: PrepMove | "skip" }
   | { type: "card"; to: Place; front?: boolean }
   | { type: "tap" | "flip" | "spread" | "place" }
   | { type: "point" | "muck" | "return" | "show"; seat: number }
@@ -23,7 +25,8 @@ export type DealAction =
   | { type: "push"; pot: number; seat: number };
 export type DealMistake =
   | "wrongSeat" | "dealFirst" | "tapFirst" | "burnFirst" | "alreadyBurned" | "dealtAlready" | "boardFull" | "flopFirst" | "flipFirst" | "placeFirst"
-  | "wrongTurn" | "roundOver" | "notClosed" | "muckFirst" | "stillIn" | "returnFirst" | "collectFirst" | "showFirst" | "wrongShow" | "sideFirst" | "notWinner" | "pushFirst";
+  | "wrongTurn" | "roundOver" | "notClosed" | "muckFirst" | "stillIn" | "returnFirst" | "collectFirst" | "showFirst" | "wrongShow" | "sideFirst" | "notWinner" | "pushFirst"
+  | "shuffleFirst" | "riffleNow" | "stripNow" | "cutNow";
 
 export interface DealState {
   readonly players: number;
@@ -36,6 +39,8 @@ export interface DealState {
   readonly burns: readonly string[];
   readonly board: readonly string[];
   readonly step: DealStep;
+  /** Steps of getting the deck ready already done. */
+  readonly prep: number;
   /** Chips behind, by seat. */
   readonly stacks: readonly number[];
   /** This round's bets still in front of each seat. */
@@ -84,6 +89,7 @@ export function startDeal(players: number, rng: Rng, setup: DealSetup = {}): Dea
     burns: [],
     board: [],
     step: "deal",
+    prep: PREP.length,
     stacks: front.map((f, i) => (setup.stacks?.[i] ?? 100 * BLINDS.big) - f),
     front,
     paid: none,
@@ -96,6 +102,12 @@ export function startDeal(players: number, rng: Rng, setup: DealSetup = {}): Dea
     payouts: [],
     won: [],
   };
+}
+
+/** The same hand with the deck still to be made ready: all of it for a new deck, only the shuffle between hands. What is dealt was settled before: the shuffle is for the hands. */
+export function withPrep(s: DealState, newDeck = true): DealState {
+  const prep = newDeck ? 0 : PREP.indexOf("riffle");
+  return { ...s, prep, step: PREP[prep] };
 }
 
 /** The seat that gets the next card, or null once everybody has two. */
@@ -114,6 +126,7 @@ const lastSeat = (s: DealState) => s.street[s.street.length - 1].seat;
 
 /** The right move now, or null when the last pot is pushed. */
 export function expectedAction(s: DealState): DealAction | null {
+  if (s.prep < PREP.length) return { type: "prep", move: PREP[s.prep] };
   switch (s.step) {
     case "done":
       return null;
@@ -174,7 +187,15 @@ function pushMistake(s: DealState, pot: number, seat: number): DealMistake | nul
   return s.payouts.some((p) => p.pot === pot && p.seat === seat) ? null : "notWinner";
 }
 
+function prepMistake(s: DealState, move: PrepMove | "skip"): DealMistake | null {
+  const now = PREP[s.prep];
+  if (move === "skip" || move === now) return null;
+  return now === "riffle" ? "riffleNow" : now === "strip" ? "stripNow" : now === "cut" ? "cutNow" : "shuffleFirst";
+}
+
 function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
+  if (a.type === "prep") return prepMistake(s, a.move);
+  if (s.prep < PREP.length) return "shuffleFirst";
   switch (a.type) {
     case "tap": // An extra tap harms nobody.
       return null;
@@ -289,6 +310,10 @@ function dealCard(s: DealState, to: Place, front?: boolean): DealState {
 
 function apply(s: DealState, a: DealAction): DealState {
   switch (a.type) {
+    case "prep": {
+      const prep = a.move === "skip" ? PREP.length : s.prep + 1;
+      return { ...s, prep, step: PREP[prep] ?? "deal" };
+    }
     case "tap":
       return s.step === "tap" ? { ...s, step: "burn" } : s;
     case "flip":

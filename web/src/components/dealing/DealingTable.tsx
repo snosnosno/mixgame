@@ -6,7 +6,8 @@ import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { randomSeed } from "@/poker/core/rng";
 import { anyKind, dealHand, SCENARIOS, type Scenario } from "@/dealing/scenario";
-import { nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState } from "@/dealing/deal";
+import { PREP } from "@/dealing/shuffle";
+import { nextSeat, perform, withPrep, type DealAction, type DealMistake, type DealOutcome, type DealState } from "@/dealing/deal";
 import { PageShell } from "../Shell";
 import { dealStepKey } from "./stepKey";
 import { TableLabels } from "./TableLabels";
@@ -31,7 +32,8 @@ export function DealingTable() {
 
   useEffect(() => {
     let gone = false;
-    let current = dealHand(PLAYERS, kind === "any" ? anyKind(Math.random) : kind, randomSeed());
+    // The first hand has a new deck: check it and wash it. After that it is only shuffled.
+    let current = withPrep(dealHand(PLAYERS, kind === "any" ? anyKind(Math.random) : kind, randomSeed()), hand === 1);
     let wrongHere = 0;
     const act = (a: DealAction): DealOutcome => {
       const r = perform(current, a);
@@ -93,6 +95,13 @@ export function DealingTable() {
           </p>
         </div>
         <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2">
+          {state && state.prep < PREP.length && (
+            <div className="absolute bottom-full right-0 mb-2">
+              <button type="button" className="btn-ghost bg-black/45" onClick={() => scene.current?.skipPrep()}>
+                {t("dealSkip")}
+              </button>
+            </div>
+          )}
           <span className="tabular rounded-full bg-black/55 px-3 py-1.5 text-sm font-bold text-white/85">{fill(t("dealMistakes"), { n: mistakes })}</span>
           <label className="flex items-center gap-1.5 rounded-full bg-black/55 pl-3 text-sm font-bold text-white/85">
             <span className="max-sm:sr-only">{t("dealKind")}</span>
@@ -122,6 +131,7 @@ export function DealingTable() {
 /** The seat to deal to, the side pot to push, or the winners. */
 function stepNumber(s: DealState): string {
   if (s.step === "done") return [...new Set(s.won.map((w) => w.seat + 1))].sort().join(", ");
+  if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
   if (s.step === "push") return String(s.payouts[s.payouts.length - 1].pot);
   const seat = nextSeat(s);
   return seat === null ? "" : String(seat + 1);

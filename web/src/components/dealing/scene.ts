@@ -1,47 +1,23 @@
-import { ACESFilmicToneMapping, Color, Fog, Group, Mesh, MeshBasicMaterial, PMREMGenerator, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer, Plane, type Texture } from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Group, Plane, Raycaster, Scene, Vector2, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type Texture, type WebGLRenderer } from "three";
 import { prettyCard } from "@/poker/core/cards";
 import { live } from "@/dealing/betting";
 import { boardCards, expectedAction, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { guide } from "@/dealing/guide";
 import { betSpot, BOARD_STEP, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
-import { aimAt, distance, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime, type Sample, type Target, type Vec } from "@/dealing/pitch";
+import { PREP } from "@/dealing/shuffle";
+import { aimAt, distance, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime, type Target, type Vec } from "@/dealing/pitch";
 import { buildViews, newCamera, type View } from "./camera";
 import { Card3D, cardMaterial } from "./card";
 import { playCardSound } from "./cardSound";
 import { ChipBank } from "./chips";
 import { dispose } from "./dispose";
+import { clamp, jitter, rollLift, smooth } from "./ease";
 import { buildButton, buildDeck, buildLights, buildTable } from "./furniture";
 import { placeLabels } from "./labels";
+import { darkRoom, newRenderer, ring } from "./renderer";
+import type { Held, Motion, Options } from "./sceneTypes";
+import { ShuffleStage } from "./shuffleStage";
 import { cardBack, cardFace, plainFace } from "./textures";
-
-interface Options {
-  canvas: HTMLCanvasElement;
-  /** Its children are kept over the place named in `data-at` ("seat:2", "pot:0"). */
-  labels: HTMLElement;
-  state: DealState;
-  /** Applies the dealer's move to the hand; the scene shows what came of it. */
-  perform: (a: DealAction) => DealOutcome;
-  reduced: boolean;
-}
-interface Motion {
-  start: number;
-  ms: number;
-  step: (u: number) => void;
-  end?: () => void;
-}
-interface Held {
-  pointer: number;
-  samples: Sample[];
-  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's two cards, bets, or a pot. */
-  what: "card" | "front" | "pile" | "hand" | "chips" | "pot";
-  /** The seat of the hand or of the uncalled chips, or the number of the pot. */
-  n: number;
-  card: Card3D | null;
-  from: number;
-  start: Vec;
-  at: Vec;
-}
 
 /** How far the hand moves to turn the pile over, and then to spread it (cm). */
 const FLIP = 9;
@@ -53,12 +29,6 @@ const ROLL = { from: 4, to: 12 };
 const TAP = { ms: 350, cm: 2 };
 /** Steps where the dealer works in the middle of the table: the camera leans in. */
 const CLOSE: readonly DealStep[] = ["tap", "burn", "flop", "flip", "spread", "turn", "river", "place"];
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
-const smooth = (u: number) => u * u * (3 - 2 * u);
-const jitter = (n: number) => (Math.random() - 0.5) * 2 * n;
-
-/** Half a standing card's width: a card turning over must not cut through the cloth. */
-const rollLift = (z: number) => Math.abs(Math.sin(z)) * (CARD.w / 2);
 
 /** The 3D table: shows the hand and turns finger movements into the dealer's moves. */
 export class DealingScene {
@@ -76,7 +46,11 @@ export class DealingScene {
   private furniture = new Group();
   private readonly bank: ChipBank;
   private layout: TableLayout;
-  private views!: { table: View; board: View };
+  private views!: { table: View; board: View; prep: View };
+  /** What the camera leans in to. */
+  private closeUp: "board" | "prep" = "board";
+  /** The loose cards while the deck is made ready. */
+  private stage: ShuffleStage | null = null;
   private tall = false;
   private zoom = 0;
   private zoomGoal = 0;
@@ -99,29 +73,16 @@ export class DealingScene {
   constructor(private readonly opt: Options) {
     this.state = opt.state;
     this.layout = tableLayout(this.state.players, false);
-    this.renderer = new WebGLRenderer({ canvas: opt.canvas, antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.scene.background = new Color("#0a0605");
-    this.scene.fog = new Fog("#0a0605", 230, 480);
-    const room = new RoomEnvironment();
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
-    this.scene.environmentIntensity = 0.16;
-    room.dispose();
-    pmrem.dispose();
+    this.renderer = newRenderer(opt.canvas);
+    darkRoom(this.scene, this.renderer);
 
     this.deckTop = new Card3D("", this.back, this.back);
-    this.glow = new Mesh(new RingGeometry(5.6, 6.3, 64), new MeshBasicMaterial({ color: "#ffd873", transparent: true, depthWrite: false }));
-    this.glow.rotation.x = -Math.PI / 2;
-    this.glow.visible = false;
-    this.ripple = new Mesh(new RingGeometry(0.86, 1, 48), new MeshBasicMaterial({ color: "#fff3d0", transparent: true, depthWrite: false }));
-    this.ripple.rotation.x = -Math.PI / 2;
-    this.ripple.visible = false;
+    this.glow = ring(5.6, 6.3, "#ffd873");
+    this.ripple = ring(0.86, 1, "#fff3d0");
     this.bank = new ChipBank((ms, step, end) => this.move(ms, step, end), this.layout, this.state);
     this.scene.add(this.deck, this.deckTop, this.glow, this.ripple, this.furniture, this.bank);
     this.loadFaces(boardCards(this.state));
+    if (this.state.prep < PREP.length) this.openStage();
 
     const c = opt.canvas;
     c.addEventListener("pointerdown", this.onDown);
@@ -164,6 +125,7 @@ export class DealingScene {
       dispose(this.furniture);
       this.furniture = new Group().add(buildTable(this.layout), buildLights(this.layout), buildButton(this.layout, this.state.button));
       this.bank.place(this.layout);
+      this.stage?.place(this.layout);
       this.scene.add(this.furniture);
       this.relay();
     }
@@ -211,7 +173,8 @@ export class DealingScene {
   private run(a: DealAction): DealOutcome {
     const r = this.opt.perform(a);
     this.state = r.state;
-    this.lookAt(CLOSE.includes(r.state.step) ? 0.5 : 0);
+    if (CLOSE.includes(r.state.step)) this.closeUp = "board";
+    this.lookAt(r.state.prep < PREP.length ? 1 : CLOSE.includes(r.state.step) ? 0.5 : 0);
     if (r.state.step === "show") this.loadFaces(live(r.state.table).flatMap((i) => r.state.hands[i]));
     return r;
   }
@@ -231,14 +194,14 @@ export class DealingScene {
     if (this.held || this.touch || e.button !== 0 || this.state.step === "done") return;
     const p = this.onTable(e);
     if (!p) return;
+    if (this.stage) {
+      if (this.stage.press(e.pointerId, p)) this.capture(e);
+      return this.wake();
+    }
     const turning = this.state.step === "flip" || this.state.step === "spread";
     const what = this.front && this.near(p, this.layout.front) ? "front" : turning && this.near(p, this.layout.board[0]) ? "pile" : this.near(p, this.layout.deck) ? "card" : null;
     const loose = what ? null : this.grab(p);
-    try {
-      this.opt.canvas.setPointerCapture(e.pointerId);
-    } catch {
-      // The pointer is already gone; the card falls back when the release is missed.
-    }
+    this.capture(e);
     if (!what && !loose) {
       this.touch = { ...p, pointer: e.pointerId, t: e.timeStamp };
       return;
@@ -249,6 +212,14 @@ export class DealingScene {
     playCardSound("pick");
     this.wake();
   };
+
+  private capture(e: PointerEvent) {
+    try {
+      this.opt.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // The pointer is already gone; the card falls back when the release is missed.
+    }
+  }
 
   /** Chips or a player's cards under the finger, once the cards are dealt. */
   private grab(p: Vec): { what: "hand" | "chips" | "pot"; n: number } | null {
@@ -274,6 +245,14 @@ export class DealingScene {
   }
 
   private onMove = (e: PointerEvent) => {
+    if (this.stage) {
+      if (e.buttons === 0) return this.stage.release(e.pointerId);
+      for (const ev of e.getCoalescedEvents?.() ?? [e]) {
+        const p = this.onTable(ev);
+        if (p) this.stage?.drag(e.pointerId, p);
+      }
+      return this.wake();
+    }
     const h = this.held;
     if (!h || e.pointerId !== h.pointer) return;
     if (e.buttons === 0) return this.onCancel(e);
@@ -304,6 +283,7 @@ export class DealingScene {
   }
 
   private onUp = (e: PointerEvent) => {
+    this.stage?.release(e.pointerId);
     if (this.touch?.pointer === e.pointerId) return this.endTouch(e);
     const h = this.held;
     if (!h || e.pointerId !== h.pointer) return;
@@ -320,6 +300,7 @@ export class DealingScene {
   };
 
   private onCancel = (e: PointerEvent) => {
+    this.stage?.release(e.pointerId);
     if (this.touch?.pointer === e.pointerId) this.touch = null;
     const h = this.held;
     if (!h || e.pointerId !== h.pointer) return;
@@ -617,8 +598,41 @@ export class DealingScene {
     this.move(140 + Math.abs(goal - start) * 13, (u) => this.turnPile(start + (goal - start) * (1 - (1 - u) ** 2.4)));
   }
 
+  // ── Getting the deck ready ──────────────────────────────────────────────
+
+  private openStage() {
+    this.stage = new ShuffleStage({
+      layout: this.layout,
+      back: this.back.map!,
+      at: this.state.prep,
+      move: (ms, step, end) => this.move(ms, step, end),
+      perform: (move) => this.run({ type: "prep", move }).mistake === null,
+      ready: () => this.closeStage(),
+    });
+    this.scene.add(this.stage);
+    this.deck.visible = this.deckTop.visible = false;
+    [this.closeUp, this.zoom, this.zoomGoal] = ["prep", 1, 1];
+  }
+
+  private closeStage() {
+    if (!this.stage) return;
+    this.scene.remove(this.stage);
+    this.stage.dispose();
+    this.stage = null;
+    this.deck.visible = this.deckTop.visible = true;
+    this.stackDeck();
+  }
+
+  /** Straight to the deal. */
+  skipPrep() {
+    if (!this.stage) return;
+    this.run({ type: "prep", move: "skip" });
+    this.closeStage();
+  }
+
   /** The app makes the right move for the dealer. */
   auto() {
+    if (this.stage) return this.stage.auto();
     const a = expectedAction(this.state);
     if (!a || this.held || (!["card", "tap", "point"].includes(a.type) && this.motions.length > 0)) return;
     if (a.type === "card") return this.play(this.takeTop(), a.to, 230);
@@ -719,9 +733,10 @@ export class DealingScene {
     }
     for (const m of ended) m.end?.();
     if (this.held) this.carry(this.held);
-    const { table, board } = this.views;
-    this.camera.position.lerpVectors(table.position, board.position, this.zoom);
-    this.camera.lookAt(new Vector3().lerpVectors(table.target, board.target, this.zoom));
+    const { table } = this.views;
+    const close = this.views[this.closeUp];
+    this.camera.position.lerpVectors(table.position, close.position, this.zoom);
+    this.camera.lookAt(new Vector3().lerpVectors(table.target, close.target, this.zoom));
     this.camera.updateMatrixWorld();
     this.drawHint(now);
     placeLabels(this.opt.labels, this.layout, (v) => this.onScreen(v));
@@ -737,7 +752,7 @@ export class DealingScene {
   }
 
   private drawHint(now: number) {
-    const g = guide(this.state, this.layout, (place, k) => this.spot(place, k));
+    const g = this.stage ? this.stage.guide() : guide(this.state, this.layout, (place, k) => this.spot(place, k));
     this.glow.visible = this.hint && g !== null;
     if (g) this.glow.position.set(g.to.x, 0.12, g.to.z);
     this.glow.material.opacity = this.opt.reduced ? 0.8 : 0.55 + 0.35 * Math.sin(now / 220);
@@ -755,9 +770,7 @@ export class DealingScene {
   }
 
   /** The labels changed: put them in place. */
-  refresh() {
-    this.wake();
-  }
+  refresh = () => this.wake();
 
   /** A phone that cannot keep up gets fewer pixels, once, instead of a stuttering card. */
   private tune(now: number) {
@@ -778,6 +791,7 @@ export class DealingScene {
     c.removeEventListener("pointermove", this.onMove);
     c.removeEventListener("pointerup", this.onUp);
     c.removeEventListener("pointercancel", this.onCancel);
+    this.closeStage();
     dispose(this.scene);
     this.scene.environment?.dispose();
     this.faces.forEach((t) => t.dispose());
