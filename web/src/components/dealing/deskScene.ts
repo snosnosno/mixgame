@@ -1,5 +1,5 @@
 import { AmbientLight, DirectionalLight, Euler, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Scene, Vector3, type WebGLRenderer } from "three";
-import { MAX_PILES, nextPile, pull, undo, type Row } from "@/dealing/chipWork";
+import { groupOf, lay, MAX_PILES, nextPile, pull, undo, undoFrom, type Row } from "@/dealing/chipWork";
 import { CHIP } from "@/dealing/layout";
 import { fit, newCamera } from "./camera";
 import { playCardSound } from "./cardSound";
@@ -16,6 +16,8 @@ interface Options {
   rows: readonly Row[];
   /** A pile for each winner, instead of a row of even piles. */
   split: boolean;
+  /** Counting: the piles are cut by themselves at the right number, and the last one lies spread. */
+  count: boolean;
   reduced: boolean;
   /** `row`: the one that changed. */
   onRows: (rows: readonly Row[], row: number) => void;
@@ -121,6 +123,10 @@ export class DeskScene {
   }
   private pileX = (k: number) => PILE_X + k * (this.opt.split ? 5 : 4.2);
 
+  private fanGap = (pile: number, n: number) => clamp((this.pileX(this.piles - 1) + 3 - this.pileX(pile)) / Math.max(n, 1), 0.55, 1.15);
+  /** Counting ends with the last pile spread, and a short one is spread while it grows. */
+  private spread = (row: Row, pile: number) => this.opt.count && pile === row.piles.length - 1 && (row.left === 0 || row.piles[pile] < groupOf(row.value));
+
   /** Where every chip belongs: the stack from the bottom, then what was taken from its top. */
   private goals(): { at: Vector3; lean: number }[][] {
     return this.rows.map((row, i) => {
@@ -128,14 +134,21 @@ export class DeskScene {
       const out = this.hand?.row === i ? this.hand.n : 0;
       const wobble = (h: number, m: number) => (((h * 37 + i * 11 + m) % 9) / 9 - 0.5) * 0.14;
       const column = (x: number, n: number, lift = 0) => Array.from({ length: n }, (_, h) => ({ at: new Vector3(x + wobble(h, 1), CHIP.h * (h + 0.5) + lift, z + wobble(h, 5)), lean: 0 }));
+      // Fanned out so that every chip shows, each leaning on the one before.
+      const fan = (to: number, n: number, up = 0) => {
+        const gap = this.fanGap(to, n);
+        const lean = Math.asin(CHIP.h / gap);
+        return Array.from({ length: n }, (_, h) => ({ at: new Vector3(this.pileX(to) + h * gap, CHIP.r * Math.sin(lean) + CHIP.h / 2 + up, z), lean }));
+      };
+      if (this.opt.count) {
+        const laid = lay(row, out);
+        const piles = laid.piles.map((n, k) => (this.spread(laid, k) ? fan(k, n) : column(this.pileX(k), n)));
+        return [...column(STACK_X, laid.left), ...piles.reverse().flat()];
+      }
       const to = nextPile(row, this.opt.split);
-      const from = this.pileX(to);
-      // Fanned out so that every chip shows, each leaning on the one before; over the piles where one lies there.
-      const gap = clamp((this.pileX(this.piles - 1) + 3 - from) / Math.max(out, 1), 0.55, 1.15);
-      const lean = Math.asin(CHIP.h / gap);
+      // Over the piles where one lies there.
       const up = (row.piles[to] ?? 0) * CHIP.h + (this.opt.split ? 1.5 : 0);
-      const fan = Array.from({ length: out }, (_, h) => ({ at: new Vector3(from + h * gap, CHIP.r * Math.sin(lean) + CHIP.h / 2 + up, z), lean }));
-      return [...column(STACK_X, row.left - out), ...fan, ...[...row.piles.keys()].reverse().flatMap((k) => column(this.pileX(k), row.piles[k]))];
+      return [...column(STACK_X, row.left - out), ...fan(to, out, up), ...[...row.piles.keys()].reverse().flatMap((k) => column(this.pileX(k), row.piles[k]))];
     });
   }
 
@@ -156,7 +169,8 @@ export class DeskScene {
     const now = clamp(n, 0, this.rows[row].left);
     if (this.hand?.row === row && this.hand.n === now) return;
     if (now > 0 || this.hand) {
-      playCardSound("chip");
+      const full = this.opt.count && now > (this.hand?.n ?? 0) && now % groupOf(this.rows[row].value) === 0;
+      playCardSound(full ? "chips" : "chip");
       navigator.vibrate?.(4);
     }
     this.hand = { row, n: now };
@@ -167,12 +181,15 @@ export class DeskScene {
   private cut() {
     const h = this.hand;
     this.hand = null;
-    if (h && h.n > 0) this.change(h.row, pull(this.rows[h.row], h.n, this.opt.split));
-    else this.arrange();
+    if (!h || h.n === 0) return this.arrange();
+    const row = this.rows[h.row];
+    const group = groupOf(row.value);
+    // Counting: a pile that was begun is filled up.
+    this.change(h.row, this.opt.count ? lay(row, Math.ceil(h.n / group) * group) : pull(row, h.n, this.opt.split));
   }
 
   private giveBack(row: number, pile: number) {
-    if (this.rows[row].piles[pile] > 0) this.change(row, undo(this.rows[row], pile, this.opt.split));
+    if (this.rows[row].piles[pile] > 0) this.change(row, this.opt.count ? undoFrom(this.rows[row], pile) : undo(this.rows[row], pile, this.opt.split));
   }
 
   private change(row: number, next: Row) {
@@ -196,12 +213,13 @@ export class DeskScene {
   /** The stack or pile under the finger: the nearest to its middle line from the cloth to the top chip. Where they overlap, the one in front. */
   private find(p: { x: number; y: number }) {
     const all = this.rows.flatMap((r, row) => [
-      ...(r.left > 0 ? [{ row, pile: null as number | null, x: STACK_X, n: r.left }] : []),
-      ...r.piles.flatMap((n, pile) => (n > 0 ? [{ row, pile: pile as number | null, x: this.pileX(pile), n }] : [])),
+      ...(r.left > 0 ? [{ row, pile: null as number | null, x: STACK_X, n: r.left, wide: 0 }] : []),
+      ...r.piles.flatMap((n, pile) => (n > 0 ? [{ row, pile: pile as number | null, x: this.pileX(pile), n: this.spread(r, pile) ? 1 : n, wide: this.spread(r, pile) ? (n - 1) * this.fanGap(pile, n) : 0 }] : [])),
     ]);
     const seen = all.map((c) => {
       const [low, high] = [this.screen(c.x, 0, this.rowZ(c.row)), this.screen(c.x, c.n * CHIP.h, this.rowZ(c.row))];
-      return { ...c, d: Math.hypot(p.x - low.x, p.y - clamp(p.y, high.y, low.y)) };
+      const right = this.screen(c.x + c.wide, 0, this.rowZ(c.row)).x;
+      return { ...c, d: Math.hypot(p.x - clamp(p.x, low.x, right), p.y - clamp(p.y, high.y, low.y)) };
     });
     const best = seen.reduce<(typeof seen)[number] | null>((a, b) => (a && a.d < b.d ? a : b), null);
     return best && best.d < NEAR ? best : null;

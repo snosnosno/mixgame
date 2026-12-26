@@ -62,7 +62,7 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
         {s.step === "split" && t("chipHow_split")}
       </p>
       <div className={`flex min-h-0 flex-1 flex-col ${s.step === "count" ? "flat:flex-row lg:flex-row" : ""}`}>
-      <ChipDesk start={first} names={s.step === "split" ? parts.map((p) => seatName(p.seat)) : undefined} onRows={changed} />
+      <ChipDesk start={first} count={s.step === "count"} names={s.step === "split" ? parts.map((p) => seatName(p.seat)) : undefined} onRows={changed} />
       <div className={`px-3 pb-3 pt-2.5 ${s.step === "count" ? "flat:w-72 flat:self-end lg:w-80 lg:self-end" : ""}`}>
         {s.step === "count" && <NumPad inline compact value={value} onChange={setValue} onSubmit={() => act({ type: "count", seat: s.street.at(-1)!.seat, amount: Number(value) })} label={t("chipTotal")} />}
         {s.step === "change" && (

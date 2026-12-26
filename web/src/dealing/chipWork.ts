@@ -62,6 +62,14 @@ export function pull(row: Row, n: number, split: boolean): Row {
 /** Pile `i` goes back onto its stack. */
 export const undo = (row: Row, i: number, split: boolean): Row => ({ ...row, left: row.left + row.piles[i], piles: split ? row.piles.map((p, k) => (k === i ? 0 : p)) : row.piles.filter((_, k) => k !== i) });
 
+/** `n` chips laid out beside the stack in proper piles; the last one may still be short. */
+export function lay(row: Row, n: number): Row {
+  const next = pull(row, Math.min(n, groupOf(row.value)), false);
+  return next === row ? row : lay(next, n - groupOf(row.value));
+}
+/** Pile `i` and those cut after it go back onto the stack, so only the last pile can be short. */
+export const undoFrom = (row: Row, i: number): Row => ({ ...row, left: row.left + row.piles.slice(i).reduce((a, b) => a + b, 0), piles: row.piles.slice(0, i) });
+
 /** The whole stack in even piles, only the last one smaller. */
 export const cutRight = ({ value, left, piles }: Row) => left === 0 && piles.every((p, i) => p === groupOf(value) || (i === piles.length - 1 && p < groupOf(value)));
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, leftOver, MAX_PILES, pull, ROUND, rowsOf, shares, splitStacks, sum, undo, type Row } from "./chipWork";
+import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, lay, leftOver, MAX_PILES, pull, ROUND, rowsOf, shares, splitStacks, sum, undo, undoFrom, type Row } from "./chipWork";
 import { expectedAction, nextParts, perform, type DealState, type DealStep } from "./deal";
 import { dealHand, SCENARIOS } from "./scenario";
 
@@ -24,6 +24,16 @@ describe("cutting chips", () => {
     expect(cutRight(pull(pull(pull(row, 4, false), 5, false), 3, false))).toBe(false);
     expect(undo(cut, 0, false)).toEqual({ value: 1000, left: 7, piles: [5] });
     expect(pull(row, 0, false)).toBe(row);
+  });
+
+  it("counting lays proper piles by itself, and only the last one is short", () => {
+    const [row] = rowsOf([{ value: 1000, count: 13 }]);
+    expect(lay(row, 7)).toEqual({ value: 1000, left: 6, piles: [5, 2] });
+    expect(lay(row, 13)).toEqual({ value: 1000, left: 0, piles: [5, 5, 3] });
+    expect(cutRight(lay(row, 99))).toBe(true);
+    expect(lay(row, 0)).toBe(row);
+    expect(lay(rowsOf([{ value: 25000, count: 9 }])[0], 9).piles).toEqual([4, 4, 1]);
+    expect(undoFrom(lay(row, 13), 1)).toEqual({ value: 1000, left: 8, piles: [5] });
   });
 
   it("a round of counting: ever more chips, all cut into piles that fit on the desk", () => {

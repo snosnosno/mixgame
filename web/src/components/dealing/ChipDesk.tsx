@@ -6,8 +6,8 @@ import { useI18n } from "@/i18n/useI18n";
 import { shares, type Row } from "@/dealing/chipWork";
 import type { DeskScene } from "./deskScene";
 
-/** Stacks of chips up close, to be cut by hand. `names`: the winners a pot is cut for. Other `start` rows are laid out afresh. */
-export function ChipDesk({ start, names, onRows }: { start: readonly Row[]; names?: readonly string[]; onRows: (rows: readonly Row[]) => void }) {
+/** Stacks of chips up close, to be cut by hand. `names`: the winners a pot is cut for. Other `start` rows are laid out afresh. `count`: piles are cut at the right number by themselves. */
+export function ChipDesk({ start, names, count = false, onRows }: { start: readonly Row[]; names?: readonly string[]; count?: boolean; onRows: (rows: readonly Row[]) => void }) {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
@@ -35,7 +35,7 @@ export function ChipDesk({ start, names, onRows }: { start: readonly Row[]; name
     import("./deskScene")
       .then(({ DeskScene }) => {
         if (gone || !canvas.current || !labels.current) return;
-        scene.current = new DeskScene({ canvas: canvas.current, labels: labels.current, rows: start, split, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches, onRows: (r, i) => changed(r, i), onHand: (v, n) => inHand(v, n) });
+        scene.current = new DeskScene({ canvas: canvas.current, labels: labels.current, rows: start, split, count, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches, onRows: (r, i) => changed(r, i), onHand: (v, n) => inHand(v, n) });
       })
       .catch((e: unknown) => {
         console.error("Chip desk failed to start:", e);
@@ -44,7 +44,7 @@ export function ChipDesk({ start, names, onRows }: { start: readonly Row[]; name
     return () => {
       gone = true;
     };
-  }, [start, split]);
+  }, [start, split, count]);
 
   useEffect(
     () => () => {

@@ -318,7 +318,7 @@ test("3D dealing: an all-in is counted out by hand, and a wrong total does not s
   await page.setViewportSize(size);
   await cut(0, counts[0]);
   await expect.poll(async () => (await left())[0]).toBe(0);
-  await expect(page.getByText(/칩, 남은 0개\. 나눈 묶음: \d+$/)).toBeAttached();
+  await expect(page.getByText(/칩, 남은 0개\. 나눈 묶음: [\d, ]+$/)).toBeAttached();
   await page.keyboard.type(String(total + 100));
   await page.keyboard.press("Enter");
   await expect(page.locator("p[role=status]")).toContainText("합계가 다릅니다");
@@ -367,7 +367,14 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
     await expect(page.getByText(`${n + 1}/10`, { exact: true })).toBeVisible();
     const counts = await left();
     const kinds = await values();
-    if (n === 0) for (let k = 0; k * (kinds[0] === 25000 ? 4 : 5) < counts[0]; k++) await cut(0, kinds[0] === 25000 ? 4 : 5);
+    // One long pull cuts the whole stack into piles.
+    if (n === 0) {
+      await cut(0, counts[0]);
+      expect(await left()).toEqual([0]);
+      const group = kinds[0] === 25000 ? 4 : 5;
+      const piles = Array.from({ length: Math.ceil(counts[0] / group) }, (_, k) => Math.min(group, counts[0] - k * group));
+      await expect(page.getByText(`나눈 묶음: ${piles.join(", ")}`)).toBeAttached();
+    }
     if (n === 1) {
       await desk.focus();
       const group = kinds[0] === 25000 ? 4 : 5;

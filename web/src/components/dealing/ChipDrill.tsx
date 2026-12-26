@@ -56,7 +56,7 @@ export function ChipDrill({ onEnd }: { onEnd: (notes: CountNote[]) => void }) {
         <span className="break-keep text-right text-white/80">{t("chipHow_count")}</span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col flat:flex-row lg:flex-row">
-      <ChipDesk start={task.rows} onRows={setRows} />
+      <ChipDesk count start={task.rows} onRows={setRows} />
       <div className="px-3 flat:w-72 flat:self-end lg:w-80 lg:self-end pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5">
         {!answered && <NumPad inline compact value={value} onChange={setValue} onSubmit={submit} label={t("chipTotal")} />}
         {answered && (
