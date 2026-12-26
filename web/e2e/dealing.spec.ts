@@ -508,6 +508,10 @@ test("3D dealing: going back asks first and the hand stays; a phone on its side 
   for (let k = 0; k < 2; k++) {
     await page.evaluate(() => history.back());
     await expect(leave).toBeVisible();
+    // The last window's close event may come late: this one stays.
+    await leave.dispatchEvent("close");
+    await page.waitForTimeout(200);
+    await expect(leave).toBeVisible();
     await page.getByRole("button", { name: "계속하기" }).click();
     await expect(leave).toBeHidden();
     await expect(table).toHaveAttribute("data-step", "deal");

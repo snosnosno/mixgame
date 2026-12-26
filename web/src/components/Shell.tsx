@@ -112,7 +112,8 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // The event comes late: by then the window may be open again.
+      onClose={() => !ref.current?.open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       className="m-auto w-[min(92vw,34rem)] overflow-hidden rounded-3xl border border-black/5 bg-ivory p-0 text-felt-950 shadow-2xl backdrop:bg-felt-950/70 backdrop:backdrop-blur-sm open:animate-pop"
     >
