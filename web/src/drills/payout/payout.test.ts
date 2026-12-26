@@ -1,50 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { rankLabel } from "@/poker/core/cards";
-import { showdown } from "@/poker/showdown";
-import { cardValue } from "@/poker/stud";
 import { splitSides, oddChipSideFor } from "@/poker/betting/payout";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
 import { CHIP_DENOMINATIONS } from "@/poker/core/chips";
-import { amountLeft, BREAK_SHARE, breakChip, payableAsIs, buttonOrder, chipsFor, cutInto, cutParts, denominations, stackToPick, generatePayout, moveAll, moveChips, moveOnFelt, payoutDrill, payoutMarks, payoutPoints, payoutPossible, pilesFor, potStacks, stacked, startPayout, studOrder, typeAmount, worth, type ChipPlace, type Felt, type PayoutQuestion } from "./payout";
+import { amountLeft, BREAK_SHARE, breakChip, payableAsIs, buttonOrder, chipsFor, cutInto, cutParts, denominations, stackToPick, generatePayout, moveAll, moveChips, moveOnFelt, payoutDrill, payoutMarks, payoutPoints, payoutPossible, pilesFor, potStacks, stacked, startPayout, typeAmount, worth, type ChipPlace, type Felt, type PayoutQuestion } from "./payout";
 
 const gen = (id: string, seed: string, players = 5) => generatePayout(getVariant(id), createRng(seed), { players });
 const right = (q: PayoutQuestion) => ({ values: q.winners.map((w) => String(q.split.amounts[w])), submitted: true });
 
 describe("payout drill (06 §2)", () => {
-  it("supports every variant, 3 players up to the table size", () => {
+  it("supports every variant but stud, 3 players up to the table size", () => {
     for (const spec of VARIANTS) {
-      expect(payoutDrill.supports(spec)).toBe(spec.drills.includes("payout"));
+      expect(payoutDrill.supports(spec), spec.id).toBe(spec.family !== "stud");
       expect(payoutDrill.playerRange(spec)).toEqual([3, spec.maxPlayers]);
     }
   });
 
-  it("stud: no card shows for two winners (one deck across both halves)", () => {
-    for (const id of ["stud", "stud8", "razz"]) {
-      for (let i = 0; i < 400; i++) {
-        const q = generatePayout(getVariant(id), createRng(`dup:${id}:${i}`), { players: 6 });
-        const shown = q.sides.flatMap((s) => (s.cards ?? []).flatMap((five, seat) => (five ?? []).map((c) => ({ c, seat }))));
-        for (const x of shown) for (const y of shown) if (x !== y && x.c === y.c) expect(x.seat).toBe(y.seat);
-      }
-    }
-  });
-  it("stud: tied winners show the same five ranks, and the shown cards win as asked", () => {
-    for (const id of ["stud", "stud8", "razz"]) {
-      const spec = getVariant(id);
-      for (let i = 0; i < 100; i++) {
-        const q = generatePayout(spec, createRng(`five:${id}:${i}`), { players: 6 });
-        const hands = Array.from({ length: q.players }, (_, seat) => [...new Set(q.sides.flatMap((s) => s.cards?.[seat] ?? []))]);
-        const shown = hands.flatMap((h, seat) => (h.length ? [seat] : []));
-        const judged = showdown(spec, { hands: shown.map((seat) => hands[seat]) });
-        q.sides.forEach((s, k) => {
-          expect(judged.sides[k].winners.map((w) => shown[w])).toEqual(s.winners);
-          expect(new Set(s.winners.map((w) => s.cards![w]!.map(rankLabel).join())).size).toBe(s.winners.length ? 1 : 0);
-          for (const w of s.winners) expect(hands[w].length).toBeLessThanOrEqual(7);
-        });
-      }
-    }
-  });
   it("is deterministic for a seed", () => {
     const spec = getVariant("plo8");
     expect(payoutDrill.generate(spec, createRng("a:1"), { players: 6, rules: APT_HOUSE_RULES })).toEqual(payoutDrill.generate(spec, createRng("a:1"), { players: 6, rules: APT_HOUSE_RULES }));
@@ -53,15 +25,6 @@ describe("payout drill (06 §2)", () => {
   it("button order runs from the button's left round to the button", () => {
     expect(buttonOrder(6, 3)).toEqual([4, 5, 0, 1, 2, 3]);
     expect(buttonOrder(4, 3)).toEqual([0, 1, 2, 3]);
-  });
-
-  it("stud order: top card by suit, higher first in a high half, lower first in a low half (A low)", () => {
-    const high = { half: "high" as const, rule: "standard" as const, winners: [0, 2], cards: [["KC", "QD", "JD", "10D", "9D"], null, ["KD", "QC", "JC", "10C", "9C"]] };
-    expect(studOrder(high)).toEqual([2, 0]);
-    const low = { half: "low" as const, rule: "a5" as const, winners: [0, 1, 2], cards: [["8S", "6C", "4C", "2C", "AC"], ["8C", "6S", "4S", "2S", "AS"], ["8D", "6H", "4H", "2H", "AH"]] };
-    expect(studOrder(low)).toEqual([1, 2, 0]);
-    const ace = { half: "low" as const, rule: "a5" as const, winners: [0, 1], cards: [["5S", "4C", "3C", "2C", "AC"], ["5H", "4S", "3S", "2S", "AS"]] };
-    expect(studOrder(ace)).toEqual([1, 0]);
   });
 
   for (const spec of VARIANTS.filter((v) => payoutDrill.supports(v))) {
@@ -76,7 +39,6 @@ describe("payout drill (06 §2)", () => {
         expect(q.winners).toEqual(amounts.flatMap((a, k) => (a > 0 ? [k] : [])));
         // The screen offers no "one player" cut.
         expect(q.winners.length).toBeGreaterThanOrEqual(2);
-        expect(q.kind).toBe(spec.family === "stud" ? "stud" : "button");
         // Two paying halves: the high half (split games: the 2-7 / A-5 half) is never smaller.
         for (const bd of spec.boards === 2 ? ([1, 2] as const) : ([undefined] as const)) {
           const own = q.split.sides.filter((s) => s.board === bd);
@@ -88,24 +50,17 @@ describe("payout drill (06 §2)", () => {
         }
         // Double board: half to each board; the odd chip to the board whose high winner is first from the button's left.
         if (spec.boards === 2) {
-          const order = buttonOrder(q.players, q.button!);
+          const order = buttonOrder(q.players, q.button);
           const [a, b] = ([1, 2] as const).map((bd) => q.split.sides.filter((s) => s.board === bd).reduce((t, s) => t + s.amount, 0));
           expect(Math.abs(a - b)).toBeLessThanOrEqual(q.unit);
           const first = (bd: 1 | 2) => Math.min(...q.sides.find((s) => s.board === bd)!.winners.map((w) => order.indexOf(w)));
           if (a !== b) expect(a > b).toBe(first(1) <= first(2));
         }
         for (const side of q.split.sides) {
-          const qs = q.sides.find((s) => s.half === side.half && s.board === side.board)!;
           // The one(s) with an extra chip come first in the odd-chip order.
-          if (q.kind === "button") {
-            const order = buttonOrder(q.players, q.button!);
-            const pos = side.winners.map((w) => order.indexOf(w));
-            expect(pos).toEqual([...pos].sort((a, b) => a - b));
-          } else {
-            const aceLow = side.half === "low";
-            const vals = side.winners.map((w) => cardValue(qs.cards![w]![0], aceLow));
-            expect(vals).toEqual([...vals].sort((a, b) => (aceLow ? a - b : b - a)));
-          }
+          const order = buttonOrder(q.players, q.button);
+          const pos = side.winners.map((w) => order.indexOf(w));
+          expect(pos).toEqual([...pos].sort((a, b) => a - b));
           expect(side.each).toEqual([...side.each].sort((a, b) => b - a));
           if (side.oddChips.length) odd++;
         }

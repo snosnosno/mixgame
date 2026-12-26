@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { FULL_DECK } from "./core/cards";
-import { compareShowing, firstToAct, showing, ShowingKind } from "./stud";
+import { compareShowing, firstToAct, oddChipByCard, showing, ShowingKind } from "./stud";
 
 describe("stud: bring-in on 3rd street", () => {
   it("stud: the lowest door card; a tie goes to the lower suit (clubs lowest)", () => {
@@ -73,5 +73,14 @@ describe("stud: first to act from 4th street", () => {
         },
       ),
     );
+  });
+});
+
+describe("stud: odd chip between tied winners (06 §2)", () => {
+  it("top card by suit: higher first in a high half, lower first in a low half (A low)", () => {
+    const order = (hands: string[][], low: boolean) => oddChipByCard(hands.map((_, i) => i), (seat) => hands[seat], low);
+    expect(order([["KC", "QD", "JD", "10D", "9D"], ["KD", "QC", "JC", "10C", "9C"]], false)).toEqual([1, 0]);
+    expect(order([["8S", "6C", "4C", "2C", "AC"], ["8C", "6S", "4S", "2S", "AS"], ["8D", "6H", "4H", "2H", "AH"]], true)).toEqual([1, 2, 0]);
+    expect(order([["5S", "4C", "3C", "2C", "AC"], ["5H", "4S", "3S", "2S", "AS"]], true)).toEqual([1, 0]);
   });
 });
