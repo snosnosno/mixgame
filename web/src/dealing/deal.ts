@@ -17,7 +17,7 @@ import { nextToShow, payouts, potsOf, uncalled, type Payout } from "./showdown";
  * A move out of order changes nothing and says why, so the hand goes on.
  */
 export type Place = number | "burn" | "board";
-export type DealStep = PrepMove | "deal" | "bet" | "muck" | "take" | "count" | "return" | "change" | "collect" | "tap" | "burn" | "flop" | "flip" | "spread" | "turn" | "river" | "place" | "show" | "split" | "push" | "sweep" | "button" | "done";
+export type DealStep = PrepMove | "deal" | "bet" | "muck" | "take" | "count" | "return" | "change" | "collect" | "pots" | "tap" | "burn" | "flop" | "flip" | "spread" | "turn" | "river" | "place" | "show" | "split" | "push" | "sweep" | "button" | "done";
 /** `front`: the turn or river is opened in front of the dealer first, then slid into line ("place"). Both ways are right. */
 export type DealAction =
   | { type: "prep"; move: PrepMove | "skip"; spread?: Spread }
@@ -27,6 +27,8 @@ export type DealAction =
   | { type: "collect"; seats: readonly number[] }
   /** An all-in bet counted out; the change for one big chip; both are said as an amount. */
   | { type: "count" | "change"; seat: number; amount: number }
+  /** The bets shared out over the pot they belong to and the new side pots, in that order. */
+  | { type: "pots"; amounts: readonly number[] }
   /** The pot in stacks, one for each winner in the order of the payouts. */
   | { type: "split"; pot: number; shares: readonly number[] }
   | { type: "push"; pot: number; seat: number }
@@ -36,7 +38,7 @@ export type DealMistake =
   | "wrongSeat" | "dealFirst" | "tapFirst" | "burnFirst" | "alreadyBurned" | "dealtAlready" | "boardFull" | "flopFirst" | "flipFirst" | "placeFirst"
   | "wrongTurn" | "roundOver" | "notClosed" | "muckFirst" | "takeFirst" | "onlyFolded" | "stillIn" | "returnFirst" | "collectFirst" | "showFirst" | "wrongShow" | "sideFirst" | "notWinner" | "pushFirst"
   | "shuffleFirst" | "riffleNow" | "stripNow" | "cutNow"
-  | "countFirst" | "changeFirst" | "splitFirst" | "wrongCount" | "wrongChange" | "wrongSplit" | "wrongOdd"
+  | "countFirst" | "potsFirst" | "wrongPots" | "changeFirst" | "splitFirst" | "wrongCount" | "wrongChange" | "wrongSplit" | "wrongOdd"
   | "handNotOver" | "sweepFirst" | "wrongButton" | "buttonFirst";
 
 export interface DealState {
@@ -181,6 +183,8 @@ export function expectedAction(s: DealState): DealAction | null {
       return { type: "return", seat: uncalled(s)!.seat };
     case "collect":
       return { type: "collect", seats: s.front.flatMap((f, i) => (f > 0 ? [i] : [])) };
+    case "pots":
+      return { type: "pots", amounts: potsOf(s).slice(s.pots.length - 1).map((p) => p.amount) };
     case "show":
       return { type: "show", seat: nextToShow(s)! };
     case "push": {
@@ -206,6 +210,7 @@ const UNFINISHED: Partial<Record<DealStep, DealMistake>> = {
   return: "returnFirst",
   change: "changeFirst",
   collect: "collectFirst",
+  pots: "potsFirst",
   show: "showFirst",
   split: "splitFirst",
   push: "pushFirst",
@@ -248,6 +253,12 @@ function chipMistake(s: DealState, a: DealAction & { type: "count" | "change" | 
   return sorted(a.shares) === sorted(right) ? "wrongOdd" : "wrongSplit";
 }
 
+function potsMistake(s: DealState, amounts: readonly number[]): DealMistake | null {
+  const now = expectedAction(s);
+  if (now?.type !== "pots") return UNFINISHED[s.step] ?? "roundOver";
+  return amounts.length === now.amounts.length && amounts.every((n, i) => n === now.amounts[i]) ? null : "wrongPots";
+}
+
 function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
   if (a.type === "prep") return prepMistake(s, a.move);
   if (s.prep < PREP.length) return "shuffleFirst";
@@ -264,7 +275,7 @@ function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
       return cardMistake(s, a.to);
     case "point":
       if (s.step === "bet") return a.seat === s.turn ? null : "wrongTurn";
-      return s.step === "deal" || s.step === "muck" || s.step === "take" || s.step === "count" || s.step === "split" || s.step === "push" ? UNFINISHED[s.step]! : "roundOver";
+      return s.step === "deal" || s.step === "muck" || s.step === "take" || s.step === "count" || s.step === "pots" || s.step === "split" || s.step === "push" ? UNFINISHED[s.step]! : "roundOver";
     case "muck":
       return s.step === "muck" && a.seat === lastSeat(s) ? null : "stillIn";
     case "return":
@@ -279,6 +290,8 @@ function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
     case "change":
     case "split":
       return chipMistake(s, a);
+    case "pots":
+      return potsMistake(s, a.amounts);
     case "push":
       return pushMistake(s, a.pot, a.seat);
     case "sweep":
@@ -360,12 +373,15 @@ function giveBack(s: DealState): DealState {
 function collect(s: DealState, seats: readonly number[]): DealState {
   const take = (i: number) => (seats.includes(i) ? s.front[i] : 0);
   const next = { ...s, paid: s.paid.map((p, i) => p + take(i)), front: s.front.map((f, i) => f - take(i)) };
-  if (s.step !== "take" && next.front.every((f) => f === 0)) return afterBets({ ...next, pots: potsOf(next).map((p) => p.amount) });
   // Half pulled in: they join the last pot until all of them are there and a side pot can be made.
   const taken = seats.reduce((n, i) => n + s.front[i], 0);
   const pots = s.pots.length > 0 ? s.pots : [0];
   const joined = { ...next, pots: pots.map((p, k) => (k === pots.length - 1 ? p + taken : p)) };
-  return s.step === "take" ? goOn(joined) : joined;
+  if (s.step === "take") return goOn(joined);
+  if (next.front.some((f) => f > 0)) return joined;
+  const made = potsOf(next).map((p) => p.amount);
+  // A new side pot: the dealer makes it.
+  return made.length > pots.length ? { ...joined, step: "pots" } : afterBets({ ...next, pots: made });
 }
 
 function show(s: DealState, seat: number): DealState {
@@ -420,6 +436,8 @@ function apply(s: DealState, a: DealAction): DealState {
       return { ...s, over: null, changed: true, step: "collect" };
     case "split":
       return { ...s, step: "push" };
+    case "pots":
+      return afterBets({ ...s, pots: [...s.pots.slice(0, -1), ...a.amounts] });
     case "return":
       return giveBack(s);
     case "collect":

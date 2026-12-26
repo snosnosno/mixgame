@@ -18,7 +18,7 @@ describe("dealing with the keyboard", () => {
         for (const s of states(withPrep(dealHand(players, kind, "keys")))) {
           const now = expectedAction(s);
           // Done on the chip desk.
-          if (["count", "change", "split"].includes(s.step)) {
+          if (["count", "change", "pots", "split"].includes(s.step)) {
             expect(choices(s)).toEqual([]);
             continue;
           }
