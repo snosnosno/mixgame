@@ -176,12 +176,12 @@ describe("limits and faults", () => {
     await call("POST", "/v1/earn", { token, body: { source: "ad" } });
     const jwt = await supabaseToken("u-welcome");
     expect((await call("POST", "/v1/auth/link", { token, supabase: jwt })).json.linked).toBe("new");
-    expect(balance(await call("GET", "/v1/state", { token: jwt })).free).toBe(32);
+    expect(balance(await call("GET", "/v1/state", { token: jwt })).free).toBe(33);
     expect((await call("POST", "/v1/earn", { token: jwt, body: { source: "welcome" } })).status).toBe(409);
     // Clearing the browser and logging in again: the same account, no second bonus.
     const again = await newAccount();
     expect((await call("POST", "/v1/auth/link", { token: again.token, supabase: jwt })).json.linked).toBe("existing");
-    expect(balance(await call("GET", "/v1/state", { token: jwt })).free).toBe(32);
+    expect(balance(await call("GET", "/v1/state", { token: jwt })).free).toBe(33);
   });
   it("an account that got its welcome credits on the first visit, as before, gets no more when signing up", async () => {
     const a = await newAccount();
@@ -285,7 +285,7 @@ describe("earning and spending", () => {
     const again = await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } });
     expect([again.status, again.json.error]).toEqual([409, "tooSoon"]);
     now = new Date(now.getTime() + 30_000);
-    expect(balance(await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } })).free).toBe(4);
+    expect(balance(await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } })).free).toBe(6);
   });
 
   it("plays: three free, then credits; the same play twice is charged once", async () => {
@@ -311,7 +311,7 @@ describe("earning and spending", () => {
   it("requests at the same moment cannot pass a cap", async () => {
     const a = await newAccount();
     await Promise.all([1, 2, 3, 4, 5, 6].map(() => call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } })));
-    expect(balance(await call("GET", "/v1/state", { token: a.token })).free).toBe(2); // one ad: the rest are too soon
+    expect(balance(await call("GET", "/v1/state", { token: a.token })).free).toBe(3); // one ad: the rest are too soon
   });
 });
 
@@ -378,17 +378,17 @@ describe("buying credits", () => {
     now = new Date("2026-12-12T15:30:00Z"); // the 13th in Korea
     const a = await buyer();
     await call("POST", "/v1/earn", { token: a.token, body: { source: "ad" } });
-    await plays(a.token, 13); // 3 free rounds, then 2 free + 8 paid credits
+    await plays(a.token, 13); // 3 free rounds, then 3 free + 7 paid credits
     const found = (await admin("account", { q: a.orderId })).json as { account: { id: string }; orders: { refundable: unknown }[] };
     expect(found.account.id).toBe(a.id);
-    expect(found.orders[0].refundable).toEqual({ credits: 92, amount: 3588 });
+    expect(found.orders[0].refundable).toEqual({ credits: 93, amount: 3627 });
     expect((await admin("account", { q: "nobody" })).status).toBe(404);
     const stats = (await admin("stats")).json;
-    expect(stats).toMatchObject({ unspentPaid: 92, days: [{ day: "2026-12-13", orders: 1, sales: 3900, refunds: 0, earned: 2, spent: 10, plays: 13, ads: 1, accounts: 1 }] });
+    expect(stats).toMatchObject({ unspentPaid: 93, days: [{ day: "2026-12-13", orders: 1, sales: 3900, refunds: 0, earned: 3, spent: 10, plays: 13, ads: 1, accounts: 1 }] });
 
     expect((await admin("delete-account", { accountId: a.id })).json.error).toBe("hasPaidCredits");
     await refund(a.orderId);
-    expect((await admin("stats")).json).toMatchObject({ unspentPaid: 0, days: [{ refunds: 3588 }] });
+    expect((await admin("stats")).json).toMatchObject({ unspentPaid: 0, days: [{ refunds: 3627 }] });
     expect((await admin("delete-account", { accountId: a.id })).json).toEqual({ ok: true });
     expect((await call("GET", "/v1/state", { token: a.token })).status).toBe(401);
     const gone = (await admin("account", { q: a.id })).json;

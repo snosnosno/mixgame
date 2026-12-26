@@ -1,6 +1,5 @@
-import { GAMES_PER_AD } from "@/ads/gate";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import { COSTS, FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
+import { AD_CAP, COSTS, EARN, FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
 import type { GuideSection } from "./guides";
 
 /**
@@ -36,8 +35,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "무료로 받은 크레딧(적립)과 결제로 산 크레딧(충전)을 따로 기록합니다. 쓸 때는 적립 크레딧부터 차감합니다.",
         `테이블 테마는 하나에 ${COSTS.theme}크레딧이고, 한 번 사면 그 계정에서 계속 씁니다. 화면 색만 바뀌고 문제나 점수에는 영향이 없습니다.`,
         "받는 양은 항목마다 미리 정해져 있고, 무작위로 주는 보상은 없습니다.",
-        "보상형 광고(Google Ad Manager 제공)는 원할 때만 직접 열어 보며, 끝까지 본 경우에만 정해진 크레딧을 적립합니다. 하루 횟수에 제한이 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.",
-        `${GAMES_PER_AD}판마다 다음 판을 시작하기 전에 광고가 한 번 나올 수 있습니다. 충전 크레딧이 남아 있거나 30일 이용권을 쓰는 동안에는 나오지 않습니다.`,
+        `보상형 광고(Google Ad Manager 제공)는 그날의 무료 판을 다 쓴 뒤 원할 때만 직접 열어 봅니다. 끝까지 보면 한 번에 ${EARN.ad}크레딧(${EARN.ad / COSTS.play}판)을 적립하며, 하루 ${AD_CAP}번까지 볼 수 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.`,
         "충전 크레딧의 유효기간은 구매일부터 5년, 적립 크레딧은 받은 날부터 1년입니다.",
       ],
     },
@@ -107,8 +105,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "Earned (free) credits and bought credits are kept apart. Earned credits are spent first.",
         `A table theme costs ${COSTS.theme} credits once and stays with the account. It changes colours only, never the questions or scores.`,
         "Every reward is a fixed amount; there are no random rewards.",
-        "Rewarded ads (served by Google Ad Manager) play only when you start one, and pay a fixed amount only when watched to the end, a few times a day. They are hidden while a 30-day pass runs.",
-        `An ad may come up before the next round once every ${GAMES_PER_AD} games. It does not while you have bought credits left or a 30-day pass runs.`,
+        `Rewarded ads (served by Google Ad Manager) are offered once the day's free rounds are used and play only when you start one. Watched to the end, each adds ${EARN.ad} credits (${EARN.ad / COSTS.play} rounds), up to ${AD_CAP} times a day. They are hidden while a 30-day pass runs.`,
         "Bought credits are valid for 5 years from purchase, earned credits for 1 year.",
       ],
     },
@@ -169,8 +166,6 @@ const freeTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "광고",
       points: [
-        `무료로 운영하기 위해 ${GAMES_PER_AD}판마다 광고(Google Ad Manager 제공)를 한 번 보여 줄 수 있습니다. 이 광고는 버튼을 눌렀을 때만 시작합니다.`,
-        "광고를 끝까지 보면 연습을 이어서 할 수 있습니다. 보여 줄 광고가 없으면 그대로 이어집니다.",
         "홈과 결과 화면에는 배너 광고(카카오 애드핏)가 나올 수 있습니다. 연습 도중에는 광고가 나오지 않습니다.",
       ],
     },
@@ -195,8 +190,6 @@ const freeTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Ads",
       points: [
-        `To keep the app free, an ad (served by Google Ad Manager) may come up once every ${GAMES_PER_AD} games. That ad plays only when you press the button.`,
-        "Watch it to the end to keep practising. If there is no ad to show, you go straight on.",
         "The home and results screens may show a banner ad (Kakao AdFit). Ads never appear during a practice.",
       ],
     },
@@ -236,7 +229,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           : "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
         CREDITS_ENABLED
           ? "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다."
-          : "기기에만 저장: 연습 기록, 설정, 마지막 광고 뒤에 한 판수는 브라우저 저장소에만 두고 서버로 보내지 않습니다.",
+          : "기기에만 저장: 연습 기록과 설정은 브라우저 저장소에만 두고 서버로 보내지 않습니다.",
         ...(CREDITS_ENABLED
           ? [
               "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
@@ -278,7 +271,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
               "Resend, Inc.(미국): 가입 확인·비밀번호 재설정 메일 발송. 받는 사람의 이메일 주소를 메일을 보낼 때 전송하며, 발송 기록은 위탁 계약이 끝날 때까지 보관합니다.",
             ]
           : []),
-        "Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다.",
+        ...(CREDITS_ENABLED ? ["Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다."] : []),
         "(주)카카오(국내): 배너 광고(카카오 애드핏).",
         "GoatCounter(유럽연합): 방문 통계. 방문한 페이지, 브라우저 종류, 화면 크기, 국가를 쿠키 없이 집계하며 IP는 저장하지 않습니다.",
         CREDITS_ENABLED
@@ -342,7 +335,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           : "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
         CREDITS_ENABLED
           ? "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used."
-          : "On your device only: practice records, settings and the number of games since the last ad stay in browser storage and are not sent to us.",
+          : "On your device only: practice records and settings stay in browser storage and are not sent to us.",
         ...(CREDITS_ENABLED
           ? [
               "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
@@ -384,7 +377,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
               "Resend, Inc. (USA): sends the sign-up confirmation and password reset mails. The recipient's email address is sent when a mail goes out; delivery logs are kept until the contract ends.",
             ]
           : []),
-        "Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad.",
+        ...(CREDITS_ENABLED ? ["Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad."] : []),
         "Kakao Corp. (Korea): banner ads (Kakao AdFit).",
         "GoatCounter (EU): visit counts. Pages, browser type, screen size and country are counted without cookies; IP addresses are not stored.",
         CREDITS_ENABLED

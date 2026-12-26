@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as catalog from "./catalog";
 import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, PRODUCTS, productById } from "./catalog";
-import { accessFor, boughtTheme, earn, freePlaysLeft, mergeEntries, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, skipsForcedAds, spend, type Entry } from "./ledger";
+import { accessFor, boughtTheme, earn, freePlaysLeft, mergeEntries, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
 
 const AT = "2026-12-12T03:00:00.000Z";
 const T = "2026-12-12";
@@ -21,7 +21,7 @@ describe("catalogue", () => {
       ["pass30", "pass", 0, 6900],
     ]);
     expect(COSTS).toEqual({ play: 1, theme: 50 });
-    expect(EARN).toEqual({ welcome: 30, daily: 3, ad: 2 });
+    expect(EARN).toEqual({ welcome: 30, daily: 3, ad: 3 });
     expect(catalog.REPORT_REWARD).toBe(20);
     expect(FREE_PLAYS).toBe(3);
   });
@@ -48,6 +48,7 @@ describe("earning", () => {
     const time = (ms: number) => new Date(Date.parse(AT) + ms).toISOString();
     let e: Entry[] = [];
     for (let i = 0; i < AD_CAP; i++) e = ok(e, earn(e, "ad", "", T, time(i * AD_GAP_MS)));
+    expect(EARN.ad / COSTS.play).toBe(3); // one ad = three rounds
     expect(replay(e).free).toBe(AD_CAP * EARN.ad);
     expect(earn(e, "ad", "", T, time(AD_CAP * AD_GAP_MS))).toEqual({ ok: false, error: "cap" });
     // Next day: the cap resets, but not within the gap of the last one.
@@ -221,18 +222,5 @@ describe("themes", () => {
     const e = ok(rich, spend(rich, "theme", "night-felt", T, AT));
     expect(sanitizeEntries(e)).toEqual(e);
     expect(errorOf(spend(rich, "streakGuard", "2026-12-11", T, AT))).toBe("unknownSink");
-  });
-});
-
-describe("ads between games", () => {
-  const entry = (reason: string, kind: Entry["kind"], delta: number): Entry => ({ reason, ref: "o1", kind, delta, at: AT });
-  it("stop for bought credits and a running pass, not for earned credits", () => {
-    expect(skipsForcedAds([], AT)).toBe(false);
-    expect(skipsForcedAds([entry("welcome", "free", 30)], AT)).toBe(false);
-    expect(skipsForcedAds([entry("purchase", "paid", 100)], AT)).toBe(true);
-    expect(skipsForcedAds([entry("purchase", "paid", 100), entry("play", "paid", -100)], AT)).toBe(false);
-    const pass = [entry("pass", "paid", 0)];
-    expect(skipsForcedAds(pass, AT)).toBe(true);
-    expect(skipsForcedAds(pass, "2027-02-01T00:00:00.000Z")).toBe(false);
   });
 });

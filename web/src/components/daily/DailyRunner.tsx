@@ -15,15 +15,13 @@ import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCalendar } from "../Icons";
-import { AdGate } from "../AdGate";
-import { adDue, countGame } from "@/ads/gate";
 import { progressNow } from "../Progress";
 import { dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
-import { earnCredits, useSkipsForcedAds } from "@/stores/credits";
+import { earnCredits } from "@/stores/credits";
 import { DailyResult, DailyStart, DailyStatus, Interstitial } from "./DailyParts";
 import { drillName, makeQuestion, noteMiss, noteQuestion, possibleOf, scoreOf, uiOf, type Played } from "./segments";
 
-type Phase = "start" | "ad" | "intro" | "playing" | "over" | "review";
+type Phase = "start" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
 export const INTERSTITIAL_MS = 800;
 const FEEDBACK_MS = 900;
@@ -48,7 +46,6 @@ export function DailyRunner() {
   const { lang, t } = useI18n();
   usePreloadDeck();
   const today = useToday();
-  const adFree = useSkipsForcedAds();
   const [phase, setPhase] = useState<Phase>("start");
   const [plan, setPlan] = useState<DailyPlan | null>(null);
   const [segment, setSegment] = useState(0);
@@ -89,7 +86,6 @@ export function DailyRunner() {
   const start = () => {
     if (!today) return;
     clearTimeout(timerRef.current);
-    if (adDue(adFree)) return go("ad");
     const p = dailyPlan(today);
     setPlan(p);
     logRef.current = [];
@@ -111,7 +107,6 @@ export function DailyRunner() {
     const before = progressNow();
     const newBest = submitDaily({ date: p.date, mix: p.mix, score, total, ms });
     const after = progressNow();
-    countGame();
     setIsNewBest(newBest);
     const streak = dailyStreak(useSettings.getState().daily, p.date);
     setRewards({ before, after, streak });
@@ -157,7 +152,7 @@ export function DailyRunner() {
   const score = plan ? log.reduce((s, e) => s + scoreOf(plan, e), 0) : 0;
 
   return (
-    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave} view={`${phase}:${segment}:${current?.n}`} wide={phase === "intro" || phase === "playing"}>
+    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "over" ? undefined : leave} view={`${phase}:${segment}:${current?.n}`} wide={phase === "intro" || phase === "playing"}>
       {phase === "start" && (
         <DailyStart
           plan={shownPlan}
@@ -166,7 +161,6 @@ export function DailyRunner() {
         />
       )}
 
-      {phase === "ad" && <AdGate onDone={start} onLater={() => go("start")} />}
 
       {(phase === "intro" || phase === "playing") && plan && (
         <>

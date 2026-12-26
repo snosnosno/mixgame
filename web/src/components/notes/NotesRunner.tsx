@@ -9,20 +9,18 @@ import { playSound } from "@/lib/sound";
 import { getVariant } from "@/poker/variants/registry";
 import { dealNote, NOTE_SESSION, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
 import { useNotes } from "@/stores/notes";
-import { countGame } from "@/ads/gate";
 import { PLAY_AREA } from "../Dock";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconHistory, IconPlay } from "../Icons";
-import { AdGate } from "../AdGate";
 import { DRILL_UI } from "../drills/index";
 import { AdBanner } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { fill } from "@/i18n/fill";
 
-type Phase = "start" | "ad" | "playing" | "over" | "review";
+type Phase = "start" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
 const MISS_MS = 2500;
 
@@ -83,7 +81,6 @@ export function NotesRunner() {
     if (round.length === 0) return go("start");
     const step = await begin();
     if (step === "busy") return;
-    if (step === "ad") return go("ad");
     if (step !== "ok") return go("start");
     setQueue(round);
     setIndex(0);
@@ -114,7 +111,6 @@ export function NotesRunner() {
         setIndex(index + 1);
         setCurrent(deal(queue[index + 1]));
       } else {
-        countGame();
         track("notes-finish");
         go("over");
       }
@@ -182,7 +178,6 @@ export function NotesRunner() {
         </div>
       )}
 
-      {phase === "ad" && <AdGate onDone={() => void start()} onLater={() => go("start")} />}
 
       {phase === "playing" && current && (
         <>

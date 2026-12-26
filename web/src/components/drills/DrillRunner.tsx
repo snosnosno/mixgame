@@ -30,11 +30,9 @@ import { ReportLink } from "../ReportLink";
 import { useToday } from "@/lib/useToday";
 import { AdBanner, LockGate, PlayCost, RewardedAdButton, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
-import { AdGate } from "../AdGate";
-import { countGame } from "@/ads/gate";
 import { DRILL_UI } from "./index";
 
-type Phase = "start" | "ad" | "playing" | "over" | "review";
+type Phase = "start" | "playing" | "over" | "review";
 /** A right answer stays on screen this long before the next question; a wrong one waits for "next". */
 const FEEDBACK_MS = 900;
 
@@ -135,7 +133,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const before = progressNow();
     const newBest = submitResult(variant, drill, { players, score, total, tags, streak: bestStreak, questions: log.length });
     const after = progressNow();
-    countGame();
     setIsNewBest(newBest);
     setRewards({ before, after });
     if (newBest || rankFor(after.xp).index > rankFor(before.xp).index || newBadges(before, after).length > 0) setTimeout(() => playSound("fanfare"), 250);
@@ -151,7 +148,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     clearTimeout(nextRef.current);
     const step = await begin();
     if (step === "busy") return;
-    if (step === "ad") return go("ad");
     if (step !== "ok") return go("start");
     const s = urlSeed.current ?? randomSeed();
     urlSeed.current = null; // "play again" deals a new game
@@ -284,7 +280,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         </StartScreen>
       )}
 
-      {phase === "ad" && <AdGate onDone={() => start()} onLater={() => go("start")} />}
 
       {phase === "playing" && current && (
         <DrillPause.Provider value={pauseClock}>

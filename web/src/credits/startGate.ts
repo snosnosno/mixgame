@@ -11,12 +11,3 @@ export function startGate(enabled: boolean, ready: boolean, access: Access | "fr
   if (!ready || access === null) return "wait";
   return access === "locked" ? "locked" : "open";
 }
-
-/**
- * The first step of a start: "locked" (to the lock screen, not an ad that leads to it), "ad" (the
- * forced ad first), or "pay".
- */
-export function startStep(enabled: boolean, access: Access | "free" | null, adDue: boolean): "locked" | "ad" | "pay" {
-  if (enabled && access === "locked") return "locked";
-  return adDue ? "ad" : "pay";
-}

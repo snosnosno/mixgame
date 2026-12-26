@@ -4,14 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { useBackGuard } from "@/lib/useBackGuard";
-import { countGame } from "@/ads/gate";
 import { randomSeed } from "@/poker/core/rng";
 import { withPrep, type DealState } from "@/dealing/deal";
 import { countReport, type CountNote } from "@/dealing/chipWork";
 import { handScore } from "@/dealing/report";
 import { anyKind, dealHand, SCENARIOS, type Scenario } from "@/dealing/scenario";
 import { useSettings } from "@/stores/settings";
-import { AdGate } from "../AdGate";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { IconDealing, IconPlay } from "../Icons";
@@ -21,7 +19,7 @@ import { ChipDrill, ChipResult } from "./ChipDrill";
 import { DealingTable } from "./DealingTable";
 import { HandResult, type Result } from "./HandResult";
 
-type Phase = "start" | "ad" | "playing" | "over";
+type Phase = "start" | "playing" | "over";
 /** "chips": no hand, only stacks to count. */
 type Kind = Scenario | "any" | "chips";
 const MAX_PLAYERS = 8;
@@ -90,7 +88,7 @@ export function DealingPractice() {
     const start = kind === "chips" ? null : withPrep(dealHand(players, kind === "any" ? anyKind(Math.random) : kind, randomSeed(), button !== undefined && button < players ? button : undefined));
     const step = await begin();
     if (step === "busy") return;
-    if (step !== "ok") return setPhase(step === "ad" ? "ad" : "start");
+    if (step !== "ok") return setPhase("start");
     setRound(round + 1);
     track("dealing-start");
     if (start) setHand({ n: round + 1, start });
@@ -101,7 +99,6 @@ export function DealingPractice() {
     const before = progressNow();
     submitResult("nlhe", drill, { players: at, score, total, questions: total });
     setRewards({ score, total, before, after: progressNow() });
-    countGame();
     track("dealing-finish");
     setPhase("over");
   };
@@ -165,7 +162,6 @@ export function DealingPractice() {
           </fieldset>
         </StartScreen>
       )}
-      {phase === "ad" && <AdGate onDone={() => void deal()} onLater={() => setPhase("start")} />}
       {phase === "playing" && kind === "chips" && <ChipDrill key={round} onEnd={finishCount} />}
       {phase === "playing" && kind !== "chips" && hand && <DealingTable key={hand.n} start={hand.start} onEnd={finish} />}
       <Modal

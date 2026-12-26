@@ -8,21 +8,19 @@ import { localDateString } from "@/drills/daily/daily";
 import { getVariant } from "@/poker/variants/registry";
 import { EXAM_GAMES, EXAM_QUESTIONS, examPlan, examResult, isExamSeed, PASS_PERCENT, randomExamSeed, type ExamPlan } from "@/drills/exam/exam";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import { countGame } from "@/ads/gate";
 import { PageShell } from "../Shell";
 import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCheck, IconCrown, IconPlay } from "../Icons";
-import { AdGate } from "../AdGate";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { fill } from "@/i18n/fill";
 import { ExamOver } from "./ExamResult";
 import { drillName, makeQuestion, marks, noteMiss, noteQuestion, uiOf, type Played } from "../daily/segments";
 
-type Phase = "start" | "ad" | "playing" | "over" | "review";
+type Phase = "start" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
 const MISS_MS = 2500;
 
@@ -59,7 +57,6 @@ export function ExamRunner() {
     clearTimeout(timerRef.current);
     const step = await begin();
     if (step === "busy") return;
-    if (step === "ad") return go("ad");
     if (step !== "ok") return go("start");
     const s = seed ?? urlSeed.current ?? randomExamSeed();
     urlSeed.current = null;
@@ -93,7 +90,6 @@ export function ExamRunner() {
       else if (next.segment + 1 < plan.segments.length) setCurrent(makeQuestion(plan, next.segment + 1, 1));
       else {
         const r = examResult(marks(plan, entries));
-        countGame();
         if (r.passed) setTimeout(() => playSound("fanfare"), 250);
         track("exam-finish", r.passed ? "pass" : "fail");
         go("over");
@@ -157,7 +153,6 @@ export function ExamRunner() {
         </div>
       )}
 
-      {phase === "ad" && <AdGate onDone={() => void start()} onLater={() => go("start")} />}
 
       {phase === "playing" && plan && current && (
         <>

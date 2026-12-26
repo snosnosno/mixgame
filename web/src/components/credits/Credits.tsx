@@ -110,7 +110,7 @@ export function LockGate() {
         🔒
       </span>
       <h2 className="text-xl font-black tracking-tight">{t("lockOutTitle")}</h2>
-      <p className="text-balance break-keep text-sm leading-snug text-white/75">{bonus ? t("lockOutBodyBonus").replace("{n}", String(EARN.welcome)) : t(REWARDED_ENABLED ? "lockOutBody" : "lockOutBodyNoAd")}</p>
+      <p className="text-balance break-keep text-sm leading-snug text-white/75">{bonus ? t("lockOutBodyBonus").replace("{n}", String(EARN.welcome)) : t(REWARDED_ENABLED ? "lockOutBody" : "lockOutBodyNoAd").replace("{n}", String(EARN.ad))}</p>
       <RewardedAdButton />
       <div className="flex w-full flex-col gap-2">
         {bonus && (
@@ -225,9 +225,9 @@ const AD_MESSAGE: Record<Exclude<RewardedOutcome, "granted">, MessageKey> = {
 };
 
 /**
- * "Watch an ad for credits" (Google Ad Manager rewarded ad). Only where the player chooses it: the
- * store, the lock screen and the results, never during a practice. Stays available after "no ads"
- * (that hides banners only); hidden while a pass runs (rounds cost nothing then). `quiet`: gone once
+ * "Watch an ad for three more rounds" (Google Ad Manager rewarded ad). Only where the player chooses it: the
+ * store, the lock screen and the results, never during a practice. Hidden while rounds cost nothing
+ * anyway: a pass runs or today's free rounds are not used up. `quiet`: gone once
  * today's ads are used up (results).
  */
 export function RewardedAdButton({ quiet = false }: { quiet?: boolean }) {
@@ -240,7 +240,7 @@ export function RewardedAdButton({ quiet = false }: { quiet?: boolean }) {
   const errorText = useCreditError();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  if (!REWARDED_ENABLED || !CREDITS_ENABLED || access === "pass") return null;
+  if (!REWARDED_ENABLED || !CREDITS_ENABLED || access === "pass" || access === "freePlay") return null;
   const used = today ? entries.filter((e) => e.reason === "ad" && e.ref.startsWith(`${today}#`)).length : 0;
   const left = AD_CAP - used;
   if (quiet && left <= 0 && !message) return null;
