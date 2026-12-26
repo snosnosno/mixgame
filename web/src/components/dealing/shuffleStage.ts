@@ -13,7 +13,8 @@ interface Options {
   back: Texture;
   /** The first step still to do. */
   at: number;
-  move: (ms: number, step: (u: number) => void, end?: () => void) => void;
+  /** `real`: the time is the hand's own, not a motion that may be left out. */
+  move: (ms: number, step: (u: number) => void, end?: () => void, real?: boolean) => void;
   /** Tells the hand what was done; true when it was the right move. */
   perform: (move: PrepMove, spread?: Spread) => boolean;
   /** The deck is ready and lies where it is dealt from. */
@@ -29,8 +30,8 @@ interface Touch {
 const DECK = Array.from({ length: 52 }, (_, i) => i);
 /** Falling cards overlap a little: after this many every card is down. */
 const FALLEN = 54;
-/** One card off the thumbs (ms). */
-const FALL_MS = 16;
+/** Held down this long, every card has fallen (user decision 2026-12-27). */
+const RIFFLE_MS = 1500;
 /** The hand has shown what it is up to after this far (cm). */
 const CLEAR = 2.5;
 const SPLIT = CARD.h + 2;
@@ -147,11 +148,12 @@ export class ShuffleStage extends Group implements Stage {
   }
 
   /** The table cannot take a motion back: once the stage is gone, what was still running does nothing. */
-  private move(ms: number, step: (u: number) => void, end: () => void) {
+  private move(ms: number, step: (u: number) => void, end: () => void, real = false) {
     this.opt.move(
       ms,
       (u) => !this.gone && step(u),
       () => !this.gone && end(),
+      real,
     );
   }
 
@@ -373,7 +375,7 @@ export class ShuffleStage extends Group implements Stage {
     const from = this.fallen;
     const held = () => !t || [...this.touches.values()].includes(t);
     this.move(
-      (FALLEN - from) * FALL_MS,
+      (1 - from / FALLEN) * RIFFLE_MS,
       (u) => {
         if (!held() || !this.split) return;
         if (Math.floor(this.fallen / 2) !== Math.floor(mix(from, FALLEN, u) / 2)) playCardSound("riffle");
@@ -390,6 +392,7 @@ export class ShuffleStage extends Group implements Stage {
           then?.();
         });
       },
+      t !== null,
     );
   }
 

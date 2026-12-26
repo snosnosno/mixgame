@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { MIN_CHIP } from "@/poker/core/chips";
@@ -8,9 +8,7 @@ import { cutOff, float, handful, leftOver, rowsOf, shares, splitStacks, type Row
 import { nextParts, type DealAction, type DealState } from "@/dealing/deal";
 import { formatAmount, NumPad } from "../NumPad";
 import { ChipDesk } from "./ChipDesk";
-
-/** The chips are seen arriving on the table first. */
-const WAIT_MS = 900;
+import { DeskPanel } from "./DeskPanel";
 
 const start = (s: DealState): Row[] => {
   const seat = s.street.at(-1)?.seat ?? 0;
@@ -28,12 +26,6 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
   const [value, setValue] = useState("");
   /** Winners an odd chip was given to. */
   const [odd, setOdd] = useState<number[] | null>(null);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setOpen(true), WAIT_MS);
-    return () => clearTimeout(id);
-  }, []);
-  if (!open) return null;
 
   const parts = s.step === "split" ? nextParts(s.payouts) : [];
   const seatName = (seat: number) => fill(t("dealSeat"), { n: seat + 1 });
@@ -55,8 +47,8 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
   };
 
   return (
-    <section aria-label={t(`chipTitle_${s.step as "count" | "change" | "split"}`)} className="absolute inset-x-2 bottom-[4.25rem] top-[4.25rem] mx-auto flex max-w-4xl animate-fade-up flex-col overflow-hidden rounded-2xl border border-white/15 bg-felt-950 shadow-2xl">
-      <p className="tabular break-keep px-3 py-2 text-center text-sm text-balance text-white/85">
+    <DeskPanel title={t(`chipTitle_${s.step as "count" | "change" | "split"}`)}>
+      <p className={`${s.step === "count" ? "flat:hidden" : ""} tabular break-keep px-3 py-2 text-center text-sm text-balance text-white/85`}>
         {s.step === "count" && t("chipHow_count")}
         {s.step === "change" && fill(t("chipHow_change"), { bet: formatAmount(s.front[s.over!.seat]), chip: formatAmount(s.over!.chip) })}
         {s.step === "split" && t("chipHow_split")}
@@ -87,6 +79,6 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
         )}
       </div>
       </div>
-    </section>
+    </DeskPanel>
   );
 }
