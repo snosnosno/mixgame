@@ -21,6 +21,9 @@ const deadBet = (players: number) =>
     return s.step === "take";
   })!;
 
+/** A note is gone after a few seconds, on CI before a slow drag is over: watch for it meanwhile. */
+const says = (page: Page, text: string) => expect(page.getByRole("status")).toContainText(text, { timeout: SLOW });
+
 const open = async (page: Page, kind?: string, players = 6, digit?: number) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dealing/");
@@ -74,8 +77,7 @@ test("3D dealing: mistakes are named, bets are taken by hand and the pot is push
 
   // The first card set down in front of the dealer's board.
   const [x, y] = await at("deck");
-  await drag([x, y], [x, y - (await table.boundingBox())!.height * 0.15]);
-  await expect(page.getByRole("status")).toContainText("아직 모두 두 장씩");
+  await Promise.all([says(page, "아직 모두 두 장씩"), drag([x, y], [x, y - (await table.boundingBox())!.height * 0.15])]);
 
   // Burning while somebody still has to act.
   await autoUntil(/^bet$/);
@@ -145,8 +147,7 @@ test("3D dealing: a player folds behind a bet: the cards are mucked, then those 
   const next = page.locator("p[aria-live=polite]").first();
   await expect(next).toHaveText("폴드한 자리 앞의 칩을 먼저 팟으로 모으세요");
   const [x, y] = await at("deck");
-  await drag([x, y], [x, y - (await table.boundingBox())!.height * 0.15]);
-  await expect(page.getByRole("status")).toContainText("폴드한 자리 앞의 칩을 먼저");
+  await Promise.all([says(page, "폴드한 자리 앞의 칩을 먼저"), drag([x, y], [x, y - (await table.boundingBox())!.height * 0.15])]);
   await drag(await at("grab"), await at("aim"));
   await expect(table).toHaveAttribute("data-step", /^(bet|return|change|collect)$/);
   await expect(page.getByRole("status")).toBeEmpty();
@@ -194,8 +195,7 @@ test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal
   // The deck pulled towards the dealer: a strip, where a riffle is due.
   await autoUntil(/^riffle$/);
   const [x, y] = await at("grab");
-  await drag([x, y], [x, y + 60]);
-  await expect(page.getByRole("status")).toContainText("지금은 리플입니다");
+  await Promise.all([says(page, "지금은 리플입니다"), drag([x, y], [x, y + 60])]);
   // Parted by hand, then held until every card is down.
   await stroke();
   await stroke();
