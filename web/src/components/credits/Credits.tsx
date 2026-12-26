@@ -59,7 +59,7 @@ export function rememberPractice() {
 export function practiceToResume(): string {
   try {
     const path = sessionStorage.getItem(RETURN_KEY) ?? "";
-    return /^\/(games|exam)\/[\w/-]*$/.test(path) ? path : "/";
+    return /^\/(games|exam|dealing)\/[\w/-]*$/.test(path) ? path : "/";
   } catch {
     return "/";
   }

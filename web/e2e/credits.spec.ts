@@ -282,3 +282,62 @@ test("store: a theme can't be bought without 50 credits, and a picked theme need
   await expect(themes.getByText("25크레딧이 더 필요합니다")).toBeVisible();
   await expect(themes.getByRole("button", { name: "네이비 50크레딧에 구매" })).toBeDisabled();
 });
+
+test("3D dealing: one hand costs one round, a new hand is paid again, and the last one leads to the lock screen", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  test.setTimeout(120_000);
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
+  }, seed(28, 3));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dealing/");
+  await expect(page.getByText("1크레딧 (잔액 2)", { exact: true })).toBeVisible();
+  const table = page.locator("canvas");
+  const balance = () => page.evaluate(() => (JSON.parse(localStorage.getItem("mixgame-credits")!).state.entries as { delta: number }[]).reduce((n, e) => n + e.delta, 0));
+  const dealt = () => expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });
+  // A second click pays nothing more.
+  await startButton(page).dblclick();
+  await dealt();
+  expect(await balance()).toBe(1);
+  await page.getByRole("button", { name: "셔플 건너뛰기" }).click();
+  await expect(async () => {
+    await page.getByRole("button", { name: "대신 해 주기" }).click({ timeout: 200 }).catch(() => {});
+    await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeVisible({ timeout: 30 });
+  }).toPass({ timeout: 60_000, intervals: [30] });
+  await page.getByRole("button", { name: "새 핸드" }).click();
+  await dealt();
+  expect(await balance()).toBe(0);
+  // Leaving the hand gives no new one for free.
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page.getByRole("region", { name: "잠김" })).toBeVisible();
+  await expect(table).toHaveCount(0);
+});
+
+test("3D dealing: leaving while the table is still loading costs nothing, and the setup waits with it", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
+  }, seed(28, 3));
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let asked = false;
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("WebGLRenderer")) {
+      asked = true;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await page.goto("/dealing/");
+  await expect(page.getByText("1크레딧 (잔액 2)", { exact: true })).toBeVisible();
+  await startButton(page).click();
+  await expect.poll(() => asked).toBe(true);
+  await expect(page.getByRole("button", { name: "2", exact: true })).toBeDisabled();
+  await expect(page.getByLabel("상황")).toBeDisabled();
+  await page.getByRole("link", { name: "뒤로" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  release();
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("link", { name: /크레딧 상점: 2 크레딧/ })).toBeVisible();
+});

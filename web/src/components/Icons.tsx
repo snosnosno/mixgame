@@ -116,6 +116,14 @@ export const IconBoardReading = ({ className = "h-9 w-9" }: P) => (
   </svg>
 );
 
+export const IconDealing = ({ className = "h-9 w-9" }: P) => (
+  <svg {...base} strokeWidth={1.6} className={className}>
+    <rect x="4" y="10" width="8" height="11" rx="1.5" />
+    <rect x="12.5" y="3" width="7" height="10" rx="1.5" transform="rotate(24 16 8)" fill="currentColor" fillOpacity="0.15" />
+    <path d="M4 4.5h5M3 7.5h4" />
+  </svg>
+);
+
 export const IconHiLow = ({ className = "h-9 w-9" }: P) => (
   <svg {...base} strokeWidth={1.6} className={className}>
     <path d="M7.5 19V5M3.8 8.7L7.5 5l3.7 3.7" />

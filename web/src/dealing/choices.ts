@@ -1,0 +1,82 @@
+import type { MessageKey } from "@/i18n/messages";
+import { live } from "./betting";
+import { expectedAction, type DealAction, type DealState } from "./deal";
+import { PREP } from "./shuffle";
+
+/** Something the dealer could do now, named by a message ({n}: a seat, {pot}: a side pot). */
+export interface Choice {
+  action: DealAction;
+  key: MessageKey;
+  n?: number;
+  pot?: number;
+}
+
+const BOARD: readonly Choice[] = [
+  { action: { type: "tap" }, key: "dealKey_tap" },
+  { action: { type: "card", to: "burn" }, key: "dealKey_burn" },
+  { action: { type: "card", to: "board" }, key: "dealKey_board" },
+];
+const SHUFFLES = ["riffle", "strip", "cut"] as const;
+
+const bySeat = (seats: readonly number[], key: MessageKey, action: (seat: number) => DealAction): Choice[] => seats.map((seat) => ({ action: action(seat), key, n: seat + 1 }));
+
+/** Betting: whether it is over, and whose bet was not called, is not given away. */
+function betting(s: DealState): Choice[] {
+  const now = expectedAction(s)!;
+  if (now.type === "muck") return [{ action: now, key: "dealKey_muck", n: now.seat + 1 }, BOARD[1]];
+  const out = s.front.flatMap((f, i) => (f > 0 ? [i] : []));
+  if (s.step === "take")
+    return [
+      { action: now, key: "dealKey_take", n: s.street[s.street.length - 1].seat + 1 },
+      { action: { type: "collect", seats: out }, key: "dealKey_collect" },
+      BOARD[1],
+    ];
+  const most = s.front.indexOf(Math.max(...s.front));
+  return [
+    ...bySeat(live(s.table), "dealKey_point", (seat) => ({ type: "point", seat })),
+    { action: { type: "collect", seats: out }, key: "dealKey_collect" },
+    { action: { type: "return", seat: most }, key: "dealKey_return", n: most + 1 },
+    BOARD[1],
+  ];
+}
+
+/** What a dealer at the keyboard can pick from: the right move and the likely wrong ones, always in the same order. */
+export function choices(s: DealState): Choice[] {
+  if (s.prep < PREP.length) {
+    const now = PREP[s.prep];
+    const all = SHUFFLES.some((m) => m === now) ? SHUFFLES : [now];
+    return all.map((move) => ({ action: { type: "prep", move }, key: `dealKey_${move}` }));
+  }
+  const seats = s.hands.map((_, i) => i);
+  switch (s.step) {
+    // Chips are counted and cut on the desk, which has keys of its own.
+    case "count":
+    case "change":
+    case "split":
+    case "done":
+      return [];
+    case "deal":
+      return [...bySeat(seats, "dealKey_seat", (to) => ({ type: "card", to })), BOARD[1], BOARD[2]];
+    case "bet":
+    case "muck":
+    case "take":
+    case "return":
+    case "collect":
+      return betting(s);
+    case "show":
+      return bySeat(live(s.table).filter((i) => !s.shown[i]), "dealKey_show", (seat) => ({ type: "show", seat }));
+    case "push":
+      return s.pots.flatMap((amount, pot) => (amount === 0 ? [] : bySeat(live(s.table), pot === 0 ? "dealKey_push" : "dealKey_pushSide", (seat) => ({ type: "push", pot, seat })).map((c) => ({ ...c, pot }))));
+    case "sweep":
+      return [{ action: expectedAction(s)!, key: "dealKey_sweep" }, ...bySeat(seats, "dealKey_button", (seat) => ({ type: "button", seat }))];
+    case "button":
+      return bySeat(seats, "dealKey_button", (seat) => ({ type: "button", seat }));
+    case "flip":
+    case "spread":
+      return [...BOARD, { action: { type: "flip" }, key: "dealKey_flip" }, { action: { type: "spread" }, key: "dealKey_spread" }];
+    case "place":
+      return [...BOARD, { action: { type: "place" }, key: "dealKey_place" }];
+    default:
+      return [...BOARD];
+  }
+}

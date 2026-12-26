@@ -1,0 +1,196 @@
+"use client";
+
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useI18n } from "@/i18n/useI18n";
+import { fill } from "@/i18n/fill";
+import type { MessageKey } from "@/i18n/messages";
+import { choices, type Choice } from "@/dealing/choices";
+import { nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState } from "@/dealing/deal";
+import { noteOf, report, stageOf, type Note } from "@/dealing/report";
+import type { Landing } from "@/dealing/pitch";
+import type { Spread } from "@/dealing/ribbon";
+import { PREP } from "@/dealing/shuffle";
+import { ChipTask } from "./ChipTask";
+import type { Result } from "./HandResult";
+import { dealStepKey } from "./stepKey";
+import { TableLabels } from "./TableLabels";
+import type { DealingScene } from "./scene";
+
+/** Wrong twice at the same step: the right place lights up. */
+const HINT_AFTER = 2;
+const NOTE_MS = 2600;
+/** The button slides into place before the result comes up. */
+const END_MS = 900;
+
+/** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
+export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Result, button: number) => void }) {
+  const { t } = useI18n();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const labels = useRef<HTMLDivElement>(null);
+  const scene = useRef<DealingScene | null>(null);
+  const notes = useRef<Note[]>([]);
+  const began = useRef(0);
+  const [state, setState] = useState<DealState | null>(null);
+  const [mistake, setMistake] = useState<{ why: DealMistake; id: number } | null>(null);
+  const [mistakes, setMistakes] = useState(0);
+  const [spread, setSpread] = useState<Spread | null>(null);
+  const [thrown, setThrown] = useState<{ how: Landing["how"]; id: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  /** The move picked with the arrow keys. */
+  const [picked, setPicked] = useState<string | null>(null);
+
+  useEffect(() => {
+    let gone = false;
+    let current = start;
+    let wrongHere = 0;
+    const act = (a: DealAction): DealOutcome => {
+      const r = perform(current, a);
+      notes.current = [...notes.current, noteOf(current, a, r.mistake)];
+      wrongHere = r.mistake ? wrongHere + 1 : 0;
+      current = r.state;
+      setState(current);
+      setMistake((m) => (r.mistake ? { why: r.mistake, id: (m?.id ?? 0) + 1 } : null));
+      if (a.type === "prep" && a.spread) setSpread(a.spread);
+      const how = a.type === "card" && !r.mistake ? a.landing?.how : undefined;
+      setThrown((p) => (how && how !== "good" ? { how, id: (p?.id ?? 0) + 1 } : null));
+      if (r.mistake) setMistakes((n) => n + 1);
+      scene.current?.setHint(wrongHere >= HINT_AFTER);
+      return r;
+    };
+    // three.js is only downloaded for this table.
+    import("./scene")
+      .then(({ DealingScene }) => {
+        if (gone || !canvas.current || !labels.current) return;
+        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+        began.current = performance.now();
+        setState(current);
+        canvas.current.focus({ preventScroll: true });
+      })
+      .catch((e: unknown) => {
+        console.error("3D table failed to start:", e);
+        if (!gone) setFailed(true);
+      });
+    return () => {
+      gone = true;
+      scene.current?.dispose();
+      scene.current = null;
+    };
+  }, [start]);
+
+  useEffect(() => {
+    if (!mistake) return;
+    const id = setTimeout(() => setMistake(null), NOTE_MS);
+    return () => clearTimeout(id);
+  }, [mistake]);
+
+  const end = useEffectEvent((ms: number) => onEnd({ stages: report(notes.current), ms, winners: winners(state!) }, state!.button));
+  const done = state?.step === "done";
+  useEffect(() => {
+    if (!done) return;
+    const ms = performance.now() - began.current;
+    const id = setTimeout(() => end(ms), END_MS);
+    return () => clearTimeout(id);
+  }, [done]);
+
+  const name = (c: Choice) => fill(t(c.key), { n: c.n ?? "", pot: c.pot ?? "" });
+  const list = state ? choices(state) : [];
+  const at = list.findIndex((c) => name(c) === picked);
+
+  // The picked place is lit, and new labels are put over theirs.
+  useLayoutEffect(() => scene.current?.point(at < 0 ? null : list[at].action));
+
+  const pick = (i: number) => {
+    setPicked(name(list[(i + list.length) % list.length]));
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const step = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at < 0 ? -1 : at - 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
+    if (list.length === 0 || (step === undefined && e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    if (step !== undefined) return pick(step);
+    if (at >= 0 && !e.repeat) scene.current?.act(list[at].action);
+  };
+
+  const help = () => {
+    if (state && scene.current?.auto()) notes.current = [...notes.current, { stage: stageOf(state), helped: true }];
+  };
+
+  // The button goes away with the shuffle: the keyboard goes on at the table.
+  const skip = () => {
+    scene.current?.skipPrep();
+    canvas.current?.focus({ preventScroll: true });
+  };
+
+  // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
+  const chipWork = state?.step === "count" || state?.step === "change" || state?.step === "split" ? `${state.step}${state.payouts.length}` : "";
+  useEffect(() => {
+    if (document.activeElement === document.body) canvas.current?.focus({ preventScroll: true });
+  }, [chipWork]);
+
+  const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.board.length + 1 }) : t("dealLoading");
+
+  return (
+    <div className="relative -mx-3 -mb-8 -mt-4 min-h-[420px] flex-1 overflow-hidden bg-[#0a0605] sm:mx-0 sm:mb-0 sm:rounded-3xl">
+      <canvas
+        ref={canvas}
+        tabIndex={0}
+        role="application"
+        aria-label={t("dealTableSr")}
+        data-step={state?.step}
+        onKeyDown={onKey}
+        onPointerDown={() => setPicked(null)}
+        className="absolute inset-0 h-full w-full cursor-grab touch-none select-none outline-none -outline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-300 active:cursor-grabbing sm:rounded-3xl"
+      />
+      <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden">
+        {state && TableLabels({ s: state, t })}
+      </div>
+      {state && chipWork && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center">
+        <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white">
+          {failed ? t("dealNo3d") : step}
+        </p>
+        <p role="status" key={mistake?.id} className={mistake ? "animate-fade-up break-keep text-balance rounded-2xl bg-[#7f1d1d]/90 px-4 py-2 text-[15px] font-bold text-white" : "sr-only"}>
+          {mistake && t(`dealMistake_${mistake.why}` as MessageKey)}
+        </p>
+        <p aria-live="polite" data-thrown key={`throw${thrown?.id}`} className={thrown ? "animate-fade-up rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
+          {thrown && t(`dealThrow_${thrown.how}` as MessageKey)}
+        </p>
+        {/* How the deck was spread, for as long as it lies there. */}
+        <p aria-live="polite" data-spread className={spread && state?.step === "turnover" ? "tabular animate-fade-up break-keep text-balance rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
+          {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen })} · ${t(spreadTip(spread))}`}
+        </p>
+      </div>
+      <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2">
+        {state && state.prep < PREP.length && (
+          <div className="absolute bottom-full right-0 mb-2">
+            <button type="button" className="btn-ghost bg-black/45" onClick={skip}>
+              {t("dealSkip")}
+            </button>
+          </div>
+        )}
+        <span className="tabular rounded-full bg-black/55 px-3 py-1.5 text-sm font-bold text-white/85">{fill(t("dealMistakes"), { n: mistakes })}</span>
+        <p aria-live="assertive" data-pick className={at < 0 ? "sr-only" : "min-w-0 truncate rounded-full bg-gold-400 px-3 py-1.5 text-sm font-bold text-felt-950"}>
+          {at < 0 ? "" : name(list[at])}
+        </p>
+        <button type="button" className="btn-ghost shrink-0 bg-black/45" disabled={!state || done} onClick={help}>
+          {t("dealAuto")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** What would have made the spread better. */
+const spreadTip = ({ score, seen }: Spread): MessageKey => (score >= 85 ? "dealSpreadGood" : seen < 46 ? "dealSpreadWider" : "dealSpreadRounder");
+
+const winners = (s: DealState) => [...new Set(s.won.map((w) => w.seat + 1))].sort((a, b) => a - b).join(", ");
+
+/** The seat to deal to, the side pot to push, or the winners. */
+function stepNumber(s: DealState): string {
+  if (s.step === "done") return winners(s);
+  if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
+  if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
+  if (s.step === "change") return String(s.over!.seat + 1);
+  if (s.step === "push") return String(s.payouts[s.payouts.length - 1].pot);
+  const seat = nextSeat(s);
+  return seat === null ? "" : String(seat + 1);
+}

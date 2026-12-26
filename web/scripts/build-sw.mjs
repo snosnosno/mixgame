@@ -33,7 +33,15 @@ if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) {
 }
 
 const files = [];
-for await (const path of walk(out)) files.push({ path: relative(out, path).split(sep).join("/"), hash: sha(await readFile(path)) });
+for await (const path of walk(out)) {
+  const data = await readFile(path);
+  // three.js is for the 3D dealing table only: visitors who never open it should not download it.
+  if (path.endsWith(".js") && data.includes("WebGLRenderer")) {
+    console.log(`sw.js: not precached (3D): ${relative(out, path)} ${Math.round(data.length / 1024)} KB`);
+    continue;
+  }
+  files.push({ path: relative(out, path).split(sep).join("/"), hash: sha(data) });
+}
 
 const precache = buildPrecache(files, sha);
 const swPath = join(out, "sw.js");

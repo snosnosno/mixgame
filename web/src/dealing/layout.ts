@@ -1,0 +1,126 @@
+import type { Place } from "./deal";
+import { distance, type Target, type Vec } from "./pitch";
+
+/** Real sizes in cm (poker card 63 × 88 mm, casino chip 39 mm). */
+export const CARD = { w: 6.35, h: 8.89, t: 0.03 };
+export const CHIP = { r: 1.95, h: 0.33 };
+/** Board cards side by side, with a finger-wide gap. */
+export const BOARD_STEP = CARD.w + 0.75;
+
+/** The dealer button. */
+export const BUTTON_R = 2.6;
+
+/** A bet stands this far in front of the seat's cards. */
+export const BET_REACH = 8.5;
+
+export interface TableLayout {
+  rx: number;
+  rz: number;
+  /** The seat with the dealer button, whose bet makes room for it. */
+  button: number;
+  deck: Vec;
+  /** The middle of the main pot and of up to two side pots, at the dealer's left. */
+  pots: Vec[];
+  /** Where dead cards go, at the dealer's right. */
+  muck: Vec;
+  /** The first burn card: its far end is tucked under the pot. */
+  burn: Vec;
+  /** Open cloth in front of the dealer: where to tap, and where the turn may be opened first. */
+  front: Vec;
+  /** Five board places, left to right. */
+  board: Vec[];
+  /** Where each seat's cards stop, seat 0 at the dealer's left, going round clockwise. */
+  seats: Vec[];
+  /** Unit vector from the middle of the table towards each seat. */
+  out: Vec[];
+}
+
+/** A long table on a wide screen; a deeper, narrower one on a phone held upright. */
+export function tableLayout(players: number, tall: boolean, button = -1): TableLayout {
+  const rx = tall ? 37 : 84;
+  const rz = tall ? 56 : 47;
+  const from = tall ? 198 : 192;
+  const seats: Vec[] = [];
+  const out: Vec[] = [];
+  for (let i = 0; i < players; i++) {
+    const a = ((from - ((from - 90) * 2 * (i + 0.5)) / players) * Math.PI) / 180;
+    const p = { x: Math.cos(a) * rx * 0.7, z: -Math.sin(a) * rz * 0.68 };
+    const len = Math.hypot(p.x, p.z) || 1;
+    seats.push(p);
+    out.push({ x: p.x / len, z: p.z / len });
+  }
+  // The narrow table has bets level with its middle: the board lies nearer the dealer there.
+  const boardZ = tall ? 10 : -2;
+  const pots = tall
+    ? [{ x: -14, z: 23 }, { x: -25.5, z: 21 }, { x: -24, z: 32 }]
+    : [{ x: -18, z: 14 }, { x: -31, z: 14 }, { x: -44, z: 12 }];
+  return {
+    rx,
+    rz,
+    button,
+    deck: { x: 0, z: rz * (tall ? 0.6 : 0.58) },
+    pots,
+    muck: { x: -pots[0].x, z: pots[0].z },
+    burn: { x: pots[0].x, z: pots[0].z + 5 },
+    front: { x: 0, z: tall ? 22 : 13 },
+    board: Array.from({ length: 5 }, (_, i) => ({ x: (i - 2) * BOARD_STEP, z: boardZ })),
+    seats,
+    out,
+  };
+}
+
+const before = (l: TableLayout, seat: number, reach: number): Vec => ({ x: l.seats[seat].x - l.out[seat].x * reach, z: l.seats[seat].z - l.out[seat].z * reach });
+
+/** `d` to the side of `p` as its seat sees it, on the side away from the board. */
+function aside(l: TableLayout, seat: number, p: Vec, d: number): Vec {
+  const o = l.out[seat];
+  const sides = [d, -d].map((k) => ({ x: p.x - o.z * k, z: p.z + o.x * k }));
+  return distance(sides[0], l.board[2]) > distance(sides[1], l.board[2]) ? sides[0] : sides[1];
+}
+
+/** In front of the cards; beside the button where that lies. */
+export function betSpot(l: TableLayout, seat: number): Vec {
+  const p = before(l, seat, BET_REACH);
+  return seat === l.button ? aside(l, seat, p, BUTTON_R + CHIP.r + 0.3) : p;
+}
+
+export const seatTargets = (l: TableLayout): Target<Place>[] => l.seats.map((s, place) => ({ ...s, place, radius: 10 }));
+export const burnTarget = (l: TableLayout): Target<Place> => ({ ...l.burn, place: "burn", radius: 8 });
+/** Burn cards lie apart, so they can be counted. */
+export const burnSpot = (l: TableLayout, k: number): Vec => ({ x: l.burn.x - k * 1.7, z: l.burn.z });
+/** The flop is stacked on the first board place; the turn and river go to the fourth and fifth. */
+export const boardSpot = (l: TableLayout, k: number): Vec => l.board[k < 3 ? 0 : Math.min(k, 4)];
+/** With `out` cards on the board, letting go anywhere near the next place counts. */
+export const boardTarget = (l: TableLayout, out = 0): Target<Place> => ({ ...l.board[out < 3 ? 1 : Math.min(out, 4)], place: "board", radius: 13 });
+export const FRONT_RADIUS = 6;
+export const potTarget = (l: TableLayout): Target<"pot"> => ({ ...l.pots[0], place: "pot", radius: 12 });
+export const muckTarget = (l: TableLayout): Target<"muck"> => ({ ...l.muck, place: "muck", radius: 11 });
+/** An uncalled bet is set beside the called part; next to the button, in front of it. */
+export function extraSpot(l: TableLayout, seat: number): Vec {
+  const [b, o] = [betSpot(l, seat), l.out[seat]];
+  return seat === l.button ? { x: b.x - o.x * 4.4, z: b.z - o.z * 4.4 } : aside(l, seat, b, 4.4);
+}
+/** The middle of a seat's chips, behind the cards. */
+export const stackSpot = (l: TableLayout, seat: number): Vec => ({ x: l.seats[seat].x + l.out[seat].x * 8.2, z: l.seats[seat].z + l.out[seat].z * 8.2 });
+
+/** The dealer button, in the middle of its seat, right in front of the cards. */
+export const buttonSpot = (l: TableLayout, seat: number): Vec => before(l, seat, CARD.h / 2 + BUTTON_R + 0.4);
+
+/** The places printed on the cloth, so an empty table shows where they are. */
+export const ZONE = { w: 11.5, h: 9.5 };
+export const zones = (l: TableLayout): Vec[] => [l.pots[0], l.muck];
+
+/** The seat the button is put down at, or null in the open. Between two seats it is taken to be the right one (`next`): neighbours are close together on a narrow table. */
+export function buttonSeat(l: TableLayout, p: Vec, next: number): number | null {
+  const near = l.seats.map((s, i) => Math.min(distance(p, buttonSpot(l, i)), distance(p, s)));
+  if (near[next] < 5) return next;
+  const seat = near.indexOf(Math.min(...near));
+  return near[seat] <= 11 ? seat : null;
+}
+
+/** The seat a finger points at: its cards, its chips or its bet. */
+export function seatAt(l: TableLayout, p: Vec): number | null {
+  const off = l.seats.map((s, i) => Math.min(...[s, stackSpot(l, i), betSpot(l, i)].map((q) => distance(p, q))));
+  const near = Math.min(...off);
+  return near <= 7.5 ? off.indexOf(near) : null;
+}
