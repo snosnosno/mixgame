@@ -316,7 +316,7 @@ function Payout({ q }: { q: ShowdownQuestion }) {
           {odd
             .filter((o) => p.sides[o.k].winners.length > 1)
             .map((o) => (
-              <li key={`${o.k}-${o.seat}`}>{fillKey(stud ? "payoutOddStud" : "payoutOddSeat", { half: halfName(t, p.sides[o.k], p.sides), player: names([o.seat]) })}</li>
+              <li key={`${o.k}-${o.seat}`}>{fillKey(!stud ? "payoutOddSeat" : p.sides[o.k].half === "low" ? "payoutOddStudLow" : "payoutOddStud", { half: halfName(t, p.sides[o.k], p.sides), player: names([o.seat]) })}</li>
             ))}
           {!stud && <li>{fillKey("payoutButton", { player: names([q.hands.length - 1]) })}</li>}
         </ul>

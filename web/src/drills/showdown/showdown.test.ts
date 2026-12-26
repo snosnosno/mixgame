@@ -216,7 +216,7 @@ describe("stud showdown", () => {
     }
   });
 
-  it("odd chips go to the winner with the highest card of their winning five, suit included", () => {
+  it("odd chips in a tied low go to the lower suit on the top card of the winning five", () => {
     // Two identical wheels for the low split: A-2-3-4-5; player 1's 5 is a spade, player 0's a club.
     const q = question("stud8", [
       ["AC", "2C", "3D", "4D", "5C", "KS", "QH"],
@@ -224,10 +224,10 @@ describe("stud showdown", () => {
       ["KH", "KC", "9S", "9D", "9H", "7C", "6D"],
     ], []);
     expect(q.result.low!.winners.sort()).toEqual([0, 1]);
-    expect(studOddChipOrder(q.result.low!)).toEqual([1, 0]);
-    // 103 chips of 10: high 52 (520) to player 2, low 51 split 26 / 25: the odd chip to player 1 (5♠ beats 5♣).
+    expect(studOddChipOrder(q.result.low!)).toEqual([0, 1]);
+    // 103 chips of 10: high 52 (520) to player 2, low 51 split 26 / 25: the odd chip to player 0 (5♣ is lower than 5♠).
     const pay = splitPot(q.result, 3, 1030, 10, studOddChipOrder);
-    expect(pay.amounts).toEqual([250, 260, 520]);
+    expect(pay.amounts).toEqual([260, 250, 520]);
     // The drill's own example pot uses the same order.
     expect(showdownPayout(q).amounts.reduce((a, b) => a + b, 0)).toBe(EXAMPLE_POT);
   });
