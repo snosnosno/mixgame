@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { APT_HOUSE_RULES, decodeShortDeck, encodeShortDeck, isDefaultRules, resolveHouseRules } from "../rules/houseRules";
-import { betsLeft, capAmount, isCapped, limitBetSize } from "./fixedLimit";
+import { betsLeft, capAmount, limitBetSize } from "./fixedLimit";
 import { afterRaise, minRaiseTo, preflopRound } from "./noLimit";
 import { postflopPotLimit, potRaiseTo, preflopPotLimit } from "./potLimit";
 import { act, startTable } from "./noLimit";
@@ -28,8 +28,7 @@ describe("06-house-rules examples", () => {
   it("limit cap: one bet + four raises = five bets", () => {
     expect(APT_HOUSE_RULES.limitCap).toBe(5);
     expect(betsLeft(1)).toBe(4); // after the opening bet, four raises remain
-    expect(isCapped(4)).toBe(false);
-    expect(isCapped(5)).toBe(true);
+    expect(betsLeft(5)).toBe(0);
     expect(capAmount(100)).toBe(500);
     expect(betsLeft(3, { ...APT_HOUSE_RULES, limitCap: 4 })).toBe(1);
   });

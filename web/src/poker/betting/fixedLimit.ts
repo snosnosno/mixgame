@@ -26,10 +26,6 @@ export function betsLeft(betsMade: number, rules: HouseRules = APT_HOUSE_RULES):
   return Math.max(0, rules.limitCap - betsMade);
 }
 
-export function isCapped(betsMade: number, rules: HouseRules = APT_HOUSE_RULES): boolean {
-  return betsLeft(betsMade, rules) === 0;
-}
-
 /** Total a player must put in to make the capped bet this round. */
 export function capAmount(unit: number, rules: HouseRules = APT_HOUSE_RULES): number {
   return unit * rules.limitCap;

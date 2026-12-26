@@ -50,8 +50,6 @@ export function getVariant(id: string): VariantSpec {
   return spec;
 }
 
-export const P0_VARIANTS = VARIANTS.filter((v) => v.priority === "P0");
-
 /**
  * Drills that ask the same questions in several games: they live once, under the first game, and the
  * others link there. Today's mix and the exam still name the game they drew.
