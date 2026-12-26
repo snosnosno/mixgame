@@ -32,7 +32,9 @@ interface Chip {
 }
 
 /** Rows stand further apart where there is room, so a tall stack hides less of the one behind it. */
-const ROW = { wide: 6.4, tall: 8.6 };
+const ROW = { wide: 7.4, tall: 10.4 };
+/** Looking down at the chips (radians): low enough to count the edges in a stack. */
+const ANGLE = 0.76;
 const STACK_X = -8.5;
 const PILE_X = -3.6;
 /** Counting: the first pile stays where the stack stood, the others follow this far apart (cm). */
@@ -331,7 +333,7 @@ export class DeskScene {
     const [top, low] = [this.rowZ(0) - 3, this.rowZ(this.rows.length - 1) - 2];
     // `fit` leaves half a card around each spot. The amounts stand left of the stacks; tall stacks and the winners' names need room at the back.
     const wide = Math.max(this.pileX(this.piles - 1) - 2, -STACK_X + 2);
-    const view = fit([-wide, wide].flatMap((x) => [{ x, z: top }, { x, z: low }]), this.camera.aspect, 1.02);
+    const view = fit([-wide, wide].flatMap((x) => [{ x, z: top }, { x, z: low }]), this.camera.aspect, ANGLE);
     this.camera.position.copy(view.position);
     this.camera.lookAt(view.target);
     this.camera.updateMatrixWorld();
