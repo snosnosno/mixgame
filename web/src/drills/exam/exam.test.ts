@@ -23,6 +23,18 @@ describe("mock exam", () => {
     expect(examPlan("K7MQ2XRA")).not.toEqual(examPlan("K7MQ2XRB"));
   });
 
+  it("exam numbers already shared keep their exam: a drill added later must not change it", () => {
+    const plan = (seed: string) => examPlan(seed).segments.map((x) => `${x.variant}/${x.drill}`).join(" ");
+    expect(["K7MQ2XRA", "K7MQ2XRB", "ABCDEFGH", "PLQ8NLHE"].map(plan)).toMatchInlineSnapshot(`
+      [
+        "shortdeck/showdown plo5/handName stud/bringIn 27td/drawShortage 27sd/noLimit badugi/fixedLimit razz/lowCompare stud8/payout bigo/potLimit badeucey/payout",
+        "shortdeck/noLimit nlhe/sidePot 27td/drawShortage 27sd/payout badugi/showdown badacey/fixedLimit plo8/potLimit stud/bringIn badeucey/drawShortage plodb/showdown",
+        "plo8/payout plo8db/payout badugi/fixedLimit stud8/lowCompare plo6/potLimit 27sd/noLimit shortdeck/handName nlhe/sidePot badacey/showdown 27td/drawShortage",
+        "plodb/payout nlhe/sidePot 27td/fixedLimit 27sd/noLimit razz/lowCompare badeucey/drawShortage plo/potLimit plo8/handName badugi/payout plo5/showdown",
+      ]
+    `);
+  });
+
   it("every exam has ten different games from every group, 20 questions, a POT! and a showdown block", () => {
     for (const s of seeds) {
       const plan = examPlan(s);

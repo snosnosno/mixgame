@@ -43,3 +43,10 @@ export async function answerSomething(page: Page, k: number) {
   const n = await buttons.count();
   if (n > 0) await buttons.nth(k % n).click();
 }
+
+/** Building pots: puts these seats (from 1) in the pot being edited, or takes them out, on the table. */
+export async function tapSeats(page: Page, ...seats: number[]) {
+  for (const s of seats) await page.locator("[data-seat]").nth(s - 1).click();
+}
+/** The pots so far: one tab each. */
+export const potTab = (page: Page, k: number) => page.getByRole("group", { name: "내 팟" }).locator("[aria-pressed]").nth(k);

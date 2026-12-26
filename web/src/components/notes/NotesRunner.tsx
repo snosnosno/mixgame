@@ -10,6 +10,7 @@ import { getVariant } from "@/poker/variants/registry";
 import { dealNote, NOTE_SESSION, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
 import { useNotes } from "@/stores/notes";
 import { countGame } from "@/ads/gate";
+import { PLAY_AREA } from "../Dock";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
@@ -62,6 +63,14 @@ export function NotesRunner() {
   // Credits: reviewing missed questions is free (owner decision 2026-12-22); only the ad step applies.
   const { starting, startError, begin } = usePaidStart(true);
   useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  // As in the drills: when the focused control goes away, focus stays in the question.
+  const questionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (phase !== "playing") return;
+    const el = document.activeElement;
+    if (!el || el === document.body) questionRef.current?.focus({ preventScroll: true });
+  }, [phase, current]);
 
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -192,7 +201,11 @@ export function NotesRunner() {
           </div>
           {(() => {
             const ui = uiOf(current.note);
-            return <ui.Play key={noteKey(current.note)} spec={getVariant(current.note.variant)} q={current.q} a={current.a} onChange={answer} />;
+            return (
+              <div ref={questionRef} tabIndex={-1} className={`${PLAY_AREA} outline-none`}>
+                <ui.Play key={noteKey(current.note)} spec={getVariant(current.note.variant)} q={current.q} a={current.a} onChange={answer} />
+              </div>
+            );
           })()}
         </>
       )}
