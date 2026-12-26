@@ -1,0 +1,40 @@
+import { PerspectiveCamera, Vector3 } from "three";
+import { CARD, type TableLayout } from "@/dealing/layout";
+import type { Vec } from "@/dealing/pitch";
+
+export interface View {
+  position: Vector3;
+  target: Vector3;
+}
+
+const FOV = 36;
+/** Share of the screen the table may fill; the rest is for the text above and the buttons below. */
+const FILL = { x: 0.95, y: 0.8 };
+
+/** The closest dealer's-eye view (looking down at `angle`) that still shows all `spots`. */
+function fit(spots: readonly Vec[], aspect: number, angle: number): View {
+  const cam = new PerspectiveCamera(FOV, aspect, 1, 900);
+  const dir = new Vector3(0, Math.sin(angle), Math.cos(angle));
+  const corners = spots.flatMap((s) => [-1, 1].flatMap((a) => [-1, 1].map((b) => new Vector3(s.x + a * CARD.w * 0.7, 0, s.z + b * CARD.h * 0.6))));
+  const target = new Vector3();
+  let dist = 160;
+  for (let i = 0; i < 40; i++) {
+    cam.position.copy(target).addScaledVector(dir, dist);
+    cam.lookAt(target);
+    cam.updateMatrixWorld();
+    const seen = corners.map((c) => c.clone().project(cam));
+    const top = Math.max(...seen.map((p) => p.y));
+    const bottom = Math.min(...seen.map((p) => p.y));
+    const need = Math.max(Math.max(...seen.map((p) => Math.abs(p.x))) / FILL.x, (top - bottom) / 2 / FILL.y);
+    target.z -= ((top + bottom) / 2) * dist * 0.25;
+    dist *= 1 + (need - 1) * 0.6;
+  }
+  return { position: target.clone().addScaledVector(dir, dist), target };
+}
+
+export function buildViews(l: TableLayout, aspect: number, tall: boolean): { table: View; board: View } {
+  const angle = tall ? 0.98 : 0.8;
+  return { table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.burn, l.deck], aspect, angle + 0.08) };
+}
+
+export const newCamera = () => new PerspectiveCamera(FOV, 1, 5, 900);
