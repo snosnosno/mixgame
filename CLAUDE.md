@@ -9,6 +9,7 @@
 
 ## 구조
 - `web/src/drills/`: 드릴의 순수 로직(문제 생성·채점·해설, 시드 RNG). 화면은 `web/src/components/drills/`(`DrillRunner` 셸 + 드릴별 View), 라우트는 `app/games/[variant]/[drill]/`. 오늘의 믹스·모의 시험은 `components/daily/segments.ts`를 함께 쓰고, 오답 노트는 `drills/notes/`, 판을 시작할 때의 크레딧 처리는 모든 화면이 `components/credits/usePaidStart.ts`를 씁니다
+- `web/src/dealing/`: 3D 홀덤 딜링(`/dealing/`)의 순수 로직. 화면은 `web/src/components/dealing/`(Three.js), 설계는 `plan/2026-12-26-holdem-dealing-design.md`
 - `web/src/stores/records.ts`: 저장 구조 `mixgame-v2`와 이전 키 `plo-practice` 마이그레이션(순수 함수)
 - `web/src/credits/`: 크레딧 원장·가격표(순수 TS, 앱과 서버가 공유). 상태 `web/src/stores/credits.ts`, 화면 `web/src/components/credits/`, 광고 `web/src/ads/`, 서버 `web/server/`(Cloudflare Worker+D1, 토스페이먼츠, `web/server/README.md`), 결정 `plan/adr/0005-credits-server.md`, `0006-full-paid-operations.md`, `0007-per-play-credits.md`(판당 1크레딧, 하루 무료 3판, 30일 이용권). 크레딧을 켜면(`NEXT_PUBLIC_CREDITS_ENABLED=1`) 무료 판 뒤의 판마다 크레딧을 쓰므로 e2e는 크레딧이 넉넉한 `e2e/unlocked.json` 저장 상태로 돈다(`e2e/credits.spec.ts`만 빈 상태에서 시작)
 - `web/src/poker/`: 순수 TS 포커 엔진 (core, eval, variants, rules, betting, showdown). 스펙 `plan/07-engine-spec.md`, 결정 `plan/adr/`

@@ -9,7 +9,7 @@ main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 �
    - 주소: `https://dealermaster.site` (가비아 등록, 예비 주소 `https://dealer-master.pages.dev`)
    - 프로젝트가 없으면 처음 배포 때 만듭니다.
 
-시크릿이 없으면 `deploy` 작업은 건너뜁니다(실패로 표시되지 않음). **2026-12-24 현재 시크릿이 없어 자동 배포는 꺼져 있습니다.** main CI가 통과하면 그 실행의 `web-out`을 직접 올립니다(Windows에서 만든 `out/`은 파일 이름이 달라 404가 나므로 올리지 않습니다).
+시크릿이 없으면 `deploy` 작업은 건너뜁니다(실패로 표시되지 않음). **2026-12-27 현재 시크릿이 없어 자동 배포는 꺼져 있습니다.** main CI가 통과하면 그 실행의 `web-out`을 직접 올립니다(Windows에서 만든 `out/`은 파일 이름이 달라 404가 나므로 올리지 않습니다).
 ```bash
 gh run download <main CI 실행 번호> --repo snosnosno/mixgame -n web-out -D <새 폴더>
 npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=main
@@ -45,7 +45,7 @@ npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=mai
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
 
-**배포 전에 `NEXT_PUBLIC_CREDITS_ENABLED` 값을 확인합니다.** `1`이면 `web-out`도 상점이 열린 빌드입니다(2026-12-22 현재 `1`이고 토스 키는 테스트 키). 테스트 키로 켜면 돈을 내지 않고 크레딧과 이용권을 받을 수 있으며, 상점에 테스트 결제라는 안내가 나옵니다.
+**배포 전에 `NEXT_PUBLIC_CREDITS_ENABLED` 값을 확인합니다.** `1`이면 `web-out`도 상점이 열린 빌드입니다(2026-12-27 현재 `1`이고 결제는 `payapp` 실결제). 토스 테스트 키로 켜면 돈을 내지 않고 크레딧과 이용권을 받을 수 있으며, 상점에 테스트 결제라는 안내가 나옵니다.
 
 변수는 빌드할 때 들어갑니다. 값을 바꾸면 CI를 다시 실행하고, 그 실행의 `web-out`을 배포해야 사이트에 반영됩니다.
 

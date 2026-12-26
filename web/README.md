@@ -10,6 +10,7 @@ Next.js 16 정적 export 앱입니다. 서버 없이 `out/` 폴더를 어디서�
 | `/games/[variant]/` | 종목 페이지: 같은 묶음 종목 전환, 연습 목록과 내 기록, 규칙 요약·하우스 룰 (18개) |
 | `/games/[variant]/[drill]/` | 드릴 (60초, 틀리면 시계가 멈추고 해설을 바로 볼 수 있음, 문제별 결과·리뷰). 사이드팟은 종목과 무관해 `/games/nlhe/sidePot/` 하나. `?seed=abc&players=4`로 같은 문제 재현, 숏덱은 `&sd=10` |
 | `/daily/` | 오늘의 믹스 (`?mix=horse`) |
+| `/dealing/` | 홀덤 딜링: 3D 테이블에서 한 핸드를 직접 진행, 칩 카운트 연습 |
 | `/stats/` | 기록: 종목 × 드릴 히트맵, 약점, 최근 플레이 |
 | `/tools/pot-calculator/`, `/tools/side-pot-calculator/` | 계산기 |
 | `/board-reading/`, `/hi-low/`, `/pot-limit/`, `/calculator/` | 이전 주소 → 새 페이지 안내 |
@@ -21,7 +22,8 @@ src/
   app/            라우트(page.tsx), sitemap.ts, robots.ts
   poker/          순수 TS 포커 엔진: core, eval(하이·A-5·2-7·바두기·숏덱), variants, rules, betting, showdown
   drills/         드릴 로직(문제 생성·채점·해설, 시드 RNG) + registry
-  components/     DrillRunner 셸, 드릴별 화면(drills/), 테이블·카드·키패드
+  dealing/        홀덤 딜링 한 핸드의 순수 로직(대본, 순서 판정, 칩 끊기)
+  components/     DrillRunner 셸, 3D 딜링(dealing/, Three.js), 드릴별 화면(drills/), 테이블·카드·키패드
   stats/          기록 화면 계산
   stores/         zustand 설정·기록(mixgame-v2), 이전 키 마이그레이션, 저장 데이터 검증
   i18n/           한/영 문구

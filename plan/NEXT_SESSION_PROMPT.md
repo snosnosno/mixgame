@@ -1,4 +1,4 @@
-# 다음 세션 프롬프트 (3.14.0 이후)
+# 다음 세션 프롬프트 (3.15.0 이후)
 
 아래 블록을 새 세션에 그대로 붙여 넣습니다. "이번에 할 일"만 원하는 대로 바꾸면 됩니다.
 
@@ -16,17 +16,20 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 3. 끝나면 로드맵에서 다음 작업 후보를 3개 이하로 추천해 줘.
 
 ## 내가 정할 것 (답한 것만 진행)
+- 딜링: 셔플 순서(리플·리플·스트립·리플·컷)와 테이블 탭이 내 매장 방식과 맞는지
 - 매장·아카데미 단체 코드: 1인당 가격
 
 ## 지금 상태
 - 실사이트: https://dealermaster.site (Cloudflare Pages `dealer-master`, 예비 주소 https://dealer-master.pages.dev)
-- 버전 3.14.0. GitHub 변수 NEXT_PUBLIC_CREDITS_ENABLED가 1이고 토스 키는 테스트 키라서, 지금 web-out은 상점이 테스트 결제로 열린 빌드야. 확인한 상태는 plan/LAUNCH_CHECKLIST.md 맨 위에 있어.
+- 버전 3.15.0(plan/RELEASE_NOTES_3.15.0.md). 상점은 페이앱 실결제로 열려 있고, 실제 결제·환불과 가입 확인 메일은 내가 2026-12-27에 확인했어. 확인한 상태는 plan/LAUNCH_CHECKLIST.md 맨 위에 있어.
+- 3D 홀덤 딜링 /dealing/: 로직 web/src/dealing/, 화면 web/src/components/dealing/, 설계 plan/2026-12-26-holdem-dealing-design.md. 실제 휴대폰의 던지기·끌기, 소리, 진동은 내가 아직 확인하지 않았어.
+- 3D e2e는 CI에 GPU가 없어 느려. 로컬에서는 `--workers=4` 이하로 돌려.
 - 3.10~3.12에서 추가: 규칙 가이드 /learn/, 모의 시험 /exam/, 오답 노트 /notes/, 소개 /about/, 홈 화면 추가 안내, 판정 오류 신고 링크(문의 메일 NEXT_PUBLIC_SUPPORT_EMAIL이 있어야 보임). 출시 노트는 plan/RELEASE_NOTES_3.1x.0.md.
 - 판 시작 크레딧 처리는 모든 화면이 components/credits/usePaidStart.ts, 오늘의 믹스·모의 시험은 components/daily/segments.ts를 같이 써.
 - 출시에 남은 일은 모두 내 신청·설정이고 순서는 plan/LAUNCH_CHECKLIST.md, 신청서 초안은 plan/launch/ 에 있어.
 - 크레딧 서버는 web/에서 `npm run server:setup` 하나로 배포해(다시 실행하면 남은 단계만).
 - 토스 심사용 사이트는 main CI의 `web-out-review`를 Pages `review` 브랜치로 올린 https://review.dealer-master.pages.dev 야.
-- Supabase 프로젝트는 `dealermaster`(tmktvtyjmaaafnsmyiya, 서울). 실제 토스 결제·환불과 실제 광고 시청은 아직 확인하지 못했어.
+- Supabase 프로젝트는 `dealermaster`(tmktvtyjmaaafnsmyiya, 서울). 크레딧을 일부 쓴 뒤의 부분 환불과 실제 광고 시청은 아직 확인하지 못했어.
 
 ## 이미 정한 것 (다시 묻거나 권하지 말 것)
 - 도메인은 dealermaster.site로 정했고, 도전 링크는 안 만들어.
@@ -50,4 +53,4 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 
 ## 사용자가 할 일
 
-`plan/LAUNCH_CHECKLIST.md`의 0~7단계. 기다림이 긴 토스 가맹 신청(4), 광고 신청(5), 법률 자문(6)을 먼저 넣어 두면 좋습니다.
+`plan/LAUNCH_CHECKLIST.md`의 0~7단계. 기다림이 긴 페이앱 심사(3), 광고 신청(5), 법률 자문(6)을 먼저 넣어 두면 좋습니다.
