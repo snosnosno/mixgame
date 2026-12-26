@@ -131,7 +131,7 @@ export class DeskScene {
   private pileX = (k: number) => (this.opt.count ? STACK_X + k * COUNT_GAP : PILE_X + k * (this.opt.split ? 5 : 4.2));
   private stackX = (row: Row) => (this.opt.count ? this.pileX(row.piles.length) : STACK_X);
 
-  private fanGap = (pile: number, n: number) => clamp((this.pileX(this.piles - 1) + 3 - this.pileX(pile)) / Math.max(n, 1), 0.55, 1.15);
+  private fanGap = (pile: number, n: number) => clamp((this.pileX(this.piles - 1) + (this.opt.count ? 5 : 3) - this.pileX(pile)) / Math.max(n, 1), 0.55, this.opt.count ? 1.7 : 1.15);
   /** Counting ends with the last pile spread. */
   private spread = (row: Row, pile: number) => this.opt.count && row.left === 0 && pile === row.piles.length - 1;
 
