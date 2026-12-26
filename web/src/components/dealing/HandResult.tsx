@@ -51,6 +51,11 @@ export function HandResult({ result, busy, onNew, onSetup }: { result: Result; b
                   {m.count > 1 && <span className="tabular ml-1.5 whitespace-nowrap font-bold">{fill(t("dealTimes"), { n: m.count })}</span>}
                 </li>
               ))}
+              {s.spread && (
+                <li className="tabular break-keep text-white/75">
+                  {fill(t("dealSpread"), { score: s.spread.score, seen: s.spread.seen })}
+                </li>
+              )}
               {s.helped && <li className="text-white/75">{t("dealHelped")}</li>}
               {s.skipped && <li className="text-white/75">{t("dealSkipped")}</li>}
               {s.mistakes.length === 0 && !s.helped && !s.skipped && (

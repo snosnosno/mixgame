@@ -26,8 +26,8 @@ export interface PrepSpots {
   /** Where the deck is shuffled and where the cut card lies. */
   base: Vec;
   cut: Vec;
-  /** The ribbon: all 52 cards in one row. */
-  row: { z: number; from: number; to: number };
+  /** The model spread: the upper half of this circle. The deck starts at its left end. */
+  arc: Vec & { r: number };
   /** The part of the table the wash stays on. */
   wash: Vec & { rx: number; rz: number };
 }
@@ -38,23 +38,9 @@ export function prepSpots(l: TableLayout): PrepSpots {
   return {
     base,
     cut: { x: 0, z: base.z - 12 },
-    row: tall ? { z: 24, from: -26, to: 26 } : { z: 14, from: -27, to: 27 },
-    wash: tall ? { x: 0, z: 25, rx: 25, rz: 13 } : { x: 0, z: 14, rx: 33, rz: 12 },
+    arc: tall ? { x: 0, z: 34, r: 24 } : { x: 0, z: 33, r: 26 },
+    wash: tall ? { x: 0, z: 24, rx: 26, rz: 14 } : { x: 0, z: 20, rx: 33, rz: 14 },
   };
-}
-
-/** Card i of the ribbon. The rest of the deck rides at `lead`, in the hand; `wave` is where the ribbon is turning over. */
-export function ribbonPose(s: PrepSpots, i: number, lead: number, wave: number): Pose {
-  const { z, from, to } = s.row;
-  const step = (to - from) / (N - 1);
-  const x = Math.min(from + step * i, lead);
-  // Each card leans on the one before it.
-  const lean = Math.atan((CARD.t * 1.3) / step);
-  const u = Math.min(Math.max((wave - x) / 7 + 0.5, 0), 1);
-  const turn = u * u * (3 - 2 * u);
-  const roll = -lean + (DOWN + 2 * lean) * turn;
-  const inHand = Math.max(i - (lead - from) / step, 0);
-  return { x, z: z - x * x * 0.003, y: 0.15 + inHand * CARD.t + (Math.abs(Math.sin(roll)) * CARD.w) / 2, yaw: 0, pitch: 0, roll };
 }
 
 /** Card number `rank` from the bottom of a squared pile. */
@@ -95,15 +81,25 @@ export function rub(poses: readonly Pose[], area: PrepSpots["wash"], a: Vec, b: 
   const [dx, dz] = [b.x - a.x, b.z - a.z];
   const far = Math.hypot(dx, dz);
   const pushed = poses.map(() => 0);
+  const off = (q: Vec) => Math.hypot((q.x - area.x) / area.rx, (q.z - area.z) / area.rz);
   const next = poses.map((p, i) => {
     const [rx, rz] = [p.x - b.x, p.z - b.z];
     const near = 1 - Math.hypot(rx, rz) / REACH;
-    if (near <= 0 || far === 0) return p;
+    if (far === 0) return p;
+    if (near <= 0) {
+      // Cards spread beyond the wash come in towards it while the hands work.
+      if (off(p) <= 1) return p;
+      const [cx, cz] = [area.x - p.x, area.z - p.z];
+      const u = Math.min((far * 0.3) / Math.hypot(cx, cz), 1);
+      pushed[i] = far * 0.3;
+      return { ...p, x: p.x + cx * u, z: p.z + cz * u };
+    }
     const w = Math.min(near * 1.5, 1) * (0.7 + noise() * 0.3);
     const side = (noise() - 0.5) * 0.7 * w;
     let x = p.x + dx * w - dz * side;
     let z = p.z + dz * w + dx * side;
-    const out = Math.hypot((x - area.x) / area.rx, (z - area.z) / area.rz);
+    // A card that was spread further out may stay there, but goes no further out.
+    const out = off({ x, z }) / Math.max(off(p), 1);
     if (out > 1) [x, z] = [area.x + (x - area.x) / out, area.z + (z - area.z) / out];
     pushed[i] = far * w;
     return { ...p, x, z, yaw: p.yaw + ((rz * dx - rx * dz) * 0.035 + (noise() - 0.5) * far * 0.12) * w };

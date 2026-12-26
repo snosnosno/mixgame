@@ -36,6 +36,7 @@ describe("every kind of hand", () => {
             const last = r.state.street.at(-1);
             if (a.type === "point" && canBet(s.table).length === 1) expect(r.state.table.round.currentBet, JSON.stringify(last)).toBe(s.table.round.currentBet);
             s = r.state;
+            if (a.type !== "push" && s.step === "push") s.pots.forEach((p, k) => expect(sum(s.payouts.filter((x) => x.pot === k).map((x) => x.amount))).toBe(p));
             expect(chips(s)).toBe(total);
             expect(new Set(cards(s)).size).toBe(FULL_DECK.length);
             expect(Math.min(...s.stacks, ...s.front, ...s.pots)).toBeGreaterThanOrEqual(0);
@@ -72,6 +73,23 @@ describe("the order of a hand", () => {
     const last = s.table.seats.flatMap((t, i) => (t.folded ? [] : [i])).findLast((i) => i !== nextToShow(s))!;
     expect(allIn(s)).toBe(true);
     expect(perform(s, { type: "show", seat: last }).mistake).toBeNull();
+  });
+
+  it("a player who folds behind a bet: the cards are mucked, then those chips alone go in before the next player acts", () => {
+    const hands = Array.from({ length: 20 }, (_, n) => until(dealHand(6, "showdown", `dead:${n}`), (h) => h.step === "take" || h.step === "done"));
+    const s = hands.find(at("take"))!;
+    const { seat, kind } = s.street.at(-1)!;
+    expect(kind).toBe("fold");
+    expect(s.front[seat]).toBeGreaterThan(0);
+    const others = s.front.map((f, i) => (i === seat ? 0 : f));
+    const next = s.table.seats.findIndex((t, i) => i !== seat && !t.folded);
+    expect(perform(s, { type: "point", seat: next }).mistake).toBe("takeFirst");
+    expect(perform(s, { type: "card", to: "burn" }).mistake).toBe("takeFirst");
+    expect(perform(s, { type: "collect", seats: [0, 1, 2, 3, 4, 5] })).toEqual({ state: s, mistake: "onlyFolded" });
+    const r = perform(s, { type: "collect", seats: [seat] }).state;
+    expect(r.front).toEqual(others);
+    expect(sum(r.pots)).toBe(sum(s.pots) + s.front[seat]);
+    expect(["bet", "return", "collect"]).toContain(r.step);
   });
 
   it("half the bets pulled in: the rest still have to come", () => {

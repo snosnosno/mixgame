@@ -1,7 +1,8 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Texture } from "three";
 import { CARD, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
-import { ACROSS, cutPose, pilePose, PREP, prepSpots, ribbonPose, riffled, rifflePose, rub, stripped, stripSpot, washed, type Pose, type PrepMove, type PrepSpots } from "@/dealing/shuffle";
+import { ACROSS, cutPose, pilePose, PREP, prepSpots, riffled, rifflePose, rub, stripped, stripSpot, washed, type Pose, type PrepMove, type PrepSpots } from "@/dealing/shuffle";
+import { arcPath, along, draw, evenGap, follow, judge, layingGap, movePath, onCloth, ribbonPose, SHORTEST, startPath, type Path, type Spread } from "@/dealing/ribbon";
 import { playCardSound } from "./cardSound";
 import { DeckCards } from "./deckCards";
 import { clamp, smooth } from "./ease";
@@ -14,7 +15,7 @@ interface Options {
   at: number;
   move: (ms: number, step: (u: number) => void, end?: () => void) => void;
   /** Tells the hand what was done; true when it was the right move. */
-  perform: (move: PrepMove) => boolean;
+  perform: (move: PrepMove, spread?: Spread) => boolean;
   /** The deck is ready and lies where it is dealt from. */
   ready: () => void;
 }
@@ -23,13 +24,13 @@ interface Touch {
   at: Vec;
   /** What the hand turned out to be doing; "dead" does nothing until it is lifted. */
   use: "fan" | "turnover" | "wash" | "gather" | "half" | "hold" | "strip" | "cut" | "dead" | null;
-  /** Where the ribbon or the wave was when it was grabbed. */
-  from: number;
 }
 
 const DECK = Array.from({ length: 52 }, (_, i) => i);
 /** Falling cards overlap a little: after this many every card is down. */
 const FALLEN = 54;
+/** One card off the thumbs (ms). */
+const FALL_MS = 16;
 /** The hand has shown what it is up to after this far (cm). */
 const CLEAR = 2.5;
 const SPLIT = CARD.h + 2;
@@ -41,12 +42,14 @@ export class ShuffleStage extends Group implements Stage {
   private readonly cards: DeckCards;
   private readonly cutCard = new Mesh(new BoxGeometry(CARD.h, 0.05, CARD.w), new MeshStandardMaterial({ color: "#d9a514", roughness: 0.5 }));
   private spots: PrepSpots;
-  private deck: Vec;
+  private l: TableLayout;
   private at: number;
   private poses: Pose[] = [];
   /** Bottom card first. */
   private order: readonly number[] = DECK;
-  private lead = 0;
+  /** The line the deck is spread along, how far apart the cards are on it, and where on it they turn over. */
+  private path: Path;
+  private gap = 0;
   private wave = 0;
   private moved: number[] = DECK.map(() => 0);
   private rubbed = 0;
@@ -66,8 +69,9 @@ export class ShuffleStage extends Group implements Stage {
   constructor(private readonly opt: Options) {
     super();
     this.at = opt.at;
-    this.deck = opt.layout.deck;
+    this.l = opt.layout;
     this.spots = prepSpots(opt.layout);
+    this.path = startPath(this.start);
     this.cards = new DeckCards(opt.back);
     this.cutCard.receiveShadow = true;
     this.add(this.cards, this.cutCard);
@@ -78,6 +82,9 @@ export class ShuffleStage extends Group implements Stage {
   private get now(): PrepMove {
     return PREP[Math.min(this.at, PREP.length - 1)];
   }
+  private get start(): Vec {
+    return { x: this.spots.arc.x - this.spots.arc.r, z: this.spots.arc.z };
+  }
   /** Cards still in the pile the hand works from. */
   private get rest(): readonly number[] {
     return this.order.slice(0, 52 - this.packets.flat().length);
@@ -85,9 +92,10 @@ export class ShuffleStage extends Group implements Stage {
 
   /** The table changed shape: the step starts again on the new one; washed cards stay as mixed as they were. */
   place(layout: TableLayout) {
-    const old = this.spots.wash;
+    const { wash: old, arc } = this.spots;
     this.spots = prepSpots(layout);
-    this.deck = layout.deck;
+    this.path = movePath(this.path, arc, this.spots.arc, layout);
+    this.l = layout;
     const w = this.spots.wash;
     this.touches.clear();
     const washing = this.now === "gather" || (this.now === "wash" && this.rubbed > 0);
@@ -100,7 +108,7 @@ export class ShuffleStage extends Group implements Stage {
   // ── Steps ───────────────────────────────────────────────────────────────
 
   private enter() {
-    const { row, cut } = this.spots;
+    const { cut } = this.spots;
     this.cutCard.position.set(cut.x, 0.025, cut.z);
     this.cutCard.visible = ["riffle", "strip", "cut"].includes(this.now);
     this.split = false;
@@ -109,8 +117,9 @@ export class ShuffleStage extends Group implements Stage {
     this.lifted = [];
     if (this.now === "gather") return this.startGather();
     if (this.now === "fan" || this.now === "turnover" || this.now === "wash") {
-      this.lead = this.now === "fan" ? row.from : row.to;
-      this.wave = this.now === "wash" ? row.to + 5 : row.from - 5;
+      if (this.now === "fan") this.path = startPath(this.start);
+      this.gap = evenGap(this.path);
+      this.wave = this.now === "wash" ? this.path.length + 5 : -5;
       this.moved = DECK.map(() => 0);
       return this.ribbon();
     }
@@ -123,8 +132,8 @@ export class ShuffleStage extends Group implements Stage {
   }
 
   /** The step is finished. */
-  private done() {
-    const ok = this.opt.perform(this.now);
+  private done(spread?: Spread) {
+    const ok = this.opt.perform(this.now, spread);
     if (!ok) return;
     this.at += 1;
     if (this.at < PREP.length) this.enter();
@@ -180,19 +189,16 @@ export class ShuffleStage extends Group implements Stage {
   private pile = (ids: readonly number[], at: Vec, lift = 0) => this.set(ids, (k) => pilePose(at, k, lift));
 
   private ribbon() {
-    this.set(DECK, (i) => ribbonPose(this.spots, i, this.lead, this.wave));
+    this.set(DECK, (i) => ribbonPose(this.path, i, this.gap, this.wave));
   }
 
   // ── Hands ───────────────────────────────────────────────────────────────
 
   press(id: number, p: Vec): boolean {
     if (this.busy > 0 || (this.touches.size > 0 && this.now !== "wash")) return false;
-    const t: Touch = { start: p, at: p, use: null, from: 0 };
+    const t: Touch = { start: p, at: p, use: null };
     if (this.now === "fan" || this.now === "turnover") {
-      const { row } = this.spots;
-      const past = this.now === "fan" ? 0 : 5;
-      t.from = this.now === "fan" ? this.lead : this.wave;
-      if (Math.abs(row.z - p.z) > 9 || Math.abs(p.x - t.from - past) > 9 || t.from >= row.to) return false;
+      if (distance(p, this.now === "fan" ? this.start : along(this.path, this.wave + 5)) > 9) return false;
       t.use = this.now;
     } else if (this.now === "wash" || this.now === "gather") t.use = this.now;
     else if (distance(p, this.spots.base) > (this.split ? 12 : 8)) return false;
@@ -207,7 +213,8 @@ export class ShuffleStage extends Group implements Stage {
     if (!t) return;
     const last = t.at;
     t.at = p;
-    if (t.use === "fan" || t.use === "turnover") return this.sweep(t);
+    if (t.use === "fan") return this.spread(t);
+    if (t.use === "turnover") return this.turn(t);
     if (t.use === "wash" && this.now === "wash") return this.rubTo(last, p);
     if (t.use === "gather" && this.now === "gather") return this.pull(last, p);
     if (t.use === null && distance(t.start, p) > CLEAR) this.read(t);
@@ -215,10 +222,11 @@ export class ShuffleStage extends Group implements Stage {
     if (t.use === "strip" || t.use === "cut") this.pile(this.lifted, this.under(t), this.height() + 0.8);
   }
 
-  release(id: number) {
+  release(id: number, cancelled = false) {
     const t = this.touches.get(id);
     this.touches.delete(id);
     if (!t) return;
+    if (t.use === "fan") this.spreadOut(cancelled);
     if (t.use === "half") this.parted(t);
     if (t.use === "strip" || t.use === "cut") this.dropPacket(t);
   }
@@ -241,28 +249,52 @@ export class ShuffleStage extends Group implements Stage {
 
   // Ribbon
 
-  private sweep(t: Touch) {
-    const { from, to } = this.spots.row;
-    const fan = t.use === "fan";
-    const x = clamp(t.from + t.at.x - t.start.x, fan ? from : from - 5, to);
-    if (Math.floor(x / 4) !== Math.floor((fan ? this.lead : this.wave) / 4)) playCardSound("rub");
-    this.run(fan, x);
-    if (x < to - 2) return;
-    t.use = "dead";
-    this.endRow(fan, 140);
-  }
-
-  private run(fan: boolean, x: number) {
-    if (fan) this.lead = x;
-    else this.wave = x;
+  /** The cards go down along the way of the finger, whatever shape it draws. */
+  private spread({ at, start }: Touch) {
+    const before = this.path.length;
+    this.path = draw(this.path, onCloth(this.l, { x: this.start.x + at.x - start.x, z: this.start.z + at.z - start.z }));
+    this.gap = layingGap(this.path);
+    if (Math.floor(before / 4) !== Math.floor(this.path.length / 4)) playCardSound("rub");
     this.ribbon();
   }
 
-  private endRow(fan: boolean, ms: number) {
-    const [from, to] = [fan ? this.lead : this.wave, this.spots.row.to + (fan ? 0 : 5)];
+  /** Let go: the cards share the line out evenly, or slide back when there is hardly any or the system took the finger away. */
+  private spreadOut(cancelled: boolean) {
+    if (cancelled || this.path.length < SHORTEST) {
+      this.path = startPath(this.start);
+      this.gap = 0;
+      return this.glide(DECK.map((i) => [i, ribbonPose(this.path, i, 0, this.wave)] as const), 200);
+    }
+    const [from, to] = [this.gap, evenGap(this.path)];
+    this.play(
+      220,
+      (u) => {
+        this.gap = mix(from, to, smooth(u));
+        this.ribbon();
+      },
+      () => this.done(judge(this.path)),
+    );
+  }
+
+  /** The cards turn over one after another where the hand goes along them. */
+  private turn(t: Touch) {
+    const x = follow(this.path, t.at, this.wave + 5) - 5;
+    if (Math.floor(x / 4) !== Math.floor(this.wave / 4)) playCardSound("rub");
+    this.wave = x;
+    this.ribbon();
+    if (x < this.path.length - 7) return;
+    t.use = "dead";
+    this.turnRest(140);
+  }
+
+  private turnRest(ms: number) {
+    const [from, to] = [this.wave, this.path.length + 5];
     this.play(
       ms,
-      (u) => this.run(fan, mix(from, to, u)),
+      (u) => {
+        this.wave = mix(from, to, u);
+        this.ribbon();
+      },
       () => this.done(),
     );
   }
@@ -341,7 +373,7 @@ export class ShuffleStage extends Group implements Stage {
     const from = this.fallen;
     const held = () => !t || [...this.touches.values()].includes(t);
     this.move(
-      (FALLEN - from) * 24,
+      (FALLEN - from) * FALL_MS,
       (u) => {
         if (!held() || !this.split) return;
         if (Math.floor(this.fallen / 2) !== Math.floor(mix(from, FALLEN, u) / 2)) playCardSound("riffle");
@@ -397,7 +429,7 @@ export class ShuffleStage extends Group implements Stage {
         if (this.rest.length > 0) return then?.();
         this.order = stripped(this.packets);
         // Stripped: back to the middle. Cut: turned to be dealt, where it is dealt from.
-        const pose = (k: number) => (strip ? pilePose(this.spots.base, k) : pilePose(this.deck, k, 0, 0));
+        const pose = (k: number) => (strip ? pilePose(this.spots.base, k) : pilePose(this.l.deck, k, 0, 0));
         this.glide(this.order.map((id, k) => [id, pose(k)] as const), 280, () => {
           playCardSound("square");
           this.done();
@@ -419,7 +451,17 @@ export class ShuffleStage extends Group implements Stage {
     const { wash } = this.spots;
     if (this.now === "fan" || this.now === "turnover") {
       playCardSound("spread");
-      return this.endRow(this.now === "fan", 900);
+      if (this.now === "turnover") return this.turnRest(900);
+      this.gap = 0;
+      return this.play(
+        900,
+        (u) => {
+          this.path = arcPath(this.spots, Math.max(smooth(u), 0.01));
+          this.gap = layingGap(this.path);
+          this.ribbon();
+        },
+        () => this.done(),
+      );
     }
     if (this.now === "wash") {
       let k = 0;
@@ -428,7 +470,12 @@ export class ShuffleStage extends Group implements Stage {
         for (; k < n && this.now === "wash"; k++) this.rubTo(hand(k), hand(k + 1));
       };
       // The last step makes sure of it, however few frames there were.
-      return this.play(1500, (u) => until(u < 1 ? u * 110 : 2000));
+      return this.play(
+        1500,
+        (u) => until(u < 1 ? u * 110 : 1000),
+        // Cards spread to the very edge may be out of reach.
+        () => this.now === "wash" && this.done(),
+      );
     }
     if (this.now === "gather") {
       let last = 0;
@@ -441,7 +488,7 @@ export class ShuffleStage extends Group implements Stage {
     if (this.now === "riffle") {
       if (this.split) return this.hold(null);
       this.topSide = 1;
-      return this.raise({ start: this.spots.base, at: this.spots.base, use: null, from: 0 }, 0, () => this.hold(null));
+      return this.raise({ start: this.spots.base, at: this.spots.base, use: null }, 0, () => this.hold(null));
     }
     const step = this.at;
     this.lift();
@@ -450,15 +497,13 @@ export class ShuffleStage extends Group implements Stage {
 
   /** Where the next stroke starts and ends. */
   guide(): { from: Vec; to: Vec } {
-    const { row, wash, base, cut } = this.spots;
+    const { arc, wash, base, cut } = this.spots;
     const off = (x: number, z: number) => ({ from: base, to: { x: base.x + x, z: base.z + z } });
     switch (this.now) {
       case "fan":
-      case "turnover": {
-        const fan = this.now === "fan";
-        const { z, to } = row;
-        return { from: { x: fan ? this.lead : this.wave + 5, z }, to: { x: to + (fan ? 0 : 5), z } };
-      }
+        return { from: this.start, to: { x: arc.x + arc.r, z: arc.z } };
+      case "turnover":
+        return { from: along(this.path, this.wave + 5), to: along(this.path, this.path.length) };
       case "wash":
         return { from: { x: wash.x - wash.rx * 0.8, z: wash.z }, to: { x: wash.x + wash.rx * 0.8, z: wash.z } };
       case "gather":

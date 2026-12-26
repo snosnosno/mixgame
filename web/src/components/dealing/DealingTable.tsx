@@ -7,6 +7,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { choices, type Choice } from "@/dealing/choices";
 import { nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState } from "@/dealing/deal";
 import { noteOf, report, stageOf, type Note } from "@/dealing/report";
+import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
 import type { Result } from "./HandResult";
 import { dealStepKey } from "./stepKey";
@@ -30,6 +31,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const [state, setState] = useState<DealState | null>(null);
   const [mistake, setMistake] = useState<{ why: DealMistake; id: number } | null>(null);
   const [mistakes, setMistakes] = useState(0);
+  const [spread, setSpread] = useState<Spread | null>(null);
   const [failed, setFailed] = useState(false);
   /** The move picked with the arrow keys. */
   const [picked, setPicked] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
       current = r.state;
       setState(current);
       setMistake((m) => (r.mistake ? { why: r.mistake, id: (m?.id ?? 0) + 1 } : null));
+      if (a.type === "prep" && a.spread) setSpread(a.spread);
       if (r.mistake) setMistakes((n) => n + 1);
       scene.current?.setHint(wrongHere >= HINT_AFTER);
       return r;
@@ -136,6 +139,10 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         <p role="status" key={mistake?.id} className={mistake ? "animate-fade-up break-keep text-balance rounded-2xl bg-[#7f1d1d]/90 px-4 py-2 text-[15px] font-bold text-white" : "sr-only"}>
           {mistake && t(`dealMistake_${mistake.why}` as MessageKey)}
         </p>
+        {/* How the deck was spread, for as long as it lies there. */}
+        <p aria-live="polite" data-spread className={spread && state?.step === "turnover" ? "tabular animate-fade-up break-keep text-balance rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
+          {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen })} · ${t(spreadTip(spread))}`}
+        </p>
       </div>
       <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2">
         {state && state.prep < PREP.length && (
@@ -156,6 +163,9 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     </div>
   );
 }
+
+/** What would have made the spread better. */
+const spreadTip = ({ score, seen }: Spread): MessageKey => (score >= 85 ? "dealSpreadGood" : seen < 46 ? "dealSpreadWider" : "dealSpreadRounder");
 
 const winners = (s: DealState) => [...new Set(s.won.map((w) => w.seat + 1))].sort((a, b) => a - b).join(", ");
 

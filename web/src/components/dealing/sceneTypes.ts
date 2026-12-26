@@ -36,7 +36,7 @@ export interface Held {
 export interface Stage extends Group {
   press: (pointer: number, p: Vec) => boolean;
   drag: (pointer: number, p: Vec) => void;
-  release: (pointer: number) => void;
+  release: (pointer: number, cancelled?: boolean) => void;
   place: (l: TableLayout) => void;
   /** Shows move `a` being made, right or wrong; false when it has to wait. */
   auto: (a: DealAction) => boolean;

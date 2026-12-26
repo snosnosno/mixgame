@@ -25,6 +25,12 @@ function betting(s: DealState): Choice[] {
   const now = expectedAction(s)!;
   if (now.type === "muck") return [{ action: now, key: "dealKey_muck", n: now.seat + 1 }, BOARD[1]];
   const out = s.front.flatMap((f, i) => (f > 0 ? [i] : []));
+  if (s.step === "take")
+    return [
+      { action: now, key: "dealKey_take", n: s.street[s.street.length - 1].seat + 1 },
+      { action: { type: "collect", seats: out }, key: "dealKey_collect" },
+      BOARD[1],
+    ];
   const most = s.front.indexOf(Math.max(...s.front));
   return [
     ...bySeat(live(s.table), "dealKey_point", (seat) => ({ type: "point", seat })),
@@ -49,6 +55,7 @@ export function choices(s: DealState): Choice[] {
       return [...bySeat(seats, "dealKey_seat", (to) => ({ type: "card", to })), BOARD[1], BOARD[2]];
     case "bet":
     case "muck":
+    case "take":
     case "return":
     case "collect":
       return betting(s);

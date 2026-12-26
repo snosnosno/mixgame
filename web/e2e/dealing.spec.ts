@@ -1,11 +1,26 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectedAction, perform } from "../src/dealing/deal";
+import { dealHand } from "../src/dealing/scenario";
 
-const open = async (page: Page, kind?: string, players = 6) => {
+/** A digit whose hand (seed: the digit eight times) has a player folding behind a bet. */
+const deadBet = (players: number) =>
+  Array.from({ length: 36 }, (_, d) => d).find((d) => {
+    let s = dealHand(players, "allFold", d.toString(36).repeat(8));
+    for (let a = expectedAction(s); a && s.step !== "take"; a = expectedAction(s)) s = perform(s, a).state;
+    return s.step === "take";
+  })!;
+
+const open = async (page: Page, kind?: string, players = 6, digit?: number) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dealing/");
   const table = page.locator("canvas");
   await page.getByRole("button", { name: String(players), exact: true }).click();
   if (kind) await page.getByLabel("상황").selectOption(kind);
+  if (digit !== undefined)
+    await page.evaluate((d) => {
+      const random = Math.random;
+      Math.random = () => (document.querySelector("canvas") ? random() : (d + 0.5) / 36);
+    }, digit);
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });
   if (kind) {
@@ -109,6 +124,21 @@ test("3D dealing: a side pot hand runs to the end, through a turned screen", asy
   expect(errors).toEqual([]);
 });
 
+test("3D dealing: a player folds behind a bet: the cards are mucked, then those chips go into the pot", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { table, at, drag, autoUntil } = await open(page, "allFold", 6, deadBet(6));
+  await autoUntil(/^take$/);
+  // The next player has to wait.
+  const next = page.locator("p[aria-live=polite]").first();
+  await expect(next).toHaveText("폴드한 자리 앞의 칩을 먼저 팟으로 모으세요");
+  const [x, y] = await at("deck");
+  await drag([x, y], [x, y - (await table.boundingBox())!.height * 0.15]);
+  await expect(page.getByRole("status")).toContainText("폴드한 자리 앞의 칩을 먼저");
+  await drag(await at("grab"), await at("aim"));
+  await expect(table).toHaveAttribute("data-step", /^(bet|return|collect)$/);
+  await expect(page.getByRole("status")).toBeEmpty();
+});
+
 test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal", async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
@@ -117,11 +147,20 @@ test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal
   await expect(table).toHaveAttribute("data-step", "fan");
   const stroke = async () => drag(await at("grab"), await at("aim"));
 
-  // By hand: the ribbon in one row.
+  // By hand: a half circle, and how well it was spread.
   await expect(async () => {
-    if ((await table.getAttribute("data-step")) === "fan") await stroke();
+    if ((await table.getAttribute("data-step")) === "fan") {
+      const [[x, y], [to]] = [await at("grab"), await at("aim")];
+      const r = (to - x) / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      for (let k = 1; k <= 40; k++) await page.mouse.move(x + r * (1 - Math.cos((k * Math.PI) / 40)), y - r * 0.8 * Math.sin((k * Math.PI) / 40));
+      await page.mouse.up();
+    }
     await expect(table).toHaveAttribute("data-step", "turnover", { timeout: 200 });
   }).toPass({ timeout: 20_000 });
+
+  await expect(page.locator("[data-spread]")).toContainText(/스프레드 (8[5-9]|9\d|100)점 · 숫자 보이는 카드 5[0-2]\/52/);
 
   // Turned over by the app, washed by hand, with the screen turned half way.
   await autoUntil(/^wash$/);

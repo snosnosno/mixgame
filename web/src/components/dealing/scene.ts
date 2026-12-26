@@ -268,7 +268,7 @@ export class DealingScene {
     }
     h.at = h.samples[h.samples.length - 1];
     if (h.what === "pile") this.turnPile(this.reach(h));
-    if (h.what === "chips" && this.loose !== h.n) this.sweep(h);
+    if (h.what === "chips" && this.loose !== h.n && this.state.step !== "take") this.sweep(h);
     this.wake();
   };
 
@@ -306,7 +306,7 @@ export class DealingScene {
   };
 
   private onCancel = (e: PointerEvent) => {
-    this.stage?.release(e.pointerId);
+    this.stage?.release(e.pointerId, true);
     if (this.touch?.pointer === e.pointerId) this.touch = null;
     const h = this.held;
     if (!h || e.pointerId !== h.pointer) return;
@@ -569,7 +569,7 @@ export class DealingScene {
       back: this.back.map!,
       at: this.state.prep,
       move: (ms, step, end) => this.move(ms, step, end),
-      perform: (move) => this.run({ type: "prep", move }).mistake === null,
+      perform: (move, spread) => this.run({ type: "prep", move, spread }).mistake === null,
       ready: () => this.closeStage(),
     });
     this.scene.add(this.stage);

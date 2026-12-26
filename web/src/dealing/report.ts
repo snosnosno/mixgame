@@ -1,4 +1,5 @@
 import type { DealAction, DealMistake, DealState } from "./deal";
+import type { Spread } from "./ribbon";
 import { PREP } from "./shuffle";
 
 export type Stage = "shuffle" | "deal" | "preflop" | "flop" | "turn" | "river" | "showdown" | "pot" | "cleanup";
@@ -8,6 +9,7 @@ export interface Note {
   why?: DealMistake;
   helped?: boolean;
   skipped?: boolean;
+  spread?: Spread;
 }
 export interface StageReport {
   stage: Stage;
@@ -15,6 +17,8 @@ export interface StageReport {
   mistakes: { why: DealMistake; count: number }[];
   helped: boolean;
   skipped: boolean;
+  /** How the deck was spread, when it was done by hand. */
+  spread?: Spread;
 }
 
 const ROUNDS = ["preflop", "flop", "turn", "river"] as const;
@@ -49,18 +53,20 @@ export function stageOf(s: DealState): Stage {
   }
 }
 
-export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null): Note => ({ stage: stageOf(before), ...(why && { why }), ...(a.type === "prep" && a.move === "skip" && { skipped: true }) });
+export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null): Note => ({ stage: stageOf(before), ...(why && { why }), ...(a.type === "prep" && a.move === "skip" && { skipped: true }), ...(a.type === "prep" && a.spread && { spread: a.spread }) });
 
 /** The hand stage by stage, in the order it was dealt. */
 export function report(notes: readonly Note[]): StageReport[] {
   return [...new Set(notes.map((n) => n.stage))].map((stage) => {
     const here = notes.filter((n) => n.stage === stage);
+    const spread = here.find((n) => n.spread)?.spread;
     const whys = here.flatMap((n) => (n.why ? [n.why] : []));
     return {
       stage,
       mistakes: [...new Set(whys)].map((why) => ({ why, count: whys.filter((w) => w === why).length })),
       helped: here.some((n) => n.helped),
       skipped: here.some((n) => n.skipped),
+      ...(spread && { spread }),
     };
   });
 }

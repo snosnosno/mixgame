@@ -115,7 +115,7 @@ test("draw card shortage: stub and burns are not enough, so the muck goes in", a
   await expect(table).toContainText("2nd 드로우");
   await expect(table).toContainText("17장");
   await holdClock(page);
-  await page.getByRole("button", { name: "스텁 + 번 + 머크 섞어서 딜" }).click();
+  await page.getByRole("button", { name: "스텁 + 번 + 먹 섞어서 딜" }).click();
   const verdict = page.locator("[data-verdict]");
   await expect(verdict).toContainText("정답!");
   await expect(verdict).toContainText("스텁 9장 · 교체 11장");
@@ -123,7 +123,7 @@ test("draw card shortage: stub and burns are not enough, so the muck goes in", a
   await endGame(page);
   await page.getByRole("button", { name: /다시 보기/ }).click();
   await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog")).toContainText("스텁 + 번 + 머크: 9 + 1 + 17 = 27장");
+  await expect(page.getByRole("dialog")).toContainText("스텁 + 번 + 먹: 9 + 1 + 17 = 27장");
 });
 
 test("drills start inside their player range (the draw card shortage needs 5–6 players)", async ({ page }) => {

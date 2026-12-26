@@ -74,6 +74,8 @@ describe("the result", () => {
       { stage: "deal", mistakes: [{ why: "dealFirst", count: 2 }], helped: true, skipped: false },
       { stage: "preflop", mistakes: [], helped: false, skipped: false },
     ]);
+    const spread = { seen: 50, score: 93 };
+    expect(report([noteOf(start, { type: "prep", move: "fan", spread }, null)])[0].spread).toEqual(spread);
     expect([clock(0), clock(61_900), clock(754_000)]).toEqual(["0:00", "1:01", "12:34"]);
   });
 });
