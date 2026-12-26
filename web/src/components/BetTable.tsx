@@ -17,6 +17,8 @@ export interface BetTableSeat {
   dimBet?: boolean;
   /** Seats picked on and off (several at once), folded ones too: whether this one is in. */
   picked?: boolean;
+  /** This seat cannot be tapped, though others can. */
+  off?: boolean;
   /** Chips can be dropped on this seat: its target id (data-drop), and whether they hover over it. */
   drop?: string;
   hot?: boolean;
@@ -213,7 +215,7 @@ export function BetTable({
 
       {seats.map((s, i) => {
         const Seat = onSeatClick ? "button" : "div";
-        const canTap = onSeatClick !== undefined && (!s.folded || s.picked !== undefined);
+        const canTap = onSeatClick !== undefined && !s.off && (!s.folded || s.picked !== undefined);
         return (
           <Seat
             key={s.position}
