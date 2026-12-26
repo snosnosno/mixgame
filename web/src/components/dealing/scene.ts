@@ -579,7 +579,7 @@ export class DealingScene {
       layout: this.layout,
       back: this.back.map!,
       at: this.state.prep,
-      move: (ms, step, end) => this.move(ms, step, end),
+      move: (ms, step, end, real) => this.move(ms, step, end, real),
       perform: (move, spread) => this.run({ type: "prep", move, spread }).mistake === null,
       ready: () => this.closeStage(),
     });
@@ -665,7 +665,7 @@ export class DealingScene {
       this.bank.lift("pot", a.pot);
       return this.push(a.pot, a.seat);
     }
-    if (a.type === "count" || a.type === "change" || a.type === "split") {
+    if (a.type === "count" || a.type === "change" || a.type === "pots" || a.type === "split") {
       playCardSound("chips");
       return this.bank.show(this.run(a).state);
     }
@@ -703,8 +703,9 @@ export class DealingScene {
     this.move(ms, () => {}, end);
   }
 
-  private move(ms: number, step: (u: number) => void, end?: () => void) {
-    this.motions = [...this.motions, { start: performance.now(), ms: this.opt.reduced ? 0 : ms, step, end }];
+  /** `real`: takes its time even when motion is reduced. */
+  private move(ms: number, step: (u: number) => void, end?: () => void, real = false) {
+    this.motions = [...this.motions, { start: performance.now(), ms: this.opt.reduced && !real ? 0 : ms, step, end }];
     this.wake();
   }
 

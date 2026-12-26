@@ -12,6 +12,7 @@ import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
 import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
+import { PotTask } from "./PotTask";
 import { dealStepKey } from "./stepKey";
 import { TableLabels } from "./TableLabels";
 import type { DealingScene } from "./scene";
@@ -121,7 +122,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   };
 
   // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
-  const chipWork = state?.step === "count" || state?.step === "change" || state?.step === "split" ? `${state.step}${state.payouts.length}` : "";
+  const chipWork = state?.step === "count" || state?.step === "pots" || state?.step === "change" || state?.step === "split" ? `${state.step}${state.payouts.length}` : "";
   useEffect(() => {
     if (document.activeElement === document.body) canvas.current?.focus({ preventScroll: true });
   }, [chipWork]);
@@ -129,7 +130,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.board.length + 1 }) : t("dealLoading");
 
   return (
-    <div className="relative -mx-3 -mb-8 -mt-4 min-h-[420px] flex-1 overflow-hidden bg-[#0a0605] sm:mx-0 sm:mb-0 sm:rounded-3xl">
+    <div className="relative -mx-3 -mb-8 -mt-4 min-h-[420px] flex-1 overflow-hidden bg-[#0a0605] sm:mx-0 sm:mb-0 sm:rounded-3xl flat:-mb-8 flat:-mt-1 flat:min-h-0 flat:rounded-none">
       <canvas
         ref={canvas}
         tabIndex={0}
@@ -143,9 +144,11 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
       <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden">
         {state && TableLabels({ s: state, t })}
       </div>
-      {state && chipWork && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
-      <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center">
-        <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white">
+      {state?.step === "pots" && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
+      {state && chipWork && state.step !== "pots" && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 flat:top-1.5">
+        {/* A phone on its side: in the empty middle of the header, off the far seats. */}
+        <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight">
           {failed ? t("dealNo3d") : step}
         </p>
         <p role="status" key={mistake?.id} className={mistake ? "animate-fade-up break-keep text-balance rounded-2xl bg-[#7f1d1d]/90 px-4 py-2 text-[15px] font-bold text-white" : "sr-only"}>
@@ -159,16 +162,16 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
           {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen })} · ${t(spreadTip(spread))}`}
         </p>
       </div>
-      <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2">
+      <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2 flat:bottom-auto flat:top-1">
         {state && state.prep < PREP.length && (
-          <div className="absolute bottom-full right-0 mb-2">
+          <div className="absolute bottom-full right-0 mb-2 flat:bottom-auto flat:top-full flat:mb-0 flat:mt-2">
             <button type="button" className="btn-ghost bg-black/45" onClick={skip}>
               {t("dealSkip")}
             </button>
           </div>
         )}
         <span className="tabular rounded-full bg-black/55 px-3 py-1.5 text-sm font-bold text-white/85">{fill(t("dealMistakes"), { n: mistakes })}</span>
-        <p aria-live="assertive" data-pick className={at < 0 ? "sr-only" : "min-w-0 truncate rounded-full bg-gold-400 px-3 py-1.5 text-sm font-bold text-felt-950"}>
+        <p aria-live="assertive" data-pick className={at < 0 ? "sr-only" : "min-w-0 truncate rounded-full flat:absolute flat:left-0 flat:top-full flat:mt-2 bg-gold-400 px-3 py-1.5 text-sm font-bold text-felt-950"}>
           {at < 0 ? "" : name(list[at])}
         </p>
         <button type="button" className="btn-ghost shrink-0 bg-black/45" disabled={!state || done} onClick={help}>

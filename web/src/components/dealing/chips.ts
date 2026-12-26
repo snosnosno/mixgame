@@ -236,7 +236,7 @@ export class ChipBank extends Group {
     const pots = this.l.pots.map((_, k): Key => `pot:${k}`);
     this.waiting = [...this.waiting, ...pots];
     // Before the round is over they join the pot being played for, the last one.
-    this.release(`pot:${s.front.some((f) => f > 0) ? s.pots.length - 1 : 0}`, 320);
+    this.release(`pot:${s.step === "pots" || s.front.some((f) => f > 0) ? s.pots.length - 1 : 0}`, 320);
     this.show(s);
     this.move(330, () => {}, () => this.arrive(pots));
   }

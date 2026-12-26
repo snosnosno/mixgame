@@ -91,11 +91,14 @@ export function Modal({
   open,
   title,
   onClose,
+  actions,
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  /** In place of the single "OK" that closes it. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -109,7 +112,8 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // The event comes late: by then the window may be open again.
+      onClose={() => !ref.current?.open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       className="m-auto w-[min(92vw,34rem)] overflow-hidden rounded-3xl border border-black/5 bg-ivory p-0 text-felt-950 shadow-2xl backdrop:bg-felt-950/70 backdrop:backdrop-blur-sm open:animate-pop"
     >
@@ -125,10 +129,12 @@ export function Modal({
         </button>
       </div>
       <div className="max-h-[70dvh] overflow-y-auto px-5 py-4 text-[15px] leading-relaxed text-felt-950/85">{children}</div>
-      <div className="flex justify-end px-5 pb-5">
-        <button type="button" onClick={onClose} className="btn-primary min-w-24">
-          {t("confirm")}
-        </button>
+      <div className="flex justify-end gap-2 px-5 pb-5">
+        {actions ?? (
+          <button type="button" onClick={onClose} className="btn-primary min-w-24">
+            {t("confirm")}
+          </button>
+        )}
       </div>
     </dialog>
   );
