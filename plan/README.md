@@ -13,6 +13,7 @@
 | [06-house-rules.md](06-house-rules.md) | 하우스 룰 기준 (APT 룰 요약, 홀수 칩·브링인·리밋 캡) |
 | [07-engine-spec.md](07-engine-spec.md) | Phase 1 포커 코어 엔진 스펙 |
 | [08-business.md](08-business.md) | 사업 기획: 수익 모델(무료·Pro·팀), 결제·계정 설계, 규제 위험, 홍보·마케팅 채널, 실행 로드맵 M0~M5, **사용자 결정(B1~B8)** |
+| [2026-12-26-holdem-dealing-design.md](2026-12-26-holdem-dealing-design.md) | 3D 홀덤 딜링·칩 카운트 설계 (배포됨) |
 | [adr/](adr/README.md) | 설계 결정 기록 (평가기, 라우팅, 하우스 룰, 테스트 전략) |
 | [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) | 판매를 켜기까지 사용자가 할 신청·설정(0~7단계). 신청서 초안은 [launch/](launch/) |
 | [NEXT_SESSION_PROMPT.md](NEXT_SESSION_PROMPT.md) | 다음 세션에 붙여 넣을 프롬프트 |

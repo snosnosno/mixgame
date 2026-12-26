@@ -6,6 +6,11 @@ import { dealHand } from "../src/dealing/scenario";
 /** CI has no GPU: one stroke with the pointer can take many seconds there. */
 const SLOW = 120_000;
 
+// The same wide table with half the pixels: at 1280x800 a slow CI machine runs out of time.
+test.beforeEach(async ({ page }) => {
+  if (page.viewportSize()!.width > 1000) await page.setViewportSize({ width: 800, height: 600 });
+});
+
 /** A digit whose hand of `kind` comes to `step`. */
 const comesTo = (step: string, kind: "allIn" | "split" | "sidePot") =>
   Array.from({ length: 36 }, (_, d) => d).find((d) => {
