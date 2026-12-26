@@ -31,11 +31,11 @@ export async function answerSomething(page: Page, k: number) {
     return;
   }
   // Payout: the pot cut in two, all of it on the first stack, pushed to the first winner, then push.
-  const rest = page.getByRole("button", { name: "남은 팟 전부 쌓기" });
+  const rest = page.getByRole("button", { name: "나머지 쌓기" });
   if (await rest.count()) {
     await page.getByRole("group", { name: "팟 나누기" }).getByRole("button", { name: "2", exact: true }).click();
     if (await rest.isEnabled()) await rest.click();
-    await page.getByRole("button", { name: /^\d+번 [\d,]+$/ }).first().click();
+    await page.locator("[data-seat]:enabled").first().click();
     await page.getByRole("button", { name: "분배 확인" }).click();
     return;
   }
