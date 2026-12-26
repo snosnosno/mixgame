@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { boardCards, expectedAction, nextSeat, perform, startDeal, type DealAction, type DealState } from "./deal";
 import { dealHand } from "./scenario";
-import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout } from "./layout";
+import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout } from "./layout";
 import { aimAt, distance, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime } from "./pitch";
 
 const until = (s: DealState, step: DealState["step"]) => {
@@ -123,6 +123,25 @@ describe("pitching", () => {
           expect(Math.abs(b.x - c.x) > CARD.w / 2 + CHIP.r || Math.abs(b.z - c.z) > CARD.h / 2 + CHIP.r).toBe(true);
         });
     }
+  });
+
+  it("the button lies in the middle of its seat, clear of the cards, bets, board and pot", () => {
+    for (const tall of [true, false])
+      for (let players = 2; players <= 8; players++)
+        for (let seat = 0; seat < players; seat++) {
+          const l = tableLayout(players, tall, seat);
+          const b = buttonSpot(l, seat);
+          const [p, o] = [l.seats[seat], l.out[seat]];
+          expect((b.x - p.x) * o.z - (b.z - p.z) * o.x).toBeCloseTo(0);
+          expect(distance(b, p)).toBeGreaterThan(CARD.h / 2 + BUTTON_R);
+          for (const q of [betSpot(l, seat), extraSpot(l, seat)]) {
+            expect(distance(b, q)).toBeGreaterThan(BUTTON_R + CHIP.r);
+            expect(seatAt(l, q)).toBe(seat);
+          }
+          l.seats.forEach((_, i) => i !== seat && expect(distance(betSpot(l, i), betSpot(l, seat))).toBeGreaterThan(2 * CHIP.r));
+          for (const c of l.board) expect(Math.hypot(Math.max(Math.abs(b.x - c.x) - CARD.w / 2, 0), Math.max(Math.abs(b.z - c.z) - CARD.h / 2, 0))).toBeGreaterThan(BUTTON_R);
+          expect(distance(b, l.pots[0])).toBeGreaterThan(9);
+        }
   });
 
   it("a pointed finger finds the seat; the pot, the muck and the seats are told apart", () => {

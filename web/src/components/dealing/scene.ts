@@ -77,7 +77,7 @@ export class DealingScene {
 
   constructor(private readonly opt: Options) {
     this.state = opt.state;
-    this.layout = tableLayout(this.state.players, false);
+    this.layout = tableLayout(this.state.players, false, this.state.button);
     this.renderer = newRenderer(opt.canvas);
     darkRoom(this.scene, this.renderer);
 
@@ -125,7 +125,7 @@ export class DealingScene {
       // The bank puts its chips back where they belong; the hand is empty.
       if (this.held?.what === "chips" || this.held?.what === "pot") this.held = null;
       this.tall = tall;
-      this.layout = tableLayout(this.state.players, tall);
+      this.layout = tableLayout(this.state.players, tall, this.state.button);
       this.scene.remove(this.furniture);
       dispose(this.furniture);
       this.furniture = new Group().add(buildTable(this.layout), buildLights(this.layout), (this.button = buildButton(this.layout, this.state.button)));
@@ -166,9 +166,9 @@ export class DealingScene {
     if (place === "board") return boardSpot(this.layout, k);
     const out = this.layout.out[place];
     const at = this.layout.seats[place];
-    // Shown hands lie side by side for the dealer to read; folded ones are pushed forward.
-    if (this.state.shown[place]) return { x: at.x - out.x * 1.5 + (k - 0.5) * 6.8, z: at.z - out.z * 1.5 };
-    const pushed = this.state.table.seats[place].folded ? 2.2 : 0;
+    // Shown hands lie side by side for the dealer to read; folded ones are pushed forward, unless the button is in the way.
+    const pushed = place === this.state.button ? 0 : this.state.shown[place] ? 1.5 : this.state.table.seats[place].folded ? 2.2 : 0;
+    if (this.state.shown[place]) return { x: at.x - out.x * pushed + (k - 0.5) * 6.8, z: at.z - out.z * pushed };
     return { x: at.x - out.x * pushed - out.z * k * 2.4, z: at.z - out.z * pushed + out.x * k * 2.4 };
   }
 

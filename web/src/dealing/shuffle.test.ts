@@ -3,7 +3,7 @@ import { createRng } from "@/poker/core/rng";
 import { expectedAction, perform, withPrep, type DealAction, type DealState } from "./deal";
 import { tableLayout } from "./layout";
 import { dealHand, playOut } from "./scenario";
-import { DOWN, PREP, prepSpots, ribbonPose, riffled, rub, washed, type Pose } from "./shuffle";
+import { ACROSS, DOWN, pilePose, PREP, prepSpots, ribbonPose, riffled, rifflePose, rub, stripSpot, washed, type Pose } from "./shuffle";
 
 const hand = dealHand(6, "showdown", "prep");
 const deck = Array.from({ length: 52 }, (_, i) => i);
@@ -38,10 +38,18 @@ describe("getting the deck ready", () => {
     expect(r.slice(0, 4)).toEqual([0, 26, 1, 27]);
   });
 
+  it("is shuffled lying sideways, the inner ends up, and stripped to the side", () => {
+    const s = prepSpots(tableLayout(6, true));
+    const [right, left] = [rifflePose(s.base, 51, 1, 1, 0), rifflePose(s.base, 0, 1, 1, 0)];
+    for (const p of [right, left, pilePose(s.base, 0)]) expect(p.yaw).toBe(ACROSS);
+    expect([Math.sign(right.x), Math.sign(right.pitch), Math.sign(left.x), Math.sign(left.pitch)]).toEqual([1, 1, -1, -1]);
+    expect(stripSpot(s, 1)).toEqual({ x: -stripSpot(s, -1).x, z: s.base.z });
+  });
+
   for (const tall of [true, false]) {
     const l = tableLayout(6, tall);
     const s = prepSpots(l);
-    const ends = s.rows.map((r) => r.to);
+    const ends = s.row.to;
 
     it(`the ribbon lies on the table face up and turns over whole (${tall ? "phone" : "wide"})`, () => {
       const up = deck.map((i) => ribbonPose(s, i, ends, -99));
@@ -49,7 +57,8 @@ describe("getting the deck ready", () => {
       for (const p of up) expect(Math.hypot(p.x / l.rx, p.z / l.rz)).toBeLessThan(0.9);
       expect(up.every((p) => Math.abs(p.roll) < 0.1)).toBe(true);
       expect(down.every((p) => Math.abs(p.roll - DOWN) < 0.1)).toBe(true);
-      expect(new Set(up.map((p) => `${p.x.toFixed(2)}:${p.z.toFixed(1)}`)).size).toBe(52);
+      // One row, left to right, every card with its own strip showing.
+      up.slice(1).forEach((p, i) => expect(p.x - up[i].x).toBeGreaterThan(0.9));
     });
 
     it(`rubbing all over washes the deck and keeps it on the table; one corner does not (${tall ? "phone" : "wide"})`, () => {

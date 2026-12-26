@@ -16,7 +16,7 @@ import {
   TubeGeometry,
   Vector3,
 } from "three";
-import { buttonSpot, CARD, type TableLayout } from "@/dealing/layout";
+import { BUTTON_R, buttonSpot, CARD, ZONE, zones, type TableLayout } from "@/dealing/layout";
 import { chipFace, deckEdge, felt, grain } from "./textures";
 
 class Ring extends Curve<Vector3> {
@@ -52,7 +52,7 @@ export function buildTable(l: TableLayout): Group {
   cloth.rotateX(-Math.PI / 2);
   const top = new Mesh(
     cloth,
-    new MeshPhysicalMaterial({ map: felt(l.rx, l.rz), bumpMap: grain("cloth", 26), bumpScale: 0.8, roughness: 1, sheen: 0.22, sheenRoughness: 0.5, sheenColor: new Color("#3f8f6a") }),
+    new MeshPhysicalMaterial({ map: felt(l.rx, l.rz, zones(l), ZONE), bumpMap: grain("cloth", 26), bumpScale: 0.8, roughness: 1, sheen: 0.22, sheenRoughness: 0.5, sheenColor: new Color("#3f8f6a") }),
   );
   top.receiveShadow = true;
 
@@ -107,10 +107,10 @@ export function buildDeck(): Mesh {
   return deck;
 }
 
-/** The dealer button beside the cards of its seat. */
+/** The dealer button in front of the cards of its seat. */
 export function buildButton(l: TableLayout, button: number): Mesh {
   const lammer = new MeshPhysicalMaterial({ map: chipFace("#f5f1e6", "#f5f1e6", "DEALER"), roughness: 0.3, clearcoat: 0.7 });
-  const disc = new Mesh(new CylinderGeometry(2.9, 2.9, 0.8, 48), [new MeshPhysicalMaterial({ color: "#f5f1e6", roughness: 0.3, clearcoat: 0.7 }), lammer, lammer]);
+  const disc = new Mesh(new CylinderGeometry(BUTTON_R, BUTTON_R, 0.8, 48), [new MeshPhysicalMaterial({ color: "#f5f1e6", roughness: 0.3, clearcoat: 0.7 }), lammer, lammer]);
   const { x, z } = buttonSpot(l, button);
   disc.position.set(x, 0.4, z);
   disc.rotation.y = Math.PI / 2;

@@ -117,7 +117,7 @@ test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal
   await expect(table).toHaveAttribute("data-step", "fan");
   const stroke = async () => drag(await at("grab"), await at("aim"));
 
-  // By hand: the ribbon (two rows on a phone).
+  // By hand: the ribbon in one row.
   await expect(async () => {
     if ((await table.getAttribute("data-step")) === "fan") await stroke();
     await expect(table).toHaveAttribute("data-step", "turnover", { timeout: 200 });
@@ -147,8 +147,17 @@ test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal
   // Parted by hand, then held until every card is down.
   await stroke();
   await stroke();
-  await autoUntil(/^strip$/);
-  await stroke();
+  // Stripped sideways, to the side the first packet is pulled to.
+  // Riffled from the keyboard: one press too many cannot do the strip as well.
+  await table.focus();
+  await page.keyboard.press("Home");
+  await expect(async () => {
+    if ((await table.getAttribute("data-step")) === "riffle") await page.keyboard.press("Enter");
+    await expect(table).toHaveAttribute("data-step", "strip", { timeout: 50 });
+  }).toPass({ timeout: 60_000, intervals: [30] });
+  const [sx, sy] = await at("grab");
+  await drag([sx, sy], [sx - 70, sy]);
+  await expect.poll(async () => (await at("aim"))[0] - (await at("grab"))[0]).toBeLessThan(-20);
   await autoUntil(/^cut$/);
   await stroke();
   await stroke();

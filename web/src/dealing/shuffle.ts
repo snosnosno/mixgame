@@ -9,22 +9,25 @@ const N = 52;
 const HALF = N / 2;
 /** Face down. Cards here turn over to the right, so it is -π rather than π. */
 export const DOWN = -Math.PI;
+/** The deck is shuffled lying sideways: its long side faces the dealer. */
+export const ACROSS = Math.PI / 2;
 /** Room for the cut card under a pile. */
 const CUT_CARD = 0.06;
 
 export interface Pose extends Vec {
   y: number;
   yaw: number;
+  /** One short end higher than the other. */
+  pitch: number;
   roll: number;
 }
 
 export interface PrepSpots {
-  /** Where the deck is shuffled, where the cut card lies, and where stripped packets drop. */
+  /** Where the deck is shuffled and where the cut card lies. */
   base: Vec;
   cut: Vec;
-  strip: Vec;
-  /** The ribbon: one long row, or two short ones on a narrow table. */
-  rows: { z: number; from: number; to: number }[];
+  /** The ribbon: all 52 cards in one row. */
+  row: { z: number; from: number; to: number };
   /** The part of the table the wash stays on. */
   wash: Vec & { rx: number; rz: number };
 }
@@ -35,34 +38,33 @@ export function prepSpots(l: TableLayout): PrepSpots {
   return {
     base,
     cut: { x: 0, z: base.z - 12 },
-    strip: { x: 0, z: base.z + 10.5 },
-    rows: tall ? [{ z: 19.5, from: -21, to: 21 }, { z: 31, from: -21, to: 21 }] : [{ z: 14, from: -27, to: 27 }],
+    row: tall ? { z: 24, from: -26, to: 26 } : { z: 14, from: -27, to: 27 },
     wash: tall ? { x: 0, z: 25, rx: 25, rz: 13 } : { x: 0, z: 14, rx: 33, rz: 12 },
   };
 }
 
-/** Card i of the ribbon. The rest of its row rides at `leads[row]`, in the hand; `wave` is where the ribbon is turning over. */
-export function ribbonPose(s: PrepSpots, i: number, leads: readonly number[], wave: number): Pose {
-  const per = N / s.rows.length;
-  const [row, k] = [Math.floor(i / per), i % per];
-  const { z, from, to } = s.rows[row];
-  const step = (to - from) / (per - 1);
-  const x = Math.min(from + step * k, leads[row]);
+/** Card i of the ribbon. The rest of the deck rides at `lead`, in the hand; `wave` is where the ribbon is turning over. */
+export function ribbonPose(s: PrepSpots, i: number, lead: number, wave: number): Pose {
+  const { z, from, to } = s.row;
+  const step = (to - from) / (N - 1);
+  const x = Math.min(from + step * i, lead);
   // Each card leans on the one before it.
   const lean = Math.atan((CARD.t * 1.3) / step);
   const u = Math.min(Math.max((wave - x) / 7 + 0.5, 0), 1);
   const turn = u * u * (3 - 2 * u);
   const roll = -lean + (DOWN + 2 * lean) * turn;
-  const inHand = Math.max(k - (leads[row] - from) / step, 0);
-  return { x, z: z - x * x * 0.003, y: 0.15 + inHand * CARD.t + (Math.abs(Math.sin(roll)) * CARD.w) / 2, yaw: 0, roll };
+  const inHand = Math.max(i - (lead - from) / step, 0);
+  return { x, z: z - x * x * 0.003, y: 0.15 + inHand * CARD.t + (Math.abs(Math.sin(roll)) * CARD.w) / 2, yaw: 0, pitch: 0, roll };
 }
 
 /** Card number `rank` from the bottom of a squared pile. */
-export const pilePose = (at: Vec, rank: number, lift = 0): Pose => ({ x: at.x, z: at.z, y: lift + (rank + 0.5) * CARD.t, yaw: 0, roll: DOWN });
+export const pilePose = (at: Vec, rank: number, lift = 0, yaw = ACROSS): Pose => ({ x: at.x, z: at.z, y: lift + (rank + 0.5) * CARD.t, yaw, pitch: 0, roll: DOWN });
+/** Stripped packets drop beside the deck, on the side they are pulled to. */
+export const stripSpot = (s: PrepSpots, side: 1 | -1): Vec => ({ x: s.base.x + side * (CARD.h + 2), z: s.base.z });
 export const cutPose = (s: PrepSpots, rank: number) => pilePose(s.cut, rank, CUT_CARD);
 
 /**
- * Two halves side by side while they are riffled: `raised` 0 flat on the cloth, 1 with the inner edges up;
+ * Two halves end to end while they are riffled: `raised` 0 flat on the cloth, 1 with the inner ends up;
  * `fallen` cards have dropped, from the bottom, left and right in turn. `rank` is the place in the deck before.
  */
 export function rifflePose(at: Vec, rank: number, topSide: 1 | -1, raised: number, fallen: number): Pose {
@@ -72,9 +74,9 @@ export function rifflePose(at: Vec, rank: number, topSide: 1 | -1, raised: numbe
   const m = j * 2 + (top ? 1 : 0);
   const down = Math.min(Math.max((fallen - m) / 3, 0), 1);
   const tilt = 0.24 * raised * (1 - down);
-  const apart = CARD.w / 2 + 1 - 1.9 * raised;
+  const apart = CARD.h / 2 + 1 - 1.9 * raised;
   const flat = (down > 0 ? m * 0.75 : j) * CARD.t + CARD.t / 2;
-  return { x: at.x + side * apart, z: at.z, y: flat + (Math.sin(tilt) * CARD.w) / 2, yaw: 0, roll: DOWN - side * tilt };
+  return { x: at.x + side * apart, z: at.z, y: flat + (Math.sin(tilt) * CARD.h) / 2, yaw: ACROSS, pitch: side * tilt, roll: DOWN };
 }
 
 /** The deck, bottom card first, after a riffle, and after packets from the top were dropped one on another. */

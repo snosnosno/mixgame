@@ -36,7 +36,7 @@ function fit(spots: readonly Vec[], aspect: number, angle: number): View {
 export function buildViews(l: TableLayout, aspect: number, tall: boolean): { table: View; board: View; prep: View } {
   const angle = tall ? 0.98 : 0.8;
   const s = prepSpots(l);
-  const prep = fit([...s.rows.flatMap((r) => [{ x: r.from - 2, z: r.z }, { x: r.to + 2, z: r.z }]), s.cut, s.strip], aspect, angle + 0.05);
+  const prep = fit([{ x: s.row.from - 2, z: s.row.z }, { x: s.row.to + 2, z: s.row.z }, s.cut, s.base], aspect, angle + 0.05);
   return { prep, table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
 }
 

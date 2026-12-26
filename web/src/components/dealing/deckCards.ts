@@ -81,7 +81,7 @@ export class DeckCards extends BatchedMesh {
   }
 
   setPose(card: number, p: Pose) {
-    this.setMatrixAt(this.ids[card], new Matrix4().compose(new Vector3(p.x, p.y, p.z), new Quaternion().setFromEuler(new Euler(0, p.yaw, p.roll, "YXZ")), new Vector3(1, 1, 1)));
+    this.setMatrixAt(this.ids[card], new Matrix4().compose(new Vector3(p.x, p.y, p.z), new Quaternion().setFromEuler(new Euler(p.pitch, p.yaw, p.roll, "YXZ")), new Vector3(1, 1, 1)));
   }
 
   dispose() {

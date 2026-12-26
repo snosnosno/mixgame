@@ -120,7 +120,7 @@ export function deckEdge(): Texture {
 }
 
 /** Woven speed cloth with the betting line and the house name printed on. */
-export function felt(rx: number, rz: number): Texture {
+export function felt(rx: number, rz: number, marks: readonly { x: number; z: number }[], size: { w: number; h: number }): Texture {
   const w = 2048;
   const h = Math.round((w * rz) / rx);
   return colour(w, h, (g) => {
@@ -145,6 +145,15 @@ export function felt(rx: number, rz: number): Texture {
     g.beginPath();
     g.ellipse(w / 2, h / 2, w * 0.265, h * 0.245, 0, 0, 7);
     g.stroke();
+    // Printed frames for the pot and the muck, over the betting line where they meet.
+    const cm = w / (2 * rx);
+    for (const { x, z } of marks) {
+      g.beginPath();
+      g.roundRect((x + rx - size.w / 2) * cm, (z + rz - size.h / 2) * cm, size.w * cm, size.h * cm, 1.4 * cm);
+      g.fillStyle = "#0b4a2f";
+      g.fill();
+      g.stroke();
+    }
     g.fillStyle = "rgba(236,205,132,0.34)";
     g.textAlign = "center";
     g.textBaseline = "middle";

@@ -3,6 +3,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { isRed, prettyCard } from "@/poker/core/cards";
 import { smallBlind } from "@/dealing/betting";
 import type { DealState } from "@/dealing/deal";
+import { PREP } from "@/dealing/shuffle";
 
 type T = (key: MessageKey) => string;
 const money = (n: number) => n.toLocaleString("en-US");
@@ -23,6 +24,7 @@ function doing(s: DealState, seat: number, t: T): string {
 /** Called as a function: the scene moves the direct children of its label box. */
 export function TableLabels({ s, t }: { s: DealState; t: T }) {
   const box = "absolute left-0 top-0 flex flex-col items-center whitespace-nowrap rounded-lg px-2 py-0.5 text-[13px] font-bold leading-tight tabular";
+  const shuffling = s.prep < PREP.length;
   const cleared = s.step === "sweep" || s.step === "button" || s.step === "done";
   return [
     ...s.stacks.map((_, seat) => {
@@ -43,15 +45,23 @@ export function TableLabels({ s, t }: { s: DealState; t: T }) {
         </div>
       );
     }),
-    ...s.pots.flatMap((amount, k) =>
-      amount === 0
+    // Named from the first card on; the shuffle needs that part of the cloth.
+    ...(shuffling ? [] : [s.pots[0] ?? 0, ...s.pots.slice(1)]).flatMap((amount, k) =>
+      amount === 0 && k > 0
         ? []
         : [
-            <div key={`pot${k}`} data-at={`pot:${k}`} className={`${box} bg-black/65 text-white`}>
+            <div key={`pot${k}`} data-at={`pot:${k}`} className={`${box} ${s.pots.length > 1 ? "" : "!flex-row gap-1"} bg-black/65 text-white`}>
               <span>{fill(t(k === 0 ? "dealPot" : "dealSide"), { n: k })}</span>
-              <span className="text-gold-300">{money(amount)}</span>
+              {amount > 0 && <span className="text-gold-300">{money(amount)}</span>}
             </div>,
           ],
     ),
+    ...(shuffling
+      ? []
+      : [
+          <div key="muck" data-at="muck" className={`${box} bg-black/65 text-white`}>
+            {t("dealMuck")}
+          </div>,
+        ]),
   ];
 }
