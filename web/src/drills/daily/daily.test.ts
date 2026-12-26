@@ -82,6 +82,18 @@ describe("today's mix schedule", () => {
     expect(drills).not.toContain("showdownOrder");
   });
 
+  it("a drill added later does not change the mix of a day", () => {
+    const plan = (date: string, mix: "dealersChoice" | "eightGame" | "horse") => dailyPlan(date, mix).segments.map((x) => `${x.variant}/${x.drill}`).join(" ");
+    expect([plan("2026-12-25", "dealersChoice"), plan("2026-12-26", "dealersChoice"), plan("2026-12-25", "eightGame"), plan("2026-12-25", "horse")]).toMatchInlineSnapshot(`
+      [
+        "27td/showdown badugi/drawShortage plo8/potLimit plodb/payout bigo/lowCompare plo8db/payout stud8/fixedLimit shortdeck/handName",
+        "stud8/payout 27td/showdown plo/potLimit plo8db/showdown nlhedb/payout nlhe/handName badeucey/drawShortage 27sd/noLimit",
+        "plo8/potLimit razz/bringIn stud/showdown stud8/fixedLimit nlhe/payout plo/handName 27td/drawShortage",
+        "plo8/potLimit razz/payout stud/bringIn stud8/showdown",
+      ]
+    `);
+  });
+
   it("reads dates in the player's time zone and checks them", () => {
     expect(localDateString(new Date(2026, 11, 6, 23, 59))).toBe("2026-12-06");
     expect(localDateString(new Date(2027, 0, 1, 0, 0))).toBe("2027-01-01");
