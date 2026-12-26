@@ -58,10 +58,9 @@ let account = null;
 const ERRORS = {
   unauthorized: "관리자 토큰이 맞지 않습니다.", notFound: "찾지 못했습니다. 이메일이나 번호를 확인해 주세요.", badOrder: "환불할 수 없는 주문입니다.",
   nothingToRefund: "돌려줄 금액이 없습니다.", busy: "다른 처리와 겹쳤습니다. 다시 눌러 주세요.", tooSoon: "요청이 많습니다. 1분 뒤에 다시 해 주세요.",
-  refundPending: "토스의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
-  cancelFailed: "결제사가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", tossUnavailable: "토스에서 결제를 조회하지 못했습니다.",
+  cancelFailed: "결제사가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.",
   refundCheck: "페이앱의 답이 분명하지 않습니다. 크레딧은 회수해 두었습니다. 주문에 나온 안내를 따라 주세요.",
-  providerOff: "페이앱 연동 키가 서버에 없습니다.", noLookup: "페이앱 결제는 조회할 수 없습니다.",
+  providerOff: "페이앱 연동 키가 서버에 없습니다.",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
   visitsOff: "방문 통계 읽기 키(GOATCOUNTER_TOKEN)가 서버에 아직 없습니다. 키를 넣으면 여기에 숫자가 나옵니다.",
   visitsKey: "GoatCounter가 읽기 키를 받아들이지 않았습니다. 키와 통계 읽기 권한을 확인해 주세요.",
@@ -199,7 +198,7 @@ function orderCard(o, who) {
   const state = pending ? "pending" : o.status;
   const card = el("div", "order",
     el("div", "top", el("strong", "", (PRODUCTS[o.productId] || o.productId) + ", " + won(o.amount)), el("span", state, STATUS[state])),
-    el("p", "sub", time(o.paidAt) + ", " + (o.provider === "payapp" ? "페이앱" : "토스") + (back ? (pending ? ", 환불 요청 " : ", 환불액 ") + won(back) : "")),
+    el("p", "sub", time(o.paidAt) + ", 페이앱" + (back ? (pending ? ", 환불 요청 " : ", 환불액 ") + won(back) : "")),
     el("p", "sub", "주문 번호 ", el("code", "", o.orderId)));
   const actions = el("div", "bar");
   if (o.status === "paid" && can.amount > 0) actions.append(button(pending ? "환불 다시 요청" : won(can.amount) + " 환불", "danger", async () => {
@@ -210,7 +209,7 @@ function orderCard(o, who) {
     say(won(d.amount) + "을 환불했습니다.");
   }));
   else if (o.status === "paid") card.append(el("p", "sub", "환불할 수 있는 금액이 없습니다."));
-  if (o.provider === "payapp" && pending) {
+  if (pending) {
     card.append(el("p", "note", "페이앱의 답이 분명하지 않았던 환불입니다. 페이앱 판매자 관리에서 이 결제가 취소됐는지 먼저 확인한 뒤 맞는 버튼을 눌러 주세요."));
     for (const [text, canceled] of [["페이앱에서 취소됨", true], ["페이앱에서 취소 안 됨", false]]) actions.append(button(text, "plain", async () => {
       if (!confirm(canceled ? "페이앱에서 취소된 것을 확인했나요? 환불 완료로 바꿉니다." : "페이앱에서 취소되지 않은 것을 확인했나요? 크레딧을 돌려줍니다.")) return;
@@ -219,7 +218,6 @@ function orderCard(o, who) {
       say(canceled ? "환불 완료로 바꿨습니다." : "크레딧을 되돌렸습니다.");
     }));
   }
-  if (o.provider !== "payapp") actions.append(button("토스와 맞추기", "plain", async () => { await api("sync", { orderId: o.orderId }); await refresh(); say("토스의 결제 상태와 맞췄습니다."); }));
   if (actions.childNodes.length) card.append(actions);
   return card;
 }

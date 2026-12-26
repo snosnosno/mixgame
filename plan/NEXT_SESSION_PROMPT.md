@@ -28,7 +28,7 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 - 판 시작 크레딧 처리는 모든 화면이 components/credits/usePaidStart.ts, 오늘의 믹스·모의 시험은 components/daily/segments.ts를 같이 써.
 - 출시에 남은 일은 모두 내 신청·설정이고 순서는 plan/LAUNCH_CHECKLIST.md, 신청서 초안은 plan/launch/ 에 있어.
 - 크레딧 서버는 web/에서 `npm run server:setup` 하나로 배포해(다시 실행하면 남은 단계만).
-- 토스 심사용 사이트는 main CI의 `web-out-review`를 Pages `review` 브랜치로 올린 https://review.dealer-master.pages.dev 야.
+- 심사용 사이트는 main CI의 `web-out-review`를 Pages `review` 브랜치로 올린 https://review.dealer-master.pages.dev 야.
 - Supabase 프로젝트는 `dealermaster`(tmktvtyjmaaafnsmyiya, 서울). 크레딧을 일부 쓴 뒤의 부분 환불과 실제 광고 시청은 아직 확인하지 못했어.
 
 ## 이미 정한 것 (다시 묻거나 권하지 말 것)

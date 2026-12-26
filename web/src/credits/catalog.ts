@@ -43,7 +43,7 @@ export const REFUND_DAYS = 7;
  * credit can never be "won": plan/08-business.md §3.1 and §5.
  */
 export const EARN = {
-  /** Once, on the first visit. */
+  /** Once, with the sign-up. */
   welcome: 30,
   /** Today's mix finished, once a day. */
   daily: 3,

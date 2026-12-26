@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
-import { PAYAPP } from "@/credits/enabled";
 import { track } from "@/lib/analytics";
 import { auth, authEnabled, returnUrl } from "@/auth/supabase";
 import { EARN } from "@/credits/catalog";
@@ -210,7 +209,7 @@ export function Account({ notice }: { notice: string }) {
     setToSignup(true);
     document.getElementById("account")?.scrollIntoView({ block: "start" });
   }, []);
-  const signupFirst = toSignup || (PAYAPP && notice !== "");
+  const signupFirst = toSignup || notice !== "";
   useEffect(() => {
     if (!authEnabled() || !remoteMode() || member || !ready) return;
     let here = true;

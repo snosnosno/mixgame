@@ -1,6 +1,6 @@
 import { refundFor, replay } from "../../src/credits/ledger";
 import { bearer, body, error, json, sameText, str } from "./http";
-import { refundedWon, refundOrder, syncOrder, type PaymentContext } from "./payments";
+import { refundedWon, refundOrder, type PaymentContext } from "./payments";
 import { resolveRefund } from "./payappOrders";
 import { readVisits, VisitsError } from "./visits";
 
@@ -60,14 +60,6 @@ export async function admin(req: Request, token: string | undefined, path: strin
     if (!order) return error("badOrder", 404);
     const r = await refundOrder(c, order, str(b.reason, 200).trim() || "고객 요청 환불");
     return r.ok ? json({ credits: r.credits, amount: r.amount }) : json({ error: r.error, code: r.code, message: r.message }, r.status);
-  }
-
-  if (path === "/v1/admin/sync") {
-    const orderId = str(b.orderId, 64);
-    const order = await store.order(orderId);
-    if (!order) return error("badOrder", 404);
-    if (order.provider !== "toss") return error("noLookup", 409);
-    return (await syncOrder(c, orderId)) ? json({ ok: true }) : error("tossUnavailable", 502);
   }
 
   if (path === "/v1/admin/resolve-refund") {

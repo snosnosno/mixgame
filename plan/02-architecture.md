@@ -34,7 +34,7 @@ web/src/poker/                    # 순수 로직 (React 의존 금지)
   variants/
     spec.ts         # VariantSpec 타입
     holdem.ts omaha.ts stud.ts draw.ts   # 종목 정의
-    registry.ts     # id → spec, 계열별 목록, 믹스 로테이션(HORSE 등)
+    registry.ts     # id → spec, 계열별 목록, 종목끼리 함께 쓰는 드릴의 대표 종목
   showdown.ts       # (spec, 핸드들, 보드) → 하이 승자 / 로우 승자 / 사용 카드 / 팟 몫
   betting/
     potLimit.ts     # 기존 + 리레이즈 시 자기 베팅 제외 계산

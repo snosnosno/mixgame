@@ -14,6 +14,7 @@ export interface D1Like {
   batch(statements: D1Statement[]): Promise<{ meta: { changes: number } }[]>;
 }
 
+/** "toss": never-paid orders from before PayApp was the only provider. */
 export type Provider = "toss" | "payapp";
 
 export interface Order {
@@ -23,7 +24,7 @@ export interface Order {
   credits: number;
   amount: number;
   status: "created" | "paid" | "refunded";
-  /** Toss's payment key, or PayApp's request number once paid. */
+  /** PayApp's request number once paid. */
   paymentKey: string | null;
   provider: Provider;
   /** PayApp's request number (mul_no), known before the payment. */
@@ -190,7 +191,7 @@ export class Store {
     );
   }
 
-  /** Records a payment Toss approved together with what it bought (credits or a pass), once. */
+  /** Records a payment together with what it bought (credits or a pass), once. */
   async markPaid(order: Order, paymentKey: string, at: string) {
     await this.db.batch([
       this.db.prepare("UPDATE orders SET status = 'paid', payment_key = ?, paid_at = ? WHERE order_id = ? AND status = 'created'").bind(paymentKey, at, order.orderId),
@@ -224,7 +225,7 @@ export class Store {
     }
   }
 
-  /** Gives the held credits (or the pass) back: Toss refused the refund. Only this very try (`at`), and only while pending. */
+  /** Gives the held credits (or the pass) back: PayApp refused the refund. Only this very try (`at`), and only while pending. */
   async dropRefund(order: Order, { ref, at }: Refund) {
     await this.db.batch([
       this.db

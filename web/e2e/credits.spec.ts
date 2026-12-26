@@ -177,10 +177,10 @@ test("store: a running pass shows its end date and extends", async ({ page }) =>
   await expect(earn.getByText(/보상형 광고/)).toHaveCount(0);
 });
 
-test("payment pages: a canceled payment says so and leads back to the store", async ({ page }) => {
+test("payment page: without an order it says so and leads back to the store", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
-  await page.goto("/store/fail/?code=PAY_PROCESS_CANCELED&message=x&orderId=dm_x");
-  await expect(page.getByText("결제를 취소했습니다")).toBeVisible();
+  await page.goto("/store/success/");
+  await expect(page.getByText("결제를 완료하지 못했습니다")).toBeVisible();
   await page.getByRole("link", { name: "다시 시도" }).click();
   await expect(page).toHaveURL(/\/store\/$/);
 });
@@ -197,7 +197,7 @@ test("credits off: every game is open, no balance or store, terms sell nothing",
   await expect(page.getByRole("heading", { name: "광고", exact: true })).toBeVisible();
   await expect(page.getByText(/크레딧|환불/)).toHaveCount(0);
   await page.goto("/privacy/");
-  await expect(page.getByText(/크레딧|토스페이먼츠|복구 코드/)).toHaveCount(0);
+  await expect(page.getByText(/크레딧|페이앱|복구 코드/)).toHaveCount(0);
 });
 
 test("seller details in the home footer; privacy policy and terms carry them too", async ({ page }) => {

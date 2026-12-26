@@ -5,14 +5,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
-import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder } from "@/credits/client";
-import { PAYAPP } from "@/credits/enabled";
+import { api, canBuy, remoteMode, type PaidOrder } from "@/credits/client";
 import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
 import { useAccess, useCreditToday, useCredits, useCreditState, useSignupBonus } from "@/stores/credits";
 import { PageShell } from "../Shell";
 import { Themes } from "./Themes";
-import { BuyNotice, RewardedAdButton, useBuy, useCreditError, won } from "./Credits";
+import { BuyNotice, RewardedAdButton, useCreditError, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
 import { PaySheet } from "./PaySheet";
@@ -63,7 +62,6 @@ function ItemSection({
   refund,
   status,
   action,
-  busy,
   onBuy,
 }: {
   id: string;
@@ -75,7 +73,6 @@ function ItemSection({
   status: string | null;
   /** Button text; null: no button. */
   action: string | null;
-  busy: boolean;
   onBuy: (p: Product) => void;
 }) {
   const { lang } = useI18n();
@@ -87,7 +84,7 @@ function ItemSection({
         <span className="tabular text-2xl font-black text-gold-200">{won(product.price, lang)}</span>
         {status && !action && <span className="text-sm font-bold text-win">{status}</span>}
         {action && (
-          <button type="button" className="btn-primary h-11 px-4 py-0 text-sm" aria-label={`${title} ${action}`} disabled={!canBuy() || busy} onClick={() => onBuy(product)}>
+          <button type="button" className="btn-primary h-11 px-4 py-0 text-sm" aria-label={`${title} ${action}`} disabled={!canBuy()} onClick={() => onBuy(product)}>
             {action}
           </button>
         )}
@@ -242,40 +239,29 @@ export function Store() {
   const state = useCreditState();
   const entries = useCredits((s) => s.entries);
   const online = useCredits((s) => s.online);
-  const buy = useBuy();
   const today = useCreditToday();
   const bonus = useSignupBonus();
   const passOn = useAccess(today) === "pass";
   const member = useCredits((s) => s.member);
-  const [message, setMessage] = useState("");
   const [loginNotice, setLoginNotice] = useState("");
-  const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Product | null>(null);
   useEffect(() => track("store-view"), []);
   // Logged in after picking a product (also back from the confirmation mail): go on to pay for it.
   useEffect(() => {
-    if (!PAYAPP || !member) return;
+    if (!canBuy() || !member) return;
     const p = productById(takePick());
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this device's storage once the login is there
     if (p) setPicked(p);
   }, [member]);
-  const onBuy = async (p: Product) => {
+  const onBuy = (p: Product) => {
     if (!member) {
       track("buy-login", p.id);
-      if (PAYAPP) rememberPick(p.id);
-      setLoginNotice(t(PAYAPP ? "account_thenPay" : "account_loginToBuy"));
+      rememberPick(p.id);
+      setLoginNotice(t("account_thenPay"));
       document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    if (PAYAPP) {
-      setPicked(p);
-      return;
-    }
-    setBusy(true);
-    setMessage("");
-    track("buy-click", p.id);
-    setMessage(await buy(p));
-    setBusy(false);
+    setPicked(p);
   };
   const date = (iso: string) => new Date(iso).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { year: "numeric", month: "long", day: "numeric" });
   const [pass] = byKind("pass");
@@ -309,17 +295,6 @@ export function Store() {
         </section>
         {!online && <p className="rounded-xl bg-lose/15 px-3 py-2 text-sm text-red-100">{t("storeOffline")}</p>}
         {!canBuy() && <p className="px-1 text-xs text-white/60">{t("storeBuyUnavailable")}</p>}
-        {canBuy() && TEST_PAYMENTS && (
-          <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2 text-sm leading-snug">
-            {t("storeTestPayments")}
-          </p>
-        )}
-        {message && (
-          <p role="alert" className="rounded-xl bg-lose/15 px-3 py-2 text-sm font-bold text-red-100">
-            {message}
-          </p>
-        )}
-
         <Account notice={loginNotice} />
 
         <Section id="credits" title={t("storeBuy")} refund="refundCredits">
@@ -328,7 +303,7 @@ export function Store() {
               <li key={p.id}>
                 <button
                   type="button"
-                  disabled={!canBuy() || busy}
+                  disabled={!canBuy()}
                   aria-label={t("buyFor").replace("{price}", won(p.price, lang)).replace("{n}", String(p.credits))}
                   onClick={() => onBuy(p)}
                   className="flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-gold-400/30 bg-gradient-to-b from-gold-400/15 to-transparent px-2 py-3 transition hover:border-gold-300 active:scale-[0.98] disabled:opacity-50"
@@ -350,7 +325,6 @@ export function Store() {
           refund="refundPass"
           status={passOn && state.passUntil ? t("passUntil").replace("{date}", date(state.passUntil)) : null}
           action={passOn ? t("passExtend") : t("buyAt").replace("{price}", won(pass.price, lang))}
-          busy={busy}
           onBuy={onBuy}
         />
 
@@ -415,7 +389,7 @@ export function Store() {
           {t("storeTerms")}
         </Link>
       </div>
-      {PAYAPP && <PaySheet product={picked} onClose={() => setPicked(null)} />}
+      <PaySheet product={picked} onClose={() => setPicked(null)} />
     </PageShell>
   );
 }
