@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectedAction, perform } from "../src/dealing/deal";
 import { dealHand } from "../src/dealing/scenario";
 
+/** CI has no GPU: one stroke with the pointer can take many seconds there. */
+const SLOW = 120_000;
+
 /** A digit whose hand of `kind` comes to `step`. */
 const comesTo = (step: string, kind: "allIn" | "split") =>
   Array.from({ length: 36 }, (_, d) => d).find((d) => {
@@ -61,7 +64,7 @@ const open = async (page: Page, kind?: string, players = 6, digit?: number) => {
 
 test("3D dealing: mistakes are named, bets are taken by hand and the pot is pushed", async ({ page }) => {
   // Without a GPU every frame is slow, more so next to other tests.
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { table, at, drag, autoUntil } = await open(page, "allFold");
@@ -93,14 +96,14 @@ test("3D dealing: mistakes are named, bets are taken by hand and the pot is push
   // Every card back to the deck, by hand, then the button: first to a wrong seat.
   await expect(async () => {
     if ((await table.getAttribute("data-step")) === "sweep") await drag(await at("grab"), await at("aim"));
-    await expect(table).toHaveAttribute("data-step", "button", { timeout: 200 });
-  }).toPass({ timeout: 40_000 });
+    await expect(table).toHaveAttribute("data-step", "button", { timeout: 1000 });
+  }).toPass({ timeout: SLOW });
   await table.focus();
   const wrong = `버튼을 ${((small + 2) % 6) + 1}번으로`;
   await expect(async () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.locator("[data-pick]")).toHaveText(wrong, { timeout: 100 });
-  }).toPass({ timeout: 10_000, intervals: [20] });
+  }).toPass({ timeout: SLOW, intervals: [20] });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status")).toContainText("바로 다음 자리");
   await drag(await at("grab"), await at("aim"));
@@ -135,7 +138,7 @@ test("3D dealing: a side pot hand runs to the end, through a turned screen", asy
 });
 
 test("3D dealing: a player folds behind a bet: the cards are mucked, then those chips go into the pot", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const { table, at, drag, autoUntil } = await open(page, "allFold", 6, deadBet(6));
   await autoUntil(/^take$/);
   // The next player has to wait.
@@ -150,7 +153,7 @@ test("3D dealing: a player folds behind a bet: the cards are mucked, then those 
 });
 
 test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { table, at, drag, autoUntil } = await open(page);
@@ -167,8 +170,8 @@ test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal
       for (let k = 1; k <= 40; k++) await page.mouse.move(x + r * (1 - Math.cos((k * Math.PI) / 40)), y - r * 0.8 * Math.sin((k * Math.PI) / 40));
       await page.mouse.up();
     }
-    await expect(table).toHaveAttribute("data-step", "turnover", { timeout: 200 });
-  }).toPass({ timeout: 20_000 });
+    await expect(table).toHaveAttribute("data-step", "turnover", { timeout: 1000 });
+  }).toPass({ timeout: SLOW });
 
   await expect(page.locator("[data-spread]")).toContainText(/스프레드 (8[5-9]|9\d|100)점 · 숫자 보이는 카드 5[0-2]\/52/);
 
@@ -185,8 +188,8 @@ test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal
       for (let k = 0; k <= 90; k++) await page.mouse.move(x + (to - x) * (0.5 - 0.5 * Math.cos(k / 9)), y + Math.sin(k / 2.3) * (to - x) * 0.18);
       await page.mouse.up();
     }
-    await expect(table).toHaveAttribute("data-step", "gather", { timeout: 200 });
-  }).toPass({ timeout: 40_000 });
+    await expect(table).toHaveAttribute("data-step", "gather", { timeout: 1000 });
+  }).toPass({ timeout: SLOW });
 
   // The deck pulled towards the dealer: a strip, where a riffle is due.
   await autoUntil(/^riffle$/);
@@ -241,7 +244,7 @@ test("3D dealing: skipping the shuffle while cards are still moving goes straigh
 
 test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page }) => {
   // Without a GPU every frame is slow, more so next to other tests.
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
