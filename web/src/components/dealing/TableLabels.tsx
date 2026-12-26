@@ -23,13 +23,14 @@ function doing(s: DealState, seat: number, t: T): string {
 /** Called as a function: the scene moves the direct children of its label box. */
 export function TableLabels({ s, t }: { s: DealState; t: T }) {
   const box = "absolute left-0 top-0 flex flex-col items-center whitespace-nowrap rounded-lg px-2 py-0.5 text-[13px] font-bold leading-tight tabular";
+  const cleared = s.step === "sweep" || s.step === "button" || s.step === "done";
   return [
     ...s.stacks.map((_, seat) => {
       const text = doing(s, seat, t);
       return (
         <div key={`seat${seat}`} data-at={`seat:${seat}`} className={`${box} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
-          {s.shown[seat] && (
+          {s.shown[seat] && !cleared && (
             <span className="flex gap-1 text-[15px]">
               {s.hands[seat].map((c) => (
                 <span key={c} className={isRed(c) ? "text-[#ff9a8f]" : ""}>

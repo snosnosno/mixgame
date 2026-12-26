@@ -16,7 +16,7 @@ import {
   TubeGeometry,
   Vector3,
 } from "three";
-import { CARD, type TableLayout } from "@/dealing/layout";
+import { buttonSpot, CARD, type TableLayout } from "@/dealing/layout";
 import { chipFace, deckEdge, felt, grain } from "./textures";
 
 class Ring extends Curve<Vector3> {
@@ -111,9 +111,8 @@ export function buildDeck(): Mesh {
 export function buildButton(l: TableLayout, button: number): Mesh {
   const lammer = new MeshPhysicalMaterial({ map: chipFace("#f5f1e6", "#f5f1e6", "DEALER"), roughness: 0.3, clearcoat: 0.7 });
   const disc = new Mesh(new CylinderGeometry(2.9, 2.9, 0.8, 48), [new MeshPhysicalMaterial({ color: "#f5f1e6", roughness: 0.3, clearcoat: 0.7 }), lammer, lammer]);
-  const s = l.seats[button];
-  const o = l.out[button];
-  disc.position.set(s.x - o.x * 4 - o.z * 9.5, 0.4, s.z - o.z * 4 + o.x * 9.5);
+  const { x, z } = buttonSpot(l, button);
+  disc.position.set(x, 0.4, z);
   disc.rotation.y = Math.PI / 2;
   disc.castShadow = true;
   return disc;

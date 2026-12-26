@@ -1,15 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const open = async (page: Page, kind?: string) => {
+const open = async (page: Page, kind?: string, players = 6) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dealing/");
   const table = page.locator("canvas");
+  await page.getByRole("button", { name: String(players), exact: true }).click();
+  if (kind) await page.getByLabel("상황").selectOption(kind);
+  await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });
   if (kind) {
-    await page.getByLabel("상황").selectOption(kind);
-    await expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });
-    // Between hands the deck is only shuffled.
-    await expect(table).toHaveAttribute("data-step", "riffle");
+    await expect(table).toHaveAttribute("data-step", "fan");
     await page.getByRole("button", { name: "셔플 건너뛰기" }).click();
     await expect(table).toHaveAttribute("data-step", "deal");
   }
@@ -30,15 +30,19 @@ const open = async (page: Page, kind?: string) => {
     expect(async () => {
       if (!steps.test((await table.getAttribute("data-step"))!)) await page.getByRole("button", { name: "대신 해 주기" }).click({ timeout: 500 }).catch(() => {});
       await expect(table).toHaveAttribute("data-step", steps, { timeout: 50 });
-    }).toPass({ timeout: 60_000, intervals: [30] });
+    }).toPass({ timeout: 120_000, intervals: [30] });
   return { table, at, drag, autoUntil };
 };
 
 test("3D dealing: mistakes are named, bets are taken by hand and the pot is pushed", async ({ page }) => {
-  test.setTimeout(120_000);
+  // Without a GPU every frame is slow, more so next to other tests.
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { table, at, drag, autoUntil } = await open(page, "allFold");
+
+  // The small blind: where the button goes after the hand.
+  const small = Number((await page.locator("[data-at^=seat]").filter({ hasText: "SB" }).getAttribute("data-at"))!.split(":")[1]);
 
   // The first card set down in front of the dealer's board.
   const [x, y] = await at("deck");
@@ -59,10 +63,30 @@ test("3D dealing: mistakes are named, bets are taken by hand and the pot is push
   // The pot, by hand, to the only player left.
   await autoUntil(/^push$/);
   await drag(await at("grab"), await at("aim"));
-  await expect(table).toHaveAttribute("data-step", "done");
-  await expect(page.getByText("승자:")).toBeVisible();
-  await page.getByRole("button", { name: "새로 딜하기" }).click();
-  await expect(table).toHaveAttribute("data-step", "riffle");
+  await expect(table).toHaveAttribute("data-step", "sweep");
+
+  // Every card back to the deck, by hand, then the button: first to a wrong seat.
+  await expect(async () => {
+    if ((await table.getAttribute("data-step")) === "sweep") await drag(await at("grab"), await at("aim"));
+    await expect(table).toHaveAttribute("data-step", "button", { timeout: 200 });
+  }).toPass({ timeout: 40_000 });
+  await table.focus();
+  const wrong = `버튼을 ${((small + 2) % 6) + 1}번으로`;
+  await expect(async () => {
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("[data-pick]")).toHaveText(wrong, { timeout: 100 });
+  }).toPass({ timeout: 10_000, intervals: [20] });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("바로 다음 자리");
+  await drag(await at("grab"), await at("aim"));
+
+  // The result names the mistakes and the stages with help; the next hand is only shuffled.
+  await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeFocused();
+  await expect(page.getByRole("listitem").filter({ hasText: /^딜/ }).first()).toContainText("아직 모두 두 장씩");
+  await expect(page.getByRole("listitem").filter({ hasText: /^프리플랍/ }).first()).toContainText("'대신 해 주기'를 썼습니다");
+  await expect(page.getByRole("listitem").filter({ hasText: /^정리/ }).first()).toContainText("바로 다음 자리");
+  await page.getByRole("button", { name: "새 핸드" }).click();
+  await expect(table).toHaveAttribute("data-step", "riffle", { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 
@@ -78,7 +102,10 @@ test("3D dealing: a side pot hand runs to the end, through a turned screen", asy
   await page.mouse.click(...(await at("aim")));
   await autoUntil(/^push$/);
   await expect(page.getByText("사이드 1", { exact: true })).toBeVisible();
+  await autoUntil(/^(sweep|button)$/);
+  await page.setViewportSize(size);
   await autoUntil(/^done$/);
+  await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -135,6 +162,7 @@ test("3D dealing: skipping the shuffle while cards are still moving goes straigh
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/dealing/");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
   const table = page.locator("canvas");
   await expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });
   const near = await table.getAttribute("data-deck");
@@ -150,5 +178,46 @@ test("3D dealing: skipping the shuffle while cards are still moving goes straigh
   await expect(table).not.toHaveAttribute("data-deck", near!, { timeout: 15_000 });
   await expect(table).toHaveAttribute("data-moving", "0", { timeout: 15_000 });
   await expect(page.getByText("실수 0")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page }) => {
+  // Without a GPU every frame is slow, more so next to other tests.
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("link", { name: /^홀덤 딜링/ }).click();
+  // Two players cannot make a side pot.
+  await page.getByLabel("상황").selectOption("sidePot");
+  await page.getByRole("button", { name: "2", exact: true }).click();
+  await expect(page.getByLabel("상황")).toHaveValue("any");
+  await expect(page.getByRole("option", { name: "사이드팟" })).toHaveCount(0);
+  await page.getByLabel("상황").selectOption("showdown");
+  await page.getByRole("button", { name: "시작", exact: true }).press("Enter");
+  const table = page.locator("canvas");
+  await expect(table).toBeFocused({ timeout: 30_000 });
+  await page.getByRole("button", { name: "셔플 건너뛰기" }).press("Enter");
+  await expect(table).toBeFocused();
+
+  // The board, before anybody has a card.
+  const picked = page.locator("[data-pick]");
+  await page.keyboard.press("ArrowLeft");
+  await expect(picked).toHaveText("보드에 카드");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("아직 모두 두 장씩");
+
+  // Then whatever comes next in the list, until the hand is over: wrong picks never stop it.
+  const result = page.getByRole("heading", { name: "핸드 결과" });
+  await expect(async () => {
+    for (let k = 0; k < 40 && !(await result.count()); k++) {
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+    }
+    await expect(result).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 180_000, intervals: [50] });
+  await page.getByRole("button", { name: "설정 바꾸기" }).click();
+  await expect(page.getByRole("button", { name: "2", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });

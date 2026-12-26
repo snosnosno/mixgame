@@ -54,11 +54,12 @@ describe("page metadata", () => {
     expect(paths).toContain("/");
     expect(paths).toContain("/games/razz/");
     expect(paths).toContain("/games/nlhe/sidePot/");
+    expect(paths).toContain("/dealing/");
     expect(paths).not.toContain("/stats/");
     // Rule guides: the index and one page each.
     expect(paths).toContain("/learn/");
     expect(paths).toContain("/learn/side-pot/");
-    expect(paths.length).toBe(6 + 1 + LEARN_ARTICLES.length + VARIANTS.length + drillRoutes().length);
+    expect(paths.length).toBe(7 + 1 + LEARN_ARTICLES.length + VARIANTS.length + drillRoutes().length);
   });
 });
 

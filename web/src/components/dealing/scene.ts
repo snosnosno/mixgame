@@ -1,21 +1,23 @@
 import { Group, Plane, Raycaster, Scene, Vector2, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type Texture, type WebGLRenderer } from "three";
 import { prettyCard } from "@/poker/core/cards";
 import { live } from "@/dealing/betting";
-import { boardCards, expectedAction, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { boardCards, expectedAction, perform, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { guide } from "@/dealing/guide";
 import { betSpot, BOARD_STEP, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
 import { PREP } from "@/dealing/shuffle";
-import { aimAt, distance, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime, type Target, type Vec } from "@/dealing/pitch";
+import { aimAt, distance, PITCH_SPEED, placeAt, releaseVelocity, type Target, type Vec } from "@/dealing/pitch";
 import { buildViews, newCamera, type View } from "./camera";
 import { Card3D, cardMaterial } from "./card";
+import { glide, pitch, takeBack, type Rest } from "./cardMoves";
 import { playCardSound } from "./cardSound";
 import { ChipBank } from "./chips";
+import { CleanupStage } from "./cleanupStage";
 import { dispose } from "./dispose";
-import { clamp, jitter, rollLift, smooth } from "./ease";
+import { clamp, rollLift, smooth } from "./ease";
 import { buildButton, buildDeck, buildLights, buildTable } from "./furniture";
 import { placeLabels } from "./labels";
 import { darkRoom, newRenderer, ring } from "./renderer";
-import type { Held, Motion, Options } from "./sceneTypes";
+import type { Held, Motion, Options, Stage } from "./sceneTypes";
 import { ShuffleStage } from "./shuffleStage";
 import { cardBack, cardFace, plainFace } from "./textures";
 
@@ -49,8 +51,9 @@ export class DealingScene {
   private views!: { table: View; board: View; prep: View };
   /** What the camera leans in to. */
   private closeUp: "board" | "prep" = "board";
-  /** The loose cards while the deck is made ready. */
-  private stage: ShuffleStage | null = null;
+  /** Getting the deck ready before the hand, or clearing the table after it. */
+  private stage: Stage | null = null;
+  private button!: Mesh;
   private tall = false;
   private zoom = 0;
   private zoomGoal = 0;
@@ -65,6 +68,8 @@ export class DealingScene {
   private placed = new Map<Card3D, Place | "muck">();
   private motions: Motion[] = [];
   private hint = false;
+  /** The move picked with the keyboard: its place is lit. */
+  private pointed: DealAction | null = null;
   private frame = 0;
   private dead = false;
   private slow = 0;
@@ -123,7 +128,7 @@ export class DealingScene {
       this.layout = tableLayout(this.state.players, tall);
       this.scene.remove(this.furniture);
       dispose(this.furniture);
-      this.furniture = new Group().add(buildTable(this.layout), buildLights(this.layout), buildButton(this.layout, this.state.button));
+      this.furniture = new Group().add(buildTable(this.layout), buildLights(this.layout), (this.button = buildButton(this.layout, this.state.button)));
       this.bank.place(this.layout);
       this.stage?.place(this.layout);
       this.scene.add(this.furniture);
@@ -150,7 +155,7 @@ export class DealingScene {
   }
 
   private stackDeck() {
-    const height = Math.max(this.state.stub.length - (this.held?.what === "card" ? 1 : 0), 1) * CARD.t;
+    const height = Math.max(this.state.stub.length + this.state.swept.length - (this.held?.what === "card" ? 1 : 0), 1) * CARD.t;
     this.deck.scale.y = height;
     this.deckTop.position.set(this.layout.deck.x, height + CARD.t / 2, this.layout.deck.z);
   }
@@ -175,6 +180,7 @@ export class DealingScene {
     this.state = r.state;
     if (CLOSE.includes(r.state.step)) this.closeUp = "board";
     this.lookAt(r.state.prep < PREP.length ? 1 : CLOSE.includes(r.state.step) ? 0.5 : 0);
+    if (r.state.step === "sweep" && !this.stage) this.openCleanup();
     if (r.state.step === "show") this.loadFaces(live(r.state.table).flatMap((i) => r.state.hands[i]));
     return r;
   }
@@ -403,18 +409,9 @@ export class DealingScene {
     });
   }
 
-  private glide(card: Card3D, to: { to: Vec; y: number; yaw: number; roll: number }, ms: number) {
-    const from = card.position.clone();
-    const goal = new Vector3(to.to.x, to.y, to.to.z);
-    const { x: tip, y: yaw, z: roll } = card.rotation;
-    const turn = Math.atan2(Math.sin(to.yaw - yaw), Math.cos(to.yaw - yaw));
-    this.move(ms, (u) => {
-      const s = smooth(u);
-      const r = roll + (to.roll - roll) * s;
-      card.position.lerpVectors(from, goal, s).setY(from.y + (goal.y - from.y) * s + rollLift(r));
-      card.rotation.set(tip * (1 - s), yaw + turn * s, r);
-      card.flex(0);
-    });
+  private glide(card: Card3D, to: Rest, ms: number) {
+    const m = glide(card, to, ms);
+    this.move(m.ms, m.step);
   }
 
   private endTouch(e: PointerEvent) {
@@ -514,58 +511,24 @@ export class DealingScene {
     return card;
   }
 
-  private pitch(card: Card3D, place: Place, { to, level, open }: { to: Vec; level: number; open: boolean }, speed: number, end: () => void) {
-    const from = card.position.clone();
+  private pitch(card: Card3D, place: Place, at: { to: Vec; level: number; open: boolean }, speed: number, end: () => void) {
     const seat = typeof place === "number";
-    const loose = seat ? 1 : 0.15;
-    const goal = { x: to.x + jitter(0.9 * loose), z: to.z + jitter(0.9 * loose), y: CARD.t * (0.7 + level * 1.3) };
-    const out = seat ? this.layout.out[place] : { x: 0, z: -1 };
-    const d = distance(from, goal);
-    const turns = seat ? Math.round(clamp(d / 30, 1, 3)) * (Math.random() < 0.85 ? 1 : 2) : 0;
-    const yaw = { from: card.rotation.y, to: Math.atan2(-out.x, -out.z) + jitter(0.16 * loose) - turns * Math.PI };
-    const flat = open ? 0 : Math.PI;
-    const tilt = { x: card.rotation.x, z: card.rotation.z - flat };
-    // A card that still has to turn over needs the time for it.
-    const ms = Math.max(slideTime(d, speed) * 1000, Math.abs(tilt.z) > 1 ? 380 : 0);
-    const flutter = jitter(0.05);
+    const m = pitch(card, { ...at, out: seat ? this.layout.out[place] : null }, speed);
     playCardSound("pitch");
-    this.move(
-      ms,
-      (u) => {
-        const s = slide(u);
-        // Skims just above the cloth, touches down well before it stops, then slides.
-        const air = clamp(1 - u / 0.5);
-        const roll = flat + tilt.z * air + flutter * Math.cos(u * 29) * air;
-        card.position.set(from.x + (goal.x - from.x) * s, Math.max(goal.y + (from.y - goal.y) * air * air, goal.y + rollLift(roll)), from.z + (goal.z - from.z) * s);
-        card.rotation.set(tilt.x * air + flutter * Math.sin(u * 34) * air, yaw.from + (yaw.to - yaw.from) * s, roll);
-        card.flex(0.42 * air * Math.cos(u * 22));
-      },
-      () => {
-        playCardSound("land");
-        if (seat || place === "burn" || open) navigator.vibrate?.(6);
-        end();
-      },
-    );
+    this.move(m.ms, m.step, () => {
+      playCardSound("land");
+      if (seat || place === "burn" || at.open) navigator.vibrate?.(6);
+      end();
+    });
   }
 
   private takeBack(card: Card3D) {
-    const from = card.position.clone();
-    const yaw = Math.atan2(Math.sin(card.rotation.y), Math.cos(card.rotation.y));
-    const roll = card.rotation.z;
-    this.move(
-      260,
-      (u) => {
-        const s = smooth(u);
-        card.position.lerpVectors(from, this.deckTop.position, s).setY(from.y + (this.deckTop.position.y + 0.1 - from.y) * s + Math.sin(u * Math.PI) * 1.5 + rollLift(roll + (Math.PI - roll) * s));
-        card.rotation.set(card.rotation.x * (1 - s), yaw * (1 - s), roll + (Math.PI - roll) * s);
-        card.flex(0);
-      },
-      () => {
-        this.scene.remove(card);
-        card.dispose();
-        this.stackDeck();
-      },
-    );
+    const m = takeBack(card, this.deckTop.position);
+    this.move(m.ms, m.step, () => {
+      this.scene.remove(card);
+      card.dispose();
+      this.stackDeck();
+    });
   }
 
   /** Show the pile turned by `at`: 0 face down, FLIP face up, FLIP + SPREAD three cards side by side. */
@@ -614,6 +577,23 @@ export class DealingScene {
     [this.closeUp, this.zoom, this.zoomGoal] = ["prep", 1, 1];
   }
 
+  private openCleanup() {
+    this.stage = new CleanupStage({
+      layout: this.layout,
+      cards: () => [...this.placed.keys()],
+      button: () => this.button,
+      state: () => this.state,
+      move: (ms, step, end) => this.move(ms, step, end),
+      perform: (a) => this.run(a).mistake === null,
+      home: (card, n) => {
+        this.placed.delete(card);
+        this.pile = this.pile.filter((c) => c !== card);
+        this.after(n * 14, () => this.takeBack(card));
+      },
+    });
+    this.scene.add(this.stage);
+  }
+
   private closeStage() {
     if (!this.stage) return;
     this.scene.remove(this.stage);
@@ -630,11 +610,33 @@ export class DealingScene {
     this.closeStage();
   }
 
-  /** The app makes the right move for the dealer. */
-  auto() {
-    if (this.stage) return this.stage.auto();
+  /** The app makes the right move for the dealer; false while it has to wait. */
+  auto(): boolean {
     const a = expectedAction(this.state);
-    if (!a || this.held || (!["card", "tap", "point"].includes(a.type) && this.motions.length > 0)) return;
+    if (!a || this.held || (!this.stage && !["card", "tap", "point"].includes(a.type) && this.motions.length > 0)) return false;
+    if (this.stage) return this.stage.auto(a);
+    this.make(a);
+    return true;
+  }
+
+  /** The dealer's move from the keyboard, right or wrong. */
+  act(a: DealAction) {
+    if (this.held) return;
+    // Nobody has to wait for cards still on their way; the shuffle keeps its own time.
+    if (this.state.prep === PREP.length) this.finishMotions();
+    // A card in the wrong place is seen coming back; anything else only gets its answer.
+    if (perform(this.state, a).mistake && (this.stage || a.type !== "card") && a.type !== "button") this.run(a);
+    else if (this.stage) this.stage.auto(a);
+    else this.make(a);
+  }
+
+  /** Lights the place of a move, or nothing; new labels are put over their places. */
+  point(a: DealAction | null) {
+    this.pointed = a;
+    this.wake();
+  }
+
+  private make(a: DealAction) {
     if (a.type === "card") return this.play(this.takeTop(), a.to, 230);
     if (a.type === "tap") return this.knock(this.layout.front);
     if (a.type === "place") return this.slideIn(this.front!, 130);
@@ -753,8 +755,9 @@ export class DealingScene {
 
   private drawHint(now: number) {
     const g = this.stage ? this.stage.guide() : guide(this.state, this.layout, (place, k) => this.spot(place, k));
-    this.glow.visible = this.hint && g !== null;
-    if (g) this.glow.position.set(g.to.x, 0.12, g.to.z);
+    const lit = (this.pointed && guide(this.state, this.layout, (place, k) => this.spot(place, k), this.pointed)) ?? (this.hint ? g : null);
+    this.glow.visible = lit !== null;
+    if (lit) this.glow.position.set(lit.to.x, 0.12, lit.to.z);
     this.glow.material.opacity = this.opt.reduced ? 0.8 : 0.55 + 0.35 * Math.sin(now / 220);
     // Where things are on screen, for tests that deal with a real pointer.
     const at = (v: Vec) => {
@@ -768,9 +771,6 @@ export class DealingScene {
     data.aim = g ? at(g.to) : "";
     data.moving = String(this.motions.length);
   }
-
-  /** The labels changed: put them in place. */
-  refresh = () => this.wake();
 
   /** A phone that cannot keep up gets fewer pixels, once, instead of a stuttering card. */
   private tune(now: number) {

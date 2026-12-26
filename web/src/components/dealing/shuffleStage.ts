@@ -5,6 +5,7 @@ import { cutPose, pilePose, PREP, prepSpots, ribbonPose, riffled, rifflePose, ru
 import { playCardSound } from "./cardSound";
 import { DeckCards } from "./deckCards";
 import { clamp, smooth } from "./ease";
+import type { Stage } from "./sceneTypes";
 
 interface Options {
   layout: TableLayout;
@@ -37,7 +38,7 @@ const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 const mixPose = (a: Pose, b: Pose, u: number): Pose => ({ x: mix(a.x, b.x, u), y: mix(a.y, b.y, u), z: mix(a.z, b.z, u), yaw: mix(a.yaw, b.yaw, u), roll: mix(a.roll, b.roll, u) });
 
 /** The deck before the deal: 52 loose cards that are spread, washed, riffled, stripped and cut by hand. */
-export class ShuffleStage extends Group {
+export class ShuffleStage extends Group implements Stage {
   private readonly cards: DeckCards;
   private readonly cutCard = new Mesh(new BoxGeometry(CARD.w, 0.05, CARD.h), new MeshStandardMaterial({ color: "#d9a514", roughness: 0.5 }));
   private spots: PrepSpots;
@@ -411,8 +412,13 @@ export class ShuffleStage extends Group {
   // ── For the dealer ──────────────────────────────────────────────────────
 
   /** The app does the whole step. */
-  auto() {
-    if (this.busy > 0 || this.touches.size > 0) return;
+  auto(): boolean {
+    if (this.busy > 0 || this.touches.size > 0) return false;
+    this.work();
+    return true;
+  }
+
+  private work() {
     const { rows, wash } = this.spots;
     if (this.now === "fan" || this.now === "turnover") {
       const fan = this.now === "fan";

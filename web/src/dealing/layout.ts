@@ -85,6 +85,20 @@ export function extraSpot(l: TableLayout, seat: number): Vec {
 /** The middle of a seat's chips, behind the cards. */
 export const stackSpot = (l: TableLayout, seat: number): Vec => ({ x: l.seats[seat].x + l.out[seat].x * 8.2, z: l.seats[seat].z + l.out[seat].z * 8.2 });
 
+/** The dealer button, beside the cards of its seat. */
+export function buttonSpot(l: TableLayout, seat: number): Vec {
+  const [s, o] = [l.seats[seat], l.out[seat]];
+  return { x: s.x - o.x * 4 - o.z * 9.5, z: s.z - o.z * 4 + o.x * 9.5 };
+}
+
+/** The seat the button is put down at, or null in the open. Between two seats it is taken to be the right one (`next`): neighbours are close together on a narrow table. */
+export function buttonSeat(l: TableLayout, p: Vec, next: number): number | null {
+  const near = l.seats.map((s, i) => Math.min(distance(p, buttonSpot(l, i)), distance(p, s)));
+  if (near[next] < 5) return next;
+  const seat = near.indexOf(Math.min(...near));
+  return near[seat] <= 11 ? seat : null;
+}
+
 /** The seat a finger points at: its cards, its chips or its bet. */
 export function seatAt(l: TableLayout, p: Vec): number | null {
   const off = l.seats.map((s, i) => Math.min(...[s, stackSpot(l, i), betSpot(l, i)].map((q) => distance(p, q))));

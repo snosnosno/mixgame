@@ -26,8 +26,8 @@ describe("the cards of a hand", () => {
     const s = dealHand(6, "showdown", "streets");
     const straight = steps(s, false);
     const front = steps(s, true);
-    expect(straight.seen).toBe("deal tap burn flop flip spread tap burn turn tap burn river show push");
-    expect(front.seen).toBe("deal tap burn flop flip spread tap burn turn place tap burn river place show push");
+    expect(straight.seen).toBe("deal tap burn flop flip spread tap burn turn tap burn river show push sweep button");
+    expect(front.seen).toBe("deal tap burn flop flip spread tap burn turn place tap burn river place show push sweep button");
     expect(front.at).toEqual(straight.at);
     expect(straight.at.board).toEqual(boardCards(s));
     expect([straight.at.burns.length, straight.at.stub.length]).toEqual([3, 52 - 12 - 8]);

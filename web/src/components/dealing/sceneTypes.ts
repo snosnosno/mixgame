@@ -1,3 +1,5 @@
+import type { Group } from "three";
+import type { TableLayout } from "@/dealing/layout";
 import type { DealAction, DealOutcome, DealState } from "@/dealing/deal";
 import type { Sample, Vec } from "@/dealing/pitch";
 import type { Card3D } from "./card";
@@ -28,4 +30,16 @@ export interface Held {
   from: number;
   start: Vec;
   at: Vec;
+}
+
+/** A part of the hand with its own way of handling the cards: it gets the fingers instead of the table. */
+export interface Stage extends Group {
+  press: (pointer: number, p: Vec) => boolean;
+  drag: (pointer: number, p: Vec) => void;
+  release: (pointer: number) => void;
+  place: (l: TableLayout) => void;
+  /** Shows move `a` being made, right or wrong; false when it has to wait. */
+  auto: (a: DealAction) => boolean;
+  guide: () => { from: Vec; to: Vec } | null;
+  dispose: () => void;
 }

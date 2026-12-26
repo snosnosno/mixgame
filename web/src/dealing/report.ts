@@ -1,0 +1,68 @@
+import type { DealAction, DealMistake, DealState } from "./deal";
+import { PREP } from "./shuffle";
+
+export type Stage = "shuffle" | "deal" | "preflop" | "flop" | "turn" | "river" | "showdown" | "pot" | "cleanup";
+/** One thing the dealer did: at which stage, and whether it was wrong, done by the app, or skipped. */
+export interface Note {
+  stage: Stage;
+  why?: DealMistake;
+  helped?: boolean;
+  skipped?: boolean;
+}
+export interface StageReport {
+  stage: Stage;
+  /** Each kind of mistake once, with how often it was made. */
+  mistakes: { why: DealMistake; count: number }[];
+  helped: boolean;
+  skipped: boolean;
+}
+
+const ROUNDS = ["preflop", "flop", "turn", "river"] as const;
+
+/** The part of the hand it is in. Tapping, burning and opening belong to the street they open. */
+export function stageOf(s: DealState): Stage {
+  if (s.prep < PREP.length) return "shuffle";
+  switch (s.step) {
+    case "deal":
+      return "deal";
+    case "show":
+      return "showdown";
+    case "push":
+      return "pot";
+    case "sweep":
+    case "button":
+    case "done":
+      return "cleanup";
+    case "tap":
+    case "burn":
+      return ROUNDS[s.board.length === 0 ? 1 : s.board.length - 1];
+    case "turn":
+      return "turn";
+    case "river":
+      return "river";
+    case "flop":
+    case "flip":
+    case "spread":
+      return "flop";
+    default:
+      return ROUNDS[s.board.length === 0 ? 0 : s.board.length - 2];
+  }
+}
+
+export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null): Note => ({ stage: stageOf(before), ...(why && { why }), ...(a.type === "prep" && a.move === "skip" && { skipped: true }) });
+
+/** The hand stage by stage, in the order it was dealt. */
+export function report(notes: readonly Note[]): StageReport[] {
+  return [...new Set(notes.map((n) => n.stage))].map((stage) => {
+    const here = notes.filter((n) => n.stage === stage);
+    const whys = here.flatMap((n) => (n.why ? [n.why] : []));
+    return {
+      stage,
+      mistakes: [...new Set(whys)].map((why) => ({ why, count: whys.filter((w) => w === why).length })),
+      helped: here.some((n) => n.helped),
+      skipped: here.some((n) => n.skipped),
+    };
+  });
+}
+
+export const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;

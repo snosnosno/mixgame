@@ -7,7 +7,9 @@ const inside = (v: number, edge: number, size: number) => Math.min(Math.max(v, e
 function besideSeat(l: TableLayout, n: number): Vec {
   const [out, seat, stack] = [l.out[n], l.seats[n], stackSpot(l, n)];
   const tall = l.rz > l.rx;
-  if (Math.abs(out.x) > 0.95) return { x: seat.x + out.x * 4, z: seat.z + (tall ? -10 : 9.5) };
+  // On a wide table with many seats only the two next to the dealer have an open side.
+  const open = tall || n === 0 || n === l.seats.length - 1;
+  if (Math.abs(out.x) > 0.95 && open) return { x: seat.x + out.x * 4, z: seat.z + (tall ? -10 : 9.5) };
   const behind = tall ? 5 : 9;
   return { x: stack.x + out.x * behind, z: stack.z + out.z * behind };
 }

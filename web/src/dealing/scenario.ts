@@ -38,13 +38,13 @@ function stacksFor(kind: Scenario, players: number, rng: Rng): number[] {
   return Array.from({ length: players }, () => (short && rng() < 0.7 ? 1500 + 100 * randomInt(rng, 60) : 20_000 + 100 * randomInt(rng, 200)));
 }
 
-/** A hand that ends the wanted way when it is dealt right. */
-export function dealHand(players: number, kind: Scenario, seed: string): DealState {
+/** A hand that ends the wanted way when it is dealt right. The button is anywhere unless it is given. */
+export function dealHand(players: number, kind: Scenario, seed: string, button?: number): DealState {
   // Two players cannot make a side pot.
   const want = kind === "sidePot" && players < 3 ? "allIn" : kind;
   for (let i = 0; i < TRIES; i++) {
     const rng = createRng(`${seed}:${i}`);
-    const start = startDeal(players, rng, { stacks: stacksFor(want, players, rng), deck: shuffle(FULL_DECK, rng) });
+    const start = startDeal(players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(FULL_DECK, rng) });
     if (kindOf(playOut(start)) === want) return start;
   }
   throw new Error(`No ${want} hand for ${players} players from seed ${seed}`);

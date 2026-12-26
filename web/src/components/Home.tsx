@@ -8,7 +8,7 @@ import { COMMON_DRILLS, GROUPS, groupVariants, type GameGroup } from "@/lib/grou
 import { recordKey, type DrillRecord } from "@/stores/records";
 import { useSettings } from "@/stores/settings";
 import { SettingsButtons } from "./Shell";
-import { IconBoardReading, IconCalculator, IconChevron, IconCrown, IconHeart, IconHistory, IconHiLow, IconSidePots, IconStats } from "./Icons";
+import { IconBoardReading, IconCalculator, IconChevron, IconCrown, IconDealing, IconHeart, IconHistory, IconHiLow, IconSidePots, IconStats } from "./Icons";
 import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip, SignupCard, WelcomeCard } from "./credits/Credits";
@@ -27,6 +27,7 @@ const FAMILY_TONE = {
 
 const extras: { href: string; title: MessageKey; hint: MessageKey; Icon: ComponentType<{ className?: string }> }[] = [
   ...COMMON_DRILLS.map((c) => ({ href: `/games/${c.variant}/${c.drill}/`, title: `drill_${c.drill}` as MessageKey, hint: `homeHint_${c.drill}` as MessageKey, Icon: c.drill === "showdownOrder" ? IconHiLow : IconSidePots })),
+  { href: "/dealing/", title: "dealing", hint: "homeHint_dealing", Icon: IconDealing },
   { href: "/tools/pot-calculator/", title: "potLimitCalculator", hint: "homeHint_potCalc", Icon: IconCalculator },
   { href: "/tools/side-pot-calculator/", title: "sidePotCalculator", hint: "homeHint_sidePotCalc", Icon: IconCalculator },
   { href: "/notes/", title: "notesTitle", hint: "homeHint_notes", Icon: IconHistory },

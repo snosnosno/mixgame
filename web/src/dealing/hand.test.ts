@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FULL_DECK } from "@/poker/core/cards";
 import { dealHand, kindOf, playOut, SCENARIOS } from "./scenario";
-import { allIn, expectedAction, perform, type DealAction, type DealState, type DealStep } from "./deal";
+import { allIn, expectedAction, onTable, perform, type DealAction, type DealState, type DealStep } from "./deal";
 import { canBet } from "./betting";
 import { nextToShow, uncalled } from "./showdown";
 
@@ -54,7 +54,7 @@ describe("the order of a hand", () => {
   it("everybody folds: no more cards, nothing is shown", () => {
     const seen = path(dealHand(6, "allFold", "a"));
     expect(seen).not.toContain("show");
-    expect(seen).toMatch(/(return|collect) push$/);
+    expect(seen).toMatch(/(return|collect) push sweep button$/);
   });
 
   it("all in with cards to come: hands are shown before the board is burned and opened, with no tap", () => {
@@ -64,7 +64,7 @@ describe("the order of a hand", () => {
       if (until(h, at("show")).board.length === 0) s = h;
     }
     const seen = path(s);
-    expect(seen.slice(seen.indexOf("show"))).toBe("show burn flop flip spread burn turn burn river push");
+    expect(seen.slice(seen.indexOf("show"))).toBe("show burn flop flip spread burn turn burn river push sweep button");
   });
 
   it("all in: hands may be opened in any order", () => {
@@ -81,6 +81,32 @@ describe("the order of a hand", () => {
     expect(half.step).toBe("collect");
     expect(chips(half)).toBe(chips(s));
     expect(perform(half, { type: "collect", seats: a.seats.slice(1) }).state).toEqual(perform(s, a).state);
+  });
+});
+
+describe("after the hand", () => {
+  const end = until(dealHand(6, "showdown", "end"), at("sweep"));
+
+  it("every card goes back to the deck, in as many sweeps as it takes, then the button moves one seat to the left", () => {
+    const cards = onTable(end);
+    expect(cards.length + end.stub.length).toBe(52);
+    const some = perform(end, { type: "sweep", cards: cards.slice(0, 3) }).state;
+    expect(some.step).toBe("sweep");
+    expect(onTable(some)).toEqual(cards.slice(3));
+    const all = perform(some, { type: "sweep", cards }).state;
+    expect(all.swept.length + all.stub.length).toBe(52);
+    expect(all.step).toBe("button");
+    const next = perform(all, { type: "button", seat: (end.button + 1) % 6 }).state;
+    expect([next.step, next.button]).toEqual(["done", (end.button + 1) % 6]);
+  });
+
+  it("the button waits for the cards, and only goes to the next seat", () => {
+    const seat = (end.button + 1) % 6;
+    const clear = perform(end, { type: "sweep", cards: onTable(end) }).state;
+    expect(perform(end, { type: "button", seat }).mistake).toBe("sweepFirst");
+    expect(perform(clear, { type: "button", seat: (seat + 1) % 6 })).toEqual({ state: clear, mistake: "wrongButton" });
+    const tap = until(dealHand(6, "showdown", "end"), at("tap"));
+    expect(perform(tap, { type: "sweep", cards: onTable(tap) }).mistake).toBe("handNotOver");
   });
 });
 
