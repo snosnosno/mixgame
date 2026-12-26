@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { playSound } from "@/lib/sound";
 import { BetChips } from "./Chips";
 import { placeBets, type BetSpot, type Box } from "./placeBets";
@@ -17,6 +17,8 @@ export interface BetTableSeat {
   dimBet?: boolean;
   /** Seats picked on and off (several at once), folded ones too: whether this one is in. */
   picked?: boolean;
+  /** This seat cannot be tapped, though others can. */
+  off?: boolean;
   /** Chips can be dropped on this seat: its target id (data-drop), and whether they hover over it. */
   drop?: string;
   hot?: boolean;
@@ -119,6 +121,7 @@ export function BetTable({
   dealerLabel,
   center,
   onSeatClick,
+  tapOnRelease,
   large,
   gather,
 }: {
@@ -130,6 +133,8 @@ export function BetTable({
   center?: ReactNode;
   /** Makes the seats still in tappable (a seat-picking question). */
   onSeatClick?: (seat: number) => void;
+  /** Settle a tap when let go: right after chips were held or dragged, a touch screen sends no click. */
+  tapOnRelease?: boolean;
   /** A wider table on larger screens, for a drill with nothing pinned under it (e.g. cards to count). */
   large?: boolean;
   /** The betting is over: the bets slide into the middle. */
@@ -157,6 +162,8 @@ export function BetTable({
     setPlaced({ key, frame, spots });
   }
   const chipsLabel = t("seatChipsSr");
+  const press = useRef<{ seat: number; x: number; y: number } | null>(null);
+  const tapped = useRef(-Infinity);
   // Chips hitting the felt: whenever the bets on the table grow (not for those already there).
   const total = seats.reduce((s, x) => s + x.bet, 0);
   const heard = useRef(total);
@@ -213,7 +220,7 @@ export function BetTable({
 
       {seats.map((s, i) => {
         const Seat = onSeatClick ? "button" : "div";
-        const canTap = onSeatClick !== undefined && (!s.folded || s.picked !== undefined);
+        const canTap = onSeatClick !== undefined && !s.off && (!s.folded || s.picked !== undefined);
         return (
           <Seat
             key={s.position}
@@ -222,7 +229,32 @@ export function BetTable({
             data-tap={(canTap && !s.mark && !s.picked) || undefined}
             style={at(i + 1)}
             aria-current={s.mark === "target" ? "true" : undefined}
-            {...(onSeatClick ? { type: "button" as const, disabled: !canTap, "aria-pressed": s.picked, onClick: () => onSeatClick(i) } : {})}
+            {...(onSeatClick
+              ? {
+                  type: "button" as const,
+                  disabled: !canTap,
+                  "aria-pressed": s.picked,
+                  // A click that follows a tap already settled is the same tap.
+                  onClick: (e: ReactMouseEvent) => e.timeStamp - tapped.current > 700 && onSeatClick(i),
+                }
+              : {})}
+            {...(onSeatClick && tapOnRelease
+              ? {
+                  onPointerDown: (e: ReactPointerEvent) => {
+                    press.current = e.button === 0 ? { seat: i, x: e.clientX, y: e.clientY } : null;
+                  },
+                  onPointerLeave: () => {
+                    press.current = null;
+                  },
+                  onPointerUp: (e: ReactPointerEvent) => {
+                    const p = press.current;
+                    press.current = null;
+                    if (!canTap || p?.seat !== i || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= 8) return;
+                    tapped.current = e.timeStamp;
+                    onSeatClick(i);
+                  },
+                }
+              : {})}
             className={`absolute z-20 w-[24%] -translate-x-1/2 ${withCards ? "max-w-36" : "max-w-28"} -translate-y-1/2 rounded-xl border-[1.5px] bg-felt-950/90 px-1 py-1 text-center shadow-lift backdrop-blur transition ${
               s.hot
                 ? "scale-110 border-gold-200 bg-gold-400/30 ring-4 ring-gold-400/60"
