@@ -100,7 +100,8 @@ test("SEO: game pages carry their own title, description and canonical; sitemap 
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/games\/razz\/$/);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/games\/razz\/$/);
   const sitemap = await (await request.get("/sitemap.xml")).text();
-  expect(sitemap).toContain("/games/stud8/payout/</loc>");
+  expect(sitemap).toContain("/games/stud8/showdown/</loc>");
+  expect(sitemap).not.toContain("/games/stud8/payout/");
   expect(sitemap).not.toContain("/games/plo/sidePot/");
   expect(sitemap).not.toContain("/stats/");
   expect(await (await request.get("/robots.txt")).text()).toMatch(/Sitemap: https?:\/\/.+\/sitemap\.xml/);

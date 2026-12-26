@@ -6,7 +6,6 @@ import { Dock } from "../Dock";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { playSound } from "@/lib/sound";
-import { isRed, prettyCard, rankLabel, suitSymbol } from "@/poker/core/cards";
 import type { SidePayout } from "@/poker/betting/payout";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { amountLeft, breakChip, cutInto, cutting, denominations, isStack, moveAll, moveOnFelt, payoutMarks, payoutPoints, payoutPossible, pilesFor, stackAt, stacked, stackToPick, startPayout, typeAmount, worth, type ChipPiles, type ChipPlace, type ChipStack, type Cut, type Felt, type PayoutAnswer, type PayoutQuestion, type PayoutSideQ } from "@/drills/payout/payout";
@@ -33,28 +32,7 @@ const sideName = (t: T, q: PayoutQuestion, side: Pick<PayoutSideQ, "half" | "boa
 /** The question's side a paid side came from (same half and board). */
 const sourceOf = (q: PayoutQuestion, s: Pick<PayoutSideQ, "half" | "board">) => q.sides.find((x) => x.half === s.half && x.board === s.board)!;
 
-/** A winning five in small: rank over suit, and the half's tag on its side, so it all fits a seat on a phone. */
-function StudFive({ cards, tag, high }: { cards: readonly string[]; tag?: string; high: boolean }) {
-  return (
-    <span className="inline-flex gap-px" role="img" aria-label={[tag, ...cards.map(prettyCard)].filter(Boolean).join(" ")}>
-      {tag && (
-        <span className={`flex w-[10px] flex-col items-center rounded-[3px] py-px text-[9px] font-black leading-[11px] text-felt-950 ${high ? "bg-gold-400" : "bg-sky-300"}`}>
-          {[...tag].map((letter) => (
-            <span key={letter}>{letter}</span>
-          ))}
-        </span>
-      )}
-      {cards.map((c) => (
-        <span key={c} className={`flex ${tag ? "w-[13px]" : "w-[15px]"} flex-col items-center rounded-[3px] bg-ivory py-px text-[11px] font-black leading-[11px] tracking-tighter ${isRed(c) ? "text-lose" : "text-felt-950"}`}>
-          <span>{rankLabel(c)}</span>
-          <span>{suitSymbol(c)}</span>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** What a seat won: HI / LO badges, and in stud each winning five. */
+/** What a seat won: HI / LO badges. */
 function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
   const { t } = useI18n();
   const wins = q.sides.filter((s) => s.winners.includes(seat));
@@ -63,9 +41,8 @@ function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
     <span className="mt-0.5 flex flex-wrap items-center justify-center gap-1">
       {wins.map((s, k) => (
         <span key={k} className="inline-flex items-center gap-0.5">
-          {twoHalves(q) && !s.cards && <Badge tone={s.half === "high" ? "gold" : "sky"}>{halfTag(s, q.sides)}</Badge>}
-          {!twoHalves(q) && q.kind === "button" && <Badge tone="gold">{t("winBadge")}</Badge>}
-          {s.cards?.[seat] && <StudFive cards={s.cards[seat]!} tag={twoHalves(q) ? halfTag(s, q.sides) : undefined} high={s.half === "high"} />}
+          {twoHalves(q) && <Badge tone={s.half === "high" ? "gold" : "sky"}>{halfTag(s, q.sides)}</Badge>}
+          {!twoHalves(q) && <Badge tone="gold">{t("winBadge")}</Badge>}
         </span>
       ))}
     </span>
@@ -163,7 +140,7 @@ function POTable({ q, a, stacks = q.stacks, drag, breaking = false, onBreak = ()
 
 function Question({ q, how }: { q: PayoutQuestion; how?: string }) {
   const { t } = useI18n();
-  return <Task note={q.kind === "stud" ? t("poStudCardNote") : undefined} ask={fillText(t("poAsk"), { pot: q.pot })} how={how} />;
+  return <Task ask={fillText(t("poAsk"), { pot: q.pot })} how={how} />;
 }
 
 function Verdict({ q, a }: { q: PayoutQuestion; a: PayoutAnswer }) {
@@ -589,13 +566,11 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
     const left = units % n;
     if (left) lines.push(fillText(t("poSplitOdd"), { half, amount: s.amount, n: String(n), each, left: String(left), unit: q.unit }));
     if (left) {
-      const side = sourceOf(q, s);
-      const order = q.kind === "button" ? q.orders[q.sides.indexOf(side)].map(name).join(" → ") : s.winners.map((w) => `${name(w)} ${prettyCard(side.cards![w]![0])}`).join(" → ");
-      lines.push(fillText(t(q.kind === "button" ? "poOrderButton" : s.half === "low" ? "poOrderStudLow" : "poOrderStud"), { order }));
+      const order = q.orders[q.sides.indexOf(sourceOf(q, s))].map(name).join(" → ");
+      lines.push(fillText(t("poOrderButton"), { order }));
       lines.push(fillText(t("poOddTo"), { players: s.oddChips.map(name).join(", ") }));
     }
   }
-  const studRules = q.sides.map((s) => t(s.half === "low" ? "poRuleStudLow" : "poRuleStud")).join(" ");
   return (
     <div className="space-y-3">
       <CutTree q={q} />
@@ -616,11 +591,11 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
         </ul>
       </section>
       <p className="text-sm">
-        {q.kind === "button" ? t("poRuleButton") : studRules}
+        {t("poRuleButton")}
         {q.sides.some((s) => s.board) && ` ${t("payoutOddBoard")}`}
         {q.sides.some((s, k) => q.sides.some((x, j) => j !== k && x.board === s.board)) && ` ${t(splitGame(q) ? "poRuleSplit" : "poRuleHalves")}`}
       </p>
-      <p className="text-sm text-felt-950/70">{t(q.kind === "stud" && q.sides.some((s) => s.half === "low") ? "poRuleSourceLow" : "poRuleSource")}</p>
+      <p className="text-sm text-felt-950/70">{t("poRuleSource")}</p>
     </div>
   );
 }

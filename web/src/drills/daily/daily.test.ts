@@ -87,9 +87,9 @@ describe("today's mix schedule", () => {
     expect([plan("2026-12-25", "dealersChoice"), plan("2026-12-26", "dealersChoice"), plan("2026-12-25", "eightGame"), plan("2026-12-25", "horse")]).toMatchInlineSnapshot(`
       [
         "27td/showdown badugi/drawShortage plo8/potLimit plodb/payout bigo/lowCompare plo8db/payout stud8/fixedLimit shortdeck/handName",
-        "stud8/payout 27td/showdown plo/potLimit plo8db/showdown nlhedb/payout nlhe/handName badeucey/drawShortage 27sd/noLimit",
-        "plo8/potLimit razz/bringIn stud/showdown stud8/fixedLimit nlhe/payout plo/handName 27td/drawShortage",
-        "plo8/potLimit razz/payout stud/bringIn stud8/showdown",
+        "stud8/bringIn 27td/showdown plo/potLimit plo8db/payout nlhedb/payout nlhe/handName badeucey/drawShortage 27sd/noLimit",
+        "plo8/potLimit razz/fixedLimit stud/showdown stud8/lowCompare nlhe/payout plo/handName 27td/drawShortage",
+        "plo8/potLimit razz/bringIn stud/fixedLimit stud8/showdown",
       ]
     `);
   });
