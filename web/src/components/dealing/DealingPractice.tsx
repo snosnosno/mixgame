@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
+import { useBackGuard } from "@/lib/useBackGuard";
 import { countGame } from "@/ads/gate";
 import { randomSeed } from "@/poker/core/rng";
 import { withPrep, type DealState } from "@/dealing/deal";
@@ -12,7 +13,7 @@ import { AdGate } from "../AdGate";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { IconDealing, IconPlay } from "../Icons";
-import { PageShell, PlayerCountPicker, StartScreen } from "../Shell";
+import { Modal, PageShell, PlayerCountPicker, StartScreen } from "../Shell";
 import { ChipDrill, ChipResult } from "./ChipDrill";
 import { DealingTable } from "./DealingTable";
 import { HandResult, type Result } from "./HandResult";
@@ -52,6 +53,10 @@ export function DealingPractice() {
   const [loading, setLoading] = useState(false);
   const [no3d, setNo3d] = useState(false);
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
+
+  /** A swipe from the edge goes back by accident: the hand stays, and leaving is asked. */
+  const [leaving, setLeaving] = useState(false);
+  useBackGuard(phase === "playing", () => setLeaving(true));
 
   const here = useRef(false);
   useEffect(() => {
@@ -148,6 +153,30 @@ export function DealingPractice() {
       {phase === "ad" && <AdGate onDone={() => void deal()} onLater={() => setPhase("start")} />}
       {phase === "playing" && kind === "chips" && <ChipDrill key={round} onEnd={finishCount} />}
       {phase === "playing" && kind !== "chips" && hand && <DealingTable key={hand.n} start={hand.start} onEnd={finish} />}
+      <Modal
+        open={leaving && phase === "playing"}
+        title={t("dealLeaveTitle")}
+        onClose={() => setLeaving(false)}
+        actions={
+          <>
+            <button
+              type="button"
+              className="h-11 rounded-2xl px-4 font-bold text-felt-950/75 hover:bg-felt-950/5"
+              onClick={() => {
+                setLeaving(false);
+                setPhase("start");
+              }}
+            >
+              {t("dealLeave")}
+            </button>
+            <button type="button" autoFocus className="btn-primary min-w-24" onClick={() => setLeaving(false)}>
+              {t("dealStay")}
+            </button>
+          </>
+        }
+      >
+        <p className="break-keep">{t("dealLeaveText")}</p>
+      </Modal>
       {phase === "over" && kind === "chips" && <ChipResult notes={counted} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
       {phase === "over" && kind !== "chips" && result && <HandResult result={result} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
     </PageShell>
