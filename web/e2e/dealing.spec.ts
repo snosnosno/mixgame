@@ -2,6 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectedAction, perform } from "../src/dealing/deal";
 import { dealHand } from "../src/dealing/scenario";
 
+/** A digit whose hand of `kind` comes to `step`. */
+const comesTo = (step: string, kind: "allIn" | "split") =>
+  Array.from({ length: 36 }, (_, d) => d).find((d) => {
+    let s = dealHand(6, kind, d.toString(36).repeat(8));
+    for (let a = expectedAction(s); a && s.step !== step; a = expectedAction(s)) s = perform(s, a).state;
+    return s.step === step;
+  })!;
+
 /** A digit whose hand (seed: the digit eight times) has a player folding behind a bet. */
 const deadBet = (players: number) =>
   Array.from({ length: 36 }, (_, d) => d).find((d) => {
@@ -13,7 +21,7 @@ const deadBet = (players: number) =>
 const open = async (page: Page, kind?: string, players = 6, digit?: number) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dealing/");
-  const table = page.locator("canvas");
+  const table = page.locator("canvas:not([data-desk])");
   await page.getByRole("button", { name: String(players), exact: true }).click();
   if (kind) await page.getByLabel("상황").selectOption(kind);
   if (digit !== undefined)
@@ -95,13 +103,13 @@ test("3D dealing: mistakes are named, bets are taken by hand and the pot is push
   await expect(page.getByRole("status")).toContainText("바로 다음 자리");
   await drag(await at("grab"), await at("aim"));
 
-  // The result names the mistakes and the stages with help; the next hand is only shuffled.
+  // The result names the mistakes and the stages with help; the next hand starts with the spread again.
   await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeFocused();
   await expect(page.getByRole("listitem").filter({ hasText: /^딜/ }).first()).toContainText("아직 모두 두 장씩");
   await expect(page.getByRole("listitem").filter({ hasText: /^프리플랍/ }).first()).toContainText("'대신 해 주기'를 썼습니다");
   await expect(page.getByRole("listitem").filter({ hasText: /^정리/ }).first()).toContainText("바로 다음 자리");
   await page.getByRole("button", { name: "새 핸드" }).click();
-  await expect(table).toHaveAttribute("data-step", "riffle", { timeout: 30_000 });
+  await expect(table).toHaveAttribute("data-step", "fan", { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 
@@ -135,7 +143,7 @@ test("3D dealing: a player folds behind a bet: the cards are mucked, then those 
   await drag([x, y], [x, y - (await table.boundingBox())!.height * 0.15]);
   await expect(page.getByRole("status")).toContainText("폴드한 자리 앞의 칩을 먼저");
   await drag(await at("grab"), await at("aim"));
-  await expect(table).toHaveAttribute("data-step", /^(bet|return|collect)$/);
+  await expect(table).toHaveAttribute("data-step", /^(bet|return|change|collect)$/);
   await expect(page.getByRole("status")).toBeEmpty();
 });
 
@@ -244,7 +252,7 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   await expect(page.getByRole("option", { name: "사이드팟" })).toHaveCount(0);
   await page.getByLabel("상황").selectOption("showdown");
   await page.getByRole("button", { name: "시작", exact: true }).press("Enter");
-  const table = page.locator("canvas");
+  const table = page.locator("canvas:not([data-desk])");
   await expect(table).toBeFocused({ timeout: 30_000 });
   await page.getByRole("button", { name: "셔플 건너뛰기" }).press("Enter");
   await expect(table).toBeFocused();
@@ -260,6 +268,11 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   const result = page.getByRole("heading", { name: "핸드 결과" });
   await expect(async () => {
     for (let k = 0; k < 40 && !(await result.count()); k++) {
+      // Chips are counted on their own desk (tested below).
+      if (/^(count|change|split)$/.test((await table.getAttribute("data-step", { timeout: 500 }).catch(() => "")) ?? "")) {
+        await page.getByRole("button", { name: "대신 해 주기" }).press("Enter");
+        await table.focus();
+      }
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("Enter");
     }
@@ -267,5 +280,111 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   }).toPass({ timeout: 180_000, intervals: [50] });
   await page.getByRole("button", { name: "설정 바꾸기" }).click();
   await expect(page.getByRole("button", { name: "2", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(errors).toEqual([]);
+});
+
+/** The desk with the chips at rest: how many are in each stack, and pulling `n` off stack `row` by hand. */
+const chipDesk = (page: Page) => {
+  const desk = page.locator("canvas[data-desk]");
+  const left = async () => {
+    await expect(desk).toHaveAttribute("data-busy", "false", { timeout: 20_000 });
+    return (await desk.getAttribute("data-left"))!.split(",").map(Number);
+  };
+  const cut = async (row: number, n: number) => {
+    await left();
+    const box = (await desk.boundingBox())!;
+    const [x, y] = (await desk.getAttribute("data-stacks"))!.split(";")[row].split(",").map(Number);
+    const chip = Number(await desk.getAttribute("data-chip"));
+    await page.mouse.move(box.x + x, box.y + y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + x + chip * (n + 0.4), box.y + y, { steps: 6 });
+    await page.mouse.up();
+  };
+  const values = async () => (await page.locator("[data-at^=row]").allInnerTexts()).map((v) => Number(v.replaceAll(",", "")));
+  return { desk, left, cut, values };
+};
+
+test("3D dealing: an all-in is counted out by hand, and a wrong total does not stop the hand", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { table, autoUntil } = await open(page, "allIn", 6, comesTo("count", "allIn"));
+  await autoUntil(/^count$/);
+  const { left, cut, values } = chipDesk(page);
+  const counts = await left();
+  const total = (await values()).reduce((n, v, i) => n + v * counts[i], 0);
+  // A phone turned on its side still has room for the chips.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => (await page.locator("canvas[data-desk]").boundingBox())!.height).toBeGreaterThan(180);
+  await page.setViewportSize(size);
+  await cut(0, counts[0]);
+  await expect.poll(async () => (await left())[0]).toBe(0);
+  await expect(page.getByText(/칩, 남은 0개\. 나눈 묶음: \d+$/)).toBeAttached();
+  await page.keyboard.type(String(total + 100));
+  await page.keyboard.press("Enter");
+  await expect(page.locator("p[role=status]")).toContainText("합계가 다릅니다");
+  await page.keyboard.press("Backspace");
+  for (let i = 1; i < String(total).length; i++) await page.keyboard.press("Backspace");
+  await page.keyboard.type(String(total));
+  await page.keyboard.press("Enter");
+  await expect(table).toHaveAttribute("data-step", "bet");
+  await expect(page.locator("canvas[data-desk]")).toHaveCount(0);
+  await expect(table).toBeFocused();
+});
+
+test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { table, autoUntil } = await open(page, "split", 6, comesTo("split", "split"));
+  await autoUntil(/^split$/);
+  const { left, cut } = chipDesk(page);
+  const counts = await left();
+  // Named once the desk is open.
+  const winners = await page.locator("[data-at^=pile]").count();
+  expect(winners).toBeGreaterThan(1);
+  await cut(0, 1);
+  await page.getByRole("button", { name: "다 나눴습니다" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("몫이 똑같지 않습니다");
+  for (const [row, count] of counts.entries())
+    for (let k = row === 0 ? 1 : 0; k < Math.floor(count / winners) * winners; k++) await cut(row, 1);
+  await page.getByRole("button", { name: "다 나눴습니다" }).click();
+  // An odd chip is asked for: "대신 해 주기" knows its owner.
+  if (counts.some((n) => n % winners > 0)) {
+    await expect(page.getByText("누구에게 줄까요")).toBeVisible();
+    await autoUntil(/^push$/);
+  }
+  await expect(table).toHaveAttribute("data-step", "push");
+});
+
+test("chip counting: ten stacks, cut with the finger or the keyboard, then the result", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dealing/");
+  await page.getByLabel("상황").selectOption("chips");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  const { desk, left, cut, values } = chipDesk(page);
+  for (let n = 0; n < 10; n++) {
+    await expect(page.getByText(`${n + 1}/10`, { exact: true })).toBeVisible();
+    const counts = await left();
+    const kinds = await values();
+    if (n === 0) for (let k = 0; k * (kinds[0] === 25000 ? 4 : 5) < counts[0]; k++) await cut(0, kinds[0] === 25000 ? 4 : 5);
+    if (n === 1) {
+      await desk.focus();
+      const group = kinds[0] === 25000 ? 4 : 5;
+      for (let k = 0; k * group < counts[0]; k++) {
+        for (let i = 0; i < group; i++) await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("Space");
+      }
+    }
+    const total = kinds.reduce((sum, v, i) => sum + v * counts[i], 0);
+    // The third one is wrong.
+    await page.keyboard.type(String(n === 2 ? total + 100 : total));
+    await page.keyboard.press("Enter");
+    await expect(page.locator("p[role=status]")).toContainText(n === 2 ? "정답" : "맞았습니다");
+    await page.getByRole("button", { name: n === 9 ? "결과 보기" : "다음", exact: true }).click();
+  }
+  await expect(page.getByRole("heading", { name: "칩 카운트 결과" })).toBeFocused();
+  await expect(page.getByText("9/10")).toBeVisible();
+  await expect(page.getByText("2/10")).toBeVisible();
   expect(errors).toEqual([]);
 });

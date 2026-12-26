@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { createRng } from "@/poker/core/rng";
+import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, leftOver, MAX_PILES, pull, ROUND, rowsOf, shares, splitStacks, sum, undo, type Row } from "./chipWork";
+import { expectedAction, nextParts, perform, type DealState, type DealStep } from "./deal";
+import { dealHand, SCENARIOS } from "./scenario";
+
+const cutAll = (row: Row, split = false) => {
+  let r = row;
+  while (r.left > 0) r = pull(r, groupOf(r.value), split);
+  return r;
+};
+
+describe("cutting chips", () => {
+  it("fives, but fours of 25,000: a pile is a round amount", () => {
+    expect([100, 500, 1000, 5000, 25000].map((v) => v * groupOf(v))).toEqual([500, 2500, 5000, 25000, 100_000]);
+  });
+
+  it("a stack is cut into piles and put back without losing a chip", () => {
+    const [row] = rowsOf([{ value: 1000, count: 12 }]);
+    const cut = pull(pull(row, 5, false), 5, false);
+    expect(cut).toEqual({ value: 1000, left: 2, piles: [5, 5] });
+    expect(cutRight(cut)).toBe(false);
+    expect(cutRight(pull(cut, 5, false))).toBe(true);
+    expect(cutRight(pull(pull(pull(row, 4, false), 5, false), 3, false))).toBe(false);
+    expect(undo(cut, 0, false)).toEqual({ value: 1000, left: 7, piles: [5] });
+    expect(pull(row, 0, false)).toBe(row);
+  });
+
+  it("a round of counting: ever more chips, all cut into piles that fit on the desk", () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const tasks = Array.from({ length: ROUND }, (_, n) => countTask(n, createRng(`${seed}:${n}`)));
+      expect(tasks.map((t) => t.length)).toEqual([1, 1, 2, 2, 2, 3, 3, 3, 4, 4]);
+      for (const t of tasks)
+        for (const row of rowsOf(t).map((r) => cutAll(r))) {
+          expect(row.piles.length).toBeLessThanOrEqual(MAX_PILES);
+          expect(cutRight(row)).toBe(true);
+        }
+    }
+    expect(countReport([{ right: true, cut: false, ms: 1000 }, { right: false, cut: true, ms: 3000 }])).toEqual({ right: 1, cut: 1, all: 2, each: 2000 });
+  });
+
+  it("the chips on the desk are worth the amount, and any change can be made", () => {
+    for (let amount = 400; amount <= 45_000; amount += 100) {
+      expect(sum(handful(amount))).toBe(amount);
+      for (const winners of [2, 3, 4]) expect(sum(splitStacks(amount, winners))).toBe(amount);
+    }
+    for (const chip of [1000, 5000])
+      for (let change = 100; change < chip; change += 100) {
+        let left = change;
+        for (const { value, count } of float(chip)) left -= Math.min(Math.floor(left / value), count) * value;
+        expect(left).toBe(0);
+      }
+  });
+
+  it("a pot is split by giving the next chips to the winner with fewer; odd chips stay", () => {
+    const rows = rowsOf(splitStacks(10_300, 2), 2).map((r) => {
+      let at = r;
+      while (at.left >= 2) at = pull(pull(at, 1, true), 1, true);
+      return at;
+    });
+    expect(shares(rows)).toEqual([5100, 5100]);
+    expect([leftOver(rows), cutOff(rows)]).toEqual([100, 10_200]);
+  });
+});
+
+describe("chip work in a hand", () => {
+  const find = (step: DealStep, ok: (s: DealState) => boolean = () => true): DealState => {
+    for (const kind of [...SCENARIOS].reverse())
+      for (let n = 0; n < 60; n++) {
+        let s = dealHand(4, kind, `chip:${n}`);
+        for (let a = expectedAction(s); a; a = expectedAction(s)) {
+          if (s.step === step && ok(s)) return s;
+          s = perform(s, a).state;
+        }
+      }
+    throw new Error(`no ${step}`);
+  };
+
+  it("the next player asks for a count of the all-in; nobody acts before it is right", () => {
+    const s = find("count");
+    const a = expectedAction(s) as { type: "count"; seat: number; amount: number };
+    expect(a.amount).toBe(s.front[a.seat]);
+    expect(perform(s, { ...a, amount: a.amount + 100 }).mistake).toBe("wrongCount");
+    expect(perform(s, { type: "point", seat: s.turn! }).mistake).toBe("countFirst");
+    expect(perform(s, a)).toMatchObject({ mistake: null, state: { step: "bet", turn: s.turn } });
+  });
+
+  it("one big chip is a call; the change is given before the bets are pulled in", () => {
+    const s = find("change");
+    const { seat, chip } = s.over!;
+    const a = expectedAction(s) as { type: "change"; seat: number; amount: number };
+    expect(a.amount).toBe(chip - s.front[seat]);
+    expect(s.stacks[seat]).toBeGreaterThanOrEqual(a.amount);
+    expect(perform(s, { ...a, amount: chip }).mistake).toBe("wrongChange");
+    expect(perform(s, { type: "collect", seats: [seat] }).mistake).toBe("changeFirst");
+    const after = perform(s, a).state;
+    expect(after).toMatchObject({ step: "collect", over: null, stacks: s.stacks, front: s.front });
+  });
+
+  it("nobody acts, raises or folds between the big chip and its change", () => {
+    let hands = 0;
+    for (const kind of SCENARIOS)
+      for (let i = 0; i < 40; i++) {
+        let s = dealHand(6, kind, `big${kind}${i}`);
+        let seen = false;
+        for (let a = expectedAction(s); a; a = expectedAction(s)) {
+          if (s.over) expect(["bet", "muck"]).not.toContain(s.step);
+          seen ||= s.step === "change";
+          s = perform(s, a).state;
+        }
+        hands += Number(seen);
+      }
+    // Often enough to be practised.
+    expect(hands / (SCENARIOS.length * 40)).toBeGreaterThan(0.2);
+  });
+
+  it("a shared pot is cut into equal shares; the odd chip has its owner", () => {
+    const even = (s: DealState) => new Set(nextParts(s.payouts).map((p) => p.amount)).size === 1;
+    const s = find("split", even);
+    const a = expectedAction(s) as { type: "split"; pot: number; shares: number[] };
+    expect(a.shares.length).toBeGreaterThan(1);
+    expect(perform(s, { ...a, shares: a.shares.map((n, i) => (i === 0 ? n + 100 : i === 1 ? n - 100 : n)) }).mistake).toBe("wrongSplit");
+    expect(perform(s, { type: "push", pot: a.pot, seat: s.payouts[0].seat }).mistake).toBe("splitFirst");
+    expect(perform(s, a).state.step).toBe("push");
+    const odd: DealState = { ...s, payouts: nextParts(s.payouts).map((p, i) => ({ ...p, amount: p.amount + (i === 0 ? 100 : 0) })) };
+    const right = nextParts(odd.payouts).map((p) => p.amount);
+    expect(perform(odd, { ...a, shares: [...right].reverse() }).mistake).toBe("wrongOdd");
+    expect(perform(odd, { ...a, shares: right }).mistake).toBeNull();
+  });
+});

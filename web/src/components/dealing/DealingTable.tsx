@@ -7,8 +7,10 @@ import type { MessageKey } from "@/i18n/messages";
 import { choices, type Choice } from "@/dealing/choices";
 import { nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState } from "@/dealing/deal";
 import { noteOf, report, stageOf, type Note } from "@/dealing/report";
+import type { Landing } from "@/dealing/pitch";
 import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
+import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
 import { dealStepKey } from "./stepKey";
 import { TableLabels } from "./TableLabels";
@@ -32,6 +34,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const [mistake, setMistake] = useState<{ why: DealMistake; id: number } | null>(null);
   const [mistakes, setMistakes] = useState(0);
   const [spread, setSpread] = useState<Spread | null>(null);
+  const [thrown, setThrown] = useState<{ how: Landing["how"]; id: number } | null>(null);
   const [failed, setFailed] = useState(false);
   /** The move picked with the arrow keys. */
   const [picked, setPicked] = useState<string | null>(null);
@@ -48,6 +51,8 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
       setState(current);
       setMistake((m) => (r.mistake ? { why: r.mistake, id: (m?.id ?? 0) + 1 } : null));
       if (a.type === "prep" && a.spread) setSpread(a.spread);
+      const how = a.type === "card" && !r.mistake ? a.landing?.how : undefined;
+      setThrown((p) => (how && how !== "good" ? { how, id: (p?.id ?? 0) + 1 } : null));
       if (r.mistake) setMistakes((n) => n + 1);
       scene.current?.setHint(wrongHere >= HINT_AFTER);
       return r;
@@ -115,6 +120,12 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     canvas.current?.focus({ preventScroll: true });
   };
 
+  // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
+  const chipWork = state?.step === "count" || state?.step === "change" || state?.step === "split" ? `${state.step}${state.payouts.length}` : "";
+  useEffect(() => {
+    if (document.activeElement === document.body) canvas.current?.focus({ preventScroll: true });
+  }, [chipWork]);
+
   const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.board.length + 1 }) : t("dealLoading");
 
   return (
@@ -132,12 +143,16 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
       <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden">
         {state && TableLabels({ s: state, t })}
       </div>
+      {state && chipWork && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
       <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center">
         <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white">
           {failed ? t("dealNo3d") : step}
         </p>
         <p role="status" key={mistake?.id} className={mistake ? "animate-fade-up break-keep text-balance rounded-2xl bg-[#7f1d1d]/90 px-4 py-2 text-[15px] font-bold text-white" : "sr-only"}>
           {mistake && t(`dealMistake_${mistake.why}` as MessageKey)}
+        </p>
+        <p aria-live="polite" data-thrown key={`throw${thrown?.id}`} className={thrown ? "animate-fade-up rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
+          {thrown && t(`dealThrow_${thrown.how}` as MessageKey)}
         </p>
         {/* How the deck was spread, for as long as it lies there. */}
         <p aria-live="polite" data-spread className={spread && state?.step === "turnover" ? "tabular animate-fade-up break-keep text-balance rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
@@ -173,6 +188,8 @@ const winners = (s: DealState) => [...new Set(s.won.map((w) => w.seat + 1))].sor
 function stepNumber(s: DealState): string {
   if (s.step === "done") return winners(s);
   if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
+  if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
+  if (s.step === "change") return String(s.over!.seat + 1);
   if (s.step === "push") return String(s.payouts[s.payouts.length - 1].pot);
   const seat = nextSeat(s);
   return seat === null ? "" : String(seat + 1);

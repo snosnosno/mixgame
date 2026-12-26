@@ -59,3 +59,33 @@ export const slideTime = (d: number, speed: number) => (2 * d) / Math.min(Math.m
 
 /** Share of the way covered at `t` (0-1 of the slide time): fast at first, braking evenly to a stop. */
 export const slide = (t: number) => 1 - (1 - Math.min(Math.max(t, 0), 1)) ** 2;
+
+/** Where a pitched card stopped, `miss` cm from the player's place, and what was wrong with the throw. */
+export interface Landing extends Vec {
+  miss: number;
+  how: "good" | "short" | "long" | "wide";
+}
+/** Within this of the place (cm) the player has the card in front of them. */
+const GOOD = 6;
+/** The speed (cm/s) that stops after `d` cm. */
+const rightSpeed = (d: number) => Math.sqrt(2 * 300 * d);
+/**
+ * shortcut: a finger on glass is far less exact than a wrist with a card, so only a share of its error is shown.
+ * `tall`, `wide`: how much faster than the card itself a finger moves, because a phone shows the table smaller.
+ * Set with a pointer script so that flicks of about 1,300 px/s are right; adjust after trying real phones.
+ */
+const FEEL = { speed: 0.3, side: 0.6, tall: 1.8, wide: 1.2 };
+
+/** Where a card let go at `from` with speed `v` comes to rest when it was meant for `to`, on a tall or a wide table. */
+export function landing(from: Vec, v: Vec, to: Vec, tall: boolean): Landing {
+  const d = Math.max(distance(from, to), 1);
+  const far = d * (Math.hypot(v.x, v.z) / (rightSpeed(d) * (tall ? FEEL.tall : FEEL.wide))) ** FEEL.speed;
+  const meant = Math.atan2(to.x - from.x, from.z - to.z);
+  const raw = Math.atan2(v.x, -v.z) - meant;
+  const off = Math.atan2(Math.sin(raw), Math.cos(raw)) * FEEL.side;
+  const at = { x: from.x + Math.sin(meant + off) * far, z: from.z - Math.cos(meant + off) * far };
+  const miss = distance(at, to);
+  const along = far * Math.cos(off) - d;
+  const how = miss <= GOOD ? "good" : Math.abs(far * Math.sin(off)) > Math.abs(along) ? "wide" : along < 0 ? "short" : "long";
+  return { ...at, miss, how };
+}

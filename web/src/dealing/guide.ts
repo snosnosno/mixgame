@@ -27,6 +27,11 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
       return { from: betSpot(l, a.seats[0] ?? 0), to: l.pots[0] };
     case "push":
       return { from: l.pots[a.pot], to: l.seats[a.seat] };
+    case "count":
+    case "change":
+      return same(betSpot(l, a.seat));
+    case "split":
+      return same(l.pots[a.pot]);
     case "sweep":
       return same(l.deck);
     case "button":

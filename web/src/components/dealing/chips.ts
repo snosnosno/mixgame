@@ -1,16 +1,13 @@
-import { CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 import { betSpot, CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
 import type { DealState } from "@/dealing/deal";
 import { uncalled } from "@/dealing/showdown";
-import { chipEdge, chipFace } from "./textures";
+import { handful } from "@/dealing/chipWork";
+import { CHIP_KINDS, chipLook, chipShape } from "./chipKinds";
 
-const KINDS = [
-  { value: 100, base: "#1d1d20", spot: "#e8e2d2", label: "100" },
-  { value: 500, base: "#5b2a86", spot: "#f0d9ff", label: "500" },
-  { value: 1000, base: "#c98a13", spot: "#fff3cf", label: "1K" },
-  { value: 5000, base: "#a3222b", spot: "#ffe6dc", label: "5K" },
-] as const;
+/** The table plays with the four small ones. */
+const KINDS = CHIP_KINDS.slice(0, 4);
 /** The burn cards slide under the pot, so its chips stand a card's breadth above the cloth. */
 const POT_LIFT = 0.16;
 const GAP = 4.05;
@@ -34,6 +31,8 @@ function fewest(amount: number): number[] {
 const cut = (kinds: number[], high: number) => Array.from({ length: Math.ceil(kinds.length / high) }, (_, i) => kinds.slice(i * high, (i + 1) * high));
 const cluster = (columns: number[][]): Column[] => columns.map((kinds, i) => ({ kinds, at: CLUSTER[i % CLUSTER.length] }));
 const betColumns = (amount: number) => cluster(cut(fewest(amount), 14));
+/** An all-in: all the player's small change with it, the same chips that lie on the desk when it is counted. */
+const allInColumns = (amount: number) => cluster(cut(handful(amount).flatMap((c) => repeat(KINDS.findIndex((k) => k.value === c.value), c.count)), 14));
 const potColumns = (amount: number) => cluster([3, 2, 1, 0].flatMap((k) => cut(fewest(amount).filter((x) => x === k), 12)));
 
 /** A player's stack keeps some small change: one column of each kind, side by side. */
@@ -68,11 +67,8 @@ class Pile extends Group {
 
 /** Every chip on the table. At rest it shows the hand's amounts; chips on the way are extra piles. */
 export class ChipBank extends Group {
-  private readonly shape = new CylinderGeometry(CHIP.r, CHIP.r, CHIP.h * 0.97, 32);
-  private readonly looks = KINDS.map(({ base, spot, label }) => {
-    const face = new MeshStandardMaterial({ map: chipFace(base, spot, label), roughness: 0.62 });
-    return [new MeshStandardMaterial({ map: chipEdge(base, spot), roughness: 0.62 }), face, face];
-  });
+  private readonly shape = chipShape();
+  private readonly looks = KINDS.map(chipLook);
   private piles = new Map<Key, Pile>();
   /** Places whose chips are still on their way: they change when those arrive. */
   private waiting: Key[] = [];
@@ -123,9 +119,11 @@ export class ChipBank extends Group {
   private amounts(): [Key, number][] {
     const s = this.s;
     const extra = s.step === "return" ? uncalled(s) : null;
+    // One big chip lies there for a smaller bet until the change is given.
+    const more = (i: number) => (s.over?.seat === i ? s.over.chip - s.front[i] : 0);
     return [
-      ...s.stacks.map((n, i): [Key, number] => [`stack:${i}`, n]),
-      ...s.front.map((n, i): [Key, number] => [`bet:${i}`, n - (extra?.seat === i ? extra.amount : 0)]),
+      ...s.stacks.map((n, i): [Key, number] => [`stack:${i}`, n - more(i)]),
+      ...s.front.map((n, i): [Key, number] => [`bet:${i}`, n + more(i) - (extra?.seat === i ? extra.amount : 0)]),
       ...s.front.map((_, i): [Key, number] => [`extra:${i}`, extra?.seat === i ? extra.amount : 0]),
       ...this.l.pots.map((_, k): [Key, number] => [`pot:${k}`, s.pots[k] ?? 0]),
     ];
@@ -140,7 +138,7 @@ export class ChipBank extends Group {
       old?.dispose();
       this.piles.delete(key);
       if (amount === 0) continue;
-      const pile = this.make(key.startsWith("stack") ? stackColumns(amount, this.l.out[Number(key.slice(6))]) : key.startsWith("pot") ? potColumns(amount) : betColumns(amount), amount);
+      const pile = this.make(key.startsWith("stack") ? stackColumns(amount, this.l.out[Number(key.slice(6))]) : key.startsWith("pot") ? potColumns(amount) : this.betLook(Number(key.split(":")[1]), amount), amount);
       pile.position.copy(this.home(key));
       this.piles.set(key, pile);
       this.add(pile);
@@ -173,9 +171,12 @@ export class ChipBank extends Group {
     this.show(this.s);
   }
 
+  private betLook = (seat: number, amount: number) => (this.s.table.seats[seat].allIn ? allInColumns(amount) : betColumns(amount));
+
   /** The player puts `amount` more in front. */
   bet(s: DealState, seat: number, amount: number, landed: () => void) {
-    const pile = this.make(betColumns(amount), amount);
+    this.s = s;
+    const pile = this.make(this.betLook(seat, amount), amount);
     pile.position.copy(this.home(`stack:${seat}`));
     this.send(pile, `bet:${seat}`, 380, landed);
     this.show(s);

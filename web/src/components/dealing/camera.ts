@@ -13,7 +13,7 @@ const FOV = 36;
 const FILL = { x: 0.95, y: 0.8 };
 
 /** The closest dealer's-eye view (looking down at `angle`) that still shows all `spots`. */
-function fit(spots: readonly Vec[], aspect: number, angle: number): View {
+export function fit(spots: readonly Vec[], aspect: number, angle: number): View {
   const cam = new PerspectiveCamera(FOV, aspect, 1, 900);
   const dir = new Vector3(0, Math.sin(angle), Math.cos(angle));
   const corners = spots.flatMap((s) => [-1, 1].flatMap((a) => [-1, 1].map((b) => new Vector3(s.x + a * CARD.w * 0.7, 0, s.z + b * CARD.h * 0.6))));

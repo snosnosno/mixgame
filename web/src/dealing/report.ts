@@ -1,4 +1,5 @@
 import type { DealAction, DealMistake, DealState } from "./deal";
+import type { Landing } from "./pitch";
 import type { Spread } from "./ribbon";
 import { PREP } from "./shuffle";
 
@@ -10,6 +11,7 @@ export interface Note {
   helped?: boolean;
   skipped?: boolean;
   spread?: Spread;
+  landing?: Landing;
 }
 export interface StageReport {
   stage: Stage;
@@ -19,6 +21,8 @@ export interface StageReport {
   skipped: boolean;
   /** How the deck was spread, when it was done by hand. */
   spread?: Spread;
+  /** Cards pitched by hand, and how many of them stopped in front of the player. */
+  pitched?: { all: number; good: number };
 }
 
 const ROUNDS = ["preflop", "flop", "turn", "river"] as const;
@@ -31,6 +35,7 @@ export function stageOf(s: DealState): Stage {
       return "deal";
     case "show":
       return "showdown";
+    case "split":
     case "push":
       return "pot";
     case "sweep":
@@ -53,13 +58,14 @@ export function stageOf(s: DealState): Stage {
   }
 }
 
-export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null): Note => ({ stage: stageOf(before), ...(why && { why }), ...(a.type === "prep" && a.move === "skip" && { skipped: true }), ...(a.type === "prep" && a.spread && { spread: a.spread }) });
+export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null): Note => ({ stage: stageOf(before), ...(why && { why }), ...(a.type === "prep" && a.move === "skip" && { skipped: true }), ...(a.type === "prep" && a.spread && { spread: a.spread }), ...(a.type === "card" && !why && a.landing && { landing: a.landing }) });
 
 /** The hand stage by stage, in the order it was dealt. */
 export function report(notes: readonly Note[]): StageReport[] {
   return [...new Set(notes.map((n) => n.stage))].map((stage) => {
     const here = notes.filter((n) => n.stage === stage);
     const spread = here.find((n) => n.spread)?.spread;
+    const throws = here.flatMap((n) => (n.landing ? [n.landing] : []));
     const whys = here.flatMap((n) => (n.why ? [n.why] : []));
     return {
       stage,
@@ -67,6 +73,7 @@ export function report(notes: readonly Note[]): StageReport[] {
       helped: here.some((n) => n.helped),
       skipped: here.some((n) => n.skipped),
       ...(spread && { spread }),
+      ...(throws.length > 0 && { pitched: { all: throws.length, good: throws.filter((p) => p.how === "good").length } }),
     };
   });
 }

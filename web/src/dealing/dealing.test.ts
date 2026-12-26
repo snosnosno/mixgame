@@ -3,7 +3,7 @@ import { createRng } from "@/poker/core/rng";
 import { boardCards, expectedAction, nextSeat, perform, startDeal, type DealAction, type DealState } from "./deal";
 import { dealHand } from "./scenario";
 import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout } from "./layout";
-import { aimAt, distance, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime } from "./pitch";
+import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime } from "./pitch";
 
 const until = (s: DealState, step: DealState["step"]) => {
   let at = s;
@@ -15,7 +15,7 @@ const steps = (s: DealState, front: boolean) => {
   const seen: string[] = [];
   let at = s;
   for (let a = expectedAction(at); a; a = expectedAction(at)) {
-    if (at.step !== seen.at(-1) && !["bet", "muck", "return", "collect"].includes(at.step)) seen.push(at.step);
+    if (at.step !== seen.at(-1) && !["bet", "muck", "count", "return", "change", "collect"].includes(at.step)) seen.push(at.step);
     at = perform(at, a.type === "card" ? { ...a, front } : a).state;
   }
   return { seen: seen.join(" "), at };
@@ -155,6 +155,26 @@ describe("pitching", () => {
         expect(seatAt(l, l.front)).toBeNull();
         expect(l.pots.every((p) => Math.hypot(p.x / l.rx, p.z / l.rz) < 0.93 && p.x < 0)).toBe(true);
       }
+  });
+
+  it("how hard and how straight a card is thrown decides where it stops", () => {
+    for (const tall of [true, false]) {
+      const l = tableLayout(6, tall);
+      for (const to of l.seats) {
+        const d = distance(l.deck, to);
+        const at = (speed: number, turn = 0) => {
+          const a = Math.atan2(to.x - l.deck.x, l.deck.z - to.z) + turn;
+          const v = Math.sqrt(600 * d) * (tall ? 1.8 : 1.2) * speed;
+          return landing(l.deck, { x: Math.sin(a) * v, z: -Math.cos(a) * v }, to, tall);
+        };
+        expect(at(1)).toMatchObject({ how: "good" });
+        expect(at(1).miss).toBeLessThan(0.01);
+        expect(at(0.2).how).toBe("short");
+        expect(at(4).how).toBe("long");
+        expect(distance(l.deck, at(0.2))).toBeLessThan(distance(l.deck, at(1)));
+        expect(at(1, 0.55).how).toBe("wide");
+      }
+    }
   });
 
   it("throwing back towards the dealer is aimed at nobody", () => {

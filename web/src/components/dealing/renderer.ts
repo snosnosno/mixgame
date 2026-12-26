@@ -21,6 +21,25 @@ export function darkRoom(scene: Scene, renderer: WebGLRenderer) {
   pmrem.dispose();
 }
 
+/** A phone that cannot keep up gets fewer pixels, once, instead of a stuttering card. */
+export class FrameTuner {
+  private slow = 0;
+  private last = 0;
+  constructor(private readonly renderer: WebGLRenderer) {}
+  frame(now: number) {
+    const gap = now - this.last;
+    if (this.last && gap < 200) this.slow = Math.max(0, this.slow + (gap > 26 ? 1 : -1));
+    this.last = now;
+    if (this.slow < 24 || this.renderer.getPixelRatio() <= 1.25) return;
+    this.slow = 0;
+    this.renderer.setPixelRatio(1.25);
+  }
+  /** Nothing moves: the wait until the next frame is no slowness. */
+  rest() {
+    this.last = 0;
+  }
+}
+
 /** A flat ring of light on the cloth. */
 export function ring(inner: number, outer: number, color: string) {
   const m = new Mesh(new RingGeometry(inner, outer, 64), new MeshBasicMaterial({ color, transparent: true, depthWrite: false }));

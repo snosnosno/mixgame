@@ -56,6 +56,7 @@ export function HandResult({ result, busy, onNew, onSetup }: { result: Result; b
                   {fill(t("dealSpread"), { score: s.spread.score, seen: s.spread.seen })}
                 </li>
               )}
+              {s.pitched && <li className="tabular break-keep text-white/75">{fill(t("dealPitched"), s.pitched)}</li>}
               {s.helped && <li className="text-white/75">{t("dealHelped")}</li>}
               {s.skipped && <li className="text-white/75">{t("dealSkipped")}</li>}
               {s.mistakes.length === 0 && !s.helped && !s.skipped && (

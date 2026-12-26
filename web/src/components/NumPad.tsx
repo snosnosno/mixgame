@@ -25,6 +25,7 @@ export function NumPad({
   hideDisplay,
   submitLabel,
   pinned = true,
+  inline,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -44,6 +45,8 @@ export function NumPad({
   submitLabel?: string;
   /** false: the keys sit in the page (long forms above them) and only the submit key stays at the bottom. */
   pinned?: boolean;
+  /** All keys in the page, the submit key among them: the caller keeps them in reach. */
+  inline?: boolean;
 }) {
   const { t } = useI18n();
   const padRef = useRef<HTMLDivElement>(null);
@@ -121,6 +124,7 @@ export function NumPad({
       </div>
     </>
   );
+  if (inline) return <div ref={padRef}>{pad}</div>;
   if (pinned)
     return (
       <Dock ref={padRef} tall className="[@media(max-height:760px)]:pt-2">

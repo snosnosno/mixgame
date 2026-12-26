@@ -5,7 +5,8 @@ import { boardCards, expectedAction, perform, type DealAction, type DealOutcome,
 import { guide } from "@/dealing/guide";
 import { betSpot, BOARD_STEP, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
 import { PREP } from "@/dealing/shuffle";
-import { aimAt, distance, PITCH_SPEED, placeAt, releaseVelocity, type Target, type Vec } from "@/dealing/pitch";
+import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, type Landing, type Target, type Vec } from "@/dealing/pitch";
+import { onCloth } from "@/dealing/ribbon";
 import { buildViews, newCamera, type View } from "./camera";
 import { Card3D, cardMaterial } from "./card";
 import { glide, pitch, takeBack, type Rest } from "./cardMoves";
@@ -16,7 +17,7 @@ import { dispose } from "./dispose";
 import { clamp, rollLift, smooth } from "./ease";
 import { buildButton, buildDeck, buildLights, buildTable } from "./furniture";
 import { placeLabels } from "./labels";
-import { darkRoom, newRenderer, ring } from "./renderer";
+import { darkRoom, FrameTuner, newRenderer, ring } from "./renderer";
 import type { Held, Motion, Options, Stage } from "./sceneTypes";
 import { ShuffleStage } from "./shuffleStage";
 import { cardBack, cardFace, plainFace } from "./textures";
@@ -72,13 +73,13 @@ export class DealingScene {
   private pointed: DealAction | null = null;
   private frame = 0;
   private dead = false;
-  private slow = 0;
-  private lastFrame = 0;
+  private readonly tuner: FrameTuner;
 
   constructor(private readonly opt: Options) {
     this.state = opt.state;
     this.layout = tableLayout(this.state.players, false, this.state.button);
     this.renderer = newRenderer(opt.canvas);
+    this.tuner = new FrameTuner(this.renderer);
     darkRoom(this.scene, this.renderer);
 
     this.deckTop = new Card3D("", this.back, this.back);
@@ -343,7 +344,8 @@ export class DealingScene {
     const before = this.state.front[seat];
     const { state, mistake } = this.run({ type: "point", seat });
     if (mistake) return;
-    const put = state.front[seat] - before;
+    // One big chip for a smaller bet is put down whole.
+    const put = (state.over?.seat === seat ? state.over.chip : state.front[seat]) - before;
     if (put > 0) return this.bank.bet(state, seat, put, () => playCardSound("chips"));
     this.bank.show(state);
     if (state.table.seats[seat].folded) {
@@ -399,14 +401,16 @@ export class DealingScene {
 
   /** A player's cards go to where they lie now: dealt, folded or shown. */
   private settleHand(seat: number, ms = 280) {
+    this.cardsAt(seat).forEach((card, k) => this.settle(card, seat, k, ms));
+  }
+
+  private settle(card: Card3D, seat: number, k: number, ms: number) {
     const { shown, table } = this.state;
     const out = this.layout.out[seat];
-    this.cardsAt(seat).forEach((card, k) => {
-      const face = this.faces.get(card.code);
-      if (shown[seat] && face) card.setFace(cardMaterial(face));
-      const yaw = shown[seat] ? 0 : Math.atan2(-out.x, -out.z) + (table.seats[seat].folded ? 0.5 - k * 0.25 : 0);
-      this.glide(card, { to: this.spot(seat, k), y: CARD.t * (0.7 + (shown[seat] ? 0 : k * 1.3)), yaw, roll: shown[seat] ? 0 : Math.PI }, ms);
-    });
+    const face = this.faces.get(card.code);
+    if (shown[seat] && face) card.setFace(cardMaterial(face));
+    const yaw = shown[seat] ? 0 : Math.atan2(-out.x, -out.z) + (table.seats[seat].folded ? 0.5 - k * 0.25 : 0);
+    this.glide(card, { to: this.spot(seat, k), y: CARD.t * (0.7 + (shown[seat] ? 0 : k * 1.3)), yaw, roll: shown[seat] ? 0 : Math.PI }, ms);
   }
 
   private glide(card: Card3D, to: Rest, ms: number) {
@@ -461,16 +465,18 @@ export class DealingScene {
     // A flick goes to seats while hole cards are out, then to the burn pile or the board; a card set down goes where it lies.
     const thrown = this.state.step === "deal" ? seatTargets(this.layout) : this.middle();
     const target = speed >= PITCH_SPEED ? (placeAt(from, thrown) ?? aimAt(from, v, thrown)) : placeAt(from, this.targets());
-    if (target) return this.play(card, target.place, speed);
+    // Thrown from afar, not set down: how hard and how straight decides where it stops.
+    const thrownAt = speed >= PITCH_SPEED && typeof target?.place === "number" && !placeAt(from, thrown) ? landing(from, v, target, this.tall) : undefined;
+    if (target) return this.play(card, target.place, speed, false, thrownAt);
     if (this.opening && speed < PITCH_SPEED && distance(from, this.layout.front) <= FRONT_RADIUS) return this.play(card, "board", speed, true);
     this.takeBack(card);
   }
 
   /** The hand's move is judged when the card leaves the fingers; where it slides is only for the eye. */
-  private play(card: Card3D, place: Place, speed: number, front = false) {
+  private play(card: Card3D, place: Place, speed: number, front = false, stop?: Landing) {
     const k = [...this.placed.values()].filter((p) => p === place).length;
     const open = this.opening && place === "board";
-    const { mistake } = this.run({ type: "card", to: place, front });
+    const { mistake } = this.run({ type: "card", to: place, front, landing: stop });
     if (!mistake) {
       this.placed.set(card, place);
       if (place === "board" && this.pile.length < 3) this.pile = [...this.pile, card];
@@ -478,7 +484,12 @@ export class DealingScene {
     }
     this.stackDeck();
     const to = front ? this.layout.front : this.spot(place, k);
-    this.pitch(card, place, { to, level: open ? 0 : k, open }, speed, () => mistake && this.after(160, () => this.takeBack(card)));
+    const missed = !mistake && stop && stop.how !== "good";
+    this.pitch(card, place, { to: missed ? onCloth(this.layout, stop) : to, level: open ? 0 : k, open }, speed, () => {
+      if (mistake) this.after(160, () => this.takeBack(card));
+      // The player reaches out for it.
+      else if (missed) this.after(260, () => this.placed.get(card) === place && this.settle(card, place as number, k, 280));
+    });
   }
 
   private finishFront(card: Card3D, v: Vec) {
@@ -654,6 +665,10 @@ export class DealingScene {
       this.bank.lift("pot", a.pot);
       return this.push(a.pot, a.seat);
     }
+    if (a.type === "count" || a.type === "change" || a.type === "split") {
+      playCardSound("chips");
+      return this.bank.show(this.run(a).state);
+    }
     this.finishPile(a.type === "flip" ? FLIP : FLIP + SPREAD);
   }
 
@@ -723,7 +738,7 @@ export class DealingScene {
   private draw = (now: number) => {
     this.frame = 0;
     if (this.dead) return;
-    this.tune(now);
+    this.tuner.frame(now);
     const running = this.motions;
     this.motions = [];
     const ended: Motion[] = [];
@@ -744,7 +759,7 @@ export class DealingScene {
     placeLabels(this.opt.labels, this.layout, (v) => this.onScreen(v));
     this.renderer.render(this.scene, this.camera);
     if (this.motions.length > 0 || this.held || this.glow.visible) this.wake();
-    else this.lastFrame = 0;
+    else this.tuner.rest();
   };
 
   /** A spot on the table as shares of the canvas. */
@@ -764,22 +779,7 @@ export class DealingScene {
       const { x, y } = this.onScreen(v);
       return `${x.toFixed(4)},${y.toFixed(4)}`;
     };
-    const data = this.opt.canvas.dataset;
-    data.deck = at(this.layout.deck);
-    data.front = at(this.layout.front);
-    data.grab = g ? at(g.from) : "";
-    data.aim = g ? at(g.to) : "";
-    data.moving = String(this.motions.length);
-  }
-
-  /** A phone that cannot keep up gets fewer pixels, once, instead of a stuttering card. */
-  private tune(now: number) {
-    const gap = now - this.lastFrame;
-    if (this.lastFrame && gap < 200) this.slow = Math.max(0, this.slow + (gap > 26 ? 1 : -1));
-    this.lastFrame = now;
-    if (this.slow < 24 || this.renderer.getPixelRatio() <= 1.25) return;
-    this.slow = 0;
-    this.renderer.setPixelRatio(1.25);
+    Object.assign(this.opt.canvas.dataset, { deck: at(this.layout.deck), front: at(this.layout.front), grab: g ? at(g.from) : "", aim: g ? at(g.to) : "", moving: String(this.motions.length) });
   }
 
   dispose() {

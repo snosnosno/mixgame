@@ -1,0 +1,360 @@
+import { AmbientLight, DirectionalLight, Euler, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Scene, Vector3, type WebGLRenderer } from "three";
+import { MAX_PILES, nextPile, pull, undo, type Row } from "@/dealing/chipWork";
+import { CHIP } from "@/dealing/layout";
+import { fit, newCamera } from "./camera";
+import { playCardSound } from "./cardSound";
+import { CHIP_KINDS, chipLook, chipShape } from "./chipKinds";
+import { dispose } from "./dispose";
+import { clamp } from "./ease";
+import { darkRoom, FrameTuner, newRenderer } from "./renderer";
+import { grain } from "./textures";
+
+interface Options {
+  canvas: HTMLCanvasElement;
+  /** Its children are kept over the stack ("row:0") or the pile ("pile:1") named in `data-at`. */
+  labels: HTMLElement;
+  rows: readonly Row[];
+  /** A pile for each winner, instead of a row of even piles. */
+  split: boolean;
+  reduced: boolean;
+  /** `row`: the one that changed. */
+  onRows: (rows: readonly Row[], row: number) => void;
+  /** Chips of a stack in the hand now, for a screen reader. */
+  onHand: (value: number, n: number) => void;
+}
+interface Chip {
+  at: Vector3;
+  goal: Vector3;
+  tilt: number;
+  lean: number;
+}
+
+/** Rows stand further apart where there is room, so a tall stack hides less of the one behind it. */
+const ROW = { wide: 6.4, tall: 8.6 };
+const STACK_X = -8.5;
+const PILE_X = -3.6;
+/** The hand moves this far (cm on the cloth, but never less than a finger can feel) for each chip. */
+const STEP = { cm: 1.5, px: 15 };
+/** A finger this near (px) to a stack or pile means it. */
+const NEAR = 36;
+
+/** The dealer's chips seen up close: a stack is pulled sideways and chips slip off it one by one; letting go cuts them. */
+export class DeskScene {
+  private readonly renderer: WebGLRenderer;
+  private readonly tuner: FrameTuner;
+  private readonly scene = new Scene();
+  private readonly camera = newCamera();
+  private readonly shape = chipShape();
+  private readonly observer: ResizeObserver;
+  private rows: readonly Row[];
+  private meshes: InstancedMesh[] = [];
+  private chips: Chip[][] = [];
+  private hand: { row: number; n: number } | null = null;
+  private held: { pointer: number; x: number; y: number; row: number; pile: number | null } | null = null;
+  /** The stack the keyboard works on. */
+  private picked = 0;
+  private gap = ROW.wide;
+  private frame = 0;
+  private dead = false;
+
+  constructor(private readonly opt: Options) {
+    this.rows = opt.rows;
+    this.renderer = newRenderer(opt.canvas);
+    this.tuner = new FrameTuner(this.renderer);
+    darkRoom(this.scene, this.renderer);
+    this.scene.fog = null;
+    const cloth = new Mesh(new PlaneGeometry(260, 260), new MeshStandardMaterial({ color: "#14533a", bumpMap: grain("cloth", 40), bumpScale: 0.8, roughness: 1 }));
+    cloth.rotation.x = -Math.PI / 2;
+    cloth.receiveShadow = true;
+    const lamp = new DirectionalLight("#ffe6c4", 2.6);
+    lamp.position.set(-14, 46, 6);
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(1024, 1024);
+    Object.assign(lamp.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 5, far: 100 });
+    lamp.shadow.normalBias = 0.03;
+    this.scene.add(cloth, lamp, new AmbientLight("#a9bcd8", 0.5));
+    this.build();
+
+    const c = opt.canvas;
+    c.addEventListener("pointerdown", this.onDown);
+    c.addEventListener("pointermove", this.onMove);
+    c.addEventListener("pointerup", this.onUp);
+    c.addEventListener("pointercancel", this.onCancel);
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(c.parentElement ?? c);
+    this.resize();
+  }
+
+  /** Other stacks to work on. */
+  set(rows: readonly Row[]) {
+    this.rows = rows;
+    this.hand = this.held = null;
+    this.picked = 0;
+    this.build();
+    this.resize();
+  }
+
+  private build() {
+    for (const m of this.meshes) {
+      m.removeFromParent();
+      m.dispose();
+      for (const x of m.material as MeshStandardMaterial[]) {
+        x.map?.dispose();
+        x.dispose();
+      }
+    }
+    this.meshes = this.rows.map((r) => {
+      const kind = CHIP_KINDS.find((k) => k.value === r.value)!;
+      const m = new InstancedMesh(this.shape, chipLook(kind), r.left + r.piles.reduce((a, b) => a + b, 0));
+      m.castShadow = m.receiveShadow = true;
+      // Chips move away from where the mesh was first measured.
+      m.frustumCulled = false;
+      this.scene.add(m);
+      return m;
+    });
+    this.chips = this.goals().map((row) => row.map(({ at, lean }) => ({ at: at.clone(), goal: at, tilt: lean, lean })));
+  }
+
+  private rowZ = (i: number) => (i - (this.rows.length - 1) / 2) * this.gap;
+  private get piles() {
+    return this.opt.split ? this.rows[0].piles.length : MAX_PILES;
+  }
+  private pileX = (k: number) => PILE_X + k * (this.opt.split ? 5 : 4.2);
+
+  /** Where every chip belongs: the stack from the bottom, then what was taken from its top. */
+  private goals(): { at: Vector3; lean: number }[][] {
+    return this.rows.map((row, i) => {
+      const z = this.rowZ(i);
+      const out = this.hand?.row === i ? this.hand.n : 0;
+      const wobble = (h: number, m: number) => (((h * 37 + i * 11 + m) % 9) / 9 - 0.5) * 0.14;
+      const column = (x: number, n: number, lift = 0) => Array.from({ length: n }, (_, h) => ({ at: new Vector3(x + wobble(h, 1), CHIP.h * (h + 0.5) + lift, z + wobble(h, 5)), lean: 0 }));
+      const to = nextPile(row, this.opt.split);
+      const from = this.pileX(to);
+      // Fanned out so that every chip shows, each leaning on the one before; over the piles where one lies there.
+      const gap = clamp((this.pileX(this.piles - 1) + 3 - from) / Math.max(out, 1), 0.55, 1.15);
+      const lean = Math.asin(CHIP.h / gap);
+      const up = (row.piles[to] ?? 0) * CHIP.h + (this.opt.split ? 1.5 : 0);
+      const fan = Array.from({ length: out }, (_, h) => ({ at: new Vector3(from + h * gap, CHIP.r * Math.sin(lean) + CHIP.h / 2 + up, z), lean }));
+      return [...column(STACK_X, row.left - out), ...fan, ...[...row.piles.keys()].reverse().flatMap((k) => column(this.pileX(k), row.piles[k]))];
+    });
+  }
+
+  private arrange() {
+    this.goals().forEach((row, i) =>
+      row.forEach(({ at, lean }, j) => {
+        this.chips[i][j].goal = at;
+        this.chips[i][j].lean = lean;
+      }),
+    );
+    this.wake();
+  }
+
+  // ── The hand ────────────────────────────────────────────────────────────
+
+  /** Chips slip off the stack, or back onto it, as the hand moves. */
+  private slip(row: number, n: number) {
+    const now = clamp(n, 0, this.rows[row].left);
+    if (this.hand?.row === row && this.hand.n === now) return;
+    if (now > 0 || this.hand) {
+      playCardSound("chip");
+      navigator.vibrate?.(4);
+    }
+    this.hand = { row, n: now };
+    this.opt.onHand(this.rows[row].value, now);
+    this.arrange();
+  }
+
+  private cut() {
+    const h = this.hand;
+    this.hand = null;
+    if (h && h.n > 0) this.change(h.row, pull(this.rows[h.row], h.n, this.opt.split));
+    else this.arrange();
+  }
+
+  private giveBack(row: number, pile: number) {
+    if (this.rows[row].piles[pile] > 0) this.change(row, undo(this.rows[row], pile, this.opt.split));
+  }
+
+  private change(row: number, next: Row) {
+    this.rows = this.rows.map((r, i) => (i === row ? next : r));
+    playCardSound("chips");
+    this.arrange();
+    this.opt.onRows(this.rows, row);
+  }
+
+  private screen(x: number, y: number, z: number) {
+    const box = this.opt.canvas.getBoundingClientRect();
+    const s = new Vector3(x, y, z).project(this.camera);
+    return { x: ((s.x + 1) / 2) * box.width, y: ((1 - s.y) / 2) * box.height };
+  }
+
+  private local(e: PointerEvent) {
+    const box = this.opt.canvas.getBoundingClientRect();
+    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  }
+
+  /** The stack or pile under the finger: the nearest to its middle line from the cloth to the top chip. Where they overlap, the one in front. */
+  private find(p: { x: number; y: number }) {
+    const all = this.rows.flatMap((r, row) => [
+      ...(r.left > 0 ? [{ row, pile: null as number | null, x: STACK_X, n: r.left }] : []),
+      ...r.piles.flatMap((n, pile) => (n > 0 ? [{ row, pile: pile as number | null, x: this.pileX(pile), n }] : [])),
+    ]);
+    const seen = all.map((c) => {
+      const [low, high] = [this.screen(c.x, 0, this.rowZ(c.row)), this.screen(c.x, c.n * CHIP.h, this.rowZ(c.row))];
+      return { ...c, d: Math.hypot(p.x - low.x, p.y - clamp(p.y, high.y, low.y)) };
+    });
+    const best = seen.reduce<(typeof seen)[number] | null>((a, b) => (a && a.d < b.d ? a : b), null);
+    return best && best.d < NEAR ? best : null;
+  }
+
+  /** Screen pixels the hand moves for one chip. */
+  private get perChip() {
+    return Math.max(STEP.px, this.screen(STEP.cm, 0, 0).x - this.screen(0, 0, 0).x);
+  }
+
+  private onDown = (e: PointerEvent) => {
+    if (this.held || e.button !== 0) return;
+    const p = this.local(e);
+    const hit = this.find(p);
+    if (!hit) return;
+    this.held = { pointer: e.pointerId, ...p, row: hit.row, pile: hit.pile };
+    this.picked = hit.row;
+    try {
+      this.opt.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // The pointer is already gone.
+    }
+    if (hit.pile === null) this.slip(hit.row, 0);
+  };
+
+  private onMove = (e: PointerEvent) => {
+    const h = this.held;
+    if (!h || h.pointer !== e.pointerId) return;
+    // The release was missed.
+    if (e.buttons === 0) return this.onCancel(e);
+    if (h.pile !== null) return;
+    const p = this.local(e);
+    this.slip(h.row, Math.floor(Math.hypot(p.x - h.x, p.y - h.y) / this.perChip));
+  };
+
+  private onUp = (e: PointerEvent) => {
+    const h = this.held;
+    if (!h || h.pointer !== e.pointerId) return;
+    this.held = null;
+    if (h.pile === null) return this.cut();
+    // A tap on a pile puts it back.
+    const p = this.local(e);
+    if (Math.hypot(p.x - h.x, p.y - h.y) < 12) this.giveBack(h.row, h.pile);
+  };
+
+  private onCancel = (e: PointerEvent) => {
+    if (this.held?.pointer !== e.pointerId) return;
+    this.held = this.hand = null;
+    this.arrange();
+  };
+
+  /** Up and down pick a stack, right takes one more chip, left puts one (or the last pile) back, space cuts. */
+  key(name: string): boolean {
+    if (this.held) return false;
+    const row = this.rows[this.picked];
+    const n = this.hand?.row === this.picked ? this.hand.n : 0;
+    if (name === "ArrowUp" || name === "ArrowDown") {
+      this.hand = null;
+      this.picked = clamp(this.picked + (name === "ArrowUp" ? -1 : 1), 0, this.rows.length - 1);
+      this.opt.onHand(this.rows[this.picked].value, 0);
+      this.arrange();
+    } else if (name === "ArrowRight") this.slip(this.picked, n + 1);
+    else if (name === "ArrowLeft" && n > 0) this.slip(this.picked, n - 1);
+    else if (name === "ArrowLeft") {
+      const last = row.piles.findLastIndex((p) => p > 0);
+      if (last >= 0) this.giveBack(this.picked, last);
+    } else if (name === " ") this.cut();
+    else return false;
+    return true;
+  }
+
+  // ── Frames ──────────────────────────────────────────────────────────────
+
+  private resize() {
+    const box = (this.opt.canvas.parentElement ?? this.opt.canvas).getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    this.renderer.setSize(box.width, box.height, false);
+    this.camera.aspect = box.width / box.height;
+    this.camera.updateProjectionMatrix();
+    this.gap = this.camera.aspect < 1.3 ? ROW.tall : ROW.wide;
+    const [top, low] = [this.rowZ(0) - 3, this.rowZ(this.rows.length - 1) - 2];
+    // `fit` leaves half a card around each spot. The amounts stand left of the stacks; tall stacks and the winners' names need room at the back.
+    const wide = Math.max(this.pileX(this.piles - 1) - 2, -STACK_X + 2);
+    const view = fit([-wide, wide].flatMap((x) => [{ x, z: top }, { x, z: low }]), this.camera.aspect, 1.02);
+    this.camera.position.copy(view.position);
+    this.camera.lookAt(view.target);
+    this.camera.updateMatrixWorld();
+    this.arrange();
+  }
+
+  private wake() {
+    // Until it is drawn, what `tell` said is out of date.
+    this.opt.canvas.dataset.busy = "true";
+    if (!this.frame && !this.dead) this.frame = requestAnimationFrame(this.draw);
+  }
+
+  private draw = (now: number) => {
+    this.frame = 0;
+    if (this.dead) return;
+    this.tuner.frame(now);
+    const share = this.opt.reduced ? 1 : 0.32;
+    let far = 0;
+    this.chips.forEach((row, i) => {
+      row.forEach((c, j) => {
+        c.at.lerp(c.goal, share);
+        c.tilt += (c.lean - c.tilt) * share;
+        const d = c.at.distanceTo(c.goal);
+        far = Math.max(far, d);
+        // Carried over the other chips, not through them.
+        const at = c.at.clone().setY(c.at.y + Math.min(d, 6) * 0.35);
+        const turn = new Quaternion().setFromEuler(new Euler(0, 0, c.tilt)).multiply(new Quaternion().setFromEuler(new Euler(0, c.lean ? 0 : j * 1.7, 0)));
+        this.meshes[i].setMatrixAt(j, new Matrix4().compose(at, turn, new Vector3(1, 1, 1)));
+      });
+      this.meshes[i].instanceMatrix.needsUpdate = true;
+    });
+    this.placeLabels();
+    this.renderer.render(this.scene, this.camera);
+    this.tell(far > 0.02);
+    if (far > 0.02) this.wake();
+    else this.tuner.rest();
+  };
+
+  private placeLabels() {
+    for (const el of this.opt.labels.children as HTMLCollectionOf<HTMLElement>) {
+      const [kind, id] = (el.dataset.at ?? "").split(":");
+      const n = Number(id);
+      const p = kind === "row" ? this.screen(STACK_X - 4, 0, this.rowZ(n)) : this.screen(this.pileX(n), 0, this.rowZ(0) - 5);
+      el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
+    }
+  }
+
+  /** Where the stacks are on screen, for tests that cut with a real pointer. */
+  private tell(moving: boolean) {
+    const data = this.opt.canvas.dataset;
+    data.stacks = this.rows.map((r, i) => Object.values(this.screen(STACK_X, (r.left * CHIP.h) / 2, this.rowZ(i))).map((v) => v.toFixed(1)).join()).join(";");
+    data.chip = this.perChip.toFixed(1);
+    data.left = this.rows.map((r) => r.left).join();
+    data.busy = String(moving);
+  }
+
+  dispose() {
+    this.dead = true;
+    cancelAnimationFrame(this.frame);
+    this.observer.disconnect();
+    const c = this.opt.canvas;
+    c.removeEventListener("pointerdown", this.onDown);
+    c.removeEventListener("pointermove", this.onMove);
+    c.removeEventListener("pointerup", this.onUp);
+    c.removeEventListener("pointercancel", this.onCancel);
+    dispose(this.scene);
+    this.scene.environment?.dispose();
+    this.renderer.dispose();
+    // Browsers allow only a few 3D canvases: one that has left the page gives its place back at once.
+    if (!c.isConnected) this.renderer.forceContextLoss();
+  }
+}

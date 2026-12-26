@@ -17,6 +17,11 @@ describe("dealing with the keyboard", () => {
       for (const players of [2, 3, 6, 8])
         for (const s of states(withPrep(dealHand(players, kind, "keys")))) {
           const now = expectedAction(s);
+          // Done on the chip desk.
+          if (["count", "change", "split"].includes(s.step)) {
+            expect(choices(s)).toEqual([]);
+            continue;
+          }
           const list = choices(s);
           const labels = list.map((c) => `${c.key}:${c.n}:${c.pot}`);
           expect(new Set(labels).size).toBe(labels.length);
@@ -76,6 +81,8 @@ describe("the result", () => {
     ]);
     const spread = { seen: 50, score: 93 };
     expect(report([noteOf(start, { type: "prep", move: "fan", spread }, null)])[0].spread).toEqual(spread);
+    const pitched = (how: "good" | "short") => noteOf(dealt, { type: "card", to: 0, landing: { x: 0, z: 0, miss: 0, how } }, null);
+    expect(report([pitched("good"), pitched("short"), { stage: "deal" }])[0].pitched).toEqual({ all: 2, good: 1 });
     expect([clock(0), clock(61_900), clock(754_000)]).toEqual(["0:00", "1:01", "12:34"]);
   });
 });

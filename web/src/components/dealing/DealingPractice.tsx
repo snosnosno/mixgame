@@ -6,17 +6,20 @@ import { track } from "@/lib/analytics";
 import { countGame } from "@/ads/gate";
 import { randomSeed } from "@/poker/core/rng";
 import { withPrep, type DealState } from "@/dealing/deal";
+import type { CountNote } from "@/dealing/chipWork";
 import { anyKind, dealHand, SCENARIOS, type Scenario } from "@/dealing/scenario";
 import { AdGate } from "../AdGate";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { IconDealing, IconPlay } from "../Icons";
 import { PageShell, PlayerCountPicker, StartScreen } from "../Shell";
+import { ChipDrill, ChipResult } from "./ChipDrill";
 import { DealingTable } from "./DealingTable";
 import { HandResult, type Result } from "./HandResult";
 
 type Phase = "start" | "ad" | "playing" | "over";
-type Kind = Scenario | "any";
+/** "chips": no hand, only stacks to count. */
+type Kind = Scenario | "any" | "chips";
 const MAX_PLAYERS = 8;
 
 /** Asked once: every 3D canvas made for the question would count against the browser's limit. */
@@ -25,7 +28,7 @@ let webgl: boolean | undefined;
 /** three.js and a 3D canvas, checked before the hand is paid for. */
 async function tableReady(): Promise<boolean> {
   try {
-    await import("./scene");
+    await Promise.all([import("./scene"), import("./deskScene")]);
     webgl ??= document.createElement("canvas").getContext("webgl2") !== null;
     return webgl;
   } catch (e) {
@@ -43,6 +46,9 @@ export function DealingPractice() {
   const [hand, setHand] = useState<{ n: number; start: DealState } | null>(null);
   const [button, setButton] = useState<number | undefined>();
   const [result, setResult] = useState<Result | null>(null);
+  const [counted, setCounted] = useState<CountNote[]>([]);
+  /** Counts the rounds, so each starts afresh. */
+  const [round, setRound] = useState(0);
   const [loading, setLoading] = useState(false);
   const [no3d, setNo3d] = useState(false);
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
@@ -67,19 +73,27 @@ export function DealingPractice() {
     const step = await begin();
     if (step === "busy") return;
     if (step !== "ok") return setPhase(step === "ad" ? "ad" : "start");
-    const n = (hand?.n ?? 0) + 1;
-    // The first hand has a new deck: check it and wash it. After that it is only shuffled.
-    setHand({ n, start: withPrep(dealHand(players, kind === "any" ? anyKind(Math.random) : kind, randomSeed(), button !== undefined && button < players ? button : undefined), n === 1) });
+    setRound(round + 1);
     track("dealing-start");
+    if (kind === "chips") return setPhase("playing");
+    const n = round + 1;
+    setHand({ n, start: withPrep(dealHand(players, kind === "any" ? anyKind(Math.random) : kind, randomSeed(), button !== undefined && button < players ? button : undefined)) });
     setPhase("playing");
   };
 
-  const finish = (r: Result, next: number) => {
-    setButton(next);
-    setResult(r);
+  const over = () => {
     countGame();
     track("dealing-finish");
     setPhase("over");
+  };
+  const finish = (r: Result, next: number) => {
+    setButton(next);
+    setResult(r);
+    over();
+  };
+  const finishCount = (notes: CountNote[]) => {
+    setCounted(notes);
+    over();
   };
 
   // Another table: the button starts anywhere. Two players cannot make a side pot.
@@ -88,7 +102,7 @@ export function DealingPractice() {
     setButton(undefined);
     if (n < 3 && kind === "sidePot") setKind("any");
   };
-  const kinds: readonly Kind[] = ["any", ...SCENARIOS.filter((k) => players > 2 || k !== "sidePot")];
+  const kinds: readonly Kind[] = ["any", "chips", ...SCENARIOS.filter((k) => players > 2 || k !== "sidePot")];
   const busy = starting || loading;
 
   return (
@@ -100,7 +114,7 @@ export function DealingPractice() {
           icon={<IconDealing className="h-9 w-9" />}
           title={t("dealing")}
           steps={t("steps_dealing").split("|")}
-          note={t("dealIntro")}
+          note={t(kind === "chips" ? "chipIntro" : "dealIntro")}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
               <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={busy} onClick={() => void deal()}>
@@ -117,7 +131,7 @@ export function DealingPractice() {
         >
           {/* The hand being started keeps the setup it was started with. */}
           <fieldset disabled={busy} className="flex flex-col items-center gap-5">
-            <PlayerCountPicker value={players} onChange={seat} max={MAX_PLAYERS} />
+            {kind !== "chips" && <PlayerCountPicker value={players} onChange={seat} max={MAX_PLAYERS} />}
             <label className="flex flex-col items-center gap-2.5">
               <span className="eyebrow">{t("dealKind")}</span>
               <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className="h-11 min-w-48 rounded-2xl border border-white/15 bg-felt-950/60 px-4 text-center text-[17px] font-bold text-ivory transition hover:border-gold-400/50 focus-visible:outline-2 focus-visible:outline-gold-300">
@@ -132,8 +146,10 @@ export function DealingPractice() {
         </StartScreen>
       )}
       {phase === "ad" && <AdGate onDone={() => void deal()} onLater={() => setPhase("start")} />}
-      {phase === "playing" && hand && <DealingTable key={hand.n} start={hand.start} onEnd={finish} />}
-      {phase === "over" && result && <HandResult result={result} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
+      {phase === "playing" && kind === "chips" && <ChipDrill key={round} onEnd={finishCount} />}
+      {phase === "playing" && kind !== "chips" && hand && <DealingTable key={hand.n} start={hand.start} onEnd={finish} />}
+      {phase === "over" && kind === "chips" && <ChipResult notes={counted} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
+      {phase === "over" && kind !== "chips" && result && <HandResult result={result} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
     </PageShell>
   );
 }
