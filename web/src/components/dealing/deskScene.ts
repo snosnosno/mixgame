@@ -35,6 +35,10 @@ interface Chip {
 const ROW = { wide: 6.4, tall: 8.6 };
 const STACK_X = -8.5;
 const PILE_X = -3.6;
+/** Counting: the first pile stays where the stack stood, the others follow this far apart (cm). */
+const COUNT_GAP = 4.9;
+/** The rest of the stack holds on to a pile for this much of the way, then snaps off to the next place. */
+const HOLD = 0.6;
 /** The hand moves this far (cm on the cloth, but never less than a finger can feel) for each chip. */
 const STEP = { cm: 1.5, px: 15 };
 /** A finger this near (px) to a stack or pile means it. */
@@ -51,7 +55,8 @@ export class DeskScene {
   private rows: readonly Row[];
   private meshes: InstancedMesh[] = [];
   private chips: Chip[][] = [];
-  private hand: { row: number; n: number } | null = null;
+  /** `slide`: how far, in piles, the stack has come off the next pile (counting). */
+  private hand: { row: number; n: number; slide: number } | null = null;
   private held: { pointer: number; x: number; y: number; row: number; pile: number | null } | null = null;
   /** The stack the keyboard works on. */
   private picked = 0;
@@ -121,11 +126,12 @@ export class DeskScene {
   private get piles() {
     return this.opt.split ? this.rows[0].piles.length : MAX_PILES;
   }
-  private pileX = (k: number) => PILE_X + k * (this.opt.split ? 5 : 4.2);
+  private pileX = (k: number) => (this.opt.count ? STACK_X + k * COUNT_GAP : PILE_X + k * (this.opt.split ? 5 : 4.2));
+  private stackX = (row: Row) => (this.opt.count ? this.pileX(row.piles.length) : STACK_X);
 
   private fanGap = (pile: number, n: number) => clamp((this.pileX(this.piles - 1) + 3 - this.pileX(pile)) / Math.max(n, 1), 0.55, 1.15);
-  /** Counting ends with the last pile spread, and a short one is spread while it grows. */
-  private spread = (row: Row, pile: number) => this.opt.count && pile === row.piles.length - 1 && (row.left === 0 || row.piles[pile] < groupOf(row.value));
+  /** Counting ends with the last pile spread. */
+  private spread = (row: Row, pile: number) => this.opt.count && row.left === 0 && pile === row.piles.length - 1;
 
   /** Where every chip belongs: the stack from the bottom, then what was taken from its top. */
   private goals(): { at: Vector3; lean: number }[][] {
@@ -134,16 +140,21 @@ export class DeskScene {
       const out = this.hand?.row === i ? this.hand.n : 0;
       const wobble = (h: number, m: number) => (((h * 37 + i * 11 + m) % 9) / 9 - 0.5) * 0.14;
       const column = (x: number, n: number, lift = 0) => Array.from({ length: n }, (_, h) => ({ at: new Vector3(x + wobble(h, 1), CHIP.h * (h + 0.5) + lift, z + wobble(h, 5)), lean: 0 }));
-      // Fanned out so that every chip shows, each leaning on the one before.
+      // Pushed over to the right so that every chip shows: the bottom one lies flat, each of the others leans on the one to its left.
       const fan = (to: number, n: number, up = 0) => {
         const gap = this.fanGap(to, n);
         const lean = Math.asin(CHIP.h / gap);
-        return Array.from({ length: n }, (_, h) => ({ at: new Vector3(this.pileX(to) + h * gap, CHIP.r * Math.sin(lean) + CHIP.h / 2 + up, z), lean }));
+        return Array.from({ length: n }, (_, h) => ({ at: new Vector3(this.pileX(to) + h * gap, (h && CHIP.r * Math.sin(lean)) + CHIP.h / 2 + up, z), lean: h && -lean }));
       };
       if (this.opt.count) {
         const laid = lay(row, out);
         const piles = laid.piles.map((n, k) => (this.spread(laid, k) ? fan(k, n) : column(this.pileX(k), n)));
-        return [...column(STACK_X, laid.left), ...piles.reverse().flat()];
+        const x = this.stackX(laid);
+        const slide = this.hand?.row === i ? this.hand.slide : 0;
+        const group = groupOf(row.value);
+        // The next pile stays where it is while the rest slides off it; the last chips only lean over, until they spread.
+        const rest = laid.left > group ? [...column(x, group), ...column(x + slide * COUNT_GAP, laid.left - group, group * CHIP.h)] : column(x, laid.left).map((c, h) => ({ ...c, at: c.at.setX(c.at.x + h * slide * 0.4) }));
+        return [...piles.flat(), ...rest];
       }
       const to = nextPile(row, this.opt.split);
       // Over the piles where one lies there.
@@ -169,12 +180,25 @@ export class DeskScene {
     const now = clamp(n, 0, this.rows[row].left);
     if (this.hand?.row === row && this.hand.n === now) return;
     if (now > 0 || this.hand) {
-      const full = this.opt.count && now > (this.hand?.n ?? 0) && now % groupOf(this.rows[row].value) === 0;
-      playCardSound(full ? "chips" : "chip");
+      playCardSound("chip");
       navigator.vibrate?.(4);
     }
-    this.hand = { row, n: now };
+    this.hand = { row, n: now, slide: 0 };
     this.opt.onHand(this.rows[row].value, now);
+    this.arrange();
+  }
+
+  /** Counting: the stack goes to the right with the hand, `way` piles far, and leaves a pile behind at each place. */
+  private leave(row: number, way: number) {
+    const { left, value } = this.rows[row];
+    const group = groupOf(value);
+    const piles = clamp(Math.floor(way + 1 - HOLD), 0, Math.ceil(left / group));
+    const n = Math.min(piles * group, left);
+    if (n !== (this.hand?.row === row ? this.hand.n : 0)) {
+      playCardSound("cut");
+      navigator.vibrate?.(18);
+    }
+    this.hand = { row, n, slide: n === left ? 0 : clamp(way - piles, 0, HOLD) };
     this.arrange();
   }
 
@@ -183,18 +207,16 @@ export class DeskScene {
     this.hand = null;
     if (!h || h.n === 0) return this.arrange();
     const row = this.rows[h.row];
-    const group = groupOf(row.value);
-    // Counting: a pile that was begun is filled up.
-    this.change(h.row, this.opt.count ? lay(row, Math.ceil(h.n / group) * group) : pull(row, h.n, this.opt.split));
+    this.change(h.row, this.opt.count ? lay(row, h.n) : pull(row, h.n, this.opt.split), !this.opt.count);
   }
 
   private giveBack(row: number, pile: number) {
     if (this.rows[row].piles[pile] > 0) this.change(row, this.opt.count ? undoFrom(this.rows[row], pile) : undo(this.rows[row], pile, this.opt.split));
   }
 
-  private change(row: number, next: Row) {
+  private change(row: number, next: Row, sound = true) {
     this.rows = this.rows.map((r, i) => (i === row ? next : r));
-    playCardSound("chips");
+    if (sound) playCardSound("chips");
     this.arrange();
     this.opt.onRows(this.rows, row);
   }
@@ -213,7 +235,7 @@ export class DeskScene {
   /** The stack or pile under the finger: the nearest to its middle line from the cloth to the top chip. Where they overlap, the one in front. */
   private find(p: { x: number; y: number }) {
     const all = this.rows.flatMap((r, row) => [
-      ...(r.left > 0 ? [{ row, pile: null as number | null, x: STACK_X, n: r.left, wide: 0 }] : []),
+      ...(r.left > 0 ? [{ row, pile: null as number | null, x: this.stackX(r), n: r.left, wide: 0 }] : []),
       ...r.piles.flatMap((n, pile) => (n > 0 ? [{ row, pile: pile as number | null, x: this.pileX(pile), n: this.spread(r, pile) ? 1 : n, wide: this.spread(r, pile) ? (n - 1) * this.fanGap(pile, n) : 0 }] : [])),
     ]);
     const seen = all.map((c) => {
@@ -230,6 +252,8 @@ export class DeskScene {
     return Math.max(STEP.px, this.screen(STEP.cm, 0, 0).x - this.screen(0, 0, 0).x);
   }
 
+  private perPile = (row: number) => this.screen(COUNT_GAP, 0, this.rowZ(row)).x - this.screen(0, 0, this.rowZ(row)).x;
+
   private onDown = (e: PointerEvent) => {
     if (this.held || e.button !== 0) return;
     const p = this.local(e);
@@ -242,7 +266,7 @@ export class DeskScene {
     } catch {
       // The pointer is already gone.
     }
-    if (hit.pile === null) this.slip(hit.row, 0);
+    if (hit.pile === null && !this.opt.count) this.slip(hit.row, 0);
   };
 
   private onMove = (e: PointerEvent) => {
@@ -252,6 +276,7 @@ export class DeskScene {
     if (e.buttons === 0) return this.onCancel(e);
     if (h.pile !== null) return;
     const p = this.local(e);
+    if (this.opt.count) return this.leave(h.row, (p.x - h.x) / this.perPile(h.row));
     this.slip(h.row, Math.floor(Math.hypot(p.x - h.x, p.y - h.y) / this.perChip));
   };
 
@@ -281,6 +306,9 @@ export class DeskScene {
       this.picked = clamp(this.picked + (name === "ArrowUp" ? -1 : 1), 0, this.rows.length - 1);
       this.opt.onHand(this.rows[this.picked].value, 0);
       this.arrange();
+    } else if (this.opt.count && (name === "ArrowRight" || name === " ")) {
+      if (row.left > 0) this.leave(this.picked, 1);
+      this.cut();
     } else if (name === "ArrowRight") this.slip(this.picked, n + 1);
     else if (name === "ArrowLeft" && n > 0) this.slip(this.picked, n - 1);
     else if (name === "ArrowLeft") {
@@ -346,16 +374,16 @@ export class DeskScene {
     for (const el of this.opt.labels.children as HTMLCollectionOf<HTMLElement>) {
       const [kind, id] = (el.dataset.at ?? "").split(":");
       const n = Number(id);
-      const p = kind === "row" ? this.screen(STACK_X - 4, 0, this.rowZ(n)) : this.screen(this.pileX(n), 0, this.rowZ(0) - 5);
-      el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
+      const p = kind === "row" ? this.screen(STACK_X - 2.4, 0, this.rowZ(n)) : this.screen(this.pileX(n), 0, this.rowZ(0) - 5);
+      el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(${kind === "row" ? -100 : -50}%, -50%)`;
     }
   }
 
   /** Where the stacks are on screen, for tests that cut with a real pointer. */
   private tell(moving: boolean) {
     const data = this.opt.canvas.dataset;
-    data.stacks = this.rows.map((r, i) => Object.values(this.screen(STACK_X, (r.left * CHIP.h) / 2, this.rowZ(i))).map((v) => v.toFixed(1)).join()).join(";");
-    data.chip = this.perChip.toFixed(1);
+    data.stacks = this.rows.map((r, i) => Object.values(this.screen(this.stackX(r), (r.left * CHIP.h) / 2, this.rowZ(i))).map((v) => v.toFixed(1)).join()).join(";");
+    data.chip = (this.opt.count ? this.perPile(0) / 5 : this.perChip).toFixed(1);
     data.left = this.rows.map((r) => r.left).join();
     data.busy = String(moving);
   }

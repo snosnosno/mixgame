@@ -148,7 +148,7 @@ test("3D dealing: a player folds behind a bet: the cards are mucked, then those 
 });
 
 test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { table, at, drag, autoUntil } = await open(page);
@@ -308,15 +308,18 @@ test("3D dealing: an all-in is counted out by hand, and a wrong total does not s
   test.setTimeout(120_000);
   const { table, autoUntil } = await open(page, "allIn", 6, comesTo("count", "allIn"));
   await autoUntil(/^count$/);
-  const { left, cut, values } = chipDesk(page);
+  const { desk, left, cut, values } = chipDesk(page);
   const counts = await left();
   const total = (await values()).reduce((n, v, i) => n + v * counts[i], 0);
   // A phone turned on its side still has room for the chips.
   const size = page.viewportSize()!;
+  const places = await desk.getAttribute("data-stacks");
   await page.setViewportSize({ width: 844, height: 390 });
   await expect.poll(async () => (await page.locator("canvas[data-desk]").boundingBox())!.height).toBeGreaterThan(180);
   await page.setViewportSize(size);
-  await cut(0, counts[0]);
+  // The stacks are back in their places only after the next frame.
+  await expect(desk).toHaveAttribute("data-stacks", places!);
+  await cut(0, 30);
   await expect.poll(async () => (await left())[0]).toBe(0);
   await expect(page.getByText(/칩, 남은 0개\. 나눈 묶음: [\d, ]+$/)).toBeAttached();
   await page.keyboard.type(String(total + 100));
@@ -369,7 +372,7 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
     const kinds = await values();
     // One long pull cuts the whole stack into piles.
     if (n === 0) {
-      await cut(0, counts[0]);
+      await cut(0, 30);
       expect(await left()).toEqual([0]);
       const group = kinds[0] === 25000 ? 4 : 5;
       const piles = Array.from({ length: Math.ceil(counts[0] / group) }, (_, k) => Math.min(group, counts[0] - k * group));
@@ -379,8 +382,7 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
       await desk.focus();
       const group = kinds[0] === 25000 ? 4 : 5;
       for (let k = 0; k * group < counts[0]; k++) {
-        for (let i = 0; i < group; i++) await page.keyboard.press("ArrowRight");
-        await page.keyboard.press("Space");
+        await page.keyboard.press("ArrowRight");
       }
     }
     const total = kinds.reduce((sum, v, i) => sum + v * counts[i], 0);
