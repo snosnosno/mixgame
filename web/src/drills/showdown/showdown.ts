@@ -279,8 +279,8 @@ export const EXAMPLE_UNIT = 10;
 
 /**
  * Who gets what from this showdown. Board games: the button is taken to be in front of the last
- * player, so Player 1 is first to its left and gets an odd chip first. Stud: the winner whose
- * winning five holds the highest card (suit included) gets it. Split draw games: the odd chip between
+ * player, so Player 1 is first to its left and gets an odd chip first. Stud: the suit of the top card
+ * decides, higher in a high half, lower in a low half (oddChipByCard). Split draw games: the odd chip between
  * halves goes to the 2-7 (badeucey) or A-5 (badacey) half (06 §2).
  */
 export const showdownPayout = (q: ShowdownQuestion, spec: VariantSpec = getVariant(q.variant)) =>

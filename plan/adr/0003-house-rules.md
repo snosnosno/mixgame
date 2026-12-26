@@ -71,7 +71,7 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 | 2-7 | A는 항상 하이, A-5-4-3-2는 스트레이트 아님(A 하이), 최고 7-5-4-3-2 | `low27`. 6-5-4-3-2는 스트레이트(목록에는 없으나 "스트레이트는 불리" 규칙으로 판단) |
 | A-5 | A 로우, 스트레이트·플러시 무시, 최고 5-4-3-2-A | `lowA5` |
 | O8 홀수 칩 | 하이 쪽. 하이/로우 안의 동점은 "worst position (left of to button)" — 오기로 보이며 "버튼 왼쪽에 가장 가까운 사람"으로 해석 | 06 §2와 같음 |
-| Stud8 홀수 칩 | 하이 쪽. 동점이면 승리한 5장 중 가장 높은 카드(무늬) | 06 §2와 같음 |
+| Stud8 홀수 칩 | 하이 쪽. 동점이면 승리한 5장 중 가장 높은 카드(무늬) | 06 §2와 같음. 로우는 2026-12-27 결정으로 낮은 무늬 |
 | 라즈 브링인 | "가장 높은 도어 카드"가 브링인. A를 하이로 볼지 로우로 볼지 **명시 없음** | A는 로우(라즈는 A 로우 게임) → K가 가장 높음. `razzAceLowForBringIn: true`, Robert's Rules 관행과 같음 |
 | 스터드 4구 동점 | "highest high card by suit" | 무늬 포함 가장 높은 카드를 가진 사람 |
 | 바두기 | A 로우, 중복 랭크·무늬 무시, 높은 카드부터 비교, 최고 4-3-2-A, 4장 > 3장 > 2장 | `badugi` |
@@ -87,7 +87,7 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 - 라즈 3구 브링인 동점: **원문에 없음.** 스터드의 반대로 무늬가 높은 쪽이 브링인(해설에 "원문에 없어 스터드와 반대로 적용" 표시).
 - 4구 오픈 페어 더블 벳: **원문에 없음.** 적용하지 않음(4구는 스몰 벳).
 - 카드 부족: "stub and the burns … scramble, burn a card, deal"; 부족하면 "burn a card and turn a single community card". 폴드 카드는 쓰지 않음.
-- 스터드 하이로 홀수 칩: 하이 쪽, 같은 쪽 안에서는 "highest high card in their winning five-card hand".
+- 스터드 하이로 홀수 칩: 하이 쪽, 같은 쪽 안에서는 "highest high card in their winning five-card hand". (로우는 2026-12-27 결정으로 낮은 무늬)
 
 ### Phase 6 드로우 재대조 (2026-12-06, deucetoseven · badugi)
 - 2-7 순위 예시 12개(#1 7-5-4-3-2 … #12 J 하이 플러시)를 원문 순서 그대로 테스트(`drills/lowCompare/lowCompare.test.ts`). A-5-4-3-2는 "not a straight - ace-high", 7-6-5-4-3은 "a lower straight".
@@ -102,7 +102,7 @@ A는 B보다 종목 범위가 넓고 C보다 유연합니다. 원문 오기 위�
 ### Phase 7 사이드팟·분배 재대조 (2026-12-06, texasholdem · omahahilo · sevencardstud · razz · badeucey · badacey)
 - 홀덤: "odd chip … to the player in the worst position (the player closest to the button clockwise)". 버튼 게임 기본 순서와 같음.
 - O8: 하이로 사이 홀수 칩은 하이, 같은 쪽 동점은 버튼 기준. 기존 해석 유지.
-- 스터드·라즈: "odd chip awarded to player with the highest high card in their five-card hand". 라즈는 A를 가장 낮은 카드로 봄(동점 승자는 숫자가 같아 실제로는 무늬가 정함).
+- 스터드·라즈: "odd chip awarded to player with the highest high card in their five-card hand". 라즈는 A를 가장 낮은 카드로 봄(동점 승자는 숫자가 같아 실제로는 무늬가 정함). → 2026-12-27 사용자 결정: 라즈·Stud8 로우는 원문과 달리 **낮은 무늬**가 받음(06 §2).
 - 바듀시: "awarded to the hand that wins the 2-7 portion", 각 쪽 안에서는 "first active player immediately clockwise from the button". `oddChipSideFor` → `"27"`.
 - 바데시: 원문이 아직도 "2-7 portion"과 "either the 2-7 or the Badugi side"라고 씀(바듀시 문장 복사로 보임). **A-5 쪽으로 해석** 유지(`oddChipSideFor` → `"a5"`). 2026-12-06 사용자 확정.
 - 사이드팟·콜되지 않은 벳: APT 종목 페이지에는 계산 절차가 없음. 표준 절차(Robert's Rules: 콜되지 않은 금액은 돌려주고, 올인 금액마다 팟을 나눔)로 구현하고 06 §1에 앱 해석을 적음. TDA 원문 페이지는 이번 세션에서 본문을 읽지 못해(내장 문서) 대조하지 못함.

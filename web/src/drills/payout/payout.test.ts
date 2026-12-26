@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
+import { rankLabel } from "@/poker/core/cards";
+import { showdown } from "@/poker/showdown";
 import { cardValue } from "@/poker/stud";
 import { splitSides, oddChipSideFor } from "@/poker/betting/payout";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
@@ -22,8 +24,24 @@ describe("payout drill (06 §2)", () => {
     for (const id of ["stud", "stud8", "razz"]) {
       for (let i = 0; i < 400; i++) {
         const q = generatePayout(getVariant(id), createRng(`dup:${id}:${i}`), { players: 6 });
-        const shown = q.sides.flatMap((s) => (s.cards ?? []).flatMap((c, seat) => (c ? [{ c, seat }] : [])));
+        const shown = q.sides.flatMap((s) => (s.cards ?? []).flatMap((five, seat) => (five ?? []).map((c) => ({ c, seat }))));
         for (const x of shown) for (const y of shown) if (x !== y && x.c === y.c) expect(x.seat).toBe(y.seat);
+      }
+    }
+  });
+  it("stud: tied winners show the same five ranks, and the shown cards win as asked", () => {
+    for (const id of ["stud", "stud8", "razz"]) {
+      const spec = getVariant(id);
+      for (let i = 0; i < 100; i++) {
+        const q = generatePayout(spec, createRng(`five:${id}:${i}`), { players: 6 });
+        const hands = Array.from({ length: q.players }, (_, seat) => [...new Set(q.sides.flatMap((s) => s.cards?.[seat] ?? []))]);
+        const shown = hands.flatMap((h, seat) => (h.length ? [seat] : []));
+        const judged = showdown(spec, { hands: shown.map((seat) => hands[seat]) });
+        q.sides.forEach((s, k) => {
+          expect(judged.sides[k].winners.map((w) => shown[w])).toEqual(s.winners);
+          expect(new Set(s.winners.map((w) => s.cards![w]!.map(rankLabel).join())).size).toBe(s.winners.length ? 1 : 0);
+          for (const w of s.winners) expect(hands[w].length).toBeLessThanOrEqual(7);
+        });
       }
     }
   });
@@ -37,12 +55,12 @@ describe("payout drill (06 §2)", () => {
     expect(buttonOrder(4, 3)).toEqual([0, 1, 2, 3]);
   });
 
-  it("stud order: highest card with suit; A counts low in a low half (razz, stud8 low)", () => {
-    const high = { half: "high" as const, rule: "standard" as const, winners: [0, 2], cards: ["KC", null, "KD"] };
+  it("stud order: top card by suit, higher first in a high half, lower first in a low half (A low)", () => {
+    const high = { half: "high" as const, rule: "standard" as const, winners: [0, 2], cards: [["KC", "QD", "JD", "10D", "9D"], null, ["KD", "QC", "JC", "10C", "9C"]] };
     expect(studOrder(high)).toEqual([2, 0]);
-    const low = { half: "low" as const, rule: "a5" as const, winners: [0, 1], cards: ["8S", "8H"] };
-    expect(studOrder(low)).toEqual([0, 1]);
-    const ace = { half: "low" as const, rule: "a5" as const, winners: [0, 1], cards: ["AS", "2C"] };
+    const low = { half: "low" as const, rule: "a5" as const, winners: [0, 1, 2], cards: [["8S", "6C", "4C", "2C", "AC"], ["8C", "6S", "4S", "2S", "AS"], ["8D", "6H", "4H", "2H", "AH"]] };
+    expect(studOrder(low)).toEqual([1, 2, 0]);
+    const ace = { half: "low" as const, rule: "a5" as const, winners: [0, 1], cards: [["5S", "4C", "3C", "2C", "AC"], ["5H", "4S", "3S", "2S", "AS"]] };
     expect(studOrder(ace)).toEqual([1, 0]);
   });
 
@@ -85,8 +103,8 @@ describe("payout drill (06 §2)", () => {
             expect(pos).toEqual([...pos].sort((a, b) => a - b));
           } else {
             const aceLow = side.half === "low";
-            const vals = side.winners.map((w) => cardValue(qs.cards![w]!, aceLow));
-            expect(vals).toEqual([...vals].sort((a, b) => b - a));
+            const vals = side.winners.map((w) => cardValue(qs.cards![w]![0], aceLow));
+            expect(vals).toEqual([...vals].sort((a, b) => (aceLow ? a - b : b - a)));
           }
           expect(side.each).toEqual([...side.each].sort((a, b) => b - a));
           if (side.oddChips.length) odd++;

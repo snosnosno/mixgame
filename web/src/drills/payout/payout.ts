@@ -1,8 +1,8 @@
 import type { Rng } from "@/poker/core/rng";
-import { RANK_LABELS, shuffle, SUIT_ORDER } from "@/poker/core/cards";
+import { ACE, RANK_LABELS, rankLabel, shuffle, SUIT_ORDER } from "@/poker/core/cards";
 import { oddChipSideFor, splitSides, type PotSplit } from "@/poker/betting/payout";
-import { cardValue } from "@/poker/stud";
-import type { EvalRule } from "@/poker/showdown";
+import { oddChipByCard } from "@/poker/stud";
+import { showdown, type EvalRule } from "@/poker/showdown";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { CHIP_DENOMINATIONS } from "@/poker/core/chips";
 import type { DrillDefinition, DrillOptions } from "../types";
@@ -18,8 +18,8 @@ import type { DrillDefinition, DrillOptions } from "../types";
  *   the board whose high winner sits closest to the button's left (SB first).
  * - Ties inside a half: equal parts in whole chips; odd chips one each, in order:
  *   board and draw games, the winners closest to the button's left;
- *   stud (and razz), the winner whose winning five holds the highest card, suit included
- *   (♣ < ♦ < ♥ < ♠; razz and the stud8 low count A as the lowest card).
+ *   stud, by the suit of the top card of the winning five (♣ < ♦ < ♥ < ♠): the higher suit in a high
+ *   half, the lower suit in a low half (razz, the stud8 low; A is the lowest card).
  *
  * Scoring (partial): one point per winner whose amount is exactly right.
  */
@@ -32,8 +32,8 @@ export interface PayoutSideQ {
   rule: EvalRule;
   /** Empty: nobody qualifies for this half (no low). */
   winners: number[];
-  /** Stud: each winner's highest card in the winning five, by seat (null for non-winners). */
-  cards?: (string | null)[];
+  /** Stud: each winner's winning five by seat, highest card first (null for non-winners). */
+  cards?: (string[] | null)[];
 }
 
 export interface PayoutQuestion {
@@ -114,26 +114,54 @@ function highestRanks(half: PayoutSideQ["half"], rule: EvalRule): [number, numbe
   return rule === "a5-8" ? [3, 6] : [4, 8];
 }
 
-/**
- * Stud: tied winners hold the same five ranks, so the same highest rank in different suits; the
- * suit decides who gets the odd chip.
- */
-function studCards(rng: Rng, n: number, side: PayoutSideQ, used: Set<string>): (string | null)[] {
-  const [lo, hi] = highestRanks(side.half, side.rule);
-  // One deck: a card already shown for the other half (another winner) cannot turn up again.
-  for (;;) {
-    const rank = RANK_LABELS[int(rng, lo, hi)];
-    const suits = shuffle(SUIT_ORDER, rng).filter((s) => !used.has(`${rank}${s}`));
-    if (suits.length < side.winners.length) continue;
-    const cards: (string | null)[] = Array(n).fill(null);
-    side.winners.forEach((w, i) => (cards[w] = `${rank}${suits[i]}`));
-    for (const c of cards) if (c) used.add(c);
-    return cards;
-  }
+/** Deals of the winning fives tried before the winners are drawn again. */
+const FIVE_TRIES = 40;
+
+/** Five ranks, highest first (A low in a low half). shortcut: a high half is always a straight, the usual tie; add other hands if it gets dull. */
+function fiveRanks(rng: Rng, side: PayoutSideQ): string[] {
+  const top = int(rng, ...highestRanks(side.half, side.rule));
+  if (side.half === "high") return [0, 1, 2, 3, 4].map((d) => RANK_LABELS[top - d]);
+  const below = shuffle([-1, ...Array.from({ length: top }, (_, r) => r)], rng).slice(0, 4);
+  return [top, ...below.sort((a, b) => b - a)].map((r) => RANK_LABELS[r < 0 ? ACE : r]);
 }
 
-/** Stud odd-chip order for a side: highest card first (A low in a low half). */
-export const studOrder = (side: PayoutSideQ) => [...side.winners].sort((a, b) => cardValue(side.cards![b]!, side.half === "low") - cardValue(side.cards![a]!, side.half === "low"));
+/**
+ * Stud: the winning five of every winner, side by side with `sides`. Tied winners hold the same five
+ * ranks in different suits. One deck, at most seven cards a seat (a seat that wins both halves plays
+ * some cards twice), and the showdown engine must name the same winners with the same hands.
+ */
+function studFives(spec: VariantSpec, rng: Rng, n: number, sides: readonly PayoutSideQ[]): (string[] | null)[][] | null {
+  for (let i = 0; i < FIVE_TRIES; i++) {
+    const held: string[][] = Array.from({ length: n }, () => []);
+    const take = (seat: number, rank: string): string | undefined => {
+      const own = held[seat].find((c) => rankLabel(c) === rank);
+      if (own) return own;
+      const card = shuffle(SUIT_ORDER, rng)
+        .map((s) => `${rank}${s}`)
+        .find((c) => !held.some((h) => h.includes(c)));
+      if (card) held[seat].push(card);
+      return card;
+    };
+    const fives = sides.map((side) => {
+      const ranks = fiveRanks(rng, side);
+      return held.map((_, seat) => (side.winners.includes(seat) ? ranks.map((r) => take(seat, r)) : null));
+    });
+    if (fives.flat(2).includes(undefined) || held.some((h) => h.length > 7)) continue;
+    const dealt = fives as (string[] | null)[][];
+    const shown = held.flatMap((h, seat) => (h.length ? [seat] : []));
+    const judged = showdown(spec, { hands: shown.map((seat) => held[seat]) }).sides;
+    const ranksOf = (cards: readonly string[]) => cards.map(rankLabel).sort().join();
+    const same = sides.every((side, k) => {
+      const won = judged[k].winners.map((w) => shown[w]);
+      return won.join() === side.winners.join() && judged[k].winners.every((w) => ranksOf(judged[k].perPlayer[w]!.cards) === ranksOf(dealt[k][shown[w]]!));
+    });
+    if (same) return dealt;
+  }
+  return null;
+}
+
+/** Stud odd-chip order for a side (oddChipByCard). */
+export const studOrder = (side: PayoutSideQ) => oddChipByCard(side.winners, (seat) => side.cards![seat]!, side.half === "low");
 
 /**
  * A pot as it sits on the felt: 2–4 colours in a row of the chip set (smallest 100, 500 or 1,000), a few
@@ -193,8 +221,11 @@ function deal(spec: VariantSpec, rng: Rng, n: number, wantOdd: boolean | null): 
     if (!one) return null;
     sides = one;
   }
-  const used = new Set<string>();
-  if (kind === "stud") for (const s of sides) if (s.winners.length) s.cards = studCards(rng, n, s, used);
+  if (kind === "stud") {
+    const fives = studFives(spec, rng, n, sides);
+    if (!fives) return null;
+    sides = sides.map((s, k) => (s.winners.length ? { ...s, cards: fives[k] } : s));
+  }
 
   const stacks = potStacks(rng);
   const unit = stacks[stacks.length - 1].denomination;

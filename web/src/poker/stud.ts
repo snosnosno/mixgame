@@ -24,17 +24,17 @@ export const highestCard = (cards: readonly string[], aceLow = false) =>
   cards.reduce((best, c) => (cardValue(c, aceLow) > cardValue(best, aceLow) ? c : best));
 
 /**
- * Odd-chip order in stud (06 §2): among the winners of a half, the player whose winning five holds
- * the highest card (suit included) gets the odd chip first.
+ * Who gets an odd chip first among the tied winners of a stud half (06 §2). Tied fives match rank for
+ * rank, so the suit of the top card settles it: a high half goes to the higher suit, a low half (razz,
+ * the stud8 low; A is the lowest card) to the lower one.
  */
-export function studOddChipOrder(side: Side): number[] {
-  const aceLow = side.half === "low";
-  const top = (p: number) => {
-    const h = side.perPlayer[p];
-    return h ? cardValue(highestCard(h.cards, aceLow), aceLow) : -Infinity;
-  };
-  return [...side.winners].sort((a, b) => top(b) - top(a));
+export function oddChipByCard(winners: readonly number[], five: (seat: number) => readonly string[], low: boolean): number[] {
+  const top = (seat: number) => cardValue(highestCard(five(seat), low), low);
+  return [...winners].sort((a, b) => (low ? top(a) - top(b) : top(b) - top(a)));
 }
+
+/** oddChipByCard for a judged side. */
+export const studOddChipOrder = (side: Side): number[] => oddChipByCard(side.winners, (p) => side.perPlayer[p]!.cards, side.half === "low");
 
 // ── Who acts first (06-house-rules, stud family; APT 7-Card Stud / Razz pages) ──
 

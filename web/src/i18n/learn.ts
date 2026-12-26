@@ -245,8 +245,8 @@ export const LEARN_ARTICLES: LearnArticle[] = [
         {
           title: "스터드·라즈",
           points: [
-            "승리한 5장 중 가장 높은 카드를 가진 사람이 받습니다. 숫자가 같으면 무늬로 정합니다: ♣ < ♦ < ♥ < ♠.",
-            "스터드 하이로도 하이 쪽이 홀수 칩을 받고, 같은 쪽 안에서는 가장 높은 카드로 정합니다. 라즈는 A를 가장 낮은 카드로 봅니다.",
+            "비긴 승자들은 5장 숫자가 모두 같으므로 최고 카드의 무늬로 정합니다: ♣ < ♦ < ♥ < ♠. 하이는 높은 무늬가 받습니다.",
+            "라즈와 스터드 로우는 반대로 낮은 무늬가 받습니다. A는 가장 낮은 카드로 봅니다. 스터드 하이로에서 반반 사이의 홀수 칩은 하이 쪽이 받습니다.",
           ],
         },
         {
@@ -275,8 +275,8 @@ export const LEARN_ARTICLES: LearnArticle[] = [
         {
           title: "Stud and razz",
           points: [
-            "The player with the highest card among the winning five gets it; equal ranks go by suit: ♣ < ♦ < ♥ < ♠.",
-            "Stud hi-lo gives it to the high half, then the highest card inside a half. Razz counts the ace as the lowest card.",
+            "Tied winners hold the same five ranks, so the suit of the top card decides: ♣ < ♦ < ♥ < ♠. In a high hand the higher suit gets it.",
+            "Razz and the stud low are the reverse: the lower suit gets it, and the ace is the lowest card. In stud hi-lo the odd chip between halves goes to the high.",
           ],
         },
         {
