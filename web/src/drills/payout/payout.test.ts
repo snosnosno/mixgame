@@ -56,6 +56,8 @@ describe("payout drill (06 §2)", () => {
         expect(amounts.reduce((a, b) => a + b, 0)).toBe(q.pot);
         amounts.forEach((a) => expect(a % q.unit).toBe(0));
         expect(q.winners).toEqual(amounts.flatMap((a, k) => (a > 0 ? [k] : [])));
+        // The screen offers no "one player" cut.
+        expect(q.winners.length).toBeGreaterThanOrEqual(2);
         expect(q.kind).toBe(spec.family === "stud" ? "stud" : "button");
         // Two paying halves: the high half (split games: the 2-7 / A-5 half) is never smaller.
         for (const bd of spec.boards === 2 ? ([1, 2] as const) : ([undefined] as const)) {

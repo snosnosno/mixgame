@@ -115,7 +115,8 @@ test("payout drill on a touch screen: a long press stacks every chip held, a chi
   const page = await context.newPage();
   await page.goto(PLO8);
   await page.getByRole("button", { name: "시작", exact: true }).click();
-  await split(page, 1);
+  await expect(page.getByRole("group", { name: "몇 명에게 나눌까요?" }).getByRole("button", { name: "1", exact: true })).toHaveCount(0);
+  await split(page, 2);
   const cdp = await context.newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
   const tray = (seat: number) => page.getByRole("button", { name: new RegExp(`^${seat}번 [\\d,]+$`) });

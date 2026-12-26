@@ -266,14 +266,14 @@ function PushControls({ inPot, done, canUndo, onRest, onUndo, onSubmit }: { inPo
 const trayOf = (k: number) => document.querySelector(`[data-tray="${k}"]`);
 const stackEl = (i: number) => document.querySelector(`[data-stack="${i}"]`);
 
-/** How many players the pot is cut for (one stack each), and the toggle for breaking big chips in the pot. */
+/** How many players the pot is cut for (one stack each; from two, since a pot always has two winners or more), and the toggle for breaking big chips in the pot. */
 function StackCount({ q, count, onCount, breaking, onBreaking }: { q: PayoutQuestion; count: number; onCount: (n: number) => void; breaking: boolean; onBreaking: () => void }) {
   const { t } = useI18n();
   return (
     <div className="mb-1.5 flex items-center gap-1.5">
       <span className="shrink-0 text-xs font-bold text-white/70">{t("poSplitInto")}</span>
       <div role="group" aria-label={t("poSplitInto")} className="flex flex-1 gap-1">
-        {Array.from({ length: q.players }, (_, i) => i + 1).map((n) => (
+        {Array.from({ length: q.players - 1 }, (_, i) => i + 2).map((n) => (
           <button key={n} type="button" aria-pressed={count === n} onClick={() => onCount(n)} className={`tabular min-h-10 flex-1 rounded-lg border text-sm font-black transition ${count === n ? "border-gold-400 bg-gold-400 text-felt-950" : "border-white/15 bg-white/[0.04] text-white/80"}`}>
             {n}
           </button>
@@ -295,7 +295,7 @@ function Stacks({ stacks, cur, onSelect, drag, fresh }: { stacks: ChipPiles; cur
   const { t } = useI18n();
   const press = useRef<{ i: number; x: number; y: number } | null>(null);
   return (
-    <ol className={`mb-1.5 grid gap-1.5 ${stacks.length >= 4 ? "grid-cols-4" : stacks.length === 3 ? "grid-cols-3" : stacks.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+    <ol className={`mb-1.5 grid gap-1.5 ${stacks.length >= 4 ? "grid-cols-4" : stacks.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
       {stacks.map((pile, i) => {
         const amount = worth(pile);
         const place = stackAt(i);
