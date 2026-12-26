@@ -6,6 +6,7 @@ import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { clock, type StageReport } from "@/dealing/report";
 import { IconCheck, IconPlay } from "../Icons";
+import { ResultRewards, type Rewards } from "../Progress";
 
 export interface Result {
   stages: StageReport[];
@@ -13,8 +14,8 @@ export interface Result {
   winners: string;
 }
 
-/** After the hand: what went wrong and why, stage by stage. No grade and no record (design §8). */
-export function HandResult({ result, busy, onNew, onSetup }: { result: Result; busy: boolean; onNew: () => void; onSetup: () => void }) {
+/** After the hand: what went wrong and why, stage by stage. */
+export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: Result; rewards: Rewards | null; busy: boolean; onNew: () => void; onSetup: () => void }) {
   const { t } = useI18n();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
@@ -40,6 +41,7 @@ export function HandResult({ result, busy, onNew, onSetup }: { result: Result; b
           </div>
         ))}
       </dl>
+      {rewards && <ResultRewards {...rewards} />}
       <ol className="divide-y divide-white/10">
         {result.stages.map((s) => (
           <li key={s.stage} className="grid grid-cols-[5.5rem_1fr] gap-3 py-2.5 text-sm">

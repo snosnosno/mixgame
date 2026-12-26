@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
 import { PRODUCTS, type ThemeId } from "@/credits/catalog";
-import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
+import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, skipsForcedAds, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
 import { accessToken, auth, authEnabled } from "@/auth/supabase";
@@ -294,7 +294,13 @@ export function useFreePlaysLeft(today: string | null): number {
   return today ? freePlaysLeft(entries, today) : 0;
 }
 
-/** A pass running now: no banner and no forced ad. */
+/** Paying players get no ad between games (skipsForcedAds). */
+export function useSkipsForcedAds(): boolean {
+  const entries = useCredits((s) => s.entries);
+  return CREDITS_ENABLED && skipsForcedAds(entries, new Date().toISOString());
+}
+
+/** A pass running now: no banner. */
 // shortcut: decided at render time, so ads don't come back at the exact moment a pass ends; add a timer at passUntil if that matters.
 export function useAdFree(): boolean {
   const entries = useCredits((s) => s.entries);

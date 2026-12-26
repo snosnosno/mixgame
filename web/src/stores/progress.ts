@@ -124,7 +124,7 @@ export interface ProgressStats {
 
 export function progressStats(src: ProgressSource): ProgressStats {
   const recs = Object.entries(src.records);
-  const playedVariants = new Set(recs.filter(([, r]) => r.plays > 0).map(([k]) => k.split("/")[0]));
+  const playedVariants = new Set(recs.filter(([, r]) => r.plays > 0 || r.lastPlayed).map(([k]) => k.split("/")[0]));
   return {
     xp: experience(src),
     plays: recs.reduce((s, [, r]) => s + r.plays, 0) + Object.values(src.daily).reduce((s, d) => s + d.plays, 0),

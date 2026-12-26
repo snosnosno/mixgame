@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { startGate, startStep } from "@/credits/startGate";
 import { adDue } from "@/ads/gate";
-import { newPlayId, useAccess, useAdFree, useCreditToday, useCredits } from "@/stores/credits";
+import { newPlayId, useAccess, useSkipsForcedAds, useCreditToday, useCredits } from "@/stores/credits";
 import { useCreditError } from "./Credits";
 
 export type BeginResult = "ok" | "busy" | "locked" | "ad" | "failed";
@@ -23,7 +23,7 @@ export function usePaidStart(free = false) {
   const creditDay = useCreditToday();
   const ready = useCredits((s) => s.ready);
   const access = useAccess(creditDay);
-  const adFree = useAdFree();
+  const adFree = useSkipsForcedAds();
   const play = useCredits((s) => s.play);
   const errorText = useCreditError();
   const playIdRef = useRef<string | null>(null);

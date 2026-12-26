@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { getVariant } from "@/poker/variants/registry";
+import { drillHome, getVariant } from "@/poker/variants/registry";
 import { playableDrills } from "@/drills/registry";
 import { useHouseRules, useSettings } from "@/stores/settings";
 import { ruleLines } from "@/lib/ruleLines";
@@ -97,7 +97,6 @@ export function VariantPage({ id }: { id: string }) {
   const { lang, t } = useI18n();
   const spec = getVariant(id);
   const lines = useRuleLines(id);
-  const playable = playableDrills(spec);
   const records = useSettings((s) => s.records);
   const [guideOpen, setGuideOpen] = useState(false);
   const rules = useHouseRules();
@@ -107,27 +106,22 @@ export function VariantPage({ id }: { id: string }) {
       <GroupSwitch id={id} />
       <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
       <ul className="flex flex-col gap-2">
-        {spec.drills.filter((d) => !isCommonDrill(id, d)).map((d) => {
+        {playableDrills(spec).filter((d) => !isCommonDrill(id, d)).map((d) => {
           const name = t(`drill_${d}` as MessageKey);
-          if (!playable.includes(d))
-            return (
-              <li key={d} className="flex min-h-14 items-center justify-between rounded-2xl border border-dashed border-white/10 px-4 text-white/60">
-                <span className="font-semibold">{name}</span>
-                <span className="text-xs font-bold">{t("comingSoon")}</span>
-              </li>
-            );
-          const rec = records[recordKey(id, d)];
+          const home = drillHome(id, d);
+          const rec = records[recordKey(home, d)];
           const best = rec ? Math.max(0, ...Object.values(rec.best)) : 0;
           const accuracy = rec && rec.total > 0 ? Math.round((rec.correct / rec.total) * 100) : null;
           return (
             <li key={d}>
               <Link
-                href={`/games/${id}/${d}/`}
+                href={`/games/${home}/${d}/`}
                 className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] px-4 py-3 shadow-lift transition hover:border-gold-400/40 active:scale-[0.99]"
               >
                 <span className="flex-1">
                   <span className="block text-lg font-extrabold tracking-tight">{name}</span>
                   <span className="block text-xs text-white/75">{t(`drillHint_${d}` as MessageKey)}</span>
+                  {home !== id && <span className="block text-xs font-bold text-gold-200">{t("sharedDrill").replace("{game}", getVariant(home).short)}</span>}
                 </span>
                 {rec && rec.plays > 0 && (
                   <span className="tabular flex shrink-0 flex-col items-end text-xs text-white/60">

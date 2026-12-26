@@ -438,6 +438,9 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
     await page.getByRole("button", { name: n === 9 ? "결과 보기" : "다음", exact: true }).click();
   }
   await expect(page.getByRole("heading", { name: "칩 카운트 결과" })).toBeFocused();
+  // Nine of ten: graded, and kept on the records page.
+  await expect(page.getByLabel("등급 A")).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mixgame-v2")!).state.records["nlhe/chipCount"])).toMatchObject({ plays: 1, correct: 9, total: 10 });
   await expect(page.getByText("9/10")).toBeVisible();
   await expect(page.getByText("2/10")).toBeVisible();
   expect(errors).toEqual([]);

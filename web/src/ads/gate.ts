@@ -22,7 +22,7 @@ function save(n: number) {
   }
 }
 
-/** Due every few games for free players; never without an ad unit or for ad-free players (useAdFree). */
+/** Due every few games for free players; never without an ad unit or for paying players (useSkipsForcedAds). */
 export const adDue = (adFree: boolean) => REWARDED_ENABLED && !adFree && gamesSinceAd() >= GAMES_PER_AD;
 export const countGame = () => {
   if (REWARDED_ENABLED) save(gamesSinceAd() + 1);

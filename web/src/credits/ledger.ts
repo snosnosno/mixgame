@@ -73,6 +73,9 @@ export function passWindows(entries: readonly Entry[]): PassWindow[] {
 /** The pass running at `at`: start included, end excluded. */
 const activePass = (entries: readonly Entry[], at: string) => passWindows(entries).find((w) => Date.parse(w.start) <= Date.parse(at) && Date.parse(at) < Date.parse(w.end));
 
+/** No ad between games for paying players: a pass running, or bought credits left. Banners stay unless a pass runs. */
+export const skipsForcedAds = (entries: readonly Entry[], at: string) => !!activePass(entries, at) || replay(entries).paid > 0;
+
 /** How the next round can be played right now. */
 export type Access = "pass" | "freePlay" | "credit" | "locked";
 

@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { countReport, countTask, cutRight, ROUND, rowsOf, sum, type CountNote, type Row, type Stack } from "@/dealing/chipWork";
 import { formatAmount, NumPad } from "../NumPad";
 import { IconPlay } from "../Icons";
+import { ResultRewards, type Rewards } from "../Progress";
 import { ChipDesk } from "./ChipDesk";
 
 interface Task {
@@ -83,7 +84,7 @@ export function ChipDrill({ onEnd }: { onEnd: (notes: CountNote[]) => void }) {
   );
 }
 
-export function ChipResult({ notes, busy, onNew, onSetup }: { notes: CountNote[]; busy: boolean; onNew: () => void; onSetup: () => void }) {
+export function ChipResult({ notes, rewards, busy, onNew, onSetup }: { notes: CountNote[]; rewards: Rewards | null; busy: boolean; onNew: () => void; onSetup: () => void }) {
   const { t } = useI18n();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
@@ -106,6 +107,7 @@ export function ChipResult({ notes, busy, onNew, onSetup }: { notes: CountNote[]
           </div>
         ))}
       </dl>
+      {rewards && <ResultRewards {...rewards} />}
       <div className="flex gap-2">
         <button type="button" className="btn-ghost flex-1" disabled={busy} onClick={onSetup}>
           {t("dealSetup")}

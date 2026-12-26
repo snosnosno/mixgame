@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useI18n } from "@/i18n/useI18n";
-import type { MessageKey } from "@/i18n/messages";
 import { useDailyRecord } from "@/stores/settings";
 import { formatDuration, useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
-import { dailyPlan, DEFAULT_MIX } from "@/drills/daily/daily";
+import { DAILY_MIX, dailyPlan } from "@/drills/daily/daily";
 import { IconCalendar, IconChevron } from "../Icons";
 import { useDailyStreak } from "../Progress";
 
@@ -16,8 +15,8 @@ const FAMILY_DOT = { board: "bg-gold-400 text-felt-950", stud: "bg-stud text-whi
 export function DailyCard() {
   const { t } = useI18n();
   const today = useToday();
-  const plan = today ? dailyPlan(today, DEFAULT_MIX) : null;
-  const record = useDailyRecord(today, DEFAULT_MIX);
+  const plan = today ? dailyPlan(today) : null;
+  const record = useDailyRecord(today, DAILY_MIX);
   const streak = useDailyStreak(today);
   return (
     <Link
@@ -31,7 +30,7 @@ export function DailyCard() {
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="eyebrow tabular">
-            {t(`mix_${DEFAULT_MIX}` as MessageKey)} · {today ?? "…"}
+            {t(`mix_${DAILY_MIX}`)} · {today ?? "…"}
           </span>
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-2xl font-black tracking-tight">{t("dailyTitle")}</span>

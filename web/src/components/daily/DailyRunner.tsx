@@ -8,7 +8,7 @@ import { useDailyRecord, useSettings } from "@/stores/settings";
 import { playSound } from "@/lib/sound";
 import { useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
-import { DEFAULT_MIX, dailyPlan, isMixId, type DailyPlan, type MixId } from "@/drills/daily/daily";
+import { DAILY_MIX, dailyPlan, type DailyPlan } from "@/drills/daily/daily";
 import { PageShell } from "../Shell";
 import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
@@ -19,7 +19,7 @@ import { AdGate } from "../AdGate";
 import { adDue, countGame } from "@/ads/gate";
 import { progressNow } from "../Progress";
 import { dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
-import { earnCredits, useAdFree } from "@/stores/credits";
+import { earnCredits, useSkipsForcedAds } from "@/stores/credits";
 import { DailyResult, DailyStart, DailyStatus, Interstitial } from "./DailyParts";
 import { drillName, makeQuestion, noteMiss, noteQuestion, possibleOf, scoreOf, uiOf, type Played } from "./segments";
 
@@ -48,8 +48,7 @@ export function DailyRunner() {
   const { lang, t } = useI18n();
   usePreloadDeck();
   const today = useToday();
-  const adFree = useAdFree();
-  const [mix, setMix] = useState<MixId>(DEFAULT_MIX);
+  const adFree = useSkipsForcedAds();
   const [phase, setPhase] = useState<Phase>("start");
   const [plan, setPlan] = useState<DailyPlan | null>(null);
   const [segment, setSegment] = useState(0);
@@ -66,17 +65,10 @@ export function DailyRunner() {
   const logRef = useRef<Played[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const submitDaily = useSettings((s) => s.submitDaily);
-  const shownPlan = plan ?? (today ? dailyPlan(today, mix) : null);
-  const record = useDailyRecord(shownPlan?.date ?? null, mix);
+  const shownPlan = plan ?? (today ? dailyPlan(today) : null);
+  const record = useDailyRecord(shownPlan?.date ?? null, DAILY_MIX);
   const elapsed = useElapsed(phase === "intro" || phase === "playing", startedAt);
   useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  // A link can name the rotation (?mix=horse).
-  useEffect(() => {
-    const m = new URLSearchParams(window.location.search).get("mix");
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
-    if (isMixId(m)) setMix(m);
-  }, []);
 
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -98,7 +90,7 @@ export function DailyRunner() {
     if (!today) return;
     clearTimeout(timerRef.current);
     if (adDue(adFree)) return go("ad");
-    const p = dailyPlan(today, mix);
+    const p = dailyPlan(today);
     setPlan(p);
     logRef.current = [];
     setLog([]);
@@ -169,8 +161,6 @@ export function DailyRunner() {
       {phase === "start" && (
         <DailyStart
           plan={shownPlan}
-          mix={mix}
-          onMix={setMix}
           best={record ? { score: record.score, total: record.total, ms: record.ms } : null}
           onStart={start}
         />

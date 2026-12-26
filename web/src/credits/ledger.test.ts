@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as catalog from "./catalog";
 import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, PRODUCTS, productById } from "./catalog";
-import { accessFor, boughtTheme, earn, freePlaysLeft, mergeEntries, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
+import { accessFor, boughtTheme, earn, freePlaysLeft, mergeEntries, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, skipsForcedAds, spend, type Entry } from "./ledger";
 
 const AT = "2026-12-12T03:00:00.000Z";
 const T = "2026-12-12";
@@ -221,5 +221,18 @@ describe("themes", () => {
     const e = ok(rich, spend(rich, "theme", "night-felt", T, AT));
     expect(sanitizeEntries(e)).toEqual(e);
     expect(errorOf(spend(rich, "streakGuard", "2026-12-11", T, AT))).toBe("unknownSink");
+  });
+});
+
+describe("ads between games", () => {
+  const entry = (reason: string, kind: Entry["kind"], delta: number): Entry => ({ reason, ref: "o1", kind, delta, at: AT });
+  it("stop for bought credits and a running pass, not for earned credits", () => {
+    expect(skipsForcedAds([], AT)).toBe(false);
+    expect(skipsForcedAds([entry("welcome", "free", 30)], AT)).toBe(false);
+    expect(skipsForcedAds([entry("purchase", "paid", 100)], AT)).toBe(true);
+    expect(skipsForcedAds([entry("purchase", "paid", 100), entry("play", "paid", -100)], AT)).toBe(false);
+    const pass = [entry("pass", "paid", 0)];
+    expect(skipsForcedAds(pass, AT)).toBe(true);
+    expect(skipsForcedAds(pass, "2027-02-01T00:00:00.000Z")).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { progressStats } from "./progress";
 import { addTags, applyDaily, applyResult, dailyKey, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord } from "./records";
 
 const legacy = JSON.stringify({
@@ -215,5 +216,33 @@ describe("side pots become one drill (3.1)", () => {
       lastPlayed: "2026-12-03T00:00:00.000Z",
       tags: { layers: { seen: 2, wrong: 1 } },
     });
+  });
+});
+
+describe("drills shared between games keep one record", () => {
+  const rec = (over: Partial<DrillRecord>): DrillRecord => ({ best: {}, plays: 0, correct: 0, total: 0, lastPlayed: null, ...over });
+  const old = {
+    "plo/potLimit": rec({ best: { 4: 5 }, plays: 1, correct: 5, total: 6, lastPlayed: "2026-12-01T00:00:00.000Z" }),
+    "plo5/potLimit": rec({ best: { 4: 7 }, plays: 2, correct: 10, total: 12, lastPlayed: "2026-12-03T00:00:00.000Z" }),
+    "badugi/fixedLimit": rec({ best: { 4: 3 }, plays: 1, correct: 3, total: 4, lastPlayed: "2026-12-02T00:00:00.000Z" }),
+    "stud/fixedLimit": rec({ plays: 1, correct: 1, total: 1 }),
+  };
+  const out = sanitizePersisted({ records: old }).records!;
+
+  it("adds them up under the home game", () => {
+    expect(out["plo/potLimit"]).toEqual({ best: { 4: 7 }, plays: 3, correct: 15, total: 18, lastPlayed: "2026-12-03T00:00:00.000Z" });
+    expect(out["27td/fixedLimit"]).toMatchObject({ plays: 1, correct: 3 });
+    expect(out["stud/fixedLimit"]).toEqual(old["stud/fixedLimit"]);
+  });
+
+  it("no point or play is lost or doubled, however often it loads", () => {
+    const sums = (r: Record<string, DrillRecord>) => Object.values(r).reduce((n, x) => [n[0] + x.plays, n[1] + x.correct, n[2] + x.total], [0, 0, 0]);
+    expect(sums(out)).toEqual(sums(old));
+    expect(sanitizePersisted({ records: out }).records).toEqual(out);
+  });
+
+  it("the games they were played in still count for the badges", () => {
+    expect(progressStats({ records: out, daily: {} }).variantsPlayed).toBe(5); // plo, plo5, badugi, 27td, stud
+    expect(out["plo5/potLimit"]).toEqual(rec({ lastPlayed: "2026-12-03T00:00:00.000Z" }));
   });
 });

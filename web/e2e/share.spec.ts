@@ -3,7 +3,7 @@ import { endGame, holdClock } from "./helpers";
 
 async function finishGame(page: Page) {
   await page.clock.install();
-  await page.goto("/games/badugi/fixedLimit/?seed=share&players=4");
+  await page.goto("/games/27td/fixedLimit/?seed=share&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const skip = page.getByRole("button", { name: "캡 (콜만)" });
   await skip.click();
@@ -37,7 +37,7 @@ test.describe("on a phone", () => {
     const [sent] = await page.evaluate(() => (window as unknown as { shared: { type: string; size: number; text: string }[] }).shared);
     expect(sent.type).toBe("image/png");
     expect(sent.size).toBeGreaterThan(10_000);
-    expect(sent.text).toContain("/games/badugi/fixedLimit/?ref=share");
+    expect(sent.text).toContain("/games/27td/fixedLimit/?ref=share");
     expect(sent.text).not.toContain("seed");
     await expect(button).toBeEnabled();
     await expect(page.getByText("이미지를 만들지 못했습니다")).toHaveCount(0);
@@ -46,7 +46,7 @@ test.describe("on a phone", () => {
 
 test("limit drill before the draw: both blinds are up before anyone acts", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/games/badugi/fixedLimit/?seed=share&players=4");
+  await page.goto("/games/27td/fixedLimit/?seed=share&players=4");
   await holdClock(page);
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const table = page.getByRole("region", { name: "액션", exact: true });

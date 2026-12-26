@@ -3,10 +3,11 @@ import type { DrillId, VariantSpec } from "./spec";
 const HOLDEM_BOARD = [3, 1, 1] as const;
 const STUD_DEAL = { down: [2, 0, 0, 0, 1], up: [1, 1, 1, 1, 0] } as const;
 
-/** Showdown first, then the variant's own drills, then the drills the other games share. */
-const studDrills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "handName"];
-/** Stud has no payout drill (user decision 2026-12-27). */
-const drills = (...extra: DrillId[]): DrillId[] => [...studDrills(...extra), "payout"];
+/** Showdown first, then the variant's own drills. Stud has no payout drill (user decision 2026-12-27). */
+const studDrills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra];
+const drawDrills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "payout"];
+/** Naming the hand needs a board. */
+const drills = (...extra: DrillId[]): DrillId[] => ["showdown", ...extra, "handName", "payout"];
 
 /**
  * Every variant the app knows.
@@ -24,8 +25,8 @@ export const VARIANTS: readonly VariantSpec[] = [
   { id: "stud8", name: { ko: "스터드 HI/LO", en: "Stud HI/LO" }, short: "Stud8", family: "stud", priority: "P0", deck: "standard", holeCards: 7, stud: STUD_DEAL, use: "any", high: "standard", low: "a5-8", betting: "FL", maxPlayers: 7, drills: studDrills("lowCompare", "fixedLimit", "bringIn") },
   { id: "razz", name: { ko: "라즈", en: "Razz" }, short: "Razz", family: "stud", priority: "P0", deck: "standard", holeCards: 7, stud: STUD_DEAL, use: "any", high: null, low: "a5", betting: "FL", maxPlayers: 7, drills: studDrills("lowCompare", "fixedLimit", "bringIn") },
   // ── draw ──
-  { id: "27td", name: { ko: "2-7 트리플 드로우", en: "2-7 Triple Draw" }, short: "2-7 TD", family: "draw", priority: "P0", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "27", betting: "FL", maxPlayers: 6, drills: drills("fixedLimit", "drawShortage") },
-  { id: "badugi", name: { ko: "바두기", en: "Badugi" }, short: "Badugi", family: "draw", priority: "P0", deck: "standard", holeCards: 4, draws: 3, use: "any", high: null, low: "badugi", betting: "FL", maxPlayers: 6, drills: drills("fixedLimit", "drawShortage") },
+  { id: "27td", name: { ko: "2-7 트리플 드로우", en: "2-7 Triple Draw" }, short: "2-7 TD", family: "draw", priority: "P0", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "27", betting: "FL", maxPlayers: 6, drills: drawDrills("fixedLimit", "drawShortage") },
+  { id: "badugi", name: { ko: "바두기", en: "Badugi" }, short: "Badugi", family: "draw", priority: "P0", deck: "standard", holeCards: 4, draws: 3, use: "any", high: null, low: "badugi", betting: "FL", maxPlayers: 6, drills: drawDrills("fixedLimit", "drawShortage") },
   // ── P1 / P2 (defined so evaluators and mixes can use them; drills arrive with their packs) ──
   { id: "shortdeck", name: { ko: "숏덱 홀덤", en: "Short Deck Hold'em" }, short: "6+", family: "board", priority: "P1", deck: "short", holeCards: 2, board: HOLDEM_BOARD, use: "any", high: "shortDeck", low: null, betting: "NL", maxPlayers: 8, drills: drills("noLimit") },
   { id: "plo5", name: { ko: "5카드 PLO", en: "5-Card PLO" }, short: "PLO5", family: "board", priority: "P1", deck: "standard", holeCards: 5, board: HOLDEM_BOARD, use: "omaha", high: "standard", low: null, betting: "PL", maxPlayers: 8, drills: drills("potLimit") },
@@ -35,10 +36,10 @@ export const VARIANTS: readonly VariantSpec[] = [
   { id: "nlhedb", name: { ko: "더블보드 노리밋 홀덤", en: "Double Board No-Limit Hold'em" }, short: "NLH DB", family: "board", priority: "P1", deck: "standard", holeCards: 2, board: HOLDEM_BOARD, boards: 2, use: "any", high: "standard", low: null, betting: "NL", maxPlayers: 8, drills: ["showdown", "payout"] },
   { id: "plodb", name: { ko: "더블보드 팟 리밋 오마하", en: "Double Board Pot-Limit Omaha" }, short: "PLO DB", family: "board", priority: "P1", deck: "standard", holeCards: 4, board: HOLDEM_BOARD, boards: 2, use: "omaha", high: "standard", low: null, betting: "PL", maxPlayers: 8, drills: ["showdown", "payout"] },
   { id: "plo8db", name: { ko: "더블보드 팟 리밋 오마하 HI/LO", en: "Double Board Pot-Limit Omaha HI/LO" }, short: "PLO8 DB", family: "board", priority: "P1", deck: "standard", holeCards: 4, board: HOLDEM_BOARD, boards: 2, use: "omaha", high: "standard", low: "a5-8", betting: "PL", maxPlayers: 8, drills: ["showdown", "payout"] },
-  { id: "27sd", name: { ko: "2-7 싱글 드로우", en: "2-7 Single Draw" }, short: "2-7 SD", family: "draw", priority: "P1", deck: "standard", holeCards: 5, draws: 1, use: "any", high: null, low: "27", betting: "NL", maxPlayers: 6, drills: drills("noLimit") },
+  { id: "27sd", name: { ko: "2-7 싱글 드로우", en: "2-7 Single Draw" }, short: "2-7 SD", family: "draw", priority: "P1", deck: "standard", holeCards: 5, draws: 1, use: "any", high: null, low: "27", betting: "NL", maxPlayers: 6, drills: drawDrills("noLimit") },
   // Split draw games (APT badeucey / badacey): half to the 2-7 or A-5 low, half to the best badugi of the five cards.
-  { id: "badeucey", name: { ko: "바듀시", en: "Badeucey" }, short: "Badeucey", family: "draw", priority: "P2", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "27", badugi: "badugiAceHigh", betting: "FL", maxPlayers: 6, drills: drills("fixedLimit", "drawShortage") },
-  { id: "badacey", name: { ko: "바데시", en: "Badacey" }, short: "Badacey", family: "draw", priority: "P2", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "a5", badugi: "badugi", betting: "FL", maxPlayers: 6, drills: drills("fixedLimit", "drawShortage") },
+  { id: "badeucey", name: { ko: "바듀시", en: "Badeucey" }, short: "Badeucey", family: "draw", priority: "P2", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "27", badugi: "badugiAceHigh", betting: "FL", maxPlayers: 6, drills: drawDrills("fixedLimit", "drawShortage") },
+  { id: "badacey", name: { ko: "바데시", en: "Badacey" }, short: "Badacey", family: "draw", priority: "P2", deck: "standard", holeCards: 5, draws: 3, use: "any", high: null, low: "a5", badugi: "badugi", betting: "FL", maxPlayers: 6, drills: drawDrills("fixedLimit", "drawShortage") },
 ];
 
 const byId = new Map(VARIANTS.map((v) => [v.id, v]));
@@ -52,11 +53,15 @@ export function getVariant(id: string): VariantSpec {
 export const P0_VARIANTS = VARIANTS.filter((v) => v.priority === "P0");
 
 /**
- * Mixed-game rotations (game order as dealt). The app has no limit Omaha hi-lo (removed in 3.2), so
- * the "O" of HORSE and 8-Game is played as PLO8: same showdown, hands and split. Limit hold'em was
- * removed in 3.4.2 (user decision), so the "H" is left out: HORSE runs four games, 8-Game seven.
+ * Drills that ask the same questions in several games: they live once, under the first game, and the
+ * others link there. Today's mix and the exam still name the game they drew.
  */
-export const MIXES = {
-  horse: ["plo8", "razz", "stud", "stud8"],
-  eightGame: ["27td", "plo8", "razz", "stud", "stud8", "nlhe", "plo"],
-} as const satisfies Record<string, readonly string[]>;
+const SHARED: Partial<Record<DrillId, Record<string, string>>> = {
+  potLimit: { plo8: "plo", plo5: "plo", plo6: "plo", bigo: "plo" },
+  noLimit: { shortdeck: "nlhe", "27sd": "nlhe" },
+  fixedLimit: { stud8: "stud", badugi: "27td", badeucey: "27td", badacey: "27td" },
+  drawShortage: { badeucey: "27td", badacey: "27td" },
+};
+
+/** The game whose page and record this game's drill uses (itself unless shared). */
+export const drillHome = (variant: string, drill: string): string => SHARED[drill as DrillId]?.[variant] ?? variant;

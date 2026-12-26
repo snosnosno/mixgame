@@ -12,7 +12,7 @@ export function Moved({ to, body = "movedBody" }: { to: string; body?: MessageKe
   const { t } = useI18n();
   const router = useRouter();
   useEffect(() => {
-    const id = setTimeout(() => router.replace(to), 1500);
+    const id = setTimeout(() => router.replace(to + window.location.search), 1500);
     return () => clearTimeout(id);
   }, [router, to]);
   return (
