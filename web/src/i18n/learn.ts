@@ -291,7 +291,6 @@ export const LEARN_ARTICLES: LearnArticle[] = [
     practice: [
       { href: "/games/nlhe/payout/", label: { ko: "팟 분배 연습 (홀덤)", en: "Pot payout practice (hold'em)" } },
       { href: "/games/plo8/payout/", label: { ko: "팟 분배 연습 (PLO8)", en: "Pot payout practice (PLO8)" } },
-      { href: "/games/stud/payout/", label: { ko: "팟 분배 연습 (스터드)", en: "Pot payout practice (stud)" } },
     ],
   },
   {
@@ -426,7 +425,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
     practice: [
       { href: "/games/plo8/payout/", label: { ko: "PLO8 팟 분배 연습", en: "PLO8 payout practice" } },
       { href: "/games/plo8/lowCompare/", label: { ko: "로우 비교 연습", en: "Low comparison practice" } },
-      { href: "/games/stud8/payout/", label: { ko: "스터드 하이로 팟 분배 연습", en: "Stud hi-lo payout practice" } },
+      { href: "/games/stud8/showdown/", label: { ko: "스터드 하이로 쇼다운 연습", en: "Stud hi-lo showdown practice" } },
     ],
   },
   {

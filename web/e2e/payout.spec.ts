@@ -204,50 +204,6 @@ test("payout drill (PLO8): typed amounts", async ({ page }) => {
   await expect(page.locator("[data-verdict]").getByText("정답!")).toBeVisible();
 });
 
-test("payout drill (Stud8): the winning fives, 'stack the rest', a wrong pile is marked with the right amount", async ({ page }) => {
-  await page.clock.install();
-  // Pot 3,100 = 500×6 · 100: 1,600 to seat 1, 1,500 to seat 6.
-  await page.goto("/games/stud8/payout/?seed=pay1392&players=6");
-  await page.getByRole("button", { name: "시작", exact: true }).click();
-  await expect(page.getByText("카드: 이긴 5장", { exact: true })).toBeVisible();
-  await expect(seat(page, 6)).toHaveAccessibleName(/LO 6♥ 5♣ 4♣ 2♥ A♥/);
-  await split(page, 2);
-  await chips(page, ["500", "500", "500", "100"]);
-  await stackTray(page, 2).click();
-  await page.getByRole("button", { name: "나머지 쌓기" }).click();
-  await expect(stackTray(page, 2)).toHaveAccessibleName("스택 2 1,500");
-  await stackTray(page, 1).click();
-  await push(page, 6);
-  await push(page, 1);
-  await page.getByRole("button", { name: "분배 확인" }).click();
-  await expect(page.getByText("오답", { exact: true })).toBeVisible();
-  await expect(page.locator("[data-verdict]")).toContainText("1번 1,600 · 6번 1,500");
-  await endGame(page);
-  await page.getByRole("button", { name: /다시 보기/ }).click();
-  await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog")).toContainText("최고 카드의 무늬가 높은 승자부터");
-});
-
-// Seed "low7", razz, 4 players: pot 3,500 three ways between tied fives. The odd chip goes to the lowest suit, seat 2.
-test("payout drill (razz): tied fives match rank for rank, the odd chip goes to the lower suit", async ({ page }) => {
-  await page.clock.install();
-  await page.goto("/games/razz/payout/?seed=low7&players=4");
-  await page.getByRole("button", { name: "시작", exact: true }).click();
-  await expect(seat(page, 2)).toHaveAccessibleName(/9♣ 8♣ 6♠ 4♣ A♣/);
-  await page.getByRole("button", { name: "숫자 입력" }).click();
-  for (const [n, amount] of [[1, "1000"], [2, "1500"], [3, "1000"]] as const) {
-    await pick(page, n);
-    await page.keyboard.type(amount);
-  }
-  await holdClock(page);
-  await page.getByRole("button", { name: "분배 확인" }).click();
-  await expect(page.locator("[data-verdict]").getByText("정답!")).toBeVisible();
-  await endGame(page);
-  await page.getByRole("button", { name: /다시 보기/ }).click();
-  await page.getByRole("button", { name: "해설" }).click();
-  await expect(page.getByRole("dialog")).toContainText("최고 카드의 무늬가 낮은 순: 2번 9♣ → 3번 9♥ → 1번 9♠");
-});
-
 test("payout drill on a touch screen: a long press stacks every chip held, a chip dropped on a winner is stacked, a tap on the winner pushes the stack", async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, storageState: "e2e/unlocked.json", serviceWorkers: "block", locale: "ko-KR", baseURL: "http://127.0.0.1:4173" });
   const page = await context.newPage();
