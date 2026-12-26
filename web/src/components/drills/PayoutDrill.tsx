@@ -620,7 +620,7 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
         {q.sides.some((s) => s.board) && ` ${t("payoutOddBoard")}`}
         {q.sides.some((s, k) => q.sides.some((x, j) => j !== k && x.board === s.board)) && ` ${t(splitGame(q) ? "poRuleSplit" : "poRuleHalves")}`}
       </p>
-      <p className="text-sm text-felt-950/70">{t("poRuleSource")}</p>
+      <p className="text-sm text-felt-950/70">{t(q.kind === "stud" && q.sides.some((s) => s.half === "low") ? "poRuleSourceLow" : "poRuleSource")}</p>
     </div>
   );
 }

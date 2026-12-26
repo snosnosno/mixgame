@@ -553,6 +553,7 @@ export const ko = {
   poRuleStud: "스터드 하이: 5장 숫자가 모두 같으면 최고 카드의 무늬가 높은 승자부터 홀수 칩을 1개씩 받습니다(♠ → ♥ → ♦ → ♣).",
   poRuleStudLow: "라즈·스터드 로우: 가장 높은 카드부터 차례로 비교해 더 낮은 쪽이 이깁니다. 5장 숫자가 모두 같으면 최고 카드의 무늬가 낮은 승자부터 홀수 칩을 1개씩 받습니다(♣ → ♦ → ♥ → ♠). A는 가장 낮은 카드입니다.",
   poRuleSource: "기준: 홀수 칩 표준 규칙",
+  poRuleSourceLow: "로우의 낮은 무늬 규칙은 이 앱의 하우스 룰입니다. 높은 무늬에게 주는 곳도 있으니 매장 규칙을 확인하세요.",
 
   sidePotCalculator: "사이드팟 계산기",
   dealing: "홀덤 딜링",
@@ -1601,6 +1602,7 @@ export const en: Record<MessageKey, string> = {
   poRuleStud: "Stud high: when all five ranks match, odd chips go one each from the higher suit on the top card (♠ → ♥ → ♦ → ♣).",
   poRuleStudLow: "Razz and the stud low: compare from the highest card down, lower wins. When all five ranks match, odd chips go one each from the lower suit on the top card (♣ → ♦ → ♥ → ♠). The A is the lowest card.",
   poRuleSource: "Source: standard odd-chip rules",
+  poRuleSourceLow: "The lower suit in a low is this app's house rule. Some rooms give it to the higher suit: check yours.",
 
   sidePotCalculator: "Side Pot Calculator",
   dealing: "Hold'em Dealing",
