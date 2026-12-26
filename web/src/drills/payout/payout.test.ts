@@ -5,7 +5,7 @@ import { splitSides, oddChipSideFor } from "@/poker/betting/payout";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
 import { CHIP_DENOMINATIONS } from "@/poker/core/chips";
-import { amountLeft, BREAK_SHARE, breakChip, payableAsIs, buttonOrder, chipsFor, denominations, generatePayout, moveAll, moveChips, moveOnFelt, payoutDrill, payoutMarks, payoutPoints, payoutPossible, pilesFor, potStacks, stacked, stacksFor, startPayout, studOrder, typeAmount, worth, type ChipPlace, type Felt, type PayoutQuestion } from "./payout";
+import { amountLeft, BREAK_SHARE, breakChip, payableAsIs, buttonOrder, chipsFor, cutInto, cutParts, denominations, stackToPick, generatePayout, moveAll, moveChips, moveOnFelt, payoutDrill, payoutMarks, payoutPoints, payoutPossible, pilesFor, potStacks, stacked, startPayout, studOrder, typeAmount, worth, type ChipPlace, type Felt, type PayoutQuestion } from "./payout";
 
 const gen = (id: string, seed: string, players = 5) => generatePayout(getVariant(id), createRng(seed), { players });
 const right = (q: PayoutQuestion) => ({ values: q.winners.map((w) => String(q.split.amounts[w])), submitted: true });
@@ -56,6 +56,8 @@ describe("payout drill (06 §2)", () => {
         expect(amounts.reduce((a, b) => a + b, 0)).toBe(q.pot);
         amounts.forEach((a) => expect(a % q.unit).toBe(0));
         expect(q.winners).toEqual(amounts.flatMap((a, k) => (a > 0 ? [k] : [])));
+        // The screen offers no "one player" cut.
+        expect(q.winners.length).toBeGreaterThanOrEqual(2);
         expect(q.kind).toBe(spec.family === "stud" ? "stud" : "button");
         // Two paying halves: the high half (split games: the 2-7 / A-5 half) is never smaller.
         for (const bd of spec.boards === 2 ? ([1, 2] as const) : ([undefined] as const)) {
@@ -201,7 +203,7 @@ describe("paying the winners", () => {
         const x = gen(id, `brk${i}`, 6);
         expect(worth(x.stacks)).toBe(x.pot);
         expect(Math.max(...x.stacks.map((s) => s.count))).toBeLessThanOrEqual(25);
-        if (!payableAsIs(x.stacks, x.winners.map((w) => x.split.amounts[w]))) need++;
+        if (!payableAsIs(x.stacks, cutParts(x))) need++;
       }
       expect(Math.abs(need / 300 - BREAK_SHARE)).toBeLessThan(0.1);
     }
@@ -210,10 +212,22 @@ describe("paying the winners", () => {
     const pot = pile([25000, 3], [5000, 6], [1000, 1]);
     expect(payableAsIs(pot, [53000, 27000, 26000])).toBe(false);
     expect(payableAsIs(pot, [55000, 26000, 25000])).toBe(true);
+    expect(payableAsIs(pot, [25000, 5000])).toBe(true);
+    expect(payableAsIs(pot, [2000])).toBe(false);
+  });
+  it("cutParts: one part per winner of each half, adding up to the pot and to each winner's amount", () => {
+    for (const id of ["plo8db", "nlhedb", "badeucey", "stud8"]) {
+      for (let i = 0; i < 100; i++) {
+        const x = gen(id, `parts${i}`, 6);
+        expect(cutParts(x).reduce((t, n) => t + n, 0)).toBe(x.pot);
+        // Cut half by half, the pot pays wherever its parts do: so do the winners' whole amounts.
+        if (payableAsIs(x.stacks, cutParts(x))) expect(payableAsIs(x.stacks, x.winners.map((w) => x.split.amounts[w]))).toBe(true);
+      }
+    }
   });
   it("chips move as they lie: a short colour is not made up, a big chip is broken by hand", () => {
     const pot = pile([25000, 3], [5000, 6], [1000, 1]);
-    const f: Felt = { a: { values: ["", ""], submitted: false }, piles: [pot, [], []], stacks: [[], []] };
+    const f: Felt = { a: { values: ["", ""], submitted: false }, piles: [pot, [], []], stacks: [[], []], cut: { at: 0, n: 2 } };
     const x = { pot: worth(pot) };
     // Stacking leaves the amounts alone: the stack is still the pot's money.
     const built = moveOnFelt(x, f, "pot", "s0", 5000, 5)!;
@@ -235,11 +249,54 @@ describe("paying the winners", () => {
     expect(paid.a.values).toEqual(["", "25000"]);
     expect(paid.stacks).toEqual([[], []]);
     expect(paid.piles[2]).toEqual(pile([5000, 5]));
-    // Fewer stacks: the chips of the ones taken away go back to the pot.
-    const one = stacksFor(x, moveOnFelt(x, built, "s0", "s1", 5000, 2)!, 1);
-    expect(one.stacks).toEqual([pile([5000, 3])]);
-    expect(one.piles[0]).toEqual(pile([25000, 3], [5000, 3], [1000, 1]));
-    expect(stacksFor(x, one, 3).stacks).toEqual([pile([5000, 3]), [], []]);
+  });
+  it("the pot is cut into stacks, and a stack goes back to the middle to be cut again", () => {
+    const pot = pile([1000, 2], [100, 2]);
+    const x = { pot: worth(pot) };
+    const start: Felt = { a: { values: ["", ""], submitted: false }, piles: [pot, [], []], stacks: [], cut: { at: 0, n: 0 } };
+    const two = cutInto(x, start, 0, 2)!;
+    expect(two.stacks).toEqual([[], []]);
+    const half = pile([1000, 1], [100, 1]);
+    const put = (f: Felt, to: ChipPlace) => moveOnFelt(x, moveOnFelt(x, f, "pot", to, 1000, 1)!, "pot", to, 100, 1)!;
+    // The pot not cut up yet: the number changes how many stacks this cut makes.
+    const changed = cutInto(x, put(cutInto(x, two, 0, 3)!, "s2"), 0, 2)!;
+    expect(changed.stacks).toEqual([[], []]);
+    expect(changed.piles[0]).toEqual(pot);
+    // Pot empty: the stack picked is cut, in its own place, and the other one waits.
+    const halves = put(put(two, "s0"), "s1");
+    const again = cutInto(x, halves, 0, 2)!;
+    expect(again.piles[0]).toEqual(half);
+    expect(again.stacks).toEqual([[], [], half]);
+    expect(again.cut).toEqual({ at: 0, n: 2 });
+    // Changing that cut leaves the waiting stack alone.
+    expect(cutInto(x, again, 0, 3)!.stacks).toEqual([[], [], [], half]);
+    expect(again.a).toBe(start.a);
+    // A pushed stack is gone from the row at the next cut; an empty one cannot be cut.
+    const pushed = moveAll(x, halves, "s0", 0);
+    expect(cutInto(x, pushed, 0, 2)).toBeNull();
+    const last = cutInto(x, pushed, 1, 2)!;
+    expect(last.stacks).toEqual([[], []]);
+    expect(last.a.values).toEqual(["1100", ""]);
+    // No more stacks than the row holds.
+    expect(cutInto(x, again, 0, 8)).toBeNull();
+  });
+  it("the stack picked stays in the cut under way; with the middle empty, it is one still to push", () => {
+    const [chips, none] = [pile([100, 1]), pile()];
+    const f = (middle: typeof chips, stacks: (typeof chips)[], at: number, n: number): Felt => ({ a: { values: [""], submitted: false }, piles: [middle, []], stacks, cut: { at, n } });
+    // A stack pushed (or a step undone) with chips left in the middle: not the one that waits.
+    expect(stackToPick(f(chips, [none, none, chips], 0, 2), 0)).toBe(0);
+    expect(stackToPick(f(chips, [chips, none, chips], 0, 2), 2)).toBe(1);
+    expect(stackToPick(f(chips, [chips, none, none], 1, 2), 0)).toBe(1);
+    expect(stackToPick(f(none, [none, chips], 0, 2), 0)).toBe(1);
+    expect(stackToPick(f(none, [chips, chips], 0, 2), 1)).toBe(1);
+    expect(stackToPick(f(none, [none, none], 0, 2), 5)).toBe(0);
+    expect(stackToPick(f(chips, [], 0, 0), 3)).toBe(0);
+  });
+  it("chips taken back once every stack is pushed start a new cut of the pot", () => {
+    const back: Felt = { a: { values: ["", ""], submitted: false }, piles: [pile([100, 2]), [], []], stacks: [[], [], []], cut: { at: 1, n: 2 } };
+    const next = cutInto({ pot: 200 }, back, 0, 2)!;
+    expect(next.stacks).toEqual([[], []]);
+    expect(next.cut).toEqual({ at: 0, n: 2 });
   });
   it("after any run of moves and breaks every pile is worth its amount, in whole chips", () => {
     const rng = createRng("piles");
@@ -248,14 +305,14 @@ describe("paying the winners", () => {
       const x = gen("plo8", `piles${g}`);
       const places: ChipPlace[] = ["pot", "s0", "s1", "s2", ...x.winners.keys()];
       const colours = denominations(x);
-      let f: Felt = { a: startPayout(x), piles: [x.stacks, ...x.winners.map(() => [])], stacks: [[], [], []] };
+      let f: Felt = { a: startPayout(x), piles: [x.stacks, ...x.winners.map(() => [])], stacks: [[], [], []], cut: { at: 0, n: 3 } };
       for (let m = 0; m < 60; m++) {
         const d = colours[pick(colours.length)];
         if (pick(4) === 0) {
           const broken = breakChip(f.piles[0], d, colours);
           if (broken) f = { ...f, piles: [broken, ...f.piles.slice(1)] };
         } else if (pick(10) === 0) {
-          f = stacksFor(x, f, 1 + pick(3));
+          f = cutInto(x, f, pick(f.stacks.length), 2 + pick(3)) ?? f;
         } else {
           const next = moveOnFelt(x, f, places[pick(places.length)], places[pick(places.length)], d, 1 + pick(6));
           if (next) f = next;

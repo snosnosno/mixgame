@@ -10,7 +10,7 @@ import type { DrillDefinition, DrillOptions } from "../types";
 /**
  * Payout drill (06-house-rules §2): the showdown is decided; the dealer pushes the pot. The pot is a
  * mix of chip colours (the smallest of them is the odd chip); given who won each half, pay every winner,
- * by stacking chips and pushing the stack (breaking a big chip into smaller ones first), or by typing the amount.
+ * by cutting the pot into stacks (and a stack again, half by half) and pushing them (breaking a big chip into smaller ones first), or by typing the amount.
  * - Hi-lo: half each; an odd chip between halves goes to the high. No qualifying low → high scoops.
  * - Split draw games: half to the low (2-7 / A-5), half to the badugi; the odd chip between halves goes
  *   to the badeucey 2-7 half / the badacey A-5 half (oddChipSideFor). Both halves always have a winner.
@@ -74,7 +74,7 @@ const TOP_CHIP = CHIP_DENOMINATIONS.indexOf(25000);
 /** Share of questions where some odd chip has to be placed. */
 export const ODD_SHARE = 0.75;
 const TRIES = 200;
-/** Share of questions where the pot, as dealt, cannot be paid without breaking a chip first. */
+/** Share of questions where the pot, as dealt, cannot be cut half by half and paid without breaking a chip first. */
 export const BREAK_SHARE = 0.3;
 
 export const payoutDrill: DrillDefinition<PayoutQuestion> = {
@@ -215,35 +215,38 @@ export function generatePayout(spec: VariantSpec, rng: Rng, { players }: Pick<Dr
   for (let i = 0; i < TRIES; i++) {
     const q = deal(spec, rng, n, i < TRIES / 2 ? wantOdd : null);
     if (!q) continue;
-    const amounts = q.winners.map((w) => q.split.amounts[w]);
-    if (!wantBreak) return { ...q, stacks: changedUp(q.stacks, amounts) };
+    const parts = cutParts(q);
+    if (!wantBreak) return { ...q, stacks: changedUp(q.stacks, parts) };
     // A pot that needs change: deal again (up to half the tries) until one does.
-    if (!payableAsIs(q.stacks, amounts) || i >= TRIES / 2) return q;
+    if (!payableAsIs(q.stacks, parts) || i >= TRIES / 2) return q;
   }
   throw new Error("Could not deal a payout");
 }
 
 /**
- * Whether the chips can be cut into these amounts as they lie, with no chip broken: each amount in
- * turn (largest first) tries the most of each colour, largest first, then fewer.
+ * The parts the pot comes to when it is cut half by half: each winner's part of each half. Chips that make
+ * these also make every bigger cut on the way (a half, a board) and each winner's whole amount.
+ */
+export const cutParts = (q: Pick<PayoutQuestion, "split">) => q.split.sides.flatMap((s) => s.each).filter((n) => n > 0);
+
+/**
+ * Whether the chips can be cut into these amounts as they lie, with no chip broken. The largest chips go
+ * wherever they fit: every colour divides the next one up, so it does not matter which amount takes one.
  */
 export function payableAsIs(stacks: readonly ChipStack[], amounts: readonly number[]): boolean {
-  const [amount, ...rest] = [...amounts].sort((x, y) => y - x);
-  if (amount === undefined) return true;
-  const cut = (i: number, left: number, pile: readonly ChipStack[]): boolean => {
-    if (left === 0) return payableAsIs(pile, rest);
-    if (i >= pile.length) return false;
-    const { denomination: d, count } = pile[i];
-    for (let n = Math.min(count, Math.floor(left / d)); n >= 0; n--) {
-      if (cut(i + 1, left - n * d, pile.map((s, j) => (j === i ? { ...s, count: s.count - n } : s)))) return true;
-    }
-    return false;
-  };
-  return cut(0, amount, bySize(stacks));
+  const left = bySize(stacks).reduce<readonly number[]>((need, { denomination: d, count }) => {
+    let chips = count;
+    return need.map((amount) => {
+      const n = Math.min(chips, Math.floor(amount / d));
+      chips -= n;
+      return amount - n * d;
+    });
+  }, amounts);
+  return left.every((amount) => amount === 0);
 }
 
 /**
- * A pot with the change already made: each winner's amount in the fewest chips, put together, using
+ * A pot with the change already made: each part in the fewest chips, put together, using
  * every colour from the pot's smallest to its largest (the largest may then be missing). Every colour divides the next one up, so the
  * amounts are exact.
  */
@@ -329,11 +332,18 @@ export function breakChip(stacks: readonly ChipStack[], d: number, colours: read
 /** The chips lying in the pot and in front of each winner: [pot, winner 0, winner 1 …]. */
 export type ChipPiles = readonly (readonly ChipStack[])[];
 
-/** Everything on the felt: the amounts, the pot and winners' piles, and the dealer's stacks (still the pot's money). */
+/** The stacks the chips in the middle are being cut into: `n` of them, from place `at` in the row. */
+export interface Cut {
+  at: number;
+  n: number;
+}
+
+/** Everything on the felt: the amounts, the pot and winners' piles, the dealer's stacks (still the pot's money) and the cut under way. */
 export interface Felt {
   a: PayoutAnswer;
   piles: ChipPiles;
   stacks: ChipPiles;
+  cut: Cut;
 }
 
 const pileAt = (f: Felt, place: ChipPlace) => (isStack(place) ? f.stacks[Number(place.slice(1))] : f.piles[place === "pot" ? 0 : place + 1]);
@@ -348,16 +358,44 @@ export function moveOnFelt(q: Pick<PayoutQuestion, "pot">, f: Felt, from: ChipPl
   if (from === to || n <= 0 || !pileAt(f, to) || countOf(pileAt(f, from) ?? [], d) < n) return null;
   const money = (p: ChipPlace): MoneyPlace => (isStack(p) ? "pot" : p);
   const after = (p: ChipPlace) => (p === from ? addChips(pileAt(f, p), d, -n) : p === to ? addChips(pileAt(f, p), d, n) : pileAt(f, p));
-  return { a: moveChips(q, f.a, money(from), money(to), d * n), piles: f.piles.map((_, i) => after(i === 0 ? "pot" : i - 1)), stacks: f.stacks.map((_, i) => after(stackAt(i))) };
+  return { ...f, a: moveChips(q, f.a, money(from), money(to), d * n), piles: f.piles.map((_, i) => after(i === 0 ? "pot" : i - 1)), stacks: f.stacks.map((_, i) => after(stackAt(i))) };
 }
 
 /** Every chip lying in `from` moved to `to`. */
 export const moveAll = (q: Pick<PayoutQuestion, "pot">, f: Felt, from: ChipPlace, to: ChipPlace): Felt => pileAt(f, from).reduce((g, s) => moveOnFelt(q, g, from, to, s.denomination, s.count) ?? g, f);
 
-/** The pot cut into `n` stacks: new ones start empty, and the chips of stacks taken away go back to the pot. */
-export function stacksFor(q: Pick<PayoutQuestion, "pot">, f: Felt, n: number): Felt {
-  const back = f.stacks.slice(n).reduce((g, _, i) => moveAll(q, g, stackAt(n + i), "pot"), f);
-  return { ...back, stacks: Array.from({ length: n }, (_, i) => back.stacks[i] ?? []) };
+/** The most stacks the row holds. */
+export const MAX_STACKS = 8;
+const lying = (stacks: ChipPiles) => stacks.filter((s) => s.length > 0);
+/** Chips still lie in the middle: the cut under way is not done. */
+export const cutting = (f: Pick<Felt, "piles">) => f.piles[0].length > 0;
+
+/**
+ * Cuts what lies in the middle into `n` stacks, as a dealer does: the pot first, then a stack again
+ * (boards, halves, ties). While chips are left in the middle, `n` changes the cut under way: its new
+ * stacks start empty, and the chips of stacks taken away go back. Once the middle is empty, stack `i`
+ * goes back there and `n` new stacks take its place; stacks already pushed leave the row.
+ * Null when there is nothing to cut or the row is full.
+ */
+export function cutInto(q: Pick<PayoutQuestion, "pot">, f: Felt, i: number, n: number): Felt | null {
+  const more = cutting(f);
+  if (!more && !f.stacks[i]?.length) return null;
+  const gone = more ? Array.from({ length: Math.max(0, f.cut.n - n) }, (_, k) => f.cut.at + n + k) : [i];
+  const back = gone.reduce((g, k) => moveAll(q, g, stackAt(k), "pot"), f);
+  const before = lying(f.stacks.slice(0, more ? f.cut.at : i));
+  const after = lying(f.stacks.slice(more ? f.cut.at + f.cut.n : i + 1));
+  if (before.length + n + after.length > MAX_STACKS) return null;
+  const made = Array.from({ length: n }, (_, k) => (more && k < f.cut.n ? back.stacks[f.cut.at + k] : []));
+  return { ...back, stacks: [...before, ...made, ...after], cut: { at: before.length, n } };
+}
+
+/**
+ * The stack to pick after a push, a cut or an undo, `cur` if it still fits: while chips lie in the middle,
+ * one of the stacks they are being cut into (never one that waits); then one still to push.
+ */
+export function stackToPick(f: Felt, cur: number): number {
+  if (cutting(f)) return Math.max(f.cut.at, Math.min(cur, f.cut.at + f.cut.n - 1));
+  return f.stacks[cur]?.length ? cur : Math.max(0, f.stacks.findIndex((s) => s.length > 0));
 }
 
 /**
