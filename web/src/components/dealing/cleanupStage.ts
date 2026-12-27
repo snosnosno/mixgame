@@ -4,7 +4,7 @@ import { buttonSeat, buttonSpot, CARD, type TableLayout } from "@/dealing/layout
 import { distance, type Vec } from "@/dealing/pitch";
 import type { Card3D } from "./card";
 import { playCardSound } from "./cardSound";
-import { smooth } from "./ease";
+import { slide } from "./eye";
 import type { Stage } from "./sceneTypes";
 
 interface Options {
@@ -115,13 +115,7 @@ export class CleanupStage extends Group implements Stage {
   }
 
   private slideButton(seat: number) {
-    const button = this.opt.button();
-    const [from, to] = [button.position.clone(), buttonSpot(this.l, seat)];
-    this.opt.move(
-      320,
-      (u) => button.position.set(from.x + (to.x - from.x) * smooth(u), from.y + (0.4 - from.y) * smooth(u), from.z + (to.z - from.z) * smooth(u)),
-      () => playCardSound("land"),
-    );
+    this.opt.move(320, slide(this.opt.button(), buttonSpot(this.l, seat)), () => playCardSound("land"));
   }
 
   auto(a: DealAction) {

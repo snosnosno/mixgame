@@ -1,4 +1,4 @@
-import type { Group } from "three";
+import type { Group, Vector3 } from "three";
 import type { TableLayout } from "@/dealing/layout";
 import type { DealAction, DealOutcome, DealState } from "@/dealing/deal";
 import type { Sample, Vec } from "@/dealing/pitch";
@@ -22,11 +22,13 @@ export interface Motion {
 export interface Held {
   pointer: number;
   samples: Sample[];
-  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, bets, or a pot. */
-  what: "card" | "front" | "pile" | "hand" | "chips" | "pot";
+  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, bets, or a pot. */
+  what: "open" | "card" | "front" | "pile" | "hand" | "chips" | "pot";
   /** The seat of the hand or of the uncalled chips, or the number of the pot. */
   n: number;
   card: Card3D | null;
+  /** Where an open card was picked up. */
+  home?: Vector3;
   from: number;
   start: Vec;
   at: Vec;

@@ -55,3 +55,13 @@ export function ring(inner: number, outer: number, color: string) {
   m.visible = false;
   return m;
 }
+
+/** Steps of a ring that spreads over the cloth from `p` and fades. */
+export function rippling(m: ReturnType<typeof ring>, p: { x: number; z: number }) {
+  return (u: number) => {
+    m.visible = u < 1;
+    m.position.set(p.x, 0.1, p.z);
+    m.scale.setScalar(1.5 + u * 5);
+    m.material.opacity = 0.7 * (1 - u);
+  };
+}
