@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectedAction, perform } from "../src/dealing/deal";
+import { expectedAction, mayShow, owing, perform, takesAll, type DealState } from "../src/dealing/deal";
 import { betChips, potWork } from "../src/dealing/potWork";
 import { dealHand } from "../src/dealing/scenario";
 import { getVariant } from "../src/poker/variants/registry";
@@ -69,6 +69,14 @@ const open = async (page: Page, kind?: string, players = 6, digit?: number, game
     const [x, y] = (await table.getAttribute(`data-${what}`))!.split(",").map(Number);
     return [box.x + x * box.width, box.y + y * box.height] as const;
   };
+  /** Where a bet, a pot or a seat's cards lie: `n` is the seat or the pot. */
+  const spot = async (what: "bets" | "pots" | "seats", n: number) => {
+    await at("deck");
+    const box = (await table.boundingBox())!;
+    const list = (await table.getAttribute(`data-${what}`))!.split(" ");
+    const [x, y] = (what === "bets" ? list.find((b) => b.startsWith(`${n}:`))!.split(":")[1] : list[n]).split(",").map(Number);
+    return [box.x + x * box.width, box.y + y * box.height] as const;
+  };
   const drag = async (from: readonly [number, number], to: readonly [number, number]) => {
     await page.mouse.move(...from);
     await page.mouse.down();
@@ -85,7 +93,7 @@ const open = async (page: Page, kind?: string, players = 6, digit?: number, game
       }, steps.source);
       await expect(table).toHaveAttribute("data-step", steps, { timeout: 50 });
     }).toPass({ timeout: 120_000, intervals: [30] });
-  return { table, at, drag, autoUntil };
+  return { table, at, spot, drag, autoUntil };
 };
 
 test("3D dealing: mistakes are named, bets are taken by hand and the pot is pushed", async ({ page }) => {
@@ -174,6 +182,75 @@ test("3D dealing: a player folds behind a bet: the cards are mucked, then those 
   await drag(await at("grab"), await at("aim"));
   await expect(table).toHaveAttribute("data-step", /^(bet|return|change|collect)$/);
   await expect(page.getByRole("status")).toBeEmpty();
+});
+
+/** A digit whose hand of `kind` comes to a state like that. */
+const digitFor = (kind: "allFold" | "showdown", like: (s: DealState) => boolean) =>
+  Array.from({ length: 36 }, (_, d) => d).find((d) => {
+    let s = dealHand(HOLDEM, 6, kind, d.toString(36).repeat(8));
+    for (let a = expectedAction(s); a && !like(s); a = expectedAction(s)) s = perform(s, a).state;
+    return like(s);
+  })!;
+
+test("3D dealing: folded chips go in before the cards, and the last player left gets the pot at once", async ({ page }) => {
+  test.setTimeout(480_000);
+  const fold = (s: DealState) => s.step === "muck" && s.front[s.street.at(-1)!.seat] > 0;
+  const digit = digitFor("allFold", fold);
+  const { table, spot, drag, autoUntil } = await open(page, "allFold", 6, digit);
+  const line = page.locator("p[aria-live=polite]").first();
+  // Chips first: the cards still have to go.
+  await expect(async () => {
+    await autoUntil(/^muck$/);
+    if (await line.filter({ hasText: "순서는 상관없습니다" }).count()) return;
+    await page.getByRole("button", { name: "대신 해 주기" }).click();
+    throw new Error("Nothing in front of this one");
+  }).toPass({ timeout: SLOW, intervals: [30] });
+  let s = dealHand(HOLDEM, 6, "allFold", digit.toString(36).repeat(8));
+  for (let a = expectedAction(s); a && !fold(s); a = expectedAction(s)) s = perform(s, a).state;
+  const { seat } = s.street.at(-1)!;
+  await drag(await spot("bets", seat), await spot("pots", 0));
+  await expect(line).toHaveText("폴드한 카드를 오른쪽 먹으로 끌어 치우세요");
+  await expect(table).toHaveAttribute("data-step", "muck");
+  // The bet of the last player left stays where it is.
+  await expect(async () => {
+    await autoUntil(/^(return|collect)$/);
+    if (await line.filter({ hasText: "팟을 바로 밀어도 됩니다" }).count()) return;
+    await page.getByRole("button", { name: "대신 해 주기" }).click();
+    throw new Error("Somebody else is still in");
+  }).toPass({ timeout: SLOW, intervals: [30] });
+  const left = (await table.getAttribute("data-bets"))!.split(":")[0];
+  await drag(await spot("pots", 0), await spot("seats", Number(left)));
+  await expect(table).toHaveAttribute("data-step", "sweep");
+  await expect(page.getByText("실수 0")).toBeVisible();
+});
+
+test("3D dealing: hands shown with the last bets still out: the winner gets the losers' chips and the pot as they lie", async ({ page }) => {
+  test.setTimeout(480_000);
+  const river = (s: DealState) => s.step === "collect" && s.board.length === 5;
+  const digit = digitFor("showdown", river);
+  let s = dealHand(HOLDEM, 6, "showdown", digit.toString(36).repeat(8));
+  for (let a = expectedAction(s); a && !river(s); a = expectedAction(s)) s = perform(s, a).state;
+  const { table, spot, drag, autoUntil } = await open(page, "showdown", 6, digit);
+  await expect(async () => {
+    await autoUntil(/^collect$/);
+    if (((await table.getAttribute("data-board")) ?? "") === "5") return;
+    await page.getByRole("button", { name: "대신 해 주기" }).click();
+    throw new Error("Not the river yet");
+  }).toPass({ timeout: SLOW, intervals: [30] });
+  while (mayShow(s)) {
+    const { seat } = expectedAction({ ...s, step: "show" }) as { seat: number };
+    await page.mouse.click(...(await spot("seats", seat)));
+    s = perform(s, { type: "show", seat }).state;
+    await expect(table).toHaveAttribute("data-step", s.step);
+  }
+  await expect(page.locator("p[aria-live=polite]").first()).toContainText("진 사람 앞의 칩");
+  const winner = takesAll(s)!;
+  // The pot first, then every loser's bet; the winner's own is not touched.
+  await drag(await spot("pots", 0), await spot("seats", winner));
+  await expect(table).toHaveAttribute("data-step", "push");
+  for (const seat of owing(s)) if ((await table.getAttribute("data-bets"))!.includes(`${seat}:`)) await drag(await spot("bets", seat), await spot("seats", winner));
+  await expect(table).toHaveAttribute("data-step", "sweep");
+  await expect(page.getByText("실수 0")).toBeVisible();
 });
 
 test("3D dealing: a new deck is spread, washed, shuffled and cut before the deal", async ({ page }) => {

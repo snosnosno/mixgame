@@ -1,7 +1,7 @@
 import { live } from "./betting";
 import type { DealState } from "./deal";
-import { CARD, type TableLayout } from "./layout";
-import type { Vec } from "./pitch";
+import { BET_REACH, betSpot, BUTTON_R, CARD, CHIP, type TableLayout } from "./layout";
+import { distance, type Vec } from "./pitch";
 
 /** How a player's cards lie. */
 export interface HandLook {
@@ -22,6 +22,20 @@ export function readSpot(l: TableLayout, s: DealState, seat: number): Vec {
   const [row, last] = [Math.floor(i / per), Math.ceil(seats.length / per) - 1];
   const inRow = row === last ? seats.length - row * per : per;
   return { x: ((i % per) - (inRow - 1) / 2) * READ.w, z: l.board[2].z - READ.board - (last - row) * READ.row };
+}
+
+/** A shown hand leaves its seat: a bet still out moves back there as far as it has to, off the cards over the board. */
+export function betPlace(l: TableLayout, s: DealState, seat: number): Vec {
+  const bet = betSpot(l, seat);
+  if (!s.shown[seat]) return bet;
+  const hands = live(s.table).map((i) => readSpot(l, s, i));
+  const covers = (p: Vec) => hands.some((h) => Math.abs(p.x - h.x) < READ.w / 2 + CHIP.r && Math.abs(p.z - h.z) < CARD.h / 2 + CHIP.r);
+  // The button lies in the middle of its seat then.
+  const most = seat === l.button ? distance(bet, l.seats[seat]) - BUTTON_R - CHIP.r - 0.3 : BET_REACH;
+  let back = 0;
+  const at = () => ({ x: bet.x + l.out[seat].x * back, z: bet.z + l.out[seat].z * back });
+  while (covers(at()) && back < most) back += 0.5;
+  return at();
 }
 
 /**

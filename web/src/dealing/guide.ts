@@ -1,5 +1,5 @@
 import { expectedAction, type DealAction, type DealState, type Place } from "./deal";
-import { readSpot } from "./handSpots";
+import { betPlace, readSpot } from "./handSpots";
 import { betSpot, buttonSpot, extraSpot, type TableLayout } from "./layout";
 import type { Vec } from "./pitch";
 
@@ -25,9 +25,11 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
     case "return":
       return { from: extraSpot(l, a.seat), to: l.seats[a.seat] };
     case "collect":
-      return { from: betSpot(l, a.seats[0] ?? 0), to: l.pots[0] };
+      return { from: betPlace(l, s, a.seats[0] ?? 0), to: l.pots[0] };
     case "push":
       return { from: l.pots[a.pot], to: s.shown[a.seat] ? readSpot(l, s, a.seat) : l.seats[a.seat] };
+    case "award":
+      return { from: betPlace(l, s, a.seats[0]), to: s.shown[a.seat] ? readSpot(l, s, a.seat) : l.seats[a.seat] };
     case "count":
     case "potSize":
     case "change":

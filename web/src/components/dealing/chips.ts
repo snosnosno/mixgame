@@ -1,7 +1,8 @@
 import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
-import { betSpot, CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
+import { CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
 import type { DealState } from "@/dealing/deal";
+import { betPlace } from "@/dealing/handSpots";
 import { uncalled } from "@/dealing/showdown";
 import { handful } from "@/dealing/chipWork";
 import { CHIP_KINDS, chipLook, chipShape } from "./chipKinds";
@@ -112,7 +113,7 @@ export class ChipBank extends Group {
 
   private home(key: Key): Vector3 {
     const [kind, n] = [key.split(":")[0], Number(key.split(":")[1])];
-    const p = kind === "stack" ? stackSpot(this.l, n) : kind === "bet" ? betSpot(this.l, n) : kind === "extra" ? extraSpot(this.l, n) : this.l.pots[n];
+    const p = kind === "stack" ? stackSpot(this.l, n) : kind === "bet" ? betPlace(this.l, this.s, n) : kind === "extra" ? extraSpot(this.l, n) : this.l.pots[n];
     return new Vector3(p.x, kind === "pot" ? POT_LIFT : 0, p.z);
   }
 
@@ -131,6 +132,7 @@ export class ChipBank extends Group {
 
   /** Bring every pile that is not waiting for chips in line with the hand. */
   show(s: DealState) {
+    const opened = s.shown.flatMap((on, i) => (on && !this.s.shown[i] ? [i] : []));
     this.s = s;
     for (const [key, amount] of this.amounts()) {
       const old = this.piles.get(key);
@@ -143,6 +145,15 @@ export class ChipBank extends Group {
       this.piles.set(key, pile);
       this.add(pile);
     }
+    for (const seat of opened) this.makeRoom(seat);
+  }
+
+  /** The cards of a seat were shown: its bet makes room for them. */
+  private makeRoom(seat: number) {
+    const pile = this.piles.get(`bet:${seat}`);
+    if (!pile) return;
+    const [from, to] = [pile.position.clone(), this.home(`bet:${seat}`)];
+    if (from.distanceTo(to) > 0.1) this.move(280, (u) => pile.position.lerpVectors(from, to, 1 - (1 - u) ** 2));
   }
 
   /** Slide a pile that no longer belongs to a place to `to`; what lies there changes when it arrives. */
@@ -185,7 +196,7 @@ export class ChipBank extends Group {
   /** The seat whose bet lies at `p`, if it is not still on its way. */
   betAt(p: Vec): number | null {
     const near = this.s.front.flatMap((f, i) => {
-      const spots = this.piles.has(`extra:${i}`) ? [betSpot(this.l, i), extraSpot(this.l, i)] : [betSpot(this.l, i)];
+      const spots = this.piles.has(`extra:${i}`) ? [betPlace(this.l, this.s, i), extraSpot(this.l, i)] : [betPlace(this.l, this.s, i)];
       const d = Math.min(...spots.map((q) => distance(p, q)));
       return f > 0 && d < 4.6 && !this.waiting.includes(`bet:${i}`) ? [{ i, d }] : [];
     });
@@ -236,12 +247,12 @@ export class ChipBank extends Group {
     const pots = this.l.pots.map((_, k): Key => `pot:${k}`);
     this.waiting = [...this.waiting, ...pots];
     // Before the round is over they join the pot being played for, the last one.
-    this.release(`pot:${s.step === "pots" || s.front.some((f) => f > 0) ? s.pots.length - 1 : 0}`, 320);
+    this.release(`pot:${s.step === "pots" || s.sole !== null || s.front.some((f) => f > 0) ? s.pots.length - 1 : 0}`, 320);
     this.show(s);
     this.move(330, () => {}, () => this.arrive(pots));
   }
 
-  /** The held uncalled chips go back to the player. */
+  /** The held chips go to the player: an uncalled bet, or what they won. */
   giveBack(s: DealState, seat: number) {
     this.release(`stack:${seat}`, 320);
     this.show(s);

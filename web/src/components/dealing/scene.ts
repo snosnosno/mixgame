@@ -1,7 +1,7 @@
 import { Group, Plane, Raycaster, Scene, Vector2, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
-import { handSpot, readSpot } from "@/dealing/handSpots";
+import { betPlace, handSpot, readSpot } from "@/dealing/handSpots";
 import { live } from "@/dealing/betting";
-import { boardCards, expectedAction, perform, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { boardCards, expectedAction, mayShow, owing, perform, takesAll, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { guide } from "@/dealing/guide";
 import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
 import { PREP } from "@/dealing/shuffle";
@@ -168,7 +168,7 @@ export class DealingScene {
     this.clearButton();
     if (this.sight !== from) this.move(800, this.eye.lean(this.view()));
     if (r.state.step === "sweep" && !this.stage) this.openCleanup();
-    if (r.state.step === "show") this.faces.load(live(r.state.table).flatMap((i) => r.state.hands[i]));
+    if (mayShow(r.state)) this.faces.load(live(r.state.table).flatMap((i) => r.state.hands[i]));
     return r;
   }
 
@@ -190,7 +190,9 @@ export class DealingScene {
   private view(): View {
     const { shown, pots, spec } = this.state;
     const hands = shown.flatMap((on, seat) => (on ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
-    this.views = buildViews(this.layout, this.camera.aspect, this.tall, [...hands, ...this.layout.pots.filter((_, k) => pots[k] > 0)]);
+    // Bets the winner still gets have to be in sight too.
+    const bets = this.state.sole === null ? [] : owing(this.state).map((i) => betPlace(this.layout, this.state, i));
+    this.views = buildViews(this.layout, this.camera.aspect, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0)]);
     return this.sight === "board" ? between(this.views.table, this.views.board, 0.5) : this.views[this.sight];
   }
 
@@ -239,12 +241,15 @@ export class DealingScene {
   /** Chips or a player's cards under the finger, once the cards are dealt. */
   private grab(p: Vec): { what: "open" | "hand" | "chips" | "pot"; n: number; card?: Card3D } | null {
     if (this.state.step === "deal") return null;
-    const pot = this.state.step === "push" ? this.bank.potAt(p) : null;
+    const all = takesAll(this.state);
+    const pot = this.state.step === "push" || all !== null ? this.bank.potAt(p) : null;
     if (pot !== null) {
       this.bank.lift("pot", pot);
       return { what: "pot", n: pot };
     }
-    const card = this.openCards().filter((c) => Math.abs(c.position.x - p.x) < CARD.w / 2 && Math.abs(c.position.z - p.z) < CARD.h / 2);
+    // Bets may lie by the shown hands: the chips are on top.
+    const won = this.state.sole === null ? null : this.bank.betAt(p);
+    const card = won !== null ? [] : this.openCards().filter((c) => Math.abs(c.position.x - p.x) < CARD.w / 2 && Math.abs(c.position.z - p.z) < CARD.h / 2);
     if (card.length > 0) return { what: "open", n: 0, card: card.reduce((a, b) => (b.position.y > a.position.y ? b : a)) };
     const bet = this.bank.betAt(p);
     if (bet !== null) {
@@ -282,7 +287,7 @@ export class DealingScene {
     }
     h.at = h.samples[h.samples.length - 1];
     if (h.what === "pile") this.turnPile(this.reach(h));
-    if (h.what === "chips" && this.loose !== h.n && this.state.step !== "take") this.sweep(h);
+    if (h.what === "chips" && this.loose !== h.n && this.state.step !== "take" && this.state.step !== "muck") this.sweep(h);
     this.wake();
   };
 
@@ -290,7 +295,8 @@ export class DealingScene {
   private sweep(h: Held) {
     for (const p of h.samples) {
       const seat = this.bank.betAt(p);
-      if (seat !== null) this.bank.lift("bet", seat);
+      // The winner's own chips stay, unless they are what was picked up.
+      if (seat !== null && seat !== this.state.sole) this.bank.lift("bet", seat);
     }
   }
 
@@ -354,7 +360,13 @@ export class DealingScene {
     if (h.what === "hand" && lands([muckTarget(this.layout)])) return this.muck(h.n);
     if (h.what === "chips") {
       if (this.loose === h.n && (distance(h.at, this.layout.seats[h.n]) < 9 || lands([{ ...stackSpot(this.layout, h.n), place: h.n, radius: 9 }]) !== null)) return this.giveBack(h.n);
-      if (lands([potTarget(this.layout)])) return this.collect(this.bank.lifted());
+      const all = takesAll(this.state);
+      const seats = this.bank.lifted();
+      // Dropped at a player: only when somebody gets everything, and not their own chips.
+      const winners = all === null || seats.every((i) => i === all) ? [] : [...this.openHands(), ...seatTargets(this.layout)];
+      const to = lands<Place | "pot">([potTarget(this.layout), ...winners]);
+      if (to?.place === "pot") return this.collect(seats);
+      if (to) return this.award(seats, to.place as number);
     }
     const to = h.what === "pot" ? (lands(this.openHands()) ?? lands(seatTargets(this.layout))) : null;
     if (to) return this.push(h.n, to.place as number);
@@ -367,7 +379,8 @@ export class DealingScene {
   // ── Players, bets and pots ──────────────────────────────────────────────
 
   private tapSeat(seat: number) {
-    if (this.state.step === "show") return this.reveal(seat);
+    // With the bets still out the right hand is shown; anybody else is pointed at.
+    if (this.state.step === "show" || (mayShow(this.state) && !perform(this.state, { type: "show", seat }).mistake)) return this.reveal(seat);
     this.answer({ type: "point", seat });
   }
 
@@ -425,11 +438,31 @@ export class DealingScene {
   }
 
   private push(pot: number, seat: number) {
-    const amount = this.state.payouts.find((p) => p.pot === pot && p.seat === seat)?.amount ?? 0;
+    const before = this.state;
+    const amount = before.payouts.find((p) => p.pot === pot && p.seat === seat)?.amount ?? before.pots[pot];
     const { state, mistake } = this.run({ type: "push", pot, seat });
     if (mistake) return this.bank.putBack();
     playCardSound("chips");
     this.bank.pay(state, seat, amount);
+    this.ownChips(before, seat);
+  }
+
+  /** Bets of the losers, straight to the winner. */
+  private award(seats: readonly number[], seat: number) {
+    const before = this.state;
+    const { state, mistake } = this.run({ type: "award", seats, seat });
+    if (mistake) return this.bank.putBack();
+    playCardSound("chips");
+    this.bank.giveBack(state, seat);
+    this.ownChips(before, seat);
+  }
+
+  /** All is given: the winner takes in what they had bet themselves. */
+  private ownChips(before: DealState, seat: number) {
+    if (this.state.step !== "sweep" || before.front[seat] === 0) return;
+    this.bank.lift("bet", seat);
+    this.bank.lift("extra", seat);
+    this.bank.giveBack(this.state, seat);
   }
 
   /** A player's cards go to where they lie now: dealt, folded or shown. */
@@ -676,6 +709,10 @@ export class DealingScene {
       for (const seat of a.seats) this.bank.lift("bet", seat);
       return this.collect(a.seats);
     }
+    if (a.type === "award") {
+      for (const seat of a.seats) this.bank.lift("bet", seat);
+      return this.award(a.seats, a.seat);
+    }
     if (a.type === "push") {
       this.bank.lift("pot", a.pot);
       return this.push(a.pot, a.seat);
@@ -783,7 +820,7 @@ export class DealingScene {
       const { x, y } = this.onScreen(v);
       return `${x.toFixed(4)},${y.toFixed(4)}`;
     };
-    Object.assign(this.opt.canvas.dataset, { deck: at(this.layout.deck), front: at(this.layout.front), grab: g ? at(g.from) : "", aim: g ? at(g.to) : "", moving: String(this.motions.length), open: this.openCards().map((c) => at(c.position)).join(" ") });
+    Object.assign(this.opt.canvas.dataset, { deck: at(this.layout.deck), front: at(this.layout.front), grab: g ? at(g.from) : "", aim: g ? at(g.to) : "", moving: String(this.motions.length), open: this.openCards().map((c) => at(c.position)).join(" "), bets: this.state.front.flatMap((f, i) => (f > 0 ? [`${i}:${at(betPlace(this.layout, this.state, i))}`] : [])).join(" "), pots: this.layout.pots.map(at).join(" "), seats: this.layout.seats.map((v, i) => at(this.state.shown[i] ? readSpot(this.layout, this.state, i) : v)).join(" ") });
   }
 
   dispose() {

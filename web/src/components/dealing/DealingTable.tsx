@@ -155,6 +155,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         role="application"
         aria-label={t("dealTableSr")}
         data-step={state?.step}
+        data-board={state?.board.length}
         onKeyDown={onKey}
         onPointerDown={() => setPicked(null)}
         className="absolute inset-0 h-full w-full cursor-grab touch-none select-none outline-none -outline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-300 active:cursor-grabbing sm:rounded-3xl"
@@ -226,7 +227,7 @@ function stepNumber(s: DealState): string {
   if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
   if (s.step === "potSize") return String(s.turn! + 1);
   if (s.step === "change") return String(s.over!.seat + 1);
-  if (s.step === "push") return String(s.payouts[s.payouts.length - 1].pot);
+  if (s.step === "push") return String(s.payouts.at(-1)?.pot ?? "");
   const seat = nextSeat(s);
   return seat === null ? "" : String(seat + 1);
 }
