@@ -43,12 +43,12 @@ export const REFUND_DAYS = 7;
  * credit can never be "won": plan/08-business.md §3.1 and §5.
  */
 export const EARN = {
-  /** Once, on the first visit. */
+  /** Once, with the sign-up. */
   welcome: 30,
   /** Today's mix finished, once a day. */
   daily: 3,
-  /** A rewarded ad watched to the end, up to AD_CAP a day, AD_GAP_MS apart. */
-  ad: 2,
+  /** A rewarded ad watched to the end: three more rounds, up to AD_CAP a day, AD_GAP_MS apart (owner decision 2026-12-27). */
+  ad: 3,
 } as const;
 
 export const AD_CAP = 5;

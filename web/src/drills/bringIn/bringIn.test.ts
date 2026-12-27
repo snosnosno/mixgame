@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
-import { cardValue, upCards } from "@/poker/stud";
+import { cardValue } from "@/poker/stud";
 import { bringInDrill, bringInPoints, dealStreet, generateBringIn, upCount, type BringInQuestion } from "./bringIn";
 
 const SCALE = Number(process.env.ORACLE_SCALE ?? 1);
@@ -90,6 +90,5 @@ describe("bring-in drill", () => {
     expect(bringInPoints(q, { pick: q.result.seat })).toBe(1);
     expect(bringInPoints(q, { pick: (q.result.seat + 1) % 3 })).toBe(0);
     expect(bringInPoints(q, { pick: null })).toBe(0);
-    expect(upCards(["a", "b", "c"])).toEqual(["c"]);
   });
 });

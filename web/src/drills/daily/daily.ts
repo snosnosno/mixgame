@@ -1,27 +1,25 @@
 import { createRng, randomInt, type Rng } from "@/poker/core/rng";
 import { shuffle } from "@/poker/core/cards";
 import { GROUPS } from "@/lib/groups";
-import { getVariant, MIXES, VARIANTS } from "@/poker/variants/registry";
+import { getVariant, VARIANTS } from "@/poker/variants/registry";
 import type { DrillId } from "@/poker/variants/spec";
 import { drillFor, playableDrills } from "../registry";
 
 /**
- * Today's mix (plan/01-product.md §4, S11): the date picks the questions, so everyone playing the
- * same rotation on the same day gets the same games, drills and deals.
- * - Dealer's choice (the default) draws eight games from the whole app: one from every group, then two more.
- * - HORSE and 8-Game keep their own order (H-O-R-S-E …) but start at a different game each day.
+ * Today's mix (plan/01-product.md §4, S11): the date picks the questions, so everyone playing on the
+ * same day gets the same games, drills and deals.
+ * - Dealer's choice draws eight games from the whole app: one from every group, then two more.
  * - Each game is a short block of one drill. Every day has a POT! and a showdown block, and the other
  *   games take drills the day has not used yet.
- * - Questions come from `daily:<date>:<mix>:<variant>:<n>` and are judged by the default APT rules
+ * - Questions come from `daily:<date>:dealersChoice:<variant>:<n>` and are judged by the default APT rules
  *   with a fixed player count, so a saved house-rule option cannot change anyone's questions.
  */
-export type MixId = "dealersChoice" | keyof typeof MIXES;
-export const MIX_IDS: readonly MixId[] = ["dealersChoice", "eightGame", "horse"];
-export const DEFAULT_MIX: MixId = "dealersChoice";
+/** The one rotation. Records from before 2026-12-27 may also be "horse" or "eightGame" runs. */
+export const DAILY_MIX = "dealersChoice";
 export const DEALERS_CHOICE_GAMES = 8;
 export const QUESTIONS_PER_GAME = 3;
 export const DAILY_PLAYERS = 4;
-/** Drills every day has. POT! first: only the pot-limit games have it, and HORSE has just one of those. */
+/** Drills every day has. POT! first: only the pot-limit games have it. */
 const DAILY_MUSTS: readonly DrillId[] = ["potLimit", "showdown"];
 /** Drills no day has: the showdown order asks much the same question in every game. */
 const DAILY_SKIPS: readonly DrillId[] = ["showdownOrder"];
@@ -37,7 +35,7 @@ export interface DailySegment {
 
 export interface DailyPlan {
   date: string;
-  mix: MixId;
+  mix: string;
   segments: DailySegment[];
 }
 
@@ -53,27 +51,11 @@ export function isDateString(s: string): boolean {
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
 }
 
-/** Days since 1970-01-01 for a date string (time zone free). */
-export function dayNumber(date: string): number {
-  if (!isDateString(date)) throw new Error(`Bad date: ${date}`);
-  return Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
-}
-
-export const isMixId = (s: string | null | undefined): s is MixId => !!s && (MIX_IDS as readonly string[]).includes(s);
-
 /** `count` different games in random order: one from every group first, then any others. */
 export function dealersChoiceGames(rng: Rng, count: number): string[] {
   const firsts = GROUPS.map((g) => g.variants[randomInt(rng, g.variants.length)]);
   const rest = VARIANTS.map((v) => v.id).filter((id) => !firsts.includes(id));
   return shuffle([...firsts, ...shuffle(rest, rng).slice(0, count - firsts.length)], rng);
-}
-
-/** Today's games, in playing order. */
-function gamesFor(date: string, mix: MixId, rng: Rng): string[] {
-  if (mix === "dealersChoice") return dealersChoiceGames(rng, DEALERS_CHOICE_GAMES);
-  const games = MIXES[mix];
-  const start = dayNumber(date) % games.length;
-  return [...games.slice(start), ...games.slice(0, start)];
 }
 
 /** One drill per game: one POT! and one showdown for sure, the rest from drills not used yet today where possible. */
@@ -95,11 +77,12 @@ export function pickDrills(games: readonly string[], rng: Rng): DrillId[] {
   return options.map((_, i) => picked.get(i)!);
 }
 
-/** The day's rotation for a mix: games in order, each with its drill, players and question seed. */
-export function dailyPlan(date: string, mix: MixId = DEFAULT_MIX): DailyPlan {
+/** The day's rotation: games in order, each with its drill, players and question seed. */
+export function dailyPlan(date: string): DailyPlan {
   if (!isDateString(date)) throw new Error(`Bad date: ${date}`);
+  const mix = DAILY_MIX;
   const rng = createRng(`daily:${date}:${mix}`);
-  const games = gamesFor(date, mix, rng);
+  const games = dealersChoiceGames(rng, DEALERS_CHOICE_GAMES);
   const drills = pickDrills(games, rng);
   const segments = games.map((variant, i): DailySegment => {
     const spec = getVariant(variant);
@@ -109,8 +92,6 @@ export function dailyPlan(date: string, mix: MixId = DEFAULT_MIX): DailyPlan {
   });
   return { date, mix, segments };
 }
-
-export const totalQuestions = (plan: DailyPlan) => plan.segments.reduce((n, s) => n + s.questions, 0);
 
 /** Points per game of a finished run (S11 subtotals). */
 export interface Subtotal {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { getVariant } from "@/poker/variants/registry";
-import { drillFor, drillRoutes } from "./registry";
+import { drillFor, drillPairs } from "./registry";
 
 const SEEDS = 60 * Number(process.env.ORACLE_SCALE ?? 1);
 
@@ -10,8 +10,8 @@ const SEEDS = 60 * Number(process.env.ORACLE_SCALE ?? 1);
  * Every playable drill, at every player count and blind level the start screen offers, makes its
  * questions without throwing, and the same seed makes the same question (shared links replay).
  */
-describe("question sweep over every drill route", () => {
-  for (const { variant, drill } of drillRoutes()) {
+describe("question sweep over every game and drill", () => {
+  for (const { variant, drill } of drillPairs()) {
     it(`${variant}/${drill}`, () => {
       const spec = getVariant(variant);
       const def = drillFor(spec, drill)!;

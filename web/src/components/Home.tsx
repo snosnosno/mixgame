@@ -8,7 +8,7 @@ import { COMMON_DRILLS, GROUPS, groupVariants, type GameGroup } from "@/lib/grou
 import { recordKey, type DrillRecord } from "@/stores/records";
 import { useSettings } from "@/stores/settings";
 import { SettingsButtons } from "./Shell";
-import { IconBoardReading, IconCalculator, IconChevron, IconCrown, IconDealing, IconHeart, IconHistory, IconHiLow, IconSidePots, IconStats } from "./Icons";
+import { IconBoardReading, IconCalculator, IconChevron, IconCrown, IconDealing, IconHistory, IconHiLow, IconSidePots, IconStats } from "./Icons";
 import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip, SignupCard, WelcomeCard } from "./credits/Credits";
@@ -25,14 +25,30 @@ const FAMILY_TONE = {
   draw: "bg-draw text-white",
 } as const;
 
-const extras: { href: string; title: MessageKey; hint: MessageKey; Icon: ComponentType<{ className?: string }> }[] = [
-  ...COMMON_DRILLS.map((c) => ({ href: `/games/${c.variant}/${c.drill}/`, title: `drill_${c.drill}` as MessageKey, hint: `homeHint_${c.drill}` as MessageKey, Icon: c.drill === "showdownOrder" ? IconHiLow : IconSidePots })),
+interface Extra {
+  href: string;
+  title: MessageKey;
+  hint: MessageKey;
+  Icon: ComponentType<{ className?: string }>;
+}
+const practice: Extra[] = [
   { href: "/dealing/", title: "dealing", hint: "homeHint_dealing", Icon: IconDealing },
-  { href: "/tools/pot-calculator/", title: "potLimitCalculator", hint: "homeHint_potCalc", Icon: IconCalculator },
-  { href: "/tools/side-pot-calculator/", title: "sidePotCalculator", hint: "homeHint_sidePotCalc", Icon: IconCalculator },
+  { href: "/dealing/?kind=chips", title: "dealKind_chips", hint: "homeHint_chipCount", Icon: IconDealing },
+  ...COMMON_DRILLS.map((c) => ({ href: `/games/${c.variant}/${c.drill}/`, title: `drill_${c.drill}` as MessageKey, hint: `homeHint_${c.drill}` as MessageKey, Icon: c.drill === "showdownOrder" ? IconHiLow : IconSidePots })),
+];
+const review: Extra[] = [
   { href: "/notes/", title: "notesTitle", hint: "homeHint_notes", Icon: IconHistory },
   { href: "/exam/", title: "examTitle", hint: "homeHint_exam", Icon: IconCrown },
+];
+const tools: Extra[] = [
+  { href: "/tools/pot-calculator/", title: "potLimitCalculator", hint: "homeHint_potCalc", Icon: IconCalculator },
+  { href: "/tools/side-pot-calculator/", title: "sidePotCalculator", hint: "homeHint_sidePotCalc", Icon: IconCalculator },
   { href: "/learn/", title: "learnTitle", hint: "homeHint_learn", Icon: IconBoardReading },
+];
+const sections: { title: MessageKey; items: Extra[] }[] = [
+  { title: "homePractice", items: practice },
+  { title: "homeReview", items: review },
+  { title: "homeTools", items: tools },
 ];
 
 /** Accuracy over every drill of the group's games, or null before the first answer. */
@@ -50,7 +66,7 @@ function groupAccuracy(g: GameGroup, records: Record<string, DrillRecord>): numb
   return total > 0 ? Math.round((correct / total) * 100) : null;
 }
 
-/** S1: today's mix, the six game groups, then the drills and tools every game shares. */
+/** S1: today's mix, the six game groups, then dealer skills, review and tools. */
 export function Home({ version }: { version: string }) {
   const { lang, t } = useI18n();
   const records = useSettings((s) => s.records);
@@ -140,51 +156,44 @@ export function Home({ version }: { version: string }) {
           </ul>
         </section>
 
-        <section>
-          <h2 className="eyebrow mb-2 px-1">{t("homeCommon")}</h2>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {extras.map((x) => (
-              <li key={x.href}>
-                <Link
-                  href={x.href}
-                  className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 transition hover:border-gold-400/40 active:scale-[0.985] sm:h-full"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-ivory to-ivory-edge text-felt-800 shadow-card">
-                    <x.Icon className="h-6 w-6" />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-extrabold tracking-tight">
-                      {t(x.title)}
+        {sections.map(({ title, items }) => (
+          <section key={title}>
+            <h2 className="eyebrow mb-2 px-1">{t(title)}</h2>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {items.map((x) => (
+                <li key={x.href}>
+                  <Link
+                    href={x.href}
+                    className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 transition hover:border-gold-400/40 active:scale-[0.985] sm:h-full"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-ivory to-ivory-edge text-felt-800 shadow-card">
+                      <x.Icon className="h-6 w-6" />
                     </span>
-                    <span className="truncate text-xs text-white/60">
-                      {t(x.hint === "homeHint_notes" && missed === 0 ? "homeHint_notesEmpty" : x.hint)
-                        .replace("{n}", String(EXAM_QUESTIONS))
-                        .replace("{pass}", String(PASS_PERCENT))
-                        .replace("{count}", String(missed))}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate font-extrabold tracking-tight">
+                        {t(x.title)}
+                      </span>
+                      <span className="truncate text-xs text-white/60">
+                        {t(x.hint === "homeHint_notes" && missed === 0 ? "homeHint_notesEmpty" : x.hint)
+                          .replace("{n}", String(EXAM_QUESTIONS))
+                          .replace("{pass}", String(PASS_PERCENT))
+                          .replace("{count}", String(missed))}
+                      </span>
                     </span>
-                  </span>
-                  <IconChevron className="h-5 w-5 shrink-0 text-white/35 sm:hidden" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+                    <IconChevron className="h-5 w-5 shrink-0 text-white/35 sm:hidden" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
         <AdBanner />
       </main>
       <footer className="flex flex-col gap-1">
         <BusinessFooter />
-        <div className="flex items-center justify-center gap-3 text-xs font-medium text-white/55">
-        <span>{t("madeBy")}</span>
-        <span className="tabular">v{version}</span>
-        <a
-          href="https://qr.kakaopay.com/Ej7oKLuOO"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[#fee500]/85 transition hover:text-[#fee500]"
-        >
-          <IconHeart className="h-3.5 w-3.5" />
-          {t("donate")}
-        </a>
+        <div className="flex min-h-11 items-center justify-center gap-3 text-xs font-medium text-white/55">
+          <span>{t("madeBy")}</span>
+          <span className="tabular">v{version}</span>
         </div>
       </footer>
     </div>

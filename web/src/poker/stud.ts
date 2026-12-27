@@ -5,12 +5,6 @@ import type { Side } from "./showdown";
  * Stud helpers (06-house-rules, stud family). Suits rank clubs < diamonds < hearts < spades.
  * A stud hand is kept in deal order: down, down, up (door card), up, up, up, down.
  */
-export const STUD_DOWN = [0, 1, 6] as const;
-export const STUD_UP = [2, 3, 4, 5] as const;
-
-/** The face-up cards of a stud hand dealt so far (3rd street = 1 up card … 6th/7th = 4). */
-export const upCards = (hand: readonly string[]) => STUD_UP.filter((i) => i < hand.length).map((i) => hand[i]);
-export const isDownCard = (index: number) => (STUD_DOWN as readonly number[]).includes(index);
 
 /** Card value for "highest card, suit included": rank first, then suit. aceLow for razz (A is the lowest). */
 export function cardValue(code: string, aceLow = false): number {

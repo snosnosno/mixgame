@@ -106,7 +106,7 @@ Supabase 기본 메일은 **프로젝트 팀원 주소로만, 시간당 몇 통�
    ```bash
    npm run server:setup
    ```
-   Cloudflare 로그인 → 마이그레이션(`0004_payapp.sql`) → 배포 → 운영자 토큰 생성(**한 번만 보여 줌, 비밀번호 관리자에 저장**) → 6단계(토스 키)는 `N` → 7단계에서 `y`를 누르고 페이앱 네 값을 하나씩 붙여 넣기 → 상태 확인.
+   Cloudflare 로그인 → 마이그레이션(`0004_payapp.sql`) → 배포 → 운영자 토큰 생성(**한 번만 보여 줌, 비밀번호 관리자에 저장**) → 6단계에서 `y`를 누르고 페이앱 네 값을 하나씩 붙여 넣기 → 상태 확인.
    비밀값은 **이름**만 확인합니다: `npx wrangler secret list -c server/wrangler.jsonc` → `PAYAPP_USERID`, `PAYAPP_LINKKEY`, `PAYAPP_LINKVAL`, `PAYAPP_REQUESTKEY`
 3. **PR 병합 → 사이트 배포**: main CI의 check·e2e가 통과하면 그 실행의 `web-out`을 올립니다(Windows에서 만든 `out/`은 올리지 않습니다).
    ```bash
@@ -122,13 +122,13 @@ Supabase 기본 메일은 **프로젝트 팀원 주소로만, 시간당 몇 통�
 
 ### 문제가 생기면
 - **새 결제 막기**: `npx wrangler secret delete PAYAPP_USERID -c server/wrangler.jsonc`. 페이앱 구매가 막힙니다. 이미 결제한 손님의 통보와 환불도 함께 멈추므로, 통보가 다시 오는 동안(5분 간격 10번) 원인을 고치고 `npx wrangler secret put PAYAPP_USERID -c server/wrangler.jsonc`로 되돌립니다.
-- **사이트 되돌리기**: Cloudflare Pages에서 이전 배포로 되돌리면 토스 테스트 상점이 다시 나옵니다. **서버의 `TOSS_SECRET_KEY`가 지워진 상태에서만** 되돌립니다. 키가 있으면 무료 충전이 다시 열립니다.
+- **사이트 되돌리기**: Cloudflare Pages에서 이전 배포로 되돌립니다. 토스 결제는 2026-12-27에 서버 코드까지 지워, 토스를 쓰던 옛 화면으로 되돌리면 구매가 되지 않습니다.
 - 마이그레이션은 열만 추가하고 옛 서버 코드도 그대로 동작하므로 되돌리지 않습니다.
 
 ## 5. 광고 신청 (`plan/launch/ads-application.md`)
 
 - **카카오 애드핏** (배너, 홈·결과 화면): 바로 가입할 수 없습니다. [제휴 문의](https://with.kakao.com/proposition?type=service&page=adfit) → 승인 → **인증코드** → 가입 → 매체 등록 → 광고 단위 ID → Variables `NEXT_PUBLIC_ADFIT_UNIT`. 사행성 콘텐츠 제한으로 반려될 수 있고, 반려된 매체는 재심사를 받을 수 없습니다.
-- **Google Ad Manager** (보상형 광고, 크레딧 +2): https://admanager.google.com → 광고 단위(보상형) → 경로(`/12345678/dealer-master-rewarded` 모양) → Variables `NEXT_PUBLIC_REWARDED_AD_UNIT`
+- **Google Ad Manager** (보상형 광고, 크레딧 +3): https://admanager.google.com → 광고 단위(보상형) → 경로(`/12345678/dealer-master-rewarded` 모양) → Variables `NEXT_PUBLIC_REWARDED_AD_UNIT`
 - 둘 다 없어도 앱은 동작합니다. 변수를 넣은 뒤에는 main CI를 다시 실행하고 4단계 3번처럼 배포합니다.
 
 ## 6. 법률 자문 1회 (결정 B8)

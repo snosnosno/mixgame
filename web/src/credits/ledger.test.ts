@@ -21,7 +21,7 @@ describe("catalogue", () => {
       ["pass30", "pass", 0, 6900],
     ]);
     expect(COSTS).toEqual({ play: 1, theme: 50 });
-    expect(EARN).toEqual({ welcome: 30, daily: 3, ad: 2 });
+    expect(EARN).toEqual({ welcome: 30, daily: 3, ad: 3 });
     expect(catalog.REPORT_REWARD).toBe(20);
     expect(FREE_PLAYS).toBe(3);
   });
@@ -48,6 +48,7 @@ describe("earning", () => {
     const time = (ms: number) => new Date(Date.parse(AT) + ms).toISOString();
     let e: Entry[] = [];
     for (let i = 0; i < AD_CAP; i++) e = ok(e, earn(e, "ad", "", T, time(i * AD_GAP_MS)));
+    expect(EARN.ad / COSTS.play).toBe(3); // one ad = three rounds
     expect(replay(e).free).toBe(AD_CAP * EARN.ad);
     expect(earn(e, "ad", "", T, time(AD_CAP * AD_GAP_MS))).toEqual({ ok: false, error: "cap" });
     // Next day: the cap resets, but not within the gap of the last one.

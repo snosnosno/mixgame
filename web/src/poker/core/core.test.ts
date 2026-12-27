@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareCardsBySuitOrder, deckFor, FULL_DECK, SHORT_DECK, shuffle, STANDARD_DECK } from "./cards";
+import { deckFor, FULL_DECK, SHORT_DECK, shuffle, STANDARD_DECK } from "./cards";
 import { anyFive, choose, combinations, omahaHands } from "./combos";
 import { createRng, hashSeed, mulberry32, randomSeed } from "./rng";
 
@@ -15,12 +15,6 @@ describe("decks", () => {
     expect(SHORT_DECK.some((c) => /^[2-5][SHDC]$/.test(c))).toBe(false);
     expect(SHORT_DECK).toContain("6C");
     expect(deckFor("short")).toBe(SHORT_DECK);
-  });
-  it("suit order is clubs < diamonds < hearts < spades", () => {
-    expect(compareCardsBySuitOrder("7C", "7D")).toBeLessThan(0);
-    expect(compareCardsBySuitOrder("7H", "7D")).toBeGreaterThan(0);
-    expect(compareCardsBySuitOrder("7S", "7H")).toBeGreaterThan(0);
-    expect(compareCardsBySuitOrder("2S", "3C")).toBeLessThan(0); // rank first
   });
 });
 

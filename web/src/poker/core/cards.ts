@@ -93,13 +93,6 @@ export function describeCards(codes: string[]): string {
     .join(" ");
 }
 
-/** Compares two cards by rank, then suit (clubs lowest). Positive when a is higher. */
-export function compareCardsBySuitOrder(a: string, b: string): number {
-  const ca = parseCard(a);
-  const cb = parseCard(b);
-  return ca.rank - cb.rank || SUIT_ORDER.indexOf(ca.suit) - SUIT_ORDER.indexOf(cb.suit);
-}
-
 /** Fisher–Yates shuffle (returns a new array). */
 export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
   const out = [...items];

@@ -20,15 +20,10 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
   await page.clock.install({ time: DAY });
   await page.goto("/daily/");
   const order = page.locator("ol li");
-  // Dealer's choice is the default: eight games, one of them a POT! calculation.
+  // Dealer's choice: eight games, one of them a POT! calculation.
   await expect(order).toHaveCount(8);
   await expect(page.locator("ol")).toContainText("POT! 계산");
   const first = await order.first().locator(".truncate").first().innerText();
-  await page.getByRole("button", { name: "HORSE" }).click();
-  await expect(order).toHaveCount(4);
-  await page.getByRole("button", { name: "8-Game" }).click();
-  await expect(order).toHaveCount(7);
-  await page.getByRole("button", { name: "딜러스 초이스" }).click();
 
   await page.getByRole("button", { name: "시작", exact: true }).click();
   // S11: the game-change card first, then the first question.
@@ -66,8 +61,7 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
 test("daily mix: everyone gets the same first question on the same day", async ({ page }) => {
   await page.clock.install({ time: DAY });
   const firstQuestion = async () => {
-    await page.goto("/daily/?mix=horse");
-    await expect(page.getByRole("button", { name: "HORSE" })).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/daily/");
     await page.getByRole("button", { name: "시작", exact: true }).click();
     await page.clock.runFor(900);
     return page.locator("main").getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));

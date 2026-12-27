@@ -38,14 +38,13 @@ npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=mai
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 | **지금** (전자상거래법상 표시 의무) |
 | `NEXT_PUBLIC_SUPPORT_PHONE` | 문의 전화 | **지금** (같은 이유) |
 | `NEXT_PUBLIC_CREDITS_FROM` | 시작일(`2027-01-15`) | 크레딧을 켜기 7일 전까지. 홈에 안내가 나옴 |
-| `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·전 종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 3판마다 보상형 광고를 봅니다 |
+| `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·전 종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 보상형 광고는 없습니다 |
 | `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
-| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `payapp`(페이앱) 또는 비움(토스) | 페이앱으로 받을 때 |
-| `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키 | 토스 키 발급 뒤 |
+| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `payapp`. 비우면 구매 버튼이 꺼짐 | 결제를 열 때 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
 
-**배포 전에 `NEXT_PUBLIC_CREDITS_ENABLED` 값을 확인합니다.** `1`이면 `web-out`도 상점이 열린 빌드입니다(2026-12-27 현재 `1`이고 결제는 `payapp` 실결제). 토스 테스트 키로 켜면 돈을 내지 않고 크레딧과 이용권을 받을 수 있으며, 상점에 테스트 결제라는 안내가 나옵니다.
+**배포 전에 `NEXT_PUBLIC_CREDITS_ENABLED` 값을 확인합니다.** `1`이면 `web-out`도 상점이 열린 빌드입니다(2026-12-27 현재 `1`이고 결제는 `payapp` 실결제).
 
 변수는 빌드할 때 들어갑니다. 값을 바꾸면 CI를 다시 실행하고, 그 실행의 `web-out`을 배포해야 사이트에 반영됩니다.
 

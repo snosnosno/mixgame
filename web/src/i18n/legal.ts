@@ -1,6 +1,5 @@
-import { GAMES_PER_AD } from "@/ads/gate";
-import { CREDITS_ENABLED, PAYAPP } from "@/credits/enabled";
-import { COSTS, FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
+import { CREDITS_ENABLED } from "@/credits/enabled";
+import { AD_CAP, COSTS, EARN, FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
 import type { GuideSection } from "./guides";
 
 /**
@@ -9,11 +8,6 @@ import type { GuideSection } from "./guides";
  */
 const priceKo = (id: ProductId) => `${productById(id)!.price.toLocaleString("ko-KR")}원`;
 const priceEn = (id: ProductId) => `₩${productById(id)!.price.toLocaleString("en-US")}`;
-
-/** The payment provider named in the terms and the privacy policy: the one this build sells through. */
-const PG = PAYAPP
-  ? { ko: "페이앱", koCompany: "(주)유디아이디(페이앱, 국내)", en: "PayApp", enCompany: "UDID Inc. (PayApp, Korea)" }
-  : { ko: "토스페이먼츠", koCompany: "토스페이먼츠(주)(국내)", en: "Toss Payments", enCompany: "Toss Payments (Korea)" };
 
 const creditTerms: Record<"ko" | "en", GuideSection[]> = {
   ko: [
@@ -41,7 +35,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "무료로 받은 크레딧(적립)과 결제로 산 크레딧(충전)을 따로 기록합니다. 쓸 때는 적립 크레딧부터 차감합니다.",
         `테이블 테마는 하나에 ${COSTS.theme}크레딧이고, 한 번 사면 그 계정에서 계속 씁니다. 화면 색만 바뀌고 문제나 점수에는 영향이 없습니다.`,
         "받는 양은 항목마다 미리 정해져 있고, 무작위로 주는 보상은 없습니다.",
-        "보상형 광고(Google Ad Manager 제공)는 원할 때만 직접 열어 보며, 끝까지 본 경우에만 정해진 크레딧을 적립합니다. 하루 횟수에 제한이 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.",
+        `보상형 광고(Google Ad Manager 제공)는 그날의 무료 판을 다 쓴 뒤 원할 때만 직접 열어 봅니다. 끝까지 보면 한 번에 ${EARN.ad}크레딧(${EARN.ad / COSTS.play}판)을 적립하며, 하루 ${AD_CAP}번까지 볼 수 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.`,
         "충전 크레딧의 유효기간은 구매일부터 5년, 적립 크레딧은 받은 날부터 1년입니다.",
       ],
     },
@@ -56,7 +50,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "결제",
       points: [
-        `상품은 결제대행사 ${PG.ko}를 통해 카드·간편결제로 삽니다. 가격은 부가가치세를 포함합니다.`,
+        "상품은 결제대행사 페이앱을 통해 카드·간편결제로 삽니다. 가격은 부가가치세를 포함합니다.",
         "결제 정보(카드 번호 등)는 이 앱이 저장하지 않습니다.",
         "만 19세 미만이 법정대리인 동의 없이 결제한 경우 취소할 수 있습니다.",
       ],
@@ -111,7 +105,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "Earned (free) credits and bought credits are kept apart. Earned credits are spent first.",
         `A table theme costs ${COSTS.theme} credits once and stays with the account. It changes colours only, never the questions or scores.`,
         "Every reward is a fixed amount; there are no random rewards.",
-        "Rewarded ads (served by Google Ad Manager) play only when you start one, and pay a fixed amount only when watched to the end, a few times a day. They are hidden while a 30-day pass runs.",
+        `Rewarded ads (served by Google Ad Manager) are offered once the day's free rounds are used and play only when you start one. Watched to the end, each adds ${EARN.ad} credits (${EARN.ad / COSTS.play} rounds), up to ${AD_CAP} times a day. They are hidden while a 30-day pass runs.`,
         "Bought credits are valid for 5 years from purchase, earned credits for 1 year.",
       ],
     },
@@ -126,7 +120,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Payment",
       points: [
-        `Products are bought by card or easy pay through ${PG.en}. Prices include VAT.`,
+        "Products are bought by card or easy pay through PayApp. Prices include VAT.",
         "This app never stores card details.",
         "A purchase by a minor without a guardian's consent can be canceled.",
       ],
@@ -172,8 +166,6 @@ const freeTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "광고",
       points: [
-        `무료로 운영하기 위해 ${GAMES_PER_AD}판마다 광고(Google Ad Manager 제공)를 한 번 보여 줄 수 있습니다. 이 광고는 버튼을 눌렀을 때만 시작합니다.`,
-        "광고를 끝까지 보면 연습을 이어서 할 수 있습니다. 보여 줄 광고가 없으면 그대로 이어집니다.",
         "홈과 결과 화면에는 배너 광고(카카오 애드핏)가 나올 수 있습니다. 연습 도중에는 광고가 나오지 않습니다.",
       ],
     },
@@ -198,8 +190,6 @@ const freeTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Ads",
       points: [
-        `To keep the app free, an ad (served by Google Ad Manager) may come up once every ${GAMES_PER_AD} games. That ad plays only when you press the button.`,
-        "Watch it to the end to keep practising. If there is no ad to show, you go straight on.",
         "The home and results screens may show a banner ad (Kakao AdFit). Ads never appear during a practice.",
       ],
     },
@@ -235,17 +225,17 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "1. 처리하는 개인정보와 목적",
       points: [
         CREDITS_ENABLED
-          ? `게임은 가입 없이 쓰며, 구매할 때만 이메일로 가입합니다. 이름·${PAYAPP ? "" : "연락처·"}주민등록번호는 받지 않습니다.`
+          ? "게임은 가입 없이 쓰며, 구매할 때만 이메일로 가입합니다. 이름·주민등록번호는 받지 않습니다."
           : "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
         CREDITS_ENABLED
           ? "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다."
-          : "기기에만 저장: 연습 기록, 설정, 마지막 광고 뒤에 한 판수는 브라우저 저장소에만 두고 서버로 보내지 않습니다.",
+          : "기기에만 저장: 연습 기록과 설정은 브라우저 저장소에만 두고 서버로 보내지 않습니다.",
         ...(CREDITS_ENABLED
           ? [
               "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
               "회원(구매자): 이메일, 비밀번호(복원할 수 없는 해시값으로만 보관), 가입·로그인 기록, 약관 동의 시각. 로그인, 구매자 확인, 비밀번호 재설정에 씁니다.",
-              `결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 결제대행사(${PG.ko})가 처리하며 이 앱은 받지 않습니다.`,
-              ...(PAYAPP ? ["휴대폰 번호(구매할 때): 결제창을 여는 데 필요해 페이앱에 전달합니다. 서버에는 저장하지 않고, 다음 구매를 위해 이용자의 브라우저에만 기억합니다."] : []),
+              "결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 결제대행사(페이앱)가 처리하며 이 앱은 받지 않습니다.",
+              "휴대폰 번호(구매할 때): 결제창을 여는 데 필요해 페이앱에 전달합니다. 서버에는 저장하지 않고, 다음 구매를 위해 이용자의 브라우저에만 기억합니다.",
             ]
           : []),
         "자동 수집: 접속 IP, 브라우저 정보, 접속 기록. 서비스 운영과 보안(호스팅 사업자 기록), 방문 통계(쿠키 없이 집계), 광고 제공(광고 사업자의 쿠키·광고 식별자)에 씁니다.",
@@ -276,12 +266,12 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           : "Cloudflare, Inc.(미국): 웹사이트 호스팅. 접속 기록을 이용할 때마다 네트워크로 전송하며, 위탁 계약이 끝날 때까지 보관합니다.",
         ...(CREDITS_ENABLED
           ? [
-              `${PG.koCompany}: 결제 처리와 결제 취소.${PAYAPP ? " 휴대폰 번호, 상품명, 금액, 주문번호를 결제할 때 전송합니다." : ""}`,
+              "(주)유디아이디(페이앱, 국내): 결제 처리와 결제 취소. 휴대폰 번호, 상품명, 금액, 주문번호를 결제할 때 전송합니다.",
               "Supabase, Inc.(미국, 데이터는 서울 리전에 저장): 회원 로그인. 이메일·비밀번호 해시값·로그인 기록을 가입·로그인할 때 전송하며, 회원 정보를 삭제하거나 위탁 계약이 끝날 때까지 보관합니다.",
               "Resend, Inc.(미국): 가입 확인·비밀번호 재설정 메일 발송. 받는 사람의 이메일 주소를 메일을 보낼 때 전송하며, 발송 기록은 위탁 계약이 끝날 때까지 보관합니다.",
             ]
           : []),
-        "Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다.",
+        ...(CREDITS_ENABLED ? ["Google LLC(미국): 보상형 광고(Google Ad Manager). 광고 쿠키·광고 식별자, IP, 브라우저 정보를 광고를 볼 때 전송합니다."] : []),
         "(주)카카오(국내): 배너 광고(카카오 애드핏).",
         "GoatCounter(유럽연합): 방문 통계. 방문한 페이지, 브라우저 종류, 화면 크기, 국가를 쿠키 없이 집계하며 IP는 저장하지 않습니다.",
         CREDITS_ENABLED
@@ -341,17 +331,17 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "1. What we process and why",
       points: [
         CREDITS_ENABLED
-          ? `Games need no sign-up; only buying needs one, with an email. We never ask for your name${PAYAPP ? "" : ", contact details"} or ID numbers.`
+          ? "Games need no sign-up; only buying needs one, with an email. We never ask for your name or ID numbers."
           : "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
         CREDITS_ENABLED
           ? "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used."
-          : "On your device only: practice records, settings and the number of games since the last ad stay in browser storage and are not sent to us.",
+          : "On your device only: practice records and settings stay in browser storage and are not sent to us.",
         ...(CREDITS_ENABLED
           ? [
               "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
               "Members (buyers): email, password (kept only as a hash that can't be reversed), sign-up and login records, and when the terms were accepted. To log in, identify buyers and reset passwords.",
-              `Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by ${PG.en}; this app never receives them.`,
-              ...(PAYAPP ? ["Mobile number (when buying): passed to PayApp, which needs it to open the payment page. Our server does not store it; your own browser remembers it for the next purchase."] : []),
+              "Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by PayApp; this app never receives them.",
+              "Mobile number (when buying): passed to PayApp, which needs it to open the payment page. Our server does not store it; your own browser remembers it for the next purchase.",
             ]
           : []),
         "Collected automatically: IP address, browser details and access logs, for running and securing the service (hosting logs), visit counts (cookieless) and ads (the ad networks' cookies and ad identifiers).",
@@ -382,12 +372,12 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           : "Cloudflare, Inc. (USA): website hosting. Access logs are sent over the network on each use and kept until the contract ends.",
         ...(CREDITS_ENABLED
           ? [
-              `${PG.enCompany}: payments and cancellations.${PAYAPP ? " Mobile number, product name, amount and order number are sent when you pay." : ""}`,
+              "UDID Inc. (PayApp, Korea): payments and cancellations. Mobile number, product name, amount and order number are sent when you pay.",
               "Supabase, Inc. (USA; data stored in the Seoul region): member login. Email, password hash and login records are sent at sign-up and login, and kept until the member data is deleted or the contract ends.",
               "Resend, Inc. (USA): sends the sign-up confirmation and password reset mails. The recipient's email address is sent when a mail goes out; delivery logs are kept until the contract ends.",
             ]
           : []),
-        "Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad.",
+        ...(CREDITS_ENABLED ? ["Google LLC (USA): rewarded ads (Google Ad Manager). Ad cookies and identifiers, IP and browser details are sent when you watch an ad."] : []),
         "Kakao Corp. (Korea): banner ads (Kakao AdFit).",
         "GoatCounter (EU): visit counts. Pages, browser type, screen size and country are counted without cookies; IP addresses are not stored.",
         CREDITS_ENABLED

@@ -3,18 +3,17 @@
 import { useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import { startGate, startStep } from "@/credits/startGate";
-import { adDue } from "@/ads/gate";
-import { newPlayId, useAccess, useAdFree, useCreditToday, useCredits } from "@/stores/credits";
+import { startGate } from "@/credits/startGate";
+import { newPlayId, useAccess, useCreditToday, useCredits } from "@/stores/credits";
 import { useCreditError } from "./Credits";
 
-export type BeginResult = "ok" | "busy" | "locked" | "ad" | "failed";
+export type BeginResult = "ok" | "busy" | "locked" | "failed";
 
 /**
  * Starting a paid round, shared by every runner (practice, exam, missed questions): the gate for the
  * start screen, and `begin`, which pays for the round once (a retry after a lost answer reuses the
  * same id, so it costs once) and says what the screen should do next. `free`: a round that never
- * costs a credit (the missed-question notebook, owner decision 2026-12-22); the ad step still applies.
+ * costs a credit (the missed-question notebook, owner decision 2026-12-22).
  */
 export function usePaidStart(free = false) {
   const paid = CREDITS_ENABLED && !free;
@@ -23,7 +22,6 @@ export function usePaidStart(free = false) {
   const creditDay = useCreditToday();
   const ready = useCredits((s) => s.ready);
   const access = useAccess(creditDay);
-  const adFree = useAdFree();
   const play = useCredits((s) => s.play);
   const errorText = useCreditError();
   const playIdRef = useRef<string | null>(null);
@@ -33,8 +31,7 @@ export function usePaidStart(free = false) {
 
   const begin = async (): Promise<BeginResult> => {
     if (startingRef.current) return "busy";
-    const step = startStep(paid, access, adDue(adFree));
-    if (step !== "pay") return step;
+    if (paid && access === "locked") return "locked";
     setStartError("");
     if (!paid) return "ok";
     playIdRef.current ??= newPlayId();

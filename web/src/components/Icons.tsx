@@ -57,12 +57,6 @@ export const IconChevron = ({ className = "h-5 w-5" }: P) => (
   </svg>
 );
 
-export const IconHeart = ({ className = "h-4 w-4" }: P) => (
-  <svg {...base} className={className}>
-    <path d="M12 19.5S4 14.8 4 9.3A4 4 0 0112 7a4 4 0 018 2.3c0 5.5-8 10.2-8 10.2z" />
-  </svg>
-);
-
 export const IconHistory = ({ className = "h-5 w-5" }: P) => (
   <svg {...base} className={className}>
     <path d="M4.5 12a7.5 7.5 0 101.9-5M4.5 4.5V8H8M12 8v4l2.5 2" />

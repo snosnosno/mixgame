@@ -62,6 +62,16 @@ test("old URLs forward to the new drills", async ({ page }) => {
   await page.goto("/hi-low/");
   await page.getByRole("link", { name: "바로 가기" }).click();
   await expect(page).toHaveURL(/\/games\/plo8\/showdown\/$/);
+  // A drill shared between games: a link with a question keeps it.
+  await page.goto("/games/plo5/potLimit/?seed=e2e&players=4");
+  await expect(page).toHaveURL(/\/games\/plo\/potLimit\/\?seed=e2e&players=4$/, { timeout: 10_000 });
+});
+
+test("home leads straight to the chip count", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^칩 카운트 연습/ }).click();
+  await expect(page).toHaveURL(/\/dealing\/\?kind=chips$/);
+  await expect(page.getByLabel("상황")).toHaveValue("chips");
 });
 
 test("old high scores carry over to the new records", async ({ page }) => {
@@ -103,6 +113,7 @@ test("SEO: game pages carry their own title, description and canonical; sitemap 
   expect(sitemap).toContain("/games/stud8/showdown/</loc>");
   expect(sitemap).not.toContain("/games/stud8/payout/");
   expect(sitemap).not.toContain("/games/plo/sidePot/");
+  expect(sitemap).not.toContain("/games/plo5/potLimit/");
   expect(sitemap).not.toContain("/stats/");
   expect(await (await request.get("/robots.txt")).text()).toMatch(/Sitemap: https?:\/\/.+\/sitemap\.xml/);
   // GoatCounter is on by default (the app's "mixgame" counter); NEXT_PUBLIC_GOATCOUNTER=off removes it.

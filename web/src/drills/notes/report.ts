@@ -1,3 +1,4 @@
+import { drillHome } from "@/poker/variants/registry";
 import { parseSeed } from "../registry";
 import { noteKey, type NoteQuestion } from "./notes";
 
@@ -26,7 +27,7 @@ export function replayLink(site: string, q: NoteQuestion): { url: string; n: num
   const params = new URLSearchParams({ seed: m[1], players: String(q.players) });
   if (q.sd) params.set("sd", q.sd);
   if (q.bb !== undefined) params.set("bb", String(q.bb));
-  return { url: `${site}/games/${q.variant}/${q.drill}/?${params}`, n: Number(m[2]) };
+  return { url: `${site}/games/${drillHome(q.variant, q.drill)}/${q.drill}/?${params}`, n: Number(m[2]) };
 }
 
 export function reportMailto(email: string, site: string, version: string, q: NoteQuestion, text: ReportText): string {

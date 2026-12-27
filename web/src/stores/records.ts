@@ -4,6 +4,7 @@
  */
 
 import { isThemeId, type ThemeId } from "@/credits/catalog";
+import { drillHome } from "@/poker/variants/registry";
 
 export type Lang = "ko" | "en";
 
@@ -270,6 +271,20 @@ const RETIRED_TO: Record<string, string | null> = {
 export const retireRecords = (records: Record<string, DrillRecord>) =>
   moveRecords(records, (k) => (k in RETIRED_TO ? RETIRED_TO[k] : k.startsWith("o8/") ? `plo8/${k.slice(3)}` : undefined));
 
+/**
+ * Adds records of drills that several games share into the one kept under their home game. The old key
+ * stays as an empty record with its date, so the game still counts as played for the badges.
+ */
+export function shareRecords(records: Record<string, DrillRecord>): Record<string, DrillRecord> {
+  const homeOf = (k: string) => {
+    const [variant, drill] = k.split("/");
+    return recordKey(drillHome(variant, drill), drill);
+  };
+  const traces = Object.entries(records).filter(([k, r]) => homeOf(k) !== k && r.lastPlayed);
+  const moved = moveRecords(records, homeOf);
+  return { ...moved, ...Object.fromEntries(traces.map(([k, r]) => [k, { ...emptyRecord(), lastPlayed: r.lastPlayed }])) };
+}
+
 /** Saved settings and records as read back from storage, house rule options included. */
 export interface PersistedState extends PersistedV2 {
   /** The table theme picked in the store; null = the default felt. */
@@ -294,7 +309,7 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
       const record = /^[\w-]{1,24}\/[\w-]{1,32}$/.test(key) ? sanitizeRecord(r) : null;
       if (record) records[key] = record;
     }
-    out.records = retireRecords(mergeSidePots(records));
+    out.records = shareRecords(retireRecords(mergeSidePots(records)));
   }
   if (raw.daily !== undefined) {
     const daily: Record<string, DailyRecord> = {};

@@ -8,22 +8,20 @@ import { useDailyRecord, useSettings } from "@/stores/settings";
 import { playSound } from "@/lib/sound";
 import { useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
-import { DEFAULT_MIX, dailyPlan, isMixId, type DailyPlan, type MixId } from "@/drills/daily/daily";
+import { DAILY_MIX, dailyPlan, type DailyPlan } from "@/drills/daily/daily";
 import { PageShell } from "../Shell";
 import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCalendar } from "../Icons";
-import { AdGate } from "../AdGate";
-import { adDue, countGame } from "@/ads/gate";
 import { progressNow } from "../Progress";
 import { dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
-import { earnCredits, useAdFree } from "@/stores/credits";
+import { earnCredits } from "@/stores/credits";
 import { DailyResult, DailyStart, DailyStatus, Interstitial } from "./DailyParts";
 import { drillName, makeQuestion, noteMiss, noteQuestion, possibleOf, scoreOf, uiOf, type Played } from "./segments";
 
-type Phase = "start" | "ad" | "intro" | "playing" | "over" | "review";
+type Phase = "start" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
 export const INTERSTITIAL_MS = 800;
 const FEEDBACK_MS = 900;
@@ -48,8 +46,6 @@ export function DailyRunner() {
   const { lang, t } = useI18n();
   usePreloadDeck();
   const today = useToday();
-  const adFree = useAdFree();
-  const [mix, setMix] = useState<MixId>(DEFAULT_MIX);
   const [phase, setPhase] = useState<Phase>("start");
   const [plan, setPlan] = useState<DailyPlan | null>(null);
   const [segment, setSegment] = useState(0);
@@ -66,17 +62,10 @@ export function DailyRunner() {
   const logRef = useRef<Played[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const submitDaily = useSettings((s) => s.submitDaily);
-  const shownPlan = plan ?? (today ? dailyPlan(today, mix) : null);
-  const record = useDailyRecord(shownPlan?.date ?? null, mix);
+  const shownPlan = plan ?? (today ? dailyPlan(today) : null);
+  const record = useDailyRecord(shownPlan?.date ?? null, DAILY_MIX);
   const elapsed = useElapsed(phase === "intro" || phase === "playing", startedAt);
   useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  // A link can name the rotation (?mix=horse).
-  useEffect(() => {
-    const m = new URLSearchParams(window.location.search).get("mix");
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
-    if (isMixId(m)) setMix(m);
-  }, []);
 
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -97,8 +86,7 @@ export function DailyRunner() {
   const start = () => {
     if (!today) return;
     clearTimeout(timerRef.current);
-    if (adDue(adFree)) return go("ad");
-    const p = dailyPlan(today, mix);
+    const p = dailyPlan(today);
     setPlan(p);
     logRef.current = [];
     setLog([]);
@@ -119,7 +107,6 @@ export function DailyRunner() {
     const before = progressNow();
     const newBest = submitDaily({ date: p.date, mix: p.mix, score, total, ms });
     const after = progressNow();
-    countGame();
     setIsNewBest(newBest);
     const streak = dailyStreak(useSettings.getState().daily, p.date);
     setRewards({ before, after, streak });
@@ -165,18 +152,15 @@ export function DailyRunner() {
   const score = plan ? log.reduce((s, e) => s + scoreOf(plan, e), 0) : 0;
 
   return (
-    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "ad" || phase === "over" ? undefined : leave} view={`${phase}:${segment}:${current?.n}`} wide={phase === "intro" || phase === "playing"}>
+    <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} onBack={phase === "start" || phase === "over" ? undefined : leave} view={`${phase}:${segment}:${current?.n}`} wide={phase === "intro" || phase === "playing"}>
       {phase === "start" && (
         <DailyStart
           plan={shownPlan}
-          mix={mix}
-          onMix={setMix}
           best={record ? { score: record.score, total: record.total, ms: record.ms } : null}
           onStart={start}
         />
       )}
 
-      {phase === "ad" && <AdGate onDone={start} onLater={() => go("start")} />}
 
       {(phase === "intro" || phase === "playing") && plan && (
         <>

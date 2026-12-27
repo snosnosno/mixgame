@@ -6,7 +6,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { fill } from "@/i18n/fill";
 import { formatDuration } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
-import { MIX_IDS, subtotals, weakestSegment, type DailyPlan, type MixId } from "@/drills/daily/daily";
+import { DAILY_MIX, subtotals, weakestSegment, type DailyPlan } from "@/drills/daily/daily";
 import type { ProgressStats } from "@/stores/progress";
 import { ShareResult } from "../ShareResult";
 import { VariantBadges } from "../VariantBadges";
@@ -38,35 +38,12 @@ export function OrderList({ plan }: { plan: DailyPlan }) {
   );
 }
 
-export function MixPicker({ mix, onMix }: { mix: MixId; onMix: (m: MixId) => void }) {
-  const { t } = useI18n();
-  return (
-    <div role="group" aria-label={t("dailyRotation")} className="flex gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">
-      {MIX_IDS.map((m) => (
-        <button
-          key={m}
-          type="button"
-          aria-pressed={mix === m}
-          onClick={() => onMix(m)}
-          className={`h-11 flex-1 whitespace-nowrap rounded-xl px-1 text-[15px] font-bold transition ${mix === m ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10"}`}
-        >
-          {t(`mix_${m}` as MessageKey)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function DailyStart({
   plan,
-  mix,
-  onMix,
   best,
   onStart,
 }: {
   plan: DailyPlan | null;
-  mix: MixId;
-  onMix: (m: MixId) => void;
   best: { score: number; total: number; ms: number } | null;
   onStart: () => void;
 }) {
@@ -76,9 +53,8 @@ export function DailyStart({
       <div>
         <p className="eyebrow tabular">{plan?.date ?? "…"}</p>
         <h2 className="mt-1 text-3xl font-black tracking-tight">{t("dailyTitle")}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-white/70">{fill(t("dailyDescription"), { mix: t(`mix_${mix}` as MessageKey), games: plan?.segments.length ?? "…", n: plan?.segments[0]?.questions ?? 3 })}</p>
+        <p className="mt-2 text-sm leading-relaxed text-white/70">{fill(t("dailyDescription"), { mix: t(`mix_${DAILY_MIX}`), games: plan?.segments.length ?? "…", n: plan?.segments[0]?.questions ?? 3 })}</p>
       </div>
-      <MixPicker mix={mix} onMix={onMix} />
       <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-felt-950/40 px-4 py-2.5">
         <span className="eyebrow">{t("dailyTodayBest")}</span>
         <span className="tabular font-extrabold text-gold-300">{best ? `${best.score} / ${best.total} · ${formatDuration(best.ms)}` : <span className="text-white/50">{t("dailyNotPlayed")}</span>}</span>

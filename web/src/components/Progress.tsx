@@ -98,11 +98,19 @@ const GRADE_TONE: Record<Grade, string> = {
   D: "from-red-300/60 to-lose/60 text-white",
 };
 
+/** A finished game's points, and the progress before and after it was saved. */
+export interface Rewards {
+  score: number;
+  total: number;
+  before: ProgressStats;
+  after: ProgressStats;
+}
+
 /**
  * Results: the game's letter grade, experience gained, rank progress (with "rank up!") and any badges
  * earned by this game. `before` and `after` are progress snapshots around saving the result.
  */
-export function ResultRewards({ score, total, before, after }: { score: number; total: number; before: ProgressStats; after: ProgressStats }) {
+export function ResultRewards({ score, total, before, after }: Rewards) {
   const { t } = useI18n();
   const grade = gradeFor(score, total);
   const was = rankFor(before.xp);

@@ -4,21 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { useBackGuard } from "@/lib/useBackGuard";
-import { countGame } from "@/ads/gate";
 import { randomSeed } from "@/poker/core/rng";
 import { withPrep, type DealState } from "@/dealing/deal";
-import type { CountNote } from "@/dealing/chipWork";
+import { countReport, type CountNote } from "@/dealing/chipWork";
+import { handScore } from "@/dealing/report";
 import { anyKind, dealHand, SCENARIOS, type Scenario } from "@/dealing/scenario";
-import { AdGate } from "../AdGate";
+import { useSettings } from "@/stores/settings";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { IconDealing, IconPlay } from "../Icons";
+import { progressNow, type Rewards } from "../Progress";
 import { Modal, PageShell, PlayerCountPicker, StartScreen } from "../Shell";
 import { ChipDrill, ChipResult } from "./ChipDrill";
 import { DealingTable } from "./DealingTable";
 import { HandResult, type Result } from "./HandResult";
 
-type Phase = "start" | "ad" | "playing" | "over";
+type Phase = "start" | "playing" | "over";
 /** "chips": no hand, only stacks to count. */
 type Kind = Scenario | "any" | "chips";
 const MAX_PLAYERS = 8;
@@ -48,6 +49,8 @@ export function DealingPractice() {
   const [button, setButton] = useState<number | undefined>();
   const [result, setResult] = useState<Result | null>(null);
   const [counted, setCounted] = useState<CountNote[]>([]);
+  const [rewards, setRewards] = useState<Rewards | null>(null);
+  const submitResult = useSettings((s) => s.submitResult);
   /** Counts the rounds, so each starts afresh. */
   const [round, setRound] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -57,6 +60,12 @@ export function DealingPractice() {
   /** A swipe from the edge goes back by accident: the hand stays, and leaving is asked. */
   const [leaving, setLeaving] = useState(false);
   useBackGuard(phase === "playing", () => setLeaving(true));
+
+  // The home page links straight to the chip count (?kind=chips).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
+    if (new URLSearchParams(window.location.search).get("kind") === "chips") setKind("chips");
+  }, []);
 
   const here = useRef(false);
   useEffect(() => {
@@ -79,26 +88,29 @@ export function DealingPractice() {
     const start = kind === "chips" ? null : withPrep(dealHand(players, kind === "any" ? anyKind(Math.random) : kind, randomSeed(), button !== undefined && button < players ? button : undefined));
     const step = await begin();
     if (step === "busy") return;
-    if (step !== "ok") return setPhase(step === "ad" ? "ad" : "start");
+    if (step !== "ok") return setPhase("start");
     setRound(round + 1);
     track("dealing-start");
     if (start) setHand({ n: round + 1, start });
     setPhase("playing");
   };
 
-  const over = () => {
-    countGame();
+  const over = (drill: "dealing" | "chipCount", at: number, { score, total }: { score: number; total: number }) => {
+    const before = progressNow();
+    submitResult("nlhe", drill, { players: at, score, total, questions: total });
+    setRewards({ score, total, before, after: progressNow() });
     track("dealing-finish");
     setPhase("over");
   };
   const finish = (r: Result, next: number) => {
     setButton(next);
     setResult(r);
-    over();
+    over("dealing", players, handScore(r.stages));
   };
   const finishCount = (notes: CountNote[]) => {
     setCounted(notes);
-    over();
+    const { right, all } = countReport(notes);
+    over("chipCount", 1, { score: right, total: all });
   };
 
   // Another table: the button starts anywhere. Two players cannot make a side pot.
@@ -150,7 +162,6 @@ export function DealingPractice() {
           </fieldset>
         </StartScreen>
       )}
-      {phase === "ad" && <AdGate onDone={() => void deal()} onLater={() => setPhase("start")} />}
       {phase === "playing" && kind === "chips" && <ChipDrill key={round} onEnd={finishCount} />}
       {phase === "playing" && kind !== "chips" && hand && <DealingTable key={hand.n} start={hand.start} onEnd={finish} />}
       <Modal
@@ -177,8 +188,8 @@ export function DealingPractice() {
       >
         <p className="break-keep">{t("dealLeaveText")}</p>
       </Modal>
-      {phase === "over" && kind === "chips" && <ChipResult notes={counted} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
-      {phase === "over" && kind !== "chips" && result && <HandResult result={result} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
+      {phase === "over" && kind === "chips" && <ChipResult notes={counted} rewards={rewards} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
+      {phase === "over" && kind !== "chips" && result && <HandResult result={result} rewards={rewards} busy={busy} onNew={() => void deal()} onSetup={() => setPhase("start")} />}
     </PageShell>
   );
 }

@@ -78,4 +78,10 @@ export function report(notes: readonly Note[]): StageReport[] {
   });
 }
 
+/** The hand as a score: a point for each stage done by hand without a mistake. Skipped stages don't count. */
+export function handScore(stages: readonly StageReport[]): { score: number; total: number } {
+  const done = stages.filter((s) => !s.skipped);
+  return { score: done.filter((s) => !s.helped && s.mistakes.length === 0).length, total: done.length };
+}
+
 export const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;

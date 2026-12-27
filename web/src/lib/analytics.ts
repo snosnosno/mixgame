@@ -34,7 +34,6 @@ export type DrillEvent =
   | "buy-login" // /<product id>: tapped buy without being a member, sent to log in first
   | "buy-done" // /credits | /item
   | "buy-fail"
-  | "buy-cancel"
   | "theme-buy" // /<theme id>
   | "ad-watch"
   | "ad-result" // /<granted | skipped | unfilled | error …>
@@ -52,7 +51,7 @@ export type DrillEvent =
   | "notes-finish"
   | "report" // /<variant>/<drill>: opened a ruling report mail
 
-/** Event path as GoatCounter lists it, e.g. "drill-finish/plo/showdown" or "daily-start/horse". */
+/** Event path as GoatCounter lists it, e.g. "drill-finish/plo/showdown" or "daily-start/dealersChoice". */
 export function eventPath(event: DrillEvent, ...parts: string[]): string {
   return [event, ...parts.map((p) => p.replace(/[^\w-]/g, "")).filter(Boolean)].join("/");
 }

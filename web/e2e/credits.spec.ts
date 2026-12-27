@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { endGame } from "./helpers";
 
 // A first visit: no credits saved yet (the other specs start with 630 credits).
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -69,7 +68,7 @@ test("out of credits: the lock screen offers an ad and the store", async ({ page
   const lock = page.getByRole("region", { name: "잠김" });
   await expect(lock.getByRole("heading", { name: "오늘 무료 판을 다 썼어요" })).toBeVisible();
   await expect(startButton(page)).toHaveCount(0);
-  if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) await expect(lock.getByRole("button", { name: /광고 보고 \+2 크레딧/ })).toBeVisible();
+  if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) await expect(lock.getByRole("button", { name: /광고 보고 3판 더 하기/ })).toBeVisible();
   else await expect(lock.getByText("광고")).toHaveCount(0);
   await expect(lock.getByRole("link", { name: "30일 이용권" })).toHaveAttribute("href", "/store/#pass");
   await expect(lock.getByRole("link", { name: /오늘의 믹스는 무료로 하기/ })).toHaveAttribute("href", "/daily/");
@@ -95,24 +94,6 @@ test("missed questions are free: a player out of rounds can still review them, a
   await expect(page.getByText("1 / 1")).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("link", { name: /크레딧 상점: 0 크레딧/ })).toBeVisible();
-});
-
-test("a locked player is not made to watch the forced ad first: play again goes straight to the lock screen", async ({ page }) => {
-  test.skip(!CREDITS || !process.env.NEXT_PUBLIC_REWARDED_AD_UNIT, "needs credits and a rewarded ad unit");
-  await page.route("https://securepubads.g.doubleclick.net/**", (r) => r.abort());
-  // The last credit, today's free rounds used, and the next finished game makes the forced ad due.
-  await page.addInitScript((v) => {
-    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
-    if (localStorage.getItem("mixgame-ad-games") === null) localStorage.setItem("mixgame-ad-games", "2");
-  }, seed(29, 3));
-  await page.clock.install();
-  await page.goto("/games/plo/showdown/");
-  await expect(page.getByText("1크레딧 (잔액 1)", { exact: true })).toBeVisible();
-  await startButton(page).click();
-  await endGame(page);
-  await page.getByRole("button", { name: /다시 하기/ }).click();
-  await expect(page.getByRole("region", { name: "잠김" }).getByRole("heading", { name: "오늘 무료 판을 다 썼어요" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "광고 보고 계속하기" })).toHaveCount(0);
 });
 
 test("home on a phone: the app name stays on one line beside the credit balance", async ({ page }) => {
@@ -177,10 +158,10 @@ test("store: a running pass shows its end date and extends", async ({ page }) =>
   await expect(earn.getByText(/보상형 광고/)).toHaveCount(0);
 });
 
-test("payment pages: a canceled payment says so and leads back to the store", async ({ page }) => {
+test("payment page: without an order it says so and leads back to the store", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
-  await page.goto("/store/fail/?code=PAY_PROCESS_CANCELED&message=x&orderId=dm_x");
-  await expect(page.getByText("결제를 취소했습니다")).toBeVisible();
+  await page.goto("/store/success/");
+  await expect(page.getByText("결제를 완료하지 못했습니다")).toBeVisible();
   await page.getByRole("link", { name: "다시 시도" }).click();
   await expect(page).toHaveURL(/\/store\/$/);
 });
@@ -197,7 +178,7 @@ test("credits off: every game is open, no balance or store, terms sell nothing",
   await expect(page.getByRole("heading", { name: "광고", exact: true })).toBeVisible();
   await expect(page.getByText(/크레딧|환불/)).toHaveCount(0);
   await page.goto("/privacy/");
-  await expect(page.getByText(/크레딧|토스페이먼츠|복구 코드/)).toHaveCount(0);
+  await expect(page.getByText(/크레딧|페이앱|복구 코드/)).toHaveCount(0);
 });
 
 test("seller details in the home footer; privacy policy and terms carry them too", async ({ page }) => {

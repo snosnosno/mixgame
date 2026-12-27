@@ -34,10 +34,9 @@ interface CreditsStore {
   /** Starts a round: pass, today's free round or a credit. The same playId again is free. */
   play: (playId: string) => Promise<CreditResult>;
   /** `phone`: only PayApp asks for it. */
-  buy: (productId: string, orderName: string, phone?: string) => Promise<CreditResult>;
+  buy: (productId: string, phone: string) => Promise<CreditResult>;
   /** Waits for the payment provider's notice to reach the server (PayApp). "waiting": not yet. */
   awaitPaid: (orderId: string) => Promise<CreditResult & { credits?: number }>;
-  confirm: (p: { paymentKey: string; orderId: string; amount: number }) => Promise<CreditResult & { credits?: number }>;
   /** Moves this device to another account with its recovery code (remote mode). */
   restore: (token: string) => Promise<CreditResult>;
   /** After a Supabase login or sign-up: this device's account becomes the member's (or the member's own is used). */
@@ -152,27 +151,15 @@ export const useCredits = create<CreditsStore>()(
           return get().spend("play", playId);
         },
 
-        buy: async (productId, orderName, phone = "") => {
+        buy: async (productId, phone) => {
           if (!get().member) return { ok: false, error: "loginRequired" };
           const token = await get().currentToken();
           if (!remoteMode() || !token) return { ok: false, error: "noAccount" };
           if (!PRODUCTS.some((p) => p.id === productId)) return { ok: false, error: "badProduct" };
           try {
             const order = await api.order(token, productId, phone);
-            await openPayment({ orderId: order.orderId, amount: order.amount, orderName, payUrl: order.payUrl });
+            openPayment(order.payUrl);
             return { ok: true };
-          } catch (e) {
-            return fail(e);
-          }
-        },
-
-        confirm: async (p) => {
-          const token = await get().currentToken();
-          if (!token) return { ok: false, error: "noAccount" };
-          try {
-            const r = await api.confirm(token, p);
-            set({ entries: r.entries, online: true });
-            return { ok: true, credits: r.credits };
           } catch (e) {
             return fail(e);
           }
@@ -294,7 +281,7 @@ export function useFreePlaysLeft(today: string | null): number {
   return today ? freePlaysLeft(entries, today) : 0;
 }
 
-/** A pass running now: no banner and no forced ad. */
+/** A pass running now: no banner. */
 // shortcut: decided at render time, so ads don't come back at the exact moment a pass ends; add a timer at passUntil if that matters.
 export function useAdFree(): boolean {
   const entries = useCredits((s) => s.entries);
