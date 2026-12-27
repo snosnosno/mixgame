@@ -482,7 +482,7 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
   await expect(page.locator("canvas[data-desk]")).toHaveCount(0);
   await page.getByRole("button", { name: "테이블로" }).click();
   await expect(page.locator("canvas[data-desk]")).toBeFocused({ timeout: 20_000 });
-  const { left, cut } = chipDesk(page);
+  const { desk, left, cut } = chipDesk(page);
   const counts = await left();
   // Named once the desk is open.
   const winners = await page.locator("[data-at^=pile]").count();
@@ -502,13 +502,24 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
   await cut(last, 1);
   await level();
   expect((await left())[last]).toBeLessThan(counts[last]);
-  await page.getByRole("button", { name: "다 나눴습니다" }).click();
-  await expect(page.locator("p[role=status]")).toContainText("나누지 않은 칩이 있습니다");
-  // From the keyboard: one back for everyone, and the pulls do the rest.
-  await page.locator("canvas[data-desk]").focus();
+  await Promise.all([says(page, "나누지 않은 칩이 있습니다"), page.getByRole("button", { name: "다 나눴습니다" }).click()]);
+  // The hands put away again: the keyboard goes on at the desk. One back from everyone, one more for everyone.
+  await page.getByRole("button", { name: "패 보기" }).click();
+  await page.getByRole("button", { name: "테이블로" }).click();
+  await expect(desk).toBeFocused();
+  const some = (await left())[last];
   await page.keyboard.press("ArrowLeft");
-  await level();
+  await expect.poll(async () => (await left())[last]).toBe(some + winners);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await left())[last]).toBe(some);
+  // A tap on a pile puts the whole row back: the first winner's name lies right in front of it.
   for (const row of counts.keys()) await cut(row, 30);
+  expect(await left()).toEqual(counts.map((n) => n % winners));
+  const under = (await page.locator('[data-at="pile:0"]').boundingBox())!;
+  const deskBox = (await desk.boundingBox())!;
+  await page.mouse.click(under.x + under.width / 2, deskBox.y + Number((await desk.getAttribute("data-stacks"))!.split(";")[last].split(",")[1]));
+  await expect.poll(async () => (await left())[last]).toBe(counts[last]);
+  await cut(last, 30);
   expect(await left()).toEqual(counts.map((n) => n % winners));
   await level();
   await page.getByRole("button", { name: "다 나눴습니다" }).click();

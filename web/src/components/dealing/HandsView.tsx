@@ -21,7 +21,7 @@ export function HandsView({ s, onClose }: { s: DealState; onClose: () => void })
       <section aria-label={t("dealHands")} className="absolute inset-x-2 bottom-[4.25rem] top-[4.25rem] mx-auto flex max-w-2xl animate-fade-up flex-col overflow-hidden rounded-2xl border border-white/15 bg-felt-950 shadow-2xl flat:bottom-1 flat:top-13">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
           <div className="m-auto flex flex-col items-center gap-5">
-            <ul className="flex flex-wrap items-start justify-center gap-x-3 gap-y-4 flat:gap-x-2">
+            <ul className="isolate flex flex-wrap items-start justify-center gap-x-3 gap-y-4 flat:gap-x-2">
               {seats.map((seat) => (
                 <li key={seat} data-hand={seat} className="flex flex-col items-center gap-1.5" style={{ width: HAND_W }}>
                   <span className="text-sm font-bold">{fill(t("dealSeat"), { n: seat + 1 })}</span>
@@ -29,7 +29,8 @@ export function HandsView({ s, onClose }: { s: DealState; onClose: () => void })
                 </li>
               ))}
             </ul>
-            <div role="group" aria-label={t("dealBoard")} className="flex justify-center gap-1.5">
+            {/* Many hands scroll behind the board. */}
+            <div role="group" aria-label={t("dealBoard")} className="sticky bottom-0 flex w-full justify-center gap-1.5 bg-felt-950 pt-1">
               {s.board.map((c) => (
                 <PlayingCard key={c} code={c} width={56} />
               ))}

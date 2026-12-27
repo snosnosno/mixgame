@@ -21,8 +21,8 @@ interface Options {
   reduced: boolean;
   /** `row`: the one that changed. */
   onRows: (rows: readonly Row[], row: number) => void;
-  /** Chips of a stack in the hand now, for a screen reader. */
-  onHand: (value: number, n: number) => void;
+  /** The stack picked and how many of its chips are in the hand now, for a screen reader. */
+  onHand: (rows: readonly Row[], row: number, n: number) => void;
 }
 interface Chip {
   at: Vector3;
@@ -209,7 +209,7 @@ export class DeskScene {
     }
     this.hand = { row, n: now, slide: 0 };
     // What each winner has is said when they are let go.
-    if (!this.opt.split) this.opt.onHand(this.rows[row].value, now);
+    if (!this.opt.split) this.opt.onHand(this.rows, row, now);
     this.arrange();
   }
 
@@ -355,7 +355,7 @@ export class DeskScene {
     if (name === "ArrowUp" || name === "ArrowDown") {
       this.hand = null;
       this.picked = clamp(this.picked + (name === "ArrowUp" ? -1 : 1), 0, this.rows.length - 1);
-      this.opt.onHand(this.rows[this.picked].value, 0);
+      this.opt.onHand(this.rows, this.picked, 0);
       this.arrange();
     } else if (this.opt.count && (name === "ArrowRight" || name === " ")) {
       if (row.left > 0) {
