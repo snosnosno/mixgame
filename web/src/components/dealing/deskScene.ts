@@ -1,5 +1,5 @@
 import { AmbientLight, DirectionalLight, Euler, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Scene, Vector3, type WebGLRenderer } from "three";
-import { groupOf, lay, MAX_PILES, nextPile, pull, undo, undoFrom, type Row } from "@/dealing/chipWork";
+import { groupOf, lay, MAX_PILES, nextPile, pull, rounds, share, undo, undoFrom, type Row } from "@/dealing/chipWork";
 import { CHIP } from "@/dealing/layout";
 import { fit, newCamera } from "./camera";
 import { playCardSound } from "./cardSound";
@@ -21,8 +21,8 @@ interface Options {
   reduced: boolean;
   /** `row`: the one that changed. */
   onRows: (rows: readonly Row[], row: number) => void;
-  /** Chips of a stack in the hand now, for a screen reader. */
-  onHand: (value: number, n: number) => void;
+  /** The stack picked and how many of its chips are in the hand now, for a screen reader. */
+  onHand: (rows: readonly Row[], row: number, n: number) => void;
 }
 interface Chip {
   at: Vector3;
@@ -37,6 +37,8 @@ const ROW = { wide: 7.4, tall: 10.4 };
 const ANGLE = 0.76;
 const STACK_X = -8.5;
 const PILE_X = -3.6;
+/** A split: the first winner's pile, and the room all of them share (cm). */
+const SHARE = { x: -2.5, wide: 10 };
 /** Counting: the first pile stays where the stack stood, the others follow this far apart (cm). */
 const COUNT_GAP = 4.9;
 /** The rest of the stack holds on to a pile for this much of the way, then snaps off to the next place. */
@@ -46,7 +48,7 @@ const STEP = { cm: 1.5, px: 15 };
 /** A finger this near (px) to a stack or pile means it. */
 const NEAR = 36;
 
-/** The dealer's chips seen up close: a stack is pulled sideways and chips slip off it one by one; letting go cuts them. */
+/** The dealer's chips seen up close: a stack is pulled sideways and chips slip off it one by one, for a split onto every winner's pile at once; letting go cuts them. */
 export class DeskScene {
   private readonly renderer: WebGLRenderer;
   private readonly tuner: FrameTuner;
@@ -57,7 +59,7 @@ export class DeskScene {
   private rows: readonly Row[];
   private meshes: InstancedMesh[] = [];
   private chips: Chip[][] = [];
-  /** `slide`: how far, in piles, the stack has come off the next pile (counting). */
+  /** `n`: chips in the hand, or for a split what each winner gets. `slide`: how far, in piles, the stack has come off the next pile (counting). */
   private hand: { row: number; n: number; slide: number } | null = null;
   private held: { pointer: number; x: number; y: number; row: number; pile: number | null } | null = null;
   /** A pile spread by a tap (counting). */
@@ -130,7 +132,10 @@ export class DeskScene {
   private get piles() {
     return this.opt.split ? this.rows[0].piles.length : MAX_PILES;
   }
-  private pileX = (k: number) => (this.opt.count ? STACK_X + k * COUNT_GAP : PILE_X + k * (this.opt.split ? 5 : 4.2));
+  private pileX(k: number) {
+    if (this.opt.count) return STACK_X + k * COUNT_GAP;
+    return this.opt.split ? SHARE.x + k * clamp(SHARE.wide / (this.piles - 1), 4.4, 7) : PILE_X + k * 4.2;
+  }
 
   private fanGap = (pile: number, n: number) => clamp((this.pileX(this.piles - 1) + 3 - this.pileX(pile)) / Math.max(n, 1), 0.55, 1.15);
   /** Counting ends with the last pile spread; any other is spread by a tap, to check it. */
@@ -168,9 +173,16 @@ export class DeskScene {
         const rest = laid.left > group ? [...column(x, group), ...column(x + slide * COUNT_GAP, laid.left - group, group * CHIP.h)] : column(x, laid.left).map((c, h) => ({ ...c, at: c.at.setX(c.at.x + h * slide * 0.4) }));
         return [...piles.flat(), ...rest];
       }
-      const to = nextPile(row, this.opt.split);
+      if (this.opt.split) {
+        const { left, piles } = share(row, out);
+        const each = piles.map((n, k) => column(this.pileX(k), n));
+        // The first chip off the stack stays the first one on a pile.
+        const given = Array.from({ length: piles[0] * piles.length }, (_, m) => each[m % piles.length][Math.floor(m / piles.length)]);
+        return [...column(STACK_X, left), ...given.reverse()];
+      }
+      const to = nextPile(row);
       // Over the piles where one lies there.
-      const up = (row.piles[to] ?? 0) * CHIP.h + (this.opt.split ? 1.5 : 0);
+      const up = (row.piles[to] ?? 0) * CHIP.h;
       return [...column(STACK_X, row.left - out), ...fan(this.pileX(to), out, this.fanGap(to, out), up), ...[...row.piles.keys()].reverse().flatMap((k) => column(this.pileX(k), row.piles[k]))];
     });
   }
@@ -189,14 +201,15 @@ export class DeskScene {
 
   /** Chips slip off the stack, or back onto it, as the hand moves. */
   private slip(row: number, n: number) {
-    const now = clamp(n, 0, this.rows[row].left);
+    const now = clamp(n, 0, this.opt.split ? rounds(this.rows[row]) : this.rows[row].left);
     if (this.hand?.row === row && this.hand.n === now) return;
     if (now > 0 || this.hand) {
       playCardSound("chip");
       navigator.vibrate?.(4);
     }
     this.hand = { row, n: now, slide: 0 };
-    this.opt.onHand(this.rows[row].value, now);
+    // What each winner has is said when they are let go.
+    if (!this.opt.split) this.opt.onHand(this.rows, row, now);
     this.arrange();
   }
 
@@ -220,11 +233,12 @@ export class DeskScene {
     this.hand = null;
     if (!h || h.n === 0) return this.arrange();
     const row = this.rows[h.row];
-    this.change(h.row, this.opt.count ? lay(row, h.n) : pull(row, h.n, this.opt.split), !this.opt.count);
+    this.change(h.row, this.opt.count ? lay(row, h.n) : this.opt.split ? share(row, h.n) : pull(row, h.n), !this.opt.count);
   }
 
   private giveBack(row: number, pile: number) {
-    if (this.rows[row].piles[pile] > 0) this.change(row, this.opt.count ? undoFrom(this.rows[row], pile) : undo(this.rows[row], pile, this.opt.split));
+    const now = this.rows[row];
+    if (now.piles[pile] > 0) this.change(row, this.opt.count ? undoFrom(now, pile) : this.opt.split ? share(now, -now.piles[0]) : undo(now, pile));
   }
 
   /** A pile is spread to be checked, one at a time, or squared up again. */
@@ -277,6 +291,12 @@ export class DeskScene {
     return Math.max(STEP.px, this.screen(STEP.cm, 0, 0).x - this.screen(0, 0, 0).x);
   }
 
+  /** The same for a split, where the last pile is far enough to share out the whole stack. */
+  private perRound(row: number) {
+    const x = (at: number) => this.screen(at, 0, this.rowZ(row)).x;
+    return Math.min(this.perChip, (x(this.pileX(this.piles - 1)) - x(STACK_X)) / Math.max(rounds(this.rows[row]), 1));
+  }
+
   private perPile = (row: number) => this.screen(COUNT_GAP, 0, this.rowZ(row)).x - this.screen(0, 0, this.rowZ(row)).x;
 
   private onDown = (e: PointerEvent) => {
@@ -304,6 +324,7 @@ export class DeskScene {
     if (h.pile !== null) return;
     const p = this.local(e);
     if (this.opt.count) return this.leave(h.row, (p.x - h.x) / this.perPile(h.row));
+    if (this.opt.split) return this.slip(h.row, Math.floor((p.x - h.x) / this.perRound(h.row)));
     this.slip(h.row, Math.floor(Math.hypot(p.x - h.x, p.y - h.y) / this.perChip));
   };
 
@@ -326,7 +347,7 @@ export class DeskScene {
     this.arrange();
   };
 
-  /** Up and down pick a stack, right takes one more chip, left puts one (or the last pile) back, space cuts. */
+  /** Up and down pick a stack, right takes one more chip, left puts one (or the last pile) back, space cuts. A split: right and left give every winner one more or one less. */
   key(name: string): boolean {
     if (this.held) return false;
     const row = this.rows[this.picked];
@@ -334,13 +355,16 @@ export class DeskScene {
     if (name === "ArrowUp" || name === "ArrowDown") {
       this.hand = null;
       this.picked = clamp(this.picked + (name === "ArrowUp" ? -1 : 1), 0, this.rows.length - 1);
-      this.opt.onHand(this.rows[this.picked].value, 0);
+      this.opt.onHand(this.rows, this.picked, 0);
       this.arrange();
     } else if (this.opt.count && (name === "ArrowRight" || name === " ")) {
       if (row.left > 0) {
         this.leave(this.picked, 1);
         this.cut();
       } else if (name === " ") this.toggle(this.picked, this.open?.row === this.picked ? this.open.pile + 1 : 0);
+    } else if (this.opt.split && (name === "ArrowRight" || name === "ArrowLeft")) {
+      const next = share(row, name === "ArrowRight" ? 1 : -1);
+      if (next.left !== row.left) this.change(this.picked, next);
     } else if (name === "ArrowRight") this.slip(this.picked, n + 1);
     else if (name === "ArrowLeft" && n > 0) this.slip(this.picked, n - 1);
     else if (name === "ArrowLeft") {
@@ -360,8 +384,8 @@ export class DeskScene {
     this.camera.aspect = box.width / box.height;
     this.camera.updateProjectionMatrix();
     this.gap = this.camera.aspect < 1.3 ? ROW.tall : ROW.wide;
-    const [top, low] = [this.rowZ(0) - 3, this.rowZ(this.rows.length - 1) - 2];
-    // `fit` leaves half a card around each spot. The amounts stand left of the stacks; tall stacks and the winners' names need room at the back.
+    const [top, low] = [this.rowZ(0) - 3, this.rowZ(this.rows.length - 1) - (this.opt.split ? 0 : 2)];
+    // `fit` leaves half a card around each spot. The amounts stand left of the stacks; tall stacks need room at the back and the winners' names at the front.
     const wide = Math.max(this.pileX(this.piles - 1) - 2, -STACK_X + 2);
     const view = fit([-wide, wide].flatMap((x) => [{ x, z: top }, { x, z: low }]), this.camera.aspect, ANGLE);
     this.camera.position.copy(view.position);
@@ -406,7 +430,7 @@ export class DeskScene {
     for (const el of this.opt.labels.children as HTMLCollectionOf<HTMLElement>) {
       const [kind, id] = (el.dataset.at ?? "").split(":");
       const n = Number(id);
-      const p = kind === "row" ? this.screen(STACK_X - 2.4, 0, this.rowZ(n)) : this.screen(this.pileX(n), 0, this.rowZ(0) - 5);
+      const p = kind === "row" ? this.screen(STACK_X - 2.4, 0, this.rowZ(n)) : this.screen(this.pileX(n), 0, this.rowZ(this.rows.length - 1) + 4);
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(${kind === "row" ? -100 : -50}%, -50%)`;
     }
   }

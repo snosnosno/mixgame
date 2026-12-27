@@ -47,7 +47,7 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
   };
 
   return (
-    <DeskPanel title={t(`chipTitle_${s.step as "count" | "change" | "split"}`)}>
+    <DeskPanel title={t(`chipTitle_${s.step as "count" | "change" | "split"}`)} now={s.step === "split"}>
       <p className={`${s.step === "count" ? "flat:hidden" : ""} tabular break-keep px-3 py-2 text-center text-sm text-balance text-white/85`}>
         {s.step === "count" && t("chipHow_count")}
         {s.step === "change" && fill(t("chipHow_change"), { bet: formatAmount(s.front[s.over!.seat]), chip: formatAmount(s.over!.chip) })}

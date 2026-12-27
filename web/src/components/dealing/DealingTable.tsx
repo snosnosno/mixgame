@@ -10,10 +10,10 @@ import { byHand, noteOf, report, stageOf, type Note } from "@/dealing/report";
 import type { Landing } from "@/dealing/pitch";
 import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
+import { prettyCard } from "@/poker/core/cards";
 import { wins } from "@/dealing/winners";
 import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
-import { HandsView } from "./HandsView";
 import { PotSizeTask } from "./PotSizeTask";
 import { PotTask } from "./PotTask";
 import { dealStepKey } from "./stepKey";
@@ -25,8 +25,6 @@ const HINT_AFTER = 2;
 const NOTE_MS = 2600;
 /** The button slides into place before the result comes up. */
 const END_MS = 900;
-/** The last card is seen arriving before the hands are shown big. */
-const READ_MS = 900;
 /** Steps done on a desk over the table. */
 const DESK: readonly DealStep[] = ["count", "potSize", "pots", "change", "split"];
 
@@ -46,10 +44,8 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const [failed, setFailed] = useState(false);
   /** The move picked with the arrow keys. */
   const [picked, setPicked] = useState<string | null>(null);
-  /** The hands up close. */
-  const [reading, setReading] = useState(false);
-  /** They were read and put away: they come up by themselves once a hand. */
-  const [read, setRead] = useState(false);
+  /** The desk a pot is cut on (`for`: which one), or laid aside to see the cards again. */
+  const [cutting, setCutting] = useState({ for: "", open: false });
 
   useEffect(() => {
     let gone = false;
@@ -104,23 +100,6 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     return () => clearTimeout(id);
   }, [done]);
 
-  const shown = state?.shown.some(Boolean) ?? false;
-  const toPay = shown && (state?.step === "split" || state?.step === "push");
-  const canRead = shown && !done && state?.step !== "sweep" && state?.step !== "button";
-  const open = reading && canRead;
-  // Already at work on the pots: no need to read them first.
-  const seen = read || (state?.won.length ?? 0) > 0;
-  useEffect(() => {
-    if (!toPay || seen) return;
-    // Not over cards on their way or a pot in the hand: then a little later.
-    const id = setInterval(() => scene.current?.resting && setReading(true), READ_MS);
-    return () => clearInterval(id);
-  }, [toPay, seen]);
-  const closeHands = () => {
-    setReading(false);
-    if (toPay) setRead(true);
-  };
-
   const name = (c: Choice) => fill(t(c.key), { n: c.n ?? "", pot: c.pot ?? "" });
   const list = state ? choices(state) : [];
   const at = list.findIndex((c) => name(c) === picked);
@@ -133,7 +112,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   };
   const onKey = (e: KeyboardEvent) => {
     const step = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at < 0 ? -1 : at - 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
-    if (open || list.length === 0 || (step === undefined && e.key !== "Enter" && e.key !== " ")) return;
+    if (list.length === 0 || (step === undefined && e.key !== "Enter" && e.key !== " ")) return;
     e.preventDefault();
     if (step !== undefined) return pick(step);
     if (at >= 0 && !e.repeat) scene.current?.act(list[at].action);
@@ -143,7 +122,6 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     if (!state) return;
     const before = notes.current.length;
     if (!scene.current?.auto()) return;
-    closeHands();
     const made = notes.current.slice(before);
     // The shuffle makes its move a little later: noted now, the stage is marked all the same.
     notes.current = [...notes.current.slice(0, before), ...(made.length > 0 ? made.map((n) => ({ ...n, helped: true })) : [{ stage: stageOf(state), helped: true }])];
@@ -155,11 +133,17 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     canvas.current?.focus({ preventScroll: true });
   };
 
-  // Chip work and the hands take their focused button or number pad away with them: the keyboard goes on at the table.
+  // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
   const chipWork = state && DESK.includes(state.step) ? `${state.step}${state.payouts.length}` : "";
   useEffect(() => {
-    if (document.activeElement === document.body) canvas.current?.focus({ preventScroll: true });
-  }, [chipWork, open]);
+    if (document.activeElement !== document.body) return;
+    canvas.current?.focus({ preventScroll: true });
+  }, [chipWork]);
+  const toCut = state?.step === "split";
+  const cutOpen = toCut && cutting.for === chipWork && cutting.open;
+  useEffect(() => {
+    if (cutOpen) canvas.current?.parentElement?.querySelector<HTMLElement>("canvas[data-desk]")?.focus({ preventScroll: true });
+  }, [cutOpen]);
 
   const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.board.length + 1 }) : t("dealLoading");
 
@@ -181,19 +165,15 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
       {state && <PotList s={state} />}
       {state?.step === "potSize" && <PotSizeTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "pots" && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
-      {/* A shared pot is cut after the hands were read; opened again, they lie over the desk. */}
-      {state && (state.step === "count" || state.step === "change" || (state.step === "split" && seen)) && (
-        <div inert={open}>
+      {/* A shared pot is cut when the dealer has read the cards; the desk keeps its chips while it is aside. */}
+      {state && (state.step === "count" || state.step === "change" || (toCut && cutting.for === chipWork)) && (
+        <div className={toCut && !cutOpen ? "hidden" : undefined}>
           <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />
         </div>
       )}
-      {canRead && !open && (
-        <button type="button" className="btn-ghost absolute bottom-[4.25rem] right-3 bg-black/45 flat:bottom-2" onClick={() => setReading(true)}>
-          {t("dealHands")}
-        </button>
-      )}
-      {state && open && <HandsView s={state} onClose={closeHands} />}
-      <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 flat:top-1.5">
+      {state && state.board.length > 0 && <p className="sr-only">{`${t("dealBoard")}: ${state.board.map(prettyCard).join(" ")}`}</p>}
+      {/* On its side, a split has two buttons up there: the notes go under them. */}
+      <div className={`pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 ${state?.step === "split" ? "flat:top-14" : "flat:top-1.5"}`}>
         {/* A phone on its side: in the empty middle of the header, off the far seats. */}
         <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight">
           {failed ? t("dealNo3d") : step}
@@ -221,7 +201,12 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         <p aria-live="assertive" data-pick className={at < 0 ? "sr-only" : "min-w-0 truncate rounded-full flat:absolute flat:left-0 flat:top-full flat:mt-2 bg-gold-400 px-3 py-1.5 text-sm font-bold text-felt-950"}>
           {at < 0 ? "" : name(list[at])}
         </p>
-        <button type="button" className="btn-ghost shrink-0 bg-black/45" disabled={!state || done} onClick={help}>
+        {toCut && (
+          <button type="button" autoFocus className={`${cutOpen ? "btn-ghost bg-black/45" : "btn-primary"} ml-auto shrink-0 max-[379px]:px-3`} onClick={() => setCutting({ for: chipWork, open: !cutOpen })}>
+            {t(cutOpen ? "dealSeeCards" : "dealCut")}
+          </button>
+        )}
+        <button type="button" className="btn-ghost shrink-0 bg-black/45 max-[379px]:px-3" disabled={!state || done} onClick={help}>
           {t("dealAuto")}
         </button>
       </div>

@@ -26,18 +26,25 @@ export function fit(spots: readonly Vec[], aspect: number, angle: number): View 
     const seen = corners.map((c) => c.clone().project(cam));
     const top = Math.max(...seen.map((p) => p.y));
     const bottom = Math.min(...seen.map((p) => p.y));
-    const need = Math.max(Math.max(...seen.map((p) => Math.abs(p.x))) / FILL.x, (top - bottom) / 2 / FILL.y);
+    const [left, right] = [Math.min(...seen.map((p) => p.x)), Math.max(...seen.map((p) => p.x))];
+    const need = Math.max((right - left) / 2 / FILL.x, (top - bottom) / 2 / FILL.y);
+    target.x += ((left + right) / 2) * dist * 0.25 * aspect;
     target.z -= ((top + bottom) / 2) * dist * 0.25;
     dist *= 1 + (need - 1) * 0.6;
   }
   return { position: target.clone().addScaledVector(dir, dist), target };
 }
 
-export function buildViews(l: TableLayout, aspect: number, tall: boolean): { table: View; board: View; prep: View } {
+export type Views = Record<"table" | "board" | "prep" | "hands", View>;
+
+/** `hands`: what has to be seen to read the shown hands and push the pots. */
+export function buildViews(l: TableLayout, aspect: number, tall: boolean, hands: readonly Vec[]): Views {
   const angle = tall ? 0.98 : 0.8;
   const s = prepSpots(l);
   const prep = fit([{ x: -s.arc.r - 2, z: s.arc.z }, { x: s.arc.r + 2, z: s.arc.z }, { x: 0, z: s.arc.z - s.arc.r }, s.cut, s.base], aspect, angle + 0.05);
-  return { prep, table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
+  // A phone on its side has buttons in the upper corners: the hands stay under them.
+  const under = aspect > 1.7 && hands.length > 0 ? [{ x: 0, z: Math.min(...hands.map((h) => h.z)) - 4 }] : [];
+  return { prep, hands: fit([...l.board, ...hands, ...under], aspect, angle + 0.12), table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
 }
 
 export const newCamera = () => new PerspectiveCamera(FOV, 1, 5, 900);

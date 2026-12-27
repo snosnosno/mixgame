@@ -371,29 +371,32 @@ test("3D dealing: an all-in is counted out by hand, and a wrong total does not s
   await expect(table).toBeFocused();
 });
 
-test("3D dealing: the hands open big before the pot is pushed, and the winner is named only after it", async ({ page }) => {
+test("3D dealing: shown hands are read on the table and moved by hand, and the winner is named only after the pot is pushed", async ({ page }) => {
   test.setTimeout(240_000);
   const { table, at, drag, autoUntil } = await open(page, "showdown", 6, 3);
-  const hands = page.getByRole("region", { name: "패 보기" });
   const names = /하이카드|원페어|투페어|트리플|스트레이트|플러시|풀하우스|포카드/;
-  await autoUntil(/^show$/);
-  await expect(page.getByRole("button", { name: "패 보기" })).toHaveCount(0);
   await autoUntil(/^push$/);
-  const back = page.getByRole("button", { name: "테이블로" });
-  await expect(back).toBeFocused({ timeout: 20_000 });
-  await expect(hands.getByRole("img")).toHaveCount(5 + (await page.locator("[data-hand]").count()) * 2);
+  await at("grab");
+  const box = (await table.boundingBox())!;
+  const cards = async () => (await table.getAttribute("data-open"))!.split(" ").map((c) => c.split(",").map(Number));
+  const before = await cards();
+  const hands = page.locator("[data-at^=hand]");
+  // Every shown hand and the board, all on the screen, and read out as well.
+  expect(before).toHaveLength(5 + (await hands.count()) * 2);
+  for (const [x, y] of before) expect(x > 0 && x < 1 && y > 0 && y < 1).toBe(true);
+  await expect(hands.first()).toContainText(/[♠♥♦♣].*[♠♥♦♣]/);
+  await expect(page.getByText(/^보드: /)).toBeAttached();
   await expect(page.locator("body")).not.toContainText(names);
-  await page.keyboard.press("Enter");
-  await expect(hands).toHaveCount(0);
-  await expect(table).toBeFocused();
-  // As often as wanted, but by itself only once.
-  await page.getByRole("button", { name: "패 보기" }).click();
-  await back.click();
-  await page.waitForTimeout(1500);
-  await expect(hands).toHaveCount(0);
+  // A card is put where the dealer wants it; it is no move of the hand.
+  const order = before.map(([x, y]) => `${x},${y}`);
+  const [x, y] = before[0];
+  await drag([box.x + x * box.width, box.y + y * box.height], [box.x + x * box.width, box.y + (y + 0.12) * box.height]);
+  await expect.poll(async () => (await cards()).filter(([a, b]) => !order.includes(`${a},${b}`)).length).toBe(1);
+  await expect(table).toHaveAttribute("data-step", "push");
+  await expect(page.getByText("실수 0")).toBeVisible();
   await drag(await at("grab"), await at("aim"));
   await expect(table).toHaveAttribute("data-step", "sweep");
-  await expect(page.locator("[data-at^=seat]").filter({ hasText: names })).toHaveCount(1);
+  await expect(page.locator("[data-at^=seat], [data-at^=hand]").filter({ hasText: names })).toHaveCount(1);
   await autoUntil(/^done$/);
   await expect(page.locator("[data-win]")).toContainText(names);
   await expect(page.locator("[data-win]").getByRole("img")).toHaveCount(5);
@@ -417,16 +420,11 @@ const pushThenSplit = () => {
 test("3D dealing: a side pot pushed at once still leaves the shared pot to be cut", async ({ page }) => {
   test.setTimeout(240_000);
   const { players, digit } = pushThenSplit();
-  const { table, autoUntil } = await open(page, "sidePot", players, digit);
+  const { table, at, drag, autoUntil } = await open(page, "sidePot", players, digit);
   await autoUntil(/^push$/);
-  // Before the hands come up by themselves.
-  const box = (await table.boundingBox())!;
-  const [[x, y], [tx, ty]] = await table.evaluate((c) => [c.dataset.grab!, c.dataset.aim!].map((p) => p.split(",").map(Number)));
-  await page.mouse.move(box.x + x * box.width, box.y + y * box.height);
-  await page.mouse.down();
-  await page.mouse.move(box.x + tx * box.width, box.y + ty * box.height, { steps: 4 });
-  await page.mouse.up();
+  await drag(await at("grab"), await at("aim"));
   await expect(table).toHaveAttribute("data-step", "split");
+  await page.getByRole("button", { name: "팟 나누기" }).click();
   await expect(page.locator("canvas[data-desk]")).toBeVisible({ timeout: 10_000 });
 });
 
@@ -463,10 +461,7 @@ test("3D dealing: an Omaha hand runs to the end, upright and on its side; a pot 
   // The phone is turned: the hands are read and the pot is pushed there.
   await page.setViewportSize({ width: 844, height: 390 });
   await autoUntil(/^push$/);
-  const hands = page.getByRole("region", { name: "패 보기" });
-  await expect(hands).toBeVisible({ timeout: 20_000 });
-  await expect(hands.getByRole("img")).toHaveCount(5 + shown * 4);
-  await page.getByRole("button", { name: "테이블로" }).click();
+  await expect.poll(async () => (await table.getAttribute("data-open"))!.split(" ").length).toBe(5 + shown * 4);
   await autoUntil(/^done$/);
   await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeVisible();
   const saved = await page.evaluate(() => Object.values(localStorage).join());
@@ -477,22 +472,51 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
   test.setTimeout(120_000);
   const { table, autoUntil } = await open(page, "split", 6, comesTo("split", "split"));
   await autoUntil(/^split$/);
-  // The hands first, and the desk only when they are put away.
-  await expect(page.getByRole("region", { name: "패 보기" })).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(1500);
+  // The hands are read first; the desk comes when it is asked for.
   await expect(page.locator("canvas[data-desk]")).toHaveCount(0);
-  await page.getByRole("button", { name: "테이블로" }).click();
+  await page.getByRole("button", { name: "팟 나누기" }).click();
   await expect(page.locator("canvas[data-desk]")).toBeFocused({ timeout: 20_000 });
-  const { left, cut } = chipDesk(page);
+  const { desk, left, cut } = chipDesk(page);
   const counts = await left();
   // Named once the desk is open.
   const winners = await page.locator("[data-at^=pile]").count();
   expect(winners).toBeGreaterThan(1);
-  await cut(0, 1);
-  await page.getByRole("button", { name: "다 나눴습니다" }).click();
-  await expect(page.locator("p[role=status]")).toContainText("몫이 똑같지 않습니다");
-  for (const [row, count] of counts.entries())
-    for (let k = row === 0 ? 1 : 0; k < Math.floor(count / winners) * winners; k++) await cut(row, 1);
+  // Read again from the desk: that button lies on nothing else.
+  const box = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!;
+  const [read, ready] = [await box("카드 보기"), await box("다 나눴습니다")];
+  expect(read.y >= ready.y + ready.height || read.y + read.height <= ready.y).toBe(true);
+  // However far it is pulled, everyone has the same.
+  const level = async () => {
+    const said = await page.getByText(/칩, 남은 \d+개\. 나눈 묶음/).innerText();
+    const has = [...said.split("묶음: ")[1].matchAll(/번 (\d+(?:,\d+)*)/g)].map((m) => m[1]);
+    expect(has).toHaveLength(winners);
+    expect(new Set(has).size).toBe(1);
+  };
+  const last = counts.length - 1;
+  await cut(last, 1);
+  await level();
+  expect((await left())[last]).toBeLessThan(counts[last]);
+  await Promise.all([says(page, "나누지 않은 칩이 있습니다"), page.getByRole("button", { name: "다 나눴습니다" }).click()]);
+  // The cards seen again: the desk keeps its chips, and the keyboard goes on there. One back from everyone, one more for everyone.
+  await page.getByRole("button", { name: "카드 보기" }).click();
+  await expect(desk).toBeHidden();
+  await page.getByRole("button", { name: "팟 나누기" }).click();
+  await expect(desk).toBeFocused();
+  const some = (await left())[last];
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await left())[last]).toBe(some + winners);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await left())[last]).toBe(some);
+  // A tap on a pile puts the whole row back: the first winner's name lies right in front of it.
+  for (const row of counts.keys()) await cut(row, 30);
+  expect(await left()).toEqual(counts.map((n) => n % winners));
+  const under = (await page.locator('[data-at="pile:0"]').boundingBox())!;
+  const deskBox = (await desk.boundingBox())!;
+  await page.mouse.click(under.x + under.width / 2, deskBox.y + Number((await desk.getAttribute("data-stacks"))!.split(";")[last].split(",")[1]));
+  await expect.poll(async () => (await left())[last]).toBe(counts[last]);
+  await cut(last, 30);
+  expect(await left()).toEqual(counts.map((n) => n % winners));
+  await level();
   await page.getByRole("button", { name: "다 나눴습니다" }).click();
   // An odd chip is asked for: "대신 해 주기" knows its owner.
   if (counts.some((n) => n % winners > 0)) {

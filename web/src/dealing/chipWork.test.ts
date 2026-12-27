@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, lay, leftOver, MAX_PILES, pull, ROUND, rowsOf, shares, splitStacks, sum, undo, undoFrom, type Row } from "./chipWork";
+import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, lay, leftOver, MAX_PILES, pull, ROUND, rounds, rowsOf, share, shares, splitStacks, sum, undo, undoFrom, type Row } from "./chipWork";
 import { expectedAction, nextParts, perform, type DealState, type DealStep } from "./deal";
 import { dealHand, SCENARIOS } from "./scenario";
 import { getVariant } from "@/poker/variants/registry";
 
 const HOLDEM = getVariant("nlhe");
 
-const cutAll = (row: Row, split = false) => {
+const cutAll = (row: Row) => {
   let r = row;
-  while (r.left > 0) r = pull(r, groupOf(r.value), split);
+  while (r.left > 0) r = pull(r, groupOf(r.value));
   return r;
 };
 
@@ -20,13 +20,13 @@ describe("cutting chips", () => {
 
   it("a stack is cut into piles and put back without losing a chip", () => {
     const [row] = rowsOf([{ value: 1000, count: 12 }]);
-    const cut = pull(pull(row, 5, false), 5, false);
+    const cut = pull(pull(row, 5), 5);
     expect(cut).toEqual({ value: 1000, left: 2, piles: [5, 5] });
     expect(cutRight(cut)).toBe(false);
-    expect(cutRight(pull(cut, 5, false))).toBe(true);
-    expect(cutRight(pull(pull(pull(row, 4, false), 5, false), 3, false))).toBe(false);
-    expect(undo(cut, 0, false)).toEqual({ value: 1000, left: 7, piles: [5] });
-    expect(pull(row, 0, false)).toBe(row);
+    expect(cutRight(pull(cut, 5))).toBe(true);
+    expect(cutRight(pull(pull(pull(row, 4), 5), 3))).toBe(false);
+    expect(undo(cut, 0)).toEqual({ value: 1000, left: 7, piles: [5] });
+    expect(pull(row, 0)).toBe(row);
   });
 
   it("counting lays proper piles by itself, and only the last one is short", () => {
@@ -65,12 +65,13 @@ describe("cutting chips", () => {
       }
   });
 
-  it("a pot is split by giving the next chips to the winner with fewer; odd chips stay", () => {
-    const rows = rowsOf(splitStacks(10_300, 2), 2).map((r) => {
-      let at = r;
-      while (at.left >= 2) at = pull(pull(at, 1, true), 1, true);
-      return at;
-    });
+  it("a pot is split a chip at a time for every winner, so the piles are always level; odd chips stay", () => {
+    const [row] = rowsOf([{ value: 100, count: 11 }], 3);
+    expect(share(row, 2)).toEqual({ value: 100, left: 5, piles: [2, 2, 2] });
+    expect(share(row, 99)).toEqual({ value: 100, left: 2, piles: [3, 3, 3] });
+    expect(share(share(row, 3), -1)).toEqual(share(row, 2));
+    expect(share(share(row, 3), -99)).toEqual(row);
+    const rows = rowsOf(splitStacks(10_300, 2), 2).map((r) => share(r, rounds(r)));
     expect(shares(rows)).toEqual([5100, 5100]);
     expect([leftOver(rows), cutOff(rows)]).toEqual([100, 10_200]);
   });

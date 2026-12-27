@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/useI18n";
-import { isRed, prettyCard } from "@/poker/core/cards";
+import { prettyCard } from "@/poker/core/cards";
 import { highName, type Lang } from "@/poker/eval/describe";
 import { smallBlind } from "@/dealing/betting";
 import type { DealState } from "@/dealing/deal";
@@ -18,6 +18,7 @@ function doing(s: DealState, seat: number, t: T): string {
   if (won > 0) return `+${money(won)}`;
   const { folded, allIn, committed } = s.table.seats[seat];
   if (folded) return t("nlFold");
+  if (s.shown[seat] && !allIn) return "";
   if (allIn) return fill(t("dealAllIn"), { to: committed > 0 && !(s.step === "count" && s.street.at(-1)!.seat === seat) ? money(committed) : "" }).trim();
   if (s.step === "potSize" && s.turn === seat) return t("dealPotBet");
   const last = s.street.findLast((a) => a.seat === seat);
@@ -35,20 +36,12 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
     ...s.stacks.map((_, seat) => {
       const text = doing(s, seat, t);
       // Named only when the pot is with its winner: before, the dealer reads the hands.
+      const open = s.shown[seat] && !cleared;
       const hand = s.won.some((w) => w.seat === seat) ? handOf(s, seat) : null;
       return (
-        <div key={`seat${seat}`} data-at={`seat:${seat}`} className={`${box} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
+        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open ? "!flex-row gap-1.5" : ""} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
-          {/* More than two would not fit: those are read in "see hands". */}
-          {s.shown[seat] && !cleared && s.spec.holeCards === 2 && (
-            <span className="flex gap-1 text-[15px]">
-              {s.hands[seat].map((c) => (
-                <span key={c} className={isRed(c) ? "text-[#ff9a8f]" : ""}>
-                  {prettyCard(c)}
-                </span>
-              ))}
-            </span>
-          )}
+          {open && <span className="sr-only">{s.hands[seat].map(prettyCard).join(" ")}</span>}
           {text && <span className="text-gold-300">{text}</span>}
           {hand && <span className="text-gold-300">{highName(hand, lang)}</span>}
         </div>

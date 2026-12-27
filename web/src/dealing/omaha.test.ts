@@ -8,7 +8,7 @@ import { createRng } from "@/poker/core/rng";
 import { live } from "./betting";
 import { choices } from "./choices";
 import { boardCards, expectedAction, perform, startDeal, type DealState } from "./deal";
-import { handSpot } from "./handSpots";
+import { handSpot, readSpot } from "./handSpots";
 import { CARD, tableLayout } from "./layout";
 import { limitFor } from "./players";
 import { stageOf } from "./report";
@@ -138,16 +138,28 @@ describe("making a hand without holding up the screen", () => {
 });
 
 describe("where the cards lie", () => {
-  it("a shown hand is as wide as in hold'em, and no two cards share a height", () => {
+  it("every shown hand can be read: apart from the others and the board, no two cards at one height", () => {
     for (const tall of [true, false])
-      for (const cards of [2, 4, 5, 6]) {
-        const l = tableLayout(6, tall);
-        const at = (shown: boolean) => Array.from({ length: cards }, (_, k) => handSpot(l, 2, k, { cards, shown, folded: false }));
-        const open = at(true);
-        expect(open.at(-1)!.x - open[0].x).toBeCloseTo(6.8);
-        if (cards > 2) for (const spots of [open, at(false)]) spots.slice(1).forEach((p, i) => expect(p.y - spots[i].y).toBeGreaterThan(CARD.t));
-        const closed = at(false);
-        expect(Math.hypot(closed.at(-1)!.x - closed[0].x, closed.at(-1)!.z - closed[0].z)).toBeLessThanOrEqual(4.81);
+      for (const players of [2, 5, 9]) {
+        const l = tableLayout(players, tall);
+        const s = dealHand(PLO, players, "showdown", "read");
+        // Nobody folded: as many hands as there can be.
+        const all = { ...s, table: { ...s.table, seats: s.table.seats.map((x) => ({ ...x, folded: false })) } };
+        for (const cards of [2, 4, 5, 6]) {
+          const hands = all.table.seats.map((_, seat) => Array.from({ length: cards }, (_, k) => handSpot(l, seat, k, { cards, shown: readSpot(l, all, seat), folded: false })));
+          for (const hand of hands) hand.slice(1).forEach((p, i) => expect(p.y - hand[i].y).toBeGreaterThan(CARD.t));
+          const cardsOut = [...hands.map((h, n) => ({ n, spots: h })), { n: -1, spots: l.board }].flatMap(({ n, spots }) => spots.map((p) => ({ ...p, n })));
+          for (const a of cardsOut) for (const b of cardsOut) if (a.n < b.n) expect(Math.abs(a.x - b.x) >= CARD.w || Math.abs(a.z - b.z) >= CARD.h).toBe(true);
+          // Enough of each card is in sight for its number.
+          for (const hand of hands) expect(hand[1].x - hand[0].x).toBeGreaterThan(2);
+        }
       }
+  });
+
+  it("a hand face down stays as small as in hold'em", () => {
+    for (const cards of [2, 4, 5, 6]) {
+      const closed = Array.from({ length: cards }, (_, k) => handSpot(tableLayout(6, true), 2, k, { cards, shown: null, folded: false }));
+      expect(Math.hypot(closed.at(-1)!.x - closed[0].x, closed.at(-1)!.z - closed[0].z)).toBeLessThanOrEqual(4.81);
+    }
   });
 });

@@ -3,9 +3,9 @@ import { useEffect, useState, type ReactNode } from "react";
 /** The chips are seen arriving on the table first. */
 const WAIT_MS = 900;
 
-/** Chip work laid over the middle of the table, between the instruction and the buttons. */
-export function DeskPanel({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+/** Chip work laid over the middle of the table, between the instruction and the buttons. `now`: the dealer asked for it. */
+export function DeskPanel({ title, now = false, children }: { title: string; now?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(now);
   useEffect(() => {
     const id = setTimeout(() => setOpen(true), WAIT_MS);
     return () => clearTimeout(id);
