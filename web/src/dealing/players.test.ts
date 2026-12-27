@@ -6,6 +6,9 @@ import { expectedAction, perform, type DealState } from "./deal";
 import { decide } from "./players";
 import { dealHand, SCENARIOS } from "./scenario";
 import { nextToShow } from "./showdown";
+import { getVariant } from "@/poker/variants/registry";
+
+const HOLDEM = getVariant("nlhe");
 
 /** Every state of the hand, dealt without a mistake. */
 const states = (start: DealState) => {
@@ -24,7 +27,7 @@ describe("what a player does", () => {
   it("depends on their own cards, not on what the others hold", () => {
     for (const kind of SCENARIOS)
       for (let n = 0; n < 10; n++)
-        for (const s of states(dealHand(6, kind, `own:${n}`)).filter((x) => x.step === "bet")) expect(decide(otherHands(s, s.turn!), s.turn!)).toEqual(decide(s, s.turn!));
+        for (const s of states(dealHand(HOLDEM, 6, kind, `own:${n}`)).filter((x) => x.step === "bet")) expect(decide(otherHands(s, s.turn!), s.turn!)).toEqual(decide(s, s.turn!));
   });
 
   it("the first to show wins about as often as anybody else: the hands have to be read", () => {
@@ -32,7 +35,7 @@ describe("what a player does", () => {
     let wins = 0;
     let left = 0;
     for (let n = 0; n < N; n++) {
-      const all = states(dealHand(6, "showdown", `first:${n}`));
+      const all = states(dealHand(HOLDEM, 6, "showdown", `first:${n}`));
       const show = all.find((s) => s.step === "show")!;
       left += live(show.table).length;
       if (all.at(-1)!.won.some((w) => w.seat === nextToShow(show))) wins++;
@@ -45,7 +48,7 @@ describe("what a player does", () => {
   it("some hands end before the flop", () => {
     const N = 300;
     for (const kind of ["allFold", "allIn"] as const) {
-      const early = Array.from({ length: N }, (_, n) => states(dealHand(6, kind, `early:${n}`))).filter((all) => all.find((s) => s.step === "show" || s.step === "push")!.board.length === 0);
+      const early = Array.from({ length: N }, (_, n) => states(dealHand(HOLDEM, 6, kind, `early:${n}`))).filter((all) => all.find((s) => s.step === "show" || s.step === "push")!.board.length === 0);
       expect(early.length / N).toBeGreaterThan(0.06);
     }
   });

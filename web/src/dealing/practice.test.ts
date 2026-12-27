@@ -4,6 +4,9 @@ import { expectedAction, perform, withPrep, type DealState } from "./deal";
 import { buttonSeat, buttonSpot, tableLayout } from "./layout";
 import { clock, handScore, noteOf, report, stageOf, type Note } from "./report";
 import { dealHand, SCENARIOS } from "./scenario";
+import { getVariant } from "@/poker/variants/registry";
+
+const HOLDEM = getVariant("nlhe");
 
 const states = (start: DealState) => {
   const seen = [start];
@@ -15,7 +18,7 @@ describe("dealing with the keyboard", () => {
   for (const kind of SCENARIOS)
     it(`${kind}: the right move can always be picked, once, and every other pick is a mistake or a harmless tap`, () => {
       for (const players of [2, 3, 6, 8])
-        for (const s of states(withPrep(dealHand(players, kind, "keys")))) {
+        for (const s of states(withPrep(dealHand(HOLDEM, players, kind, "keys")))) {
           const now = expectedAction(s);
           // Done on the chip desk.
           if (["count", "change", "pots", "split"].includes(s.step)) {
@@ -38,7 +41,7 @@ describe("dealing with the keyboard", () => {
 
 describe("the button from hand to hand", () => {
   it("the next hand starts with the button where it was put", () => {
-    for (const players of [2, 5, 8]) for (const seat of [0, players - 1]) for (const kind of SCENARIOS) expect(dealHand(players, kind, "next", seat).button).toBe(seat);
+    for (const players of [2, 5, 8]) for (const seat of [0, players - 1]) for (const kind of SCENARIOS) expect(dealHand(HOLDEM, players, kind, "next", seat).button).toBe(seat);
   });
 });
 
@@ -62,14 +65,14 @@ describe("putting the button down", () => {
 
 describe("the result", () => {
   it("goes through the hand stage by stage", () => {
-    const stages = states(withPrep(dealHand(6, "showdown", "stages"))).map(stageOf);
+    const stages = states(withPrep(dealHand(HOLDEM, 6, "showdown", "stages"))).map(stageOf);
     expect([...new Set(stages)]).toEqual(["shuffle", "deal", "preflop", "flop", "turn", "river", "showdown", "pot", "cleanup"]);
     expect(stages.findLastIndex((s) => s === "flop")).toBeLessThan(stages.indexOf("turn"));
     expect(stages.findLastIndex((s) => s === "turn")).toBeLessThan(stages.indexOf("river"));
   });
 
   it("counts each kind of mistake, and says what was skipped or done by the app", () => {
-    const start = withPrep(dealHand(6, "showdown", "notes"));
+    const start = withPrep(dealHand(HOLDEM, 6, "showdown", "notes"));
     const dealt = perform(start, { type: "prep", move: "skip" }).state;
     const burn = { type: "card", to: "burn" } as const;
     const wrong = noteOf(dealt, burn, perform(dealt, burn).mistake);

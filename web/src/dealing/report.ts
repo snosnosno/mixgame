@@ -86,9 +86,9 @@ export function handScore(stages: readonly StageReport[]): { score: number; tota
 
 export const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-/** Whether the dealer made any right move of their own. The app's moves in the shuffle are noted when they end, so with help that stage is taken to be the app's. */
+/** Whether the dealer made any right move of their own. A move of the app's in the shuffle is noted when it ends, besides the help: those are taken off. */
 export function byHand(notes: readonly Note[]): boolean {
-  const own = (n: Note) => !n.why && !n.helped && !n.skipped;
-  const shuffleHelped = notes.some((n) => n.stage === "shuffle" && n.helped);
-  return notes.some((n) => own(n) && !(n.stage === "shuffle" && shuffleHelped));
+  const right = notes.filter((n) => !n.why && !n.helped && !n.skipped);
+  const shuffled = right.filter((n) => n.stage === "shuffle").length;
+  return right.length > shuffled || shuffled > notes.filter((n) => n.stage === "shuffle" && n.helped).length;
 }

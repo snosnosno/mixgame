@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectedAction, perform } from "../src/dealing/deal";
 import { betChips, potWork } from "../src/dealing/potWork";
 import { dealHand } from "../src/dealing/scenario";
+import { getVariant } from "../src/poker/variants/registry";
+
+const HOLDEM = getVariant("nlhe");
 
 /** CI has no GPU: one stroke with the pointer can take many seconds there. */
 const SLOW = 120_000;
@@ -14,14 +17,14 @@ test.beforeEach(async ({ page }) => {
 /** A digit whose hand of `kind` comes to `step`. */
 const comesTo = (step: string, kind: "allIn" | "split" | "sidePot") =>
   Array.from({ length: 36 }, (_, d) => d).find((d) => {
-    let s = dealHand(6, kind, d.toString(36).repeat(8));
+    let s = dealHand(HOLDEM, 6, kind, d.toString(36).repeat(8));
     for (let a = expectedAction(s); a && s.step !== step; a = expectedAction(s)) s = perform(s, a).state;
     return s.step === step;
   })!;
 
 /** The hand of `digit` when its side pot has to be made. */
 const potsOfHand = (digit: number) => {
-  let s = dealHand(6, "sidePot", digit.toString(36).repeat(8));
+  let s = dealHand(HOLDEM, 6, "sidePot", digit.toString(36).repeat(8));
   for (let a = expectedAction(s); a && s.step !== "pots"; a = expectedAction(s)) s = perform(s, a).state;
   const a = expectedAction(s);
   if (a?.type !== "pots") throw new Error("no pots");
@@ -31,7 +34,7 @@ const potsOfHand = (digit: number) => {
 /** A digit whose hand (seed: the digit eight times) has a player folding behind a bet. */
 const deadBet = (players: number) =>
   Array.from({ length: 36 }, (_, d) => d).find((d) => {
-    let s = dealHand(players, "allFold", d.toString(36).repeat(8));
+    let s = dealHand(HOLDEM, players, "allFold", d.toString(36).repeat(8));
     for (let a = expectedAction(s); a && s.step !== "take"; a = expectedAction(s)) s = perform(s, a).state;
     return s.step === "take";
   })!;
@@ -74,7 +77,11 @@ const open = async (page: Page, kind?: string, players = 6, digit?: number) => {
   };
   const autoUntil = (steps: RegExp) =>
     expect(async () => {
-      if (!steps.test((await table.getAttribute("data-step"))!)) await page.getByRole("button", { name: "대신 해 주기" }).click({ timeout: 500 }).catch(() => {});
+      // Looked at and pressed in one go: a step that changes in between would be passed over.
+      await page.evaluate((want) => {
+        const step = document.querySelector<HTMLElement>("canvas:not([data-desk])")!.dataset.step!;
+        if (!new RegExp(want).test(step)) [...document.querySelectorAll("button")].find((b) => b.textContent === "대신 해 주기")?.click();
+      }, steps.source);
       await expect(table).toHaveAttribute("data-step", steps, { timeout: 50 });
     }).toPass({ timeout: 120_000, intervals: [30] });
   return { table, at, drag, autoUntil };
@@ -92,7 +99,7 @@ test("3D dealing: mistakes are named, bets are taken by hand and the pot is push
 
   // The first card set down in front of the dealer's board.
   const [x, y] = await at("deck");
-  await Promise.all([says(page, "아직 모두 두 장씩"), drag([x, y], [x, y - (await table.boundingBox())!.height * 0.15])]);
+  await Promise.all([says(page, "아직 카드를 다"), drag([x, y], [x, y - (await table.boundingBox())!.height * 0.15])]);
 
   // Burning while somebody still has to act.
   await autoUntil(/^bet$/);
@@ -127,7 +134,7 @@ test("3D dealing: mistakes are named, bets are taken by hand and the pot is push
 
   // The result names the mistakes and the stages with help; the next hand starts with the spread again.
   await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeFocused();
-  await expect(page.getByRole("listitem").filter({ hasText: /^딜/ }).first()).toContainText("아직 모두 두 장씩");
+  await expect(page.getByRole("listitem").filter({ hasText: /^딜/ }).first()).toContainText("아직 카드를 다");
   await expect(page.getByRole("listitem").filter({ hasText: /^프리플랍/ }).first()).toContainText("'대신 해 주기'를 썼습니다");
   await expect(page.getByRole("listitem").filter({ hasText: /^정리/ }).first()).toContainText("바로 다음 자리");
   await page.getByRole("button", { name: "새 핸드" }).click();
@@ -273,7 +280,7 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   page.on("pageerror", (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("link", { name: /^홀덤 딜링/ }).click();
+  await page.getByRole("link", { name: /^3D 딜링/ }).click();
   // Two players cannot make a side pot.
   await page.getByLabel("상황").selectOption("sidePot");
   await page.getByRole("button", { name: "2", exact: true }).click();
@@ -291,7 +298,7 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   await page.keyboard.press("ArrowLeft");
   await expect(picked).toHaveText("보드에 카드");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("아직 모두 두 장씩");
+  await expect(page.getByRole("status")).toContainText("아직 카드를 다");
 
   // Then whatever comes next in the list, until the hand is over: wrong picks never stop it.
   const result = page.getByRole("heading", { name: "핸드 결과" });
@@ -537,7 +544,7 @@ test("3D dealing: the side pots are made by moving the chips", async ({ page }) 
 test("3D dealing: going back asks first and the hand stays; a phone on its side shows the whole table", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
-  await page.getByRole("link", { name: /^홀덤 딜링/ }).click();
+  await page.getByRole("link", { name: /^3D 딜링/ }).click();
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const table = page.locator("canvas");
   await expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });
@@ -569,5 +576,5 @@ test("3D dealing: going back asks first and the hand stays; a phone on its side 
   await expect.poll(() => page.evaluate(() => Boolean(history.state?.backGuard))).toBe(false);
   await page.evaluate(() => history.back());
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("link", { name: /^홀덤 딜링/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^3D 딜링/ })).toBeVisible();
 });

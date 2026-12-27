@@ -3,10 +3,10 @@ import { MIN_CHIP } from "@/poker/core/chips";
 import { createRng } from "@/poker/core/rng";
 import { compareScore, type Score } from "@/poker/eval/score";
 import { bestHandFor } from "@/poker/showdown";
+import type { VariantSpec } from "@/poker/variants/spec";
 import { canRaise, minRaiseTo, toCall, type NLAction } from "@/poker/betting/noLimit";
 import { BLINDS, canBet } from "./betting";
 import type { DealState } from "./deal";
-import { HOLDEM } from "./showdown";
 
 /**
  * What the players do. They see their own cards, the board and the betting, never each other's cards:
@@ -37,7 +37,7 @@ function preflop(hand: readonly string[]): number {
 }
 
 const RIVALS = 24;
-const scoreOf = (hand: readonly string[], board: readonly string[]) => bestHandFor("standard", HOLDEM, hand, board)!.score;
+const scoreOf = (spec: VariantSpec, hand: readonly string[], board: readonly string[]) => bestHandFor("standard", spec, hand, board)!.score;
 /** Kept with the board array, which belongs to one hand: the made-up hands, and how each seat does against them. */
 const boards = new WeakMap<readonly string[], { rivals: Score[]; strength: Map<number, number> }>();
 
@@ -47,12 +47,12 @@ function postflop(s: DealState, seat: number): number {
   if (!known) {
     const rng = createRng(`${s.seed}:pool:${s.board.length}`);
     const left = FULL_DECK.filter((c) => !s.board.includes(c));
-    known = { rivals: Array.from({ length: RIVALS }, () => scoreOf(shuffle(left, rng).slice(0, 2), s.board)), strength: new Map() };
+    known = { rivals: Array.from({ length: RIVALS }, () => scoreOf(s.spec, shuffle(left, rng).slice(0, s.spec.holeCards), s.board)), strength: new Map() };
     boards.set(s.board, known);
   }
   const before = known.strength.get(seat);
   if (before !== undefined) return before;
-  const mine = scoreOf(s.hands[seat], s.board);
+  const mine = scoreOf(s.spec, s.hands[seat], s.board);
   const strength = known.rivals.reduce((n, r) => n + (Math.sign(compareScore(mine, r)) + 1) / 2, 0) / RIVALS;
   known.strength.set(seat, strength);
   return strength;

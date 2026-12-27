@@ -5,8 +5,11 @@ import { tableLayout } from "./layout";
 import { along, arcPath, draw, evenGap, follow, judge, movePath, ribbonPose, startPath, type Path } from "./ribbon";
 import { dealHand, playOut } from "./scenario";
 import { ACROSS, DOWN, pilePose, PREP, prepSpots, riffled, rifflePose, rub, stripSpot, washed, type Pose } from "./shuffle";
+import { getVariant } from "@/poker/variants/registry";
 
-const hand = dealHand(6, "showdown", "prep");
+const HOLDEM = getVariant("nlhe");
+
+const hand = dealHand(HOLDEM, 6, "showdown", "prep");
 const deck = Array.from({ length: 52 }, (_, i) => i);
 const at = (n: number): DealState => ({ ...withPrep(hand), prep: n, step: PREP[n] });
 

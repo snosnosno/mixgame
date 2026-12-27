@@ -1,5 +1,6 @@
 import { Group, Plane, Raycaster, Scene, Vector2, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type Texture, type WebGLRenderer } from "three";
 import { prettyCard } from "@/poker/core/cards";
+import { handSpot } from "@/dealing/handSpots";
 import { live } from "@/dealing/betting";
 import { boardCards, expectedAction, perform, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { guide } from "@/dealing/guide";
@@ -165,13 +166,10 @@ export class DealingScene {
     if (place === "muck") return { x: this.layout.muck.x + ((k * 5) % 7) * 0.35 - 1, z: this.layout.muck.z + ((k * 3) % 5) * 0.4 - 0.8 };
     if (place === "burn") return burnSpot(this.layout, k);
     if (place === "board") return boardSpot(this.layout, k);
-    const out = this.layout.out[place];
-    const at = this.layout.seats[place];
-    // Shown hands lie side by side for the dealer to read; folded ones are pushed forward, unless the button is in the way.
-    const pushed = place === this.state.button ? 0 : this.state.shown[place] ? 1.5 : this.state.table.seats[place].folded ? 2.2 : 0;
-    if (this.state.shown[place]) return { x: at.x - out.x * pushed + (k - 0.5) * 6.8, z: at.z - out.z * pushed };
-    return { x: at.x - out.x * pushed - out.z * k * 2.4, z: at.z - out.z * pushed + out.x * k * 2.4 };
+    return handSpot(this.layout, place, k, this.look(place));
   }
+
+  private look = (seat: number) => ({ cards: this.state.spec.holeCards, shown: this.state.shown[seat], folded: this.state.table.seats[seat].folded });
 
   private cardsAt = (place: Place | "muck") => [...this.placed].flatMap(([card, p]) => (p === place ? [card] : []));
 
@@ -241,7 +239,7 @@ export class DealingScene {
       this.bank.lift(this.loose === bet ? "extra" : "bet", bet);
       return { what: "chips", n: bet };
     }
-    const hand = this.layout.seats.findIndex((s, i) => !this.state.shown[i] && this.cardsAt(i).length === 2 && distance(s, p) < 6);
+    const hand = this.layout.seats.findIndex((s, i) => !this.state.shown[i] && this.cardsAt(i).length === this.state.spec.holeCards && distance(s, p) < 6);
     return hand < 0 ? null : { what: "hand", n: hand };
   }
 
@@ -405,12 +403,11 @@ export class DealingScene {
   }
 
   private settle(card: Card3D, seat: number, k: number, ms: number) {
-    const { shown, table } = this.state;
-    const out = this.layout.out[seat];
+    const shown = this.state.shown[seat];
     const face = this.faces.get(card.code);
-    if (shown[seat] && face) card.setFace(cardMaterial(face));
-    const yaw = shown[seat] ? 0 : Math.atan2(-out.x, -out.z) + (table.seats[seat].folded ? 0.5 - k * 0.25 : 0);
-    this.glide(card, { to: this.spot(seat, k), y: CARD.t * (0.7 + (shown[seat] ? 0 : k * 1.3)), yaw, roll: shown[seat] ? 0 : Math.PI }, ms);
+    if (shown && face) card.setFace(cardMaterial(face));
+    const { y, yaw, ...to } = handSpot(this.layout, seat, k, this.look(seat));
+    this.glide(card, { to, y, yaw, roll: shown ? 0 : Math.PI }, ms);
   }
 
   private glide(card: Card3D, to: Rest, ms: number) {

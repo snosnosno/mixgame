@@ -1,5 +1,6 @@
 import { FULL_DECK, shuffle, type Rng } from "@/poker/core/cards";
 import { createRng, randomSeed } from "@/poker/core/rng";
+import type { VariantSpec } from "@/poker/variants/spec";
 import { act, type NLAction, type NLTable } from "@/poker/betting/noLimit";
 import { BLINDS, canBet, live, nextToAct, openStreet, openTable, smallBlind } from "./betting";
 import { decide } from "./players";
@@ -9,7 +10,7 @@ import type { Spread } from "./ribbon";
 import { nextToShow, payouts, potsOf, uncalled, type Payout } from "./showdown";
 
 /**
- * One hand of hold'em as the dealer runs it: one card at a time from the left of the button; point at
+ * One hand of a board game as the dealer runs it: one card at a time from the left of the button; point at
  * each player to act, muck folded cards and pull in what lay before them, give back an uncalled bet, pull the bets in; tap, burn and open
  * before each later round; at the end have the hands shown in order and push each pot to its winner.
  * Last, the cards are swept back to the deck and the button goes on.
@@ -42,6 +43,8 @@ export type DealMistake =
   | "handNotOver" | "sweepFirst" | "wrongButton" | "buttonFirst";
 
 export interface DealState {
+  /** The game: how many cards a player gets, and how hands and bets are judged. */
+  readonly spec: VariantSpec;
   readonly players: number;
   readonly button: number;
   /** Decides what the players do. */
@@ -95,13 +98,14 @@ export interface DealSetup {
   deck?: readonly string[];
 }
 
-export function startDeal(players: number, rng: Rng, setup: DealSetup = {}): DealState {
-  if (!Number.isInteger(players) || players < 2 || players > 9) throw new Error(`Bad player count ${players}`);
+export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: DealSetup = {}): DealState {
+  if (!Number.isInteger(players) || players < 2 || players > 9 || players * spec.holeCards + 8 > FULL_DECK.length) throw new Error(`Bad player count ${players}`);
   const button = setup.button ?? Math.floor(rng() * players);
   const table = openTable(players, button);
   const front = table.seats.map((s) => s.committed);
   const none = front.map(() => 0);
   return {
+    spec,
     players,
     button,
     seed: randomSeed(rng),
@@ -132,15 +136,15 @@ export function startDeal(players: number, rng: Rng, setup: DealSetup = {}): Dea
 /** The same hand with the deck still to be spread, washed and shuffled. What is dealt was settled before: the shuffle is for the hands. */
 export const withPrep = (s: DealState): DealState => ({ ...s, prep: 0, step: PREP[0] });
 
-/** The seat that gets the next card, or null once everybody has two. */
+/** The seat that gets the next card, or null once everybody has a full hand. */
 export function nextSeat(s: DealState): number | null {
   const dealt = s.hands.reduce((n, h) => n + h.length, 0);
-  return dealt < s.players * 2 ? (s.button + 1 + dealt) % s.players : null;
+  return dealt < s.players * s.spec.holeCards ? (s.button + 1 + dealt) % s.players : null;
 }
 
 /** The five cards that will make the board, in order: one burn before the flop, the turn and the river. */
 export function boardCards(start: DealState): string[] {
-  const first = start.players * 2 + 1;
+  const first = start.players * start.spec.holeCards + 1;
   return [0, 1, 2, 4, 6].map((i) => start.stub[first + i]);
 }
 

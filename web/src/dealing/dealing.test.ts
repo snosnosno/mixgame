@@ -4,6 +4,9 @@ import { boardCards, expectedAction, nextSeat, perform, startDeal, type DealActi
 import { dealHand } from "./scenario";
 import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout } from "./layout";
 import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime } from "./pitch";
+import { getVariant } from "@/poker/variants/registry";
+
+const HOLDEM = getVariant("nlhe");
 
 const until = (s: DealState, step: DealState["step"]) => {
   let at = s;
@@ -23,7 +26,7 @@ const steps = (s: DealState, front: boolean) => {
 
 describe("the cards of a hand", () => {
   it("taps and burns before every street, and the turn and river may be opened either way", () => {
-    const s = dealHand(6, "showdown", "streets");
+    const s = dealHand(HOLDEM, 6, "showdown", "streets");
     const straight = steps(s, false);
     const front = steps(s, true);
     expect(straight.seen).toBe("deal tap burn flop flip spread tap burn turn tap burn river show push sweep button");
@@ -35,7 +38,7 @@ describe("the cards of a hand", () => {
 
   it("deals one card at a time from the left of the button, twice round, for every table size", () => {
     for (let players = 2; players <= 9; players++) {
-      let s = startDeal(players, createRng(`deal:${players}`));
+      let s = startDeal(HOLDEM, players, createRng(`deal:${players}`));
       const { button } = s;
       const order: number[] = [];
       while (s.step === "deal") {
@@ -50,7 +53,7 @@ describe("the cards of a hand", () => {
   });
 
   it("names the mistake and changes nothing, so dealing goes on", () => {
-    const s = dealHand(6, "showdown", "x");
+    const s = dealHand(HOLDEM, 6, "showdown", "x");
     const seat = nextSeat(s)!;
     const cases: [DealState, DealAction, string][] = [
       [s, { type: "card", to: (seat + 1) % 6 }, "wrongSeat"],

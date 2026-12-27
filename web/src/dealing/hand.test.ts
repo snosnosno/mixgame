@@ -4,6 +4,9 @@ import { dealHand, kindOf, playOut, SCENARIOS } from "./scenario";
 import { allIn, expectedAction, onTable, perform, type DealAction, type DealState, type DealStep } from "./deal";
 import { canBet } from "./betting";
 import { nextToShow, uncalled } from "./showdown";
+import { getVariant } from "@/poker/variants/registry";
+
+const HOLDEM = getVariant("nlhe");
 
 const sum = (list: readonly number[]) => list.reduce((n, v) => n + v, 0);
 const chips = (s: DealState) => sum(s.stacks) + sum(s.front) + sum(s.pots);
@@ -25,7 +28,7 @@ describe("every kind of hand", () => {
     it(`${kind}: 2 to 8 players run to the end; no card or chip is lost on the way`, () => {
       for (let players = 2; players <= 8; players++)
         for (let n = 0; n < 6; n++) {
-          let s = dealHand(players, kind, `${kind}:${n}`);
+          let s = dealHand(HOLDEM, players, kind, `${kind}:${n}`);
           const total = chips(s);
           for (let a = expectedAction(s); a; a = expectedAction(s)) {
             // Nothing to pull in would leave the dealer stuck.
@@ -47,13 +50,13 @@ describe("every kind of hand", () => {
     });
 
   it("the same seed deals the same hand", () => {
-    expect(playOut(dealHand(6, "sidePot", "x"))).toEqual(playOut(dealHand(6, "sidePot", "x")));
+    expect(playOut(dealHand(HOLDEM, 6, "sidePot", "x"))).toEqual(playOut(dealHand(HOLDEM, 6, "sidePot", "x")));
   });
 });
 
 describe("the order of a hand", () => {
   it("everybody folds: no more cards, nothing is shown", () => {
-    const seen = path(dealHand(6, "allFold", "a"));
+    const seen = path(dealHand(HOLDEM, 6, "allFold", "a"));
     expect(seen).not.toContain("show");
     expect(seen).toMatch(/(return|collect) push sweep button$/);
   });
@@ -61,7 +64,7 @@ describe("the order of a hand", () => {
   it("all in with cards to come: hands are shown before the board is burned and opened, with no tap", () => {
     let s: DealState | null = null;
     for (let n = 0; !s; n++) {
-      const h = dealHand(6, "allIn", `run:${n}`);
+      const h = dealHand(HOLDEM, 6, "allIn", `run:${n}`);
       if (until(h, at("show")).board.length === 0) s = h;
     }
     const seen = path(s);
@@ -69,14 +72,14 @@ describe("the order of a hand", () => {
   });
 
   it("all in: hands may be opened in any order", () => {
-    const s = until(dealHand(6, "allIn", "any"), at("show"));
+    const s = until(dealHand(HOLDEM, 6, "allIn", "any"), at("show"));
     const last = s.table.seats.flatMap((t, i) => (t.folded ? [] : [i])).findLast((i) => i !== nextToShow(s))!;
     expect(allIn(s)).toBe(true);
     expect(perform(s, { type: "show", seat: last }).mistake).toBeNull();
   });
 
   it("a player who folds behind a bet: the cards are mucked, then those chips alone go in before the next player acts", () => {
-    const hands = Array.from({ length: 20 }, (_, n) => until(dealHand(6, "showdown", `dead:${n}`), (h) => h.step === "take" || h.step === "done"));
+    const hands = Array.from({ length: 20 }, (_, n) => until(dealHand(HOLDEM, 6, "showdown", `dead:${n}`), (h) => h.step === "take" || h.step === "done"));
     const s = hands.find(at("take"))!;
     const { seat, kind } = s.street.at(-1)!;
     expect(kind).toBe("fold");
@@ -93,7 +96,7 @@ describe("the order of a hand", () => {
   });
 
   it("half the bets pulled in: the rest still have to come", () => {
-    const s = until(dealHand(6, "showdown", "half"), at("collect"));
+    const s = until(dealHand(HOLDEM, 6, "showdown", "half"), at("collect"));
     const a = expectedAction(s) as DealAction & { type: "collect" };
     const half = perform(s, { type: "collect", seats: a.seats.slice(0, 1) }).state;
     expect(half.step).toBe("collect");
@@ -103,7 +106,7 @@ describe("the order of a hand", () => {
 });
 
 describe("after the hand", () => {
-  const end = until(dealHand(6, "showdown", "end"), at("sweep"));
+  const end = until(dealHand(HOLDEM, 6, "showdown", "end"), at("sweep"));
 
   it("every card goes back to the deck, in as many sweeps as it takes, then the button moves one seat to the left", () => {
     const cards = onTable(end);
@@ -123,7 +126,7 @@ describe("after the hand", () => {
     const clear = perform(end, { type: "sweep", cards: onTable(end) }).state;
     expect(perform(end, { type: "button", seat }).mistake).toBe("sweepFirst");
     expect(perform(clear, { type: "button", seat: (seat + 1) % 6 })).toEqual({ state: clear, mistake: "wrongButton" });
-    const tap = until(dealHand(6, "showdown", "end"), at("tap"));
+    const tap = until(dealHand(HOLDEM, 6, "showdown", "end"), at("tap"));
     expect(perform(tap, { type: "sweep", cards: onTable(tap) }).mistake).toBe("handNotOver");
   });
 });
@@ -132,10 +135,10 @@ describe("mistakes", () => {
   const other = (s: DealState, seat: number) => s.table.seats.findIndex((t, i) => i !== seat && !t.folded);
 
   it("are named and change nothing", () => {
-    const hand = dealHand(6, "showdown", "m");
+    const hand = dealHand(HOLDEM, 6, "showdown", "m");
     const [bet, muck, collect, show, push] = (["bet", "muck", "collect", "show", "push"] as const).map((step) => until(hand, at(step)));
-    const side = until(dealHand(6, "sidePot", "m"), at("push"));
-    const back = until(dealHand(6, "allFold", "m"), at("return"));
+    const side = until(dealHand(HOLDEM, 6, "sidePot", "m"), at("push"));
+    const back = until(dealHand(HOLDEM, 6, "allFold", "m"), at("return"));
     const all = [0, 1, 2, 3, 4, 5];
     const cases: [DealState, DealAction, string][] = [
       [hand, { type: "point", seat: 0 }, "dealFirst"],
@@ -158,7 +161,7 @@ describe("mistakes", () => {
   });
 
   it("an uncalled bet goes back to the player who made it", () => {
-    const s = until(dealHand(6, "allFold", "back"), at("return"));
+    const s = until(dealHand(HOLDEM, 6, "allFold", "back"), at("return"));
     const { seat, amount } = uncalled(s)!;
     const r = perform(s, { type: "return", seat }).state;
     expect(r.stacks[seat]).toBe(s.stacks[seat] + amount);

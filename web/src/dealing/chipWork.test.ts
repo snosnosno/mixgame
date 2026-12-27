@@ -3,6 +3,9 @@ import { createRng } from "@/poker/core/rng";
 import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, lay, leftOver, MAX_PILES, pull, ROUND, rowsOf, shares, splitStacks, sum, undo, undoFrom, type Row } from "./chipWork";
 import { expectedAction, nextParts, perform, type DealState, type DealStep } from "./deal";
 import { dealHand, SCENARIOS } from "./scenario";
+import { getVariant } from "@/poker/variants/registry";
+
+const HOLDEM = getVariant("nlhe");
 
 const cutAll = (row: Row, split = false) => {
   let r = row;
@@ -77,7 +80,7 @@ describe("chip work in a hand", () => {
   const find = (step: DealStep, ok: (s: DealState) => boolean = () => true): DealState => {
     for (const kind of [...SCENARIOS].reverse())
       for (let n = 0; n < 60; n++) {
-        let s = dealHand(4, kind, `chip:${n}`);
+        let s = dealHand(HOLDEM, 4, kind, `chip:${n}`);
         for (let a = expectedAction(s); a; a = expectedAction(s)) {
           if (s.step === step && ok(s)) return s;
           s = perform(s, a).state;
@@ -111,7 +114,7 @@ describe("chip work in a hand", () => {
     let hands = 0;
     for (const kind of SCENARIOS)
       for (let i = 0; i < 40; i++) {
-        let s = dealHand(6, kind, `big${kind}${i}`);
+        let s = dealHand(HOLDEM, 6, kind, `big${kind}${i}`);
         let seen = false;
         for (let a = expectedAction(s); a; a = expectedAction(s)) {
           if (s.over) expect(["bet", "muck"]).not.toContain(s.step);

@@ -11,7 +11,7 @@ const HAND_W = 148;
 /** The board and the shown hands, big enough to read. Who wins is for the dealer to see. */
 export function HandsView({ s, onClose }: { s: DealState; onClose: () => void }) {
   const { t } = useI18n();
-  const cards = s.hands[0].length;
+  const cards = s.spec.holeCards;
   const overlap = cards > 2 ? 0.45 : 0.1;
   const width = Math.min(60, Math.floor(HAND_W / rowUnits(cards, overlap)));
   const seats = s.shown.flatMap((on, seat) => (on ? [seat] : []));

@@ -38,7 +38,8 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
       return (
         <div key={`seat${seat}`} data-at={`seat:${seat}`} className={`${box} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
-          {s.shown[seat] && !cleared && (
+          {/* More than two would not fit: those are read in "see hands". */}
+          {s.shown[seat] && !cleared && s.spec.holeCards === 2 && (
             <span className="flex gap-1 text-[15px]">
               {s.hands[seat].map((c) => (
                 <span key={c} className={isRed(c) ? "text-[#ff9a8f]" : ""}>
