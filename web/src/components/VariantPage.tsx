@@ -106,7 +106,7 @@ export function VariantPage({ id }: { id: string }) {
     <PageShell title={spec.name[lang]}>
       <GroupSwitch id={id} />
       {isDealt(id) && (
-        <Link href="/dealing/" className="group mb-5 flex min-h-16 items-center gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-4 py-3 transition hover:border-gold-400/70 active:scale-[0.99]">
+        <Link href={`/dealing/?game=${id}`} className="group mb-5 flex min-h-16 items-center gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-4 py-3 transition hover:border-gold-400/70 active:scale-[0.99]">
           <IconDealing className="h-8 w-8 shrink-0 text-gold-300" />
           <span className="flex-1">
             <span className="block text-lg font-extrabold tracking-tight">{t("dealing")}</span>

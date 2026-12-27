@@ -5,6 +5,7 @@ import { dealHand } from "../src/dealing/scenario";
 import { getVariant } from "../src/poker/variants/registry";
 
 const HOLDEM = getVariant("nlhe");
+const PLO = getVariant("plo");
 
 /** CI has no GPU: one stroke with the pointer can take many seconds there. */
 const SLOW = 120_000;
@@ -42,9 +43,9 @@ const deadBet = (players: number) =>
 /** A note is gone after a few seconds, on CI before a slow drag is over: watch for it meanwhile. */
 const says = (page: Page, text: string) => expect(page.getByRole("status")).toContainText(text, { timeout: SLOW });
 
-const open = async (page: Page, kind?: string, players = 6, digit?: number) => {
+const open = async (page: Page, kind?: string, players = 6, digit?: number, game?: string) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/dealing/");
+  await page.goto(game ? `/dealing/?game=${game}` : "/dealing/");
   const table = page.locator("canvas:not([data-desk])");
   await page.getByRole("button", { name: String(players), exact: true }).click();
   if (kind) await page.getByLabel("상황").selectOption(kind);
@@ -305,7 +306,7 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   await expect(async () => {
     for (let k = 0; k < 40 && !(await result.count()); k++) {
       // Chips are counted on their own desk (tested below).
-      if (/^(count|change|pots|split)$/.test((await table.getAttribute("data-step", { timeout: 500 }).catch(() => "")) ?? "")) {
+      if (/^(count|change|pots|split|potSize)$/.test((await table.getAttribute("data-step", { timeout: 500 }).catch(() => "")) ?? "")) {
         await page.getByRole("button", { name: "대신 해 주기" }).press("Enter");
         await table.focus();
       }
@@ -398,13 +399,90 @@ test("3D dealing: the hands open big before the pot is pushed, and the winner is
   await expect(page.locator("[data-win]").getByRole("img")).toHaveCount(5);
 });
 
+/** Players and a digit whose side pot goes to one player and the pot under it to several. */
+const pushThenSplit = () => {
+  for (let players = 6; players <= 8; players++)
+    for (let d = 0; d < 36; d++) {
+      let s = dealHand(HOLDEM, players, "sidePot", d.toString(36).repeat(8));
+      const steps: string[] = [];
+      for (let a = expectedAction(s); a; a = expectedAction(s)) {
+        steps.push(s.step);
+        s = perform(s, a).state;
+      }
+      if (/show,(.*,)?push,split/.test(steps.join()) && steps.indexOf("push") < steps.indexOf("split")) return { players, digit: d };
+    }
+  throw new Error("no such hand");
+};
+
+test("3D dealing: a side pot pushed at once still leaves the shared pot to be cut", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { players, digit } = pushThenSplit();
+  const { table, autoUntil } = await open(page, "sidePot", players, digit);
+  await autoUntil(/^push$/);
+  // Before the hands come up by themselves.
+  const box = (await table.boundingBox())!;
+  const [[x, y], [tx, ty]] = await table.evaluate((c) => [c.dataset.grab!, c.dataset.aim!].map((p) => p.split(",").map(Number)));
+  await page.mouse.move(box.x + x * box.width, box.y + y * box.height);
+  await page.mouse.down();
+  await page.mouse.move(box.x + tx * box.width, box.y + ty * box.height, { steps: 4 });
+  await page.mouse.up();
+  await expect(table).toHaveAttribute("data-step", "split");
+  await expect(page.locator("canvas[data-desk]")).toBeVisible({ timeout: 10_000 });
+});
+
+/** A digit whose Omaha hand has a pot bet, how much the first one is, and how many players show. */
+const potBet = () => {
+  for (let d = 0; d < 36; d++) {
+    let s = dealHand(PLO, 6, "showdown", d.toString(36).repeat(8));
+    let amount = 0;
+    for (let a = expectedAction(s); a; a = expectedAction(s)) {
+      if (a.type === "potSize" && !amount) amount = a.amount;
+      s = perform(s, a).state;
+    }
+    if (amount) return { digit: d, amount, shown: s.shown.filter(Boolean).length };
+  }
+  throw new Error("no pot bet");
+};
+
+test("3D dealing: an Omaha hand runs to the end, upright and on its side; a pot bet waits for the right amount", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { digit, amount, shown } = potBet();
+  const { table, autoUntil } = await open(page, "showdown", 6, digit, "plo");
+  await autoUntil(/^potSize$/);
+  await expect(page.locator("[data-at^=seat]").filter({ hasText: "팟!" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "제출" })).toBeVisible();
+  await page.keyboard.type(String(amount + 100));
+  await page.keyboard.press("Enter");
+  await expect(page.locator("p[role=status]")).toContainText("콜을 먼저 하고");
+  await expect(table).toHaveAttribute("data-step", "potSize");
+  for (let i = 0; i < String(amount + 100).length; i++) await page.keyboard.press("Backspace");
+  await page.keyboard.type(String(amount));
+  await page.keyboard.press("Enter");
+  await expect(table).not.toHaveAttribute("data-step", "potSize");
+  await expect(table).toBeFocused();
+  // The phone is turned: the hands are read and the pot is pushed there.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await autoUntil(/^push$/);
+  const hands = page.getByRole("region", { name: "패 보기" });
+  await expect(hands).toBeVisible({ timeout: 20_000 });
+  await expect(hands.getByRole("img")).toHaveCount(5 + shown * 4);
+  await page.getByRole("button", { name: "테이블로" }).click();
+  await autoUntil(/^done$/);
+  await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeVisible();
+  const saved = await page.evaluate(() => Object.values(localStorage).join());
+  expect(saved).toContain('"plo/dealing"');
+});
+
 test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", async ({ page }) => {
   test.setTimeout(120_000);
   const { table, autoUntil } = await open(page, "split", 6, comesTo("split", "split"));
   await autoUntil(/^split$/);
-  // The hands first, then the desk.
+  // The hands first, and the desk only when they are put away.
+  await expect(page.getByRole("region", { name: "패 보기" })).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
   await expect(page.locator("canvas[data-desk]")).toHaveCount(0);
   await page.getByRole("button", { name: "테이블로" }).click();
+  await expect(page.locator("canvas[data-desk]")).toBeFocused({ timeout: 20_000 });
   const { left, cut } = chipDesk(page);
   const counts = await left();
   // Named once the desk is open.

@@ -10,7 +10,7 @@ import { countReport, type CountNote } from "@/dealing/chipWork";
 import { handScore } from "@/dealing/report";
 import { DEALT, isDealt, type Dealt } from "@/dealing/games";
 import { getVariant } from "@/poker/variants/registry";
-import { anyKind, dealHand, SCENARIOS, type Scenario } from "@/dealing/scenario";
+import { anyKind, dealHandSoon, SCENARIOS, type Scenario } from "@/dealing/scenario";
 import { useSettings } from "@/stores/settings";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
@@ -60,6 +60,7 @@ export function DealingPractice() {
   const [round, setRound] = useState(0);
   const [loading, setLoading] = useState(false);
   const [no3d, setNo3d] = useState(false);
+  const [noHand, setNoHand] = useState(false);
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
 
   /** A swipe from the edge goes back by accident: the hand stays, and leaving is asked. */
@@ -89,11 +90,14 @@ export function DealingPractice() {
     const ready = await tableReady();
     // Gone while the table was loading: nothing is paid.
     if (!here.current) return;
-    setLoading(false);
     setNo3d(!ready);
-    if (!ready) return setPhase("start");
     // Dealt before it is paid for.
-    const start = kind === "chips" ? null : withPrep(dealHand(getVariant(game), players, kind === "any" ? anyKind(Math.random) : kind, randomSeed(), button !== undefined && button < players ? button : undefined));
+    const make = async (which: Scenario) => withPrep(await dealHandSoon(getVariant(game), players, which, randomSeed(), button !== undefined && button < players ? button : undefined));
+    const start = !ready || kind === "chips" ? null : await make(kind === "any" ? anyKind(Math.random) : kind).catch((e: unknown) => console.error("No hand could be dealt:", e));
+    if (!here.current) return;
+    setLoading(false);
+    setNoHand(start === undefined);
+    if (!ready || start === undefined) return setPhase("start");
     const step = await begin();
     if (step === "busy") return;
     if (step !== "ok") return setPhase("start");
@@ -155,9 +159,9 @@ export function DealingPractice() {
                 <IconPlay className="h-4 w-4" /> {t("startGame")}
               </button>
               <PlayCost today={creditDay} />
-              {(no3d || startError) && (
+              {(no3d || noHand || startError) && (
                 <p role="alert" className="text-sm font-bold text-red-200">
-                  {no3d ? t("dealNo3d") : startError}
+                  {no3d ? t("dealNo3d") : noHand ? t("dealNoHand") : startError}
                 </p>
               )}
             </div>

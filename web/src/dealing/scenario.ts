@@ -1,8 +1,10 @@
 import { FULL_DECK, shuffle } from "@/poker/core/cards";
 import { createRng, randomInt, type Rng } from "@/poker/core/rng";
+import { compareScore } from "@/poker/eval/score";
+import { bestHandFor } from "@/poker/showdown";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { live } from "./betting";
-import { expectedAction, perform, startDeal, type DealState } from "./deal";
+import { boardCards, expectedAction, perform, startDeal, type DealState } from "./deal";
 import { potsOf } from "./showdown";
 
 export const SCENARIOS = ["showdown", "allFold", "allIn", "sidePot", "split"] as const;
@@ -39,16 +41,43 @@ function stacksFor(kind: Scenario, players: number, rng: Rng): number[] {
   return Array.from({ length: players }, () => (short && rng() < 0.7 ? 1500 + 100 * randomInt(rng, 60) : 20_000 + 100 * randomInt(rng, 200)));
 }
 
-/** A hand that ends the wanted way when it is dealt right. The button is anywhere unless it is given. */
-export function dealHand(spec: VariantSpec, players: number, kind: Scenario, seed: string, button?: number): DealState {
+/** Whether any two hands tie on the board to come. Without a tie no pot is shared, and the hand need not be played out to know it. */
+function anyTie(start: DealState): boolean {
+  const { players, spec, stub } = start;
+  const board = boardCards(start);
+  const hands = Array.from({ length: players }, (_, i) => Array.from({ length: spec.holeCards }, (_, round) => stub[round * players + i]));
+  const scores = hands.map((hand) => bestHandFor("standard", spec, hand, board)!.score);
+  return scores.some((a, i) => scores.slice(i + 1).some((b) => compareScore(a, b) === 0));
+}
+
+/** Hands from the seed, one after the other: null for each that does not end the wanted way. */
+function* tries(spec: VariantSpec, players: number, kind: Scenario, seed: string, button?: number): Generator<DealState | null> {
   // Two players cannot make a side pot.
   const want = kind === "sidePot" && players < 3 ? "allIn" : kind;
   for (let i = 0; i < TRIES; i++) {
     const rng = createRng(`${seed}:${i}`);
     const start = startDeal(spec, players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(FULL_DECK, rng) });
-    if (kindOf(playOut(start)) === want) return start;
+    yield (want !== "split" || anyTie(start)) && kindOf(playOut(start)) === want ? start : null;
   }
   throw new Error(`No ${want} hand for ${players} players from seed ${seed}`);
+}
+
+/** A hand that ends the wanted way when it is dealt right. The button is anywhere unless it is given. */
+export function dealHand(...wanted: Parameters<typeof tries>): DealState {
+  for (const start of tries(...wanted)) if (start) return start;
+  throw new Error("Out of hands");
+}
+
+/** The same hand, looked for a frame's time at a go: a shared pot in Omaha can take a phone seconds. */
+export async function dealHandSoon(...wanted: Parameters<typeof tries>): Promise<DealState> {
+  let since = performance.now();
+  for (const start of tries(...wanted)) {
+    if (start) return start;
+    if (performance.now() - since < 16) continue;
+    await new Promise((go) => setTimeout(go));
+    since = performance.now();
+  }
+  throw new Error("Out of hands");
 }
 
 /** Any kind of hand, each as often as the others. */

@@ -21,7 +21,7 @@ export function HandsView({ s, onClose }: { s: DealState; onClose: () => void })
       <section aria-label={t("dealHands")} className="absolute inset-x-2 bottom-[4.25rem] top-[4.25rem] mx-auto flex max-w-2xl animate-fade-up flex-col overflow-hidden rounded-2xl border border-white/15 bg-felt-950 shadow-2xl flat:bottom-1 flat:top-13">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 flat:flex-row flat:items-center flat:gap-4">
           <div className="m-auto flex flex-col items-center gap-5 flat:flex-row">
-            <div role="group" aria-label={t("dealBoard")} className="flex justify-center gap-1.5">
+            <div role="group" aria-label={t("dealBoard")} className="flex justify-center gap-1.5 flat:pb-14">
               {s.board.map((c) => (
                 <PlayingCard key={c} code={c} width={56} />
               ))}
@@ -37,7 +37,7 @@ export function HandsView({ s, onClose }: { s: DealState; onClose: () => void })
             </ul>
           </div>
         </div>
-        <div className="px-3 pb-3 pt-2 flat:self-end">
+        <div className="px-3 pb-3 pt-2 flat:absolute flat:bottom-0 flat:left-0">
           <button type="button" autoFocus className="btn-primary w-full" onClick={onClose}>
             {t("dealToTable")}
           </button>

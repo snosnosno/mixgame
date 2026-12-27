@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { CARD } from "@/dealing/layout";
+import { BOARD_STEP, CARD } from "@/dealing/layout";
 import { distance, slide, slideTime, type Vec } from "@/dealing/pitch";
 import type { Card3D } from "./card";
 import { clamp, jitter, rollLift, smooth } from "./ease";
@@ -68,4 +68,22 @@ export function takeBack(card: Card3D, home: Vector3): CardMove {
     card.flex(0);
   };
   return { ms: 260, step };
+}
+
+/** How far the hand moves to turn the flop pile over, and then to spread it (cm). */
+export const FLIP = 9;
+export const SPREAD = BOARD_STEP * 2;
+
+/** The pile turned by `at`: 0 face down, FLIP face up, FLIP + SPREAD three cards side by side. */
+export function turnPile(pile: readonly Card3D[], at: number, base: Vec) {
+  const p = smooth(clamp(at / FLIP));
+  const s = clamp((at - FLIP) / SPREAD);
+  const angle = Math.PI * (1 - p);
+  const lift = Math.sin(angle);
+  pile.forEach((card, j) => {
+    const layer = (1 - j) * CARD.t * 1.3;
+    card.position.set(base.x - lift * layer + (2 - j) * BOARD_STEP * s, CARD.t * 2.2 + lift * CARD.w * 0.47 + Math.cos(angle) * layer * (1 - s * 0.6), base.z);
+    card.rotation.set(0, card.rotation.y * (1 - Math.max(p, s) * 0.5), angle);
+    card.flex(0, -0.7 * lift, 1);
+  });
 }

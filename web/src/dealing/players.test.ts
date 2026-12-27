@@ -20,14 +20,14 @@ const states = (start: DealState) => {
 /** The same spot with other cards for everybody but `seat`. The board is a new array, so nothing remembered for the old one is used. */
 function otherHands(s: DealState, seat: number): DealState {
   const free = shuffle(FULL_DECK.filter((c) => !s.board.includes(c) && !s.hands[seat].includes(c)), createRng(`other:${s.seed}`));
-  return { ...s, board: [...s.board], hands: s.hands.map((h, i) => (i === seat ? h : free.slice(i * 2, i * 2 + 2))) };
+  return { ...s, board: [...s.board], hands: s.hands.map((h, i) => (i === seat ? h : free.slice(i * h.length, (i + 1) * h.length))) };
 }
 
 describe("what a player does", () => {
   it("depends on their own cards, not on what the others hold", () => {
-    for (const kind of SCENARIOS)
-      for (let n = 0; n < 10; n++)
-        for (const s of states(dealHand(HOLDEM, 6, kind, `own:${n}`)).filter((x) => x.step === "bet")) expect(decide(otherHands(s, s.turn!), s.turn!)).toEqual(decide(s, s.turn!));
+    for (const [spec, kind] of [HOLDEM, getVariant("plo"), getVariant("plo6")].flatMap((v) => SCENARIOS.map((k) => [v, k] as const)))
+      for (let n = 0; n < 5; n++)
+        for (const s of states(dealHand(spec, 6, kind, `own:${n}`)).filter((x) => x.step === "bet")) expect(decide(otherHands(s, s.turn!), s.turn!)).toEqual(decide(s, s.turn!));
   });
 
   it("the first to show wins about as often as anybody else: the hands have to be read", () => {

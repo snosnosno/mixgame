@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { choices, type Choice } from "@/dealing/choices";
-import { nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState } from "@/dealing/deal";
+import { nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState, type DealStep } from "@/dealing/deal";
 import { byHand, noteOf, report, stageOf, type Note } from "@/dealing/report";
 import type { Landing } from "@/dealing/pitch";
 import type { Spread } from "@/dealing/ribbon";
@@ -14,6 +14,7 @@ import { wins } from "@/dealing/winners";
 import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
 import { HandsView } from "./HandsView";
+import { PotSizeTask } from "./PotSizeTask";
 import { PotTask } from "./PotTask";
 import { dealStepKey } from "./stepKey";
 import { PotList, TableLabels } from "./TableLabels";
@@ -26,6 +27,8 @@ const NOTE_MS = 2600;
 const END_MS = 900;
 /** The last card is seen arriving before the hands are shown big. */
 const READ_MS = 900;
+/** Steps done on a desk over the table. */
+const DESK: readonly DealStep[] = ["count", "potSize", "pots", "change", "split"];
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
 export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Result, button: number) => void }) {
@@ -45,7 +48,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const [picked, setPicked] = useState<string | null>(null);
   /** The hands up close. */
   const [reading, setReading] = useState(false);
-  /** They were opened for the pots: once a hand. */
+  /** They were read and put away: they come up by themselves once a hand. */
   const [read, setRead] = useState(false);
 
   useEffect(() => {
@@ -105,20 +108,17 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const toPay = shown && (state?.step === "split" || state?.step === "push");
   const canRead = shown && !done && state?.step !== "sweep" && state?.step !== "button";
   const open = reading && canRead;
-  const openHands = useEffectEvent(() => {
-    // Already at work on the pots: no need.
-    if (read || state!.won.length > 0) return;
-    setReading(true);
-    setRead(true);
-  });
+  // Already at work on the pots: no need to read them first.
+  const seen = read || (state?.won.length ?? 0) > 0;
   useEffect(() => {
-    if (!toPay) return;
-    const id = setTimeout(() => openHands(), READ_MS);
-    return () => clearTimeout(id);
-  }, [toPay]);
+    if (!toPay || seen) return;
+    // Not over cards on their way or a pot in the hand: then a little later.
+    const id = setInterval(() => scene.current?.resting && setReading(true), READ_MS);
+    return () => clearInterval(id);
+  }, [toPay, seen]);
   const closeHands = () => {
     setReading(false);
-    canvas.current?.focus({ preventScroll: true });
+    if (toPay) setRead(true);
   };
 
   const name = (c: Choice) => fill(t(c.key), { n: c.n ?? "", pot: c.pot ?? "" });
@@ -141,10 +141,9 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
 
   const help = () => {
     if (!state) return;
-    if (open) closeHands();
     const before = notes.current.length;
     if (!scene.current?.auto()) return;
-    if (toPay) setRead(true);
+    closeHands();
     const made = notes.current.slice(before);
     // The shuffle makes its move a little later: noted now, the stage is marked all the same.
     notes.current = [...notes.current.slice(0, before), ...(made.length > 0 ? made.map((n) => ({ ...n, helped: true })) : [{ stage: stageOf(state), helped: true }])];
@@ -156,11 +155,11 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     canvas.current?.focus({ preventScroll: true });
   };
 
-  // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
-  const chipWork = state?.step === "count" || state?.step === "pots" || state?.step === "change" || state?.step === "split" ? `${state.step}${state.payouts.length}` : "";
+  // Chip work and the hands take their focused button or number pad away with them: the keyboard goes on at the table.
+  const chipWork = state && DESK.includes(state.step) ? `${state.step}${state.payouts.length}` : "";
   useEffect(() => {
     if (document.activeElement === document.body) canvas.current?.focus({ preventScroll: true });
-  }, [chipWork]);
+  }, [chipWork, open]);
 
   const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.board.length + 1 }) : t("dealLoading");
 
@@ -180,9 +179,10 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         {state && TableLabels({ s: state, t, lang })}
       </div>
       {state && <PotList s={state} />}
+      {state?.step === "potSize" && <PotSizeTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "pots" && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
       {/* A shared pot is cut after the hands were read; opened again, they lie over the desk. */}
-      {state && chipWork && state.step !== "pots" && (state.step !== "split" || read) && (
+      {state && (state.step === "count" || state.step === "change" || (state.step === "split" && seen)) && (
         <div inert={open}>
           <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />
         </div>
@@ -239,6 +239,7 @@ function stepNumber(s: DealState): string {
   if (s.step === "done") return winners(s);
   if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
   if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
+  if (s.step === "potSize") return String(s.turn! + 1);
   if (s.step === "change") return String(s.over!.seat + 1);
   if (s.step === "push") return String(s.payouts[s.payouts.length - 1].pot);
   const seat = nextSeat(s);
