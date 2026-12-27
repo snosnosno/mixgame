@@ -15,7 +15,7 @@ const steps = (s: DealState, front: boolean) => {
   const seen: string[] = [];
   let at = s;
   for (let a = expectedAction(at); a; a = expectedAction(at)) {
-    if (at.step !== seen.at(-1) && !["bet", "muck", "count", "return", "change", "collect"].includes(at.step)) seen.push(at.step);
+    if (at.step !== seen.at(-1) && !["bet", "muck", "take", "count", "return", "change", "collect"].includes(at.step)) seen.push(at.step);
     at = perform(at, a.type === "card" ? { ...a, front } : a).state;
   }
   return { seen: seen.join(" "), at };

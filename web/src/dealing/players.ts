@@ -1,34 +1,88 @@
-import { parseCard } from "@/poker/core/cards";
+import { FULL_DECK, parseCard, shuffle } from "@/poker/core/cards";
+import { MIN_CHIP } from "@/poker/core/chips";
 import { createRng } from "@/poker/core/rng";
 import { compareScore, type Score } from "@/poker/eval/score";
 import { bestHandFor } from "@/poker/showdown";
 import { canRaise, minRaiseTo, toCall, type NLAction } from "@/poker/betting/noLimit";
-import { MIN_CHIP } from "@/poker/core/chips";
-import { BLINDS, canBet, live } from "./betting";
+import { BLINDS, canBet } from "./betting";
 import type { DealState } from "./deal";
 import { HOLDEM } from "./showdown";
 
-/** Two cards before the flop, 0 (worst) to 1. */
-function preflop(hand: readonly string[]): number {
+/**
+ * What the players do. They see their own cards, the board and the betting, never each other's cards:
+ * otherwise the last bettor nearly always wins and the dealer need not read the hands.
+ * Strengths are 0 (worst) to 1. The numbers were set by dealing hundreds of hands (plan/2026-12-27-dealing-variants-design.md §3.1).
+ */
+const PREFLOP = { open: 0.8, reraise: 0.94, bluff: 0.04, call: 0.45, price: 0.5 };
+const POSTFLOP = { bet: 0.72, betOften: 0.75, bluff: 0.14, raise: 0.93, raiseOften: 0.6, bluffRaise: 0.03, call: 0.42, price: 0.9 };
+/** Hands too weak to call that call anyway. */
+const LOOSE = 0.12;
+
+/** Points for two cards before the flop. */
+function points(hand: readonly string[]): number {
   const [a, b] = hand.map(parseCard).sort((x, y) => y.rank - x.rank);
   if (a.rank === b.rank) return 0.6 + a.rank / 30;
   return (a.rank * 1.6 + b.rank) / 42 + (a.suit === b.suit ? 0.07 : 0) + (a.rank - b.rank === 1 ? 0.06 : 0);
 }
 
-const scores = new WeakMap<readonly string[], (Score | null)[]>();
-
-/** How good the hand is now, from the share of the others still in that it is level with or ahead of. */
-function postflop(s: DealState, seat: number): number {
-  let all = scores.get(s.board);
-  if (!all) {
-    all = s.hands.map((h) => bestHandFor("standard", HOLDEM, h, s.board)?.score ?? null);
-    scores.set(s.board, all);
+let dealt: readonly number[] | undefined;
+/** The share of random hands these cards have more points than. */
+function preflop(hand: readonly string[]): number {
+  if (!dealt) {
+    const rng = createRng("preflop");
+    dealt = Array.from({ length: 1000 }, () => points(shuffle(FULL_DECK, rng).slice(0, 2)));
   }
-  const others = live(s.table).filter((i) => i !== seat);
-  const mine = all[seat]!;
-  const ahead = others.filter((i) => compareScore(mine, all[i]!) >= 0).length / others.length;
-  // The hand that is behind sometimes calls anyway, or nobody would ever be called.
-  return 0.3 + ahead * 0.6;
+  const mine = points(hand);
+  return dealt.filter((p) => p < mine).length / dealt.length;
+}
+
+const RIVALS = 24;
+const scoreOf = (hand: readonly string[], board: readonly string[]) => bestHandFor("standard", HOLDEM, hand, board)!.score;
+/** Kept with the board array, which belongs to one hand: the made-up hands, and how each seat does against them. */
+const boards = new WeakMap<readonly string[], { rivals: Score[]; strength: Map<number, number> }>();
+
+/** The share of made-up hands this one beats on the board so far. They may hold a card of this seat: near enough for a bet. */
+function postflop(s: DealState, seat: number): number {
+  let known = boards.get(s.board);
+  if (!known) {
+    const rng = createRng(`${s.seed}:pool:${s.board.length}`);
+    const left = FULL_DECK.filter((c) => !s.board.includes(c));
+    known = { rivals: Array.from({ length: RIVALS }, () => scoreOf(shuffle(left, rng).slice(0, 2), s.board)), strength: new Map() };
+    boards.set(s.board, known);
+  }
+  const before = known.strength.get(seat);
+  if (before !== undefined) return before;
+  const mine = scoreOf(s.hands[seat], s.board);
+  const strength = known.rivals.reduce((n, r) => n + (Math.sign(compareScore(mine, r)) + 1) / 2, 0) / RIVALS;
+  known.strength.set(seat, strength);
+  return strength;
+}
+
+/** How this spot looks to the player: `price` is the call as a share of the pot after it. */
+interface Spot {
+  early: boolean;
+  strength: number;
+  owed: number;
+  price: number;
+  raises: number;
+}
+
+function wantsRaise({ early, strength, owed, raises }: Spot, mood: number): boolean {
+  if (early) return strength > (raises === 0 ? PREFLOP.open : PREFLOP.reraise) || mood < PREFLOP.bluff;
+  if (owed === 0) return mood < (strength > POSTFLOP.bet ? POSTFLOP.betOften : POSTFLOP.bluff);
+  return mood < (strength > POSTFLOP.raise ? POSTFLOP.raiseOften : POSTFLOP.bluffRaise);
+}
+
+function calls({ early, strength, owed, price, raises }: Spot, mood: number): boolean {
+  const need = early ? PREFLOP.call + price * PREFLOP.price * Math.min(raises, 2) : POSTFLOP.call + price * POSTFLOP.price;
+  // The small blind has half of it in already.
+  return strength >= need || mood <= (early && owed < BLINDS.big ? 0.5 : LOOSE);
+}
+
+/** Bets and raises over the first bet. An all-in for no more than the bet is only a call. */
+function raisesIn(street: readonly NLAction[], bet: number): number {
+  const tops = street.reduce<number[]>((seen, { to = 0 }) => (to > (seen.at(-1) ?? bet) ? [...seen, to] : seen), []);
+  return tops.length;
 }
 
 const chips = (n: number) => Math.round(n / MIN_CHIP) * MIN_CHIP;
@@ -36,23 +90,30 @@ const chips = (n: number) => Math.round(n / MIN_CHIP) * MIN_CHIP;
 /** What the player does when the dealer points at them: always the same for the same hand and turn. */
 export function decide(s: DealState, seat: number): NLAction {
   const rng = createRng(`${s.seed}:${s.turns}`);
-  const owed = toCall(s.table, seat);
-  const { committed } = s.table.seats[seat];
-  const most = committed + s.stacks[seat];
-  const feel = (s.board.length < 3 ? preflop(s.hands[seat]) : postflop(s, seat)) + (rng() - 0.5) * 0.5;
+  const [raiseMood, size, callMood] = [rng(), rng(), rng()];
   const { currentBet } = s.table.round;
+  const owed = toCall(s.table, seat);
+  const most = s.table.seats[seat].committed + s.stacks[seat];
   const pot = s.paid.reduce((n, p, i) => n + p + s.front[i], 0);
+  const cost = Math.min(owed, s.stacks[seat]);
+  const early = s.board.length < 3;
+  const spot: Spot = {
+    early,
+    strength: early ? preflop(s.hands[seat]) : postflop(s, seat),
+    owed,
+    price: cost / (pot + cost),
+    raises: raisesIn(s.street, early ? BLINDS.big : 0),
+  };
 
   const rivals = canBet(s.table).some((i) => i !== seat);
-  if (rivals && feel > (owed > 0 ? 0.85 : 0.7) && canRaise(s.table, seat)) {
-    const wish = currentBet === 0 ? pot * (0.4 + rng() * 0.4) : currentBet * (2.4 + rng());
+  if (rivals && canRaise(s.table, seat) && wantsRaise(spot, raiseMood)) {
+    const wish = currentBet === 0 ? pot * (0.4 + size * 0.4) : currentBet * (2.4 + size);
     const to = Math.max(chips(wish), minRaiseTo(s.table.round));
     // Most of the chips in is all of them.
     if (to >= most * 0.6) return { seat, kind: "allIn", to: most };
     return { seat, kind: currentBet === 0 ? "bet" : "raise", to };
   }
   if (owed === 0) return { seat, kind: "check" };
-  const price = owed / (pot + owed);
-  if (feel < 0.2 + price * 0.6 && !(owed < BLINDS.big && feel > 0.2)) return { seat, kind: "fold" };
+  if (!calls(spot, callMood)) return { seat, kind: "fold" };
   return owed >= s.stacks[seat] ? { seat, kind: "allIn", to: most } : { seat, kind: "call" };
 }

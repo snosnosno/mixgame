@@ -120,8 +120,9 @@ describe("chip work in a hand", () => {
         }
         hands += Number(seen);
       }
-    // Often enough to be practised.
-    expect(hands / (SCENARIOS.length * 40)).toBeGreaterThan(0.2);
+    // Often enough to be practised, but not in every other hand.
+    expect(hands / (SCENARIOS.length * 40)).toBeGreaterThan(0.1);
+    expect(hands / (SCENARIOS.length * 40)).toBeLessThan(0.3);
   });
 
   it("a shared pot is cut into equal shares; the odd chip has its owner", () => {
