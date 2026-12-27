@@ -33,7 +33,8 @@ export function kindOf(end: DealState): Scenario | null {
   if (pots.some((p) => p.eligible.length < 2)) return null;
   if (pots.length > 1) return "sidePot";
   if (left.some((i) => seats[i].allIn)) return "allIn";
-  return end.won.length > 1 ? "split" : "showdown";
+  // Hi/Lo: a high and a low winner are no split; two winners of the same half are.
+  return end.won.some((a, i) => end.won.slice(i + 1).some((b) => a.half === b.half)) ? "split" : "showdown";
 }
 
 function stacksFor(kind: Scenario, players: number, rng: Rng): number[] {
@@ -41,13 +42,16 @@ function stacksFor(kind: Scenario, players: number, rng: Rng): number[] {
   return Array.from({ length: players }, () => (short && rng() < 0.7 ? 1500 + 100 * randomInt(rng, 60) : 20_000 + 100 * randomInt(rng, 200)));
 }
 
-/** Whether any two hands tie on the board to come. Without a tie no pot is shared, and the hand need not be played out to know it. */
+/** Whether any two hands tie on the board to come, for the high or for the low. Without a tie no pot is shared, and the hand need not be played out to know it. */
 function anyTie(start: DealState): boolean {
   const { players, spec, stub } = start;
   const board = boardCards(start);
   const hands = Array.from({ length: players }, (_, i) => Array.from({ length: spec.holeCards }, (_, round) => stub[round * players + i]));
-  const scores = hands.map((hand) => bestHandFor("standard", spec, hand, board)!.score);
-  return scores.some((a, i) => scores.slice(i + 1).some((b) => compareScore(a, b) === 0));
+  const tie = (rule: "standard" | "a5-8") => {
+    const scores = hands.map((hand) => bestHandFor(rule, spec, hand, board)?.score);
+    return scores.some((a, i) => a && scores.slice(i + 1).some((b) => b && compareScore(a, b) === 0));
+  };
+  return tie("standard") || (spec.low !== null && tie("a5-8"));
 }
 
 /** Hands from the seed, one after the other: null for each that does not end the wanted way. */

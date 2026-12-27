@@ -1,6 +1,7 @@
 import type { MessageKey } from "@/i18n/messages";
 import { live } from "./betting";
 import { expectedAction, type DealAction, type DealState } from "./deal";
+import { lowPile } from "./showdown";
 import { PREP } from "./shuffle";
 
 /** Something the dealer could do now, named by a message ({n}: a seat, {pot}: a side pot). */
@@ -40,6 +41,18 @@ function betting(s: DealState): Choice[] {
   ];
 }
 
+/** Every pot to every player left; the one cut in two as a high and a low half. */
+function pushes(s: DealState): Choice[] {
+  const { pot: now, half } = s.payouts[s.payouts.length - 1];
+  const low = lowPile(s);
+  return s.pots.flatMap((amount, pot) => {
+    if (amount === 0) return [];
+    if (pot !== now || !half) return bySeat(live(s.table), pot === 0 ? "dealKey_push" : "dealKey_pushSide", (seat) => ({ type: "push", pot, seat })).map((c) => ({ ...c, pot }));
+    const left = [...(amount > low ? (["high"] as const) : []), ...(low > 0 ? (["low"] as const) : [])];
+    return left.flatMap((h) => bySeat(live(s.table), h === "high" ? "dealKey_pushHigh" : "dealKey_pushLow", (seat) => ({ type: "push", pot, seat, half: h })));
+  });
+}
+
 /** What a dealer at the keyboard can pick from: the right move and the likely wrong ones, always in the same order. */
 export function choices(s: DealState): Choice[] {
   if (s.prep < PREP.length) {
@@ -54,6 +67,7 @@ export function choices(s: DealState): Choice[] {
     case "potSize":
     case "change":
     case "pots":
+    case "halve":
     case "split":
     case "done":
       return [];
@@ -68,7 +82,7 @@ export function choices(s: DealState): Choice[] {
     case "show":
       return bySeat(live(s.table).filter((i) => !s.shown[i]), "dealKey_show", (seat) => ({ type: "show", seat }));
     case "push":
-      return s.pots.flatMap((amount, pot) => (amount === 0 ? [] : bySeat(live(s.table), pot === 0 ? "dealKey_push" : "dealKey_pushSide", (seat) => ({ type: "push", pot, seat })).map((c) => ({ ...c, pot }))));
+      return pushes(s);
     case "sweep":
       return [{ action: expectedAction(s)!, key: "dealKey_sweep" }, ...bySeat(seats, "dealKey_button", (seat) => ({ type: "button", seat }))];
     case "button":

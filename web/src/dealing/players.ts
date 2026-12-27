@@ -1,6 +1,7 @@
 import { FULL_DECK, parseCard, shuffle } from "@/poker/core/cards";
 import { MIN_CHIP } from "@/poker/core/chips";
 import { createRng } from "@/poker/core/rng";
+import { lowValue } from "@/poker/eval/lowA5";
 import { compareScore, type Score } from "@/poker/eval/score";
 import { bestHandFor } from "@/poker/showdown";
 import { potRaiseTo } from "@/poker/betting/potLimit";
@@ -34,41 +35,70 @@ function points(hand: readonly string[]): number {
   return (Math.max(...pairs) + pairs.reduce((n, p) => n + p, 0) / pairs.length) / 2;
 }
 
-/** The points of 1,000 random hands, by how many cards a hand has. */
-const dealt = new Map<number, readonly number[]>();
+/** Points for two cards towards a low: 1 for A-2, none for a pair or a card over 8. */
+function lowPoints(hand: readonly string[]): number {
+  const [a, b] = hand.map((c) => lowValue(parseCard(c).rank));
+  return a === b || a > 8 || b > 8 ? 0 : (18 - a - b) / 15;
+}
+/** Hi/Lo: the best two cards for the low count half as much as the high. */
+const LOW_SHARE = 0.5;
+const bothWays = (hand: readonly string[]) => points(hand) + LOW_SHARE * Math.max(...hand.flatMap((a, i) => hand.slice(i + 1).map((b) => lowPoints([a, b]))));
+
+/** The points of 1,000 random hands, by how many cards a hand has and whether there is a low. */
+const dealt = new Map<string, readonly number[]>();
 /** The share of random hands these cards have more points than. */
-function preflop(hand: readonly string[]): number {
-  let random = dealt.get(hand.length);
+function preflop(spec: VariantSpec, hand: readonly string[]): number {
+  const worth = spec.low ? bothWays : points;
+  const kind = `${hand.length}${spec.low ?? ""}`;
+  let random = dealt.get(kind);
   if (!random) {
     const rng = createRng("preflop");
-    random = Array.from({ length: 1000 }, () => points(shuffle(FULL_DECK, rng).slice(0, hand.length)));
-    dealt.set(hand.length, random);
+    random = Array.from({ length: 1000 }, () => worth(shuffle(FULL_DECK, rng).slice(0, hand.length)));
+    dealt.set(kind, random);
   }
-  const mine = points(hand);
+  const mine = worth(hand);
   return random.filter((p) => p < mine).length / random.length;
 }
 
 const RIVALS = 24;
-const scoreOf = (spec: VariantSpec, hand: readonly string[], board: readonly string[]) => bestHandFor("standard", spec, hand, board)!.score;
+/** A hand on the board so far; `low` is null without a low, or in a game that has none. */
+interface Made {
+  high: Score;
+  low: Score | null;
+}
+const made = (spec: VariantSpec, hand: readonly string[], board: readonly string[]): Made => ({
+  high: bestHandFor("standard", spec, hand, board)!.score,
+  low: (spec.low && bestHandFor("a5-8", spec, hand, board)?.score) ?? null,
+});
+/** What the first of two hands gets of a pot between them: 1 for all, a half for a tie. */
+const wonOf = (a: Score, b: Score) => (Math.sign(compareScore(a, b)) + 1) / 2;
+function shareOf(mine: Made, other: Made): number {
+  const high = wonOf(mine.high, other.high);
+  if (!mine.low && !other.low) return high;
+  return (high + (!other.low ? 1 : !mine.low ? 0 : wonOf(mine.low, other.low))) / 2;
+}
 /** Kept with the board array, which belongs to one hand: the made-up hands, and how each seat does against them. */
-const boards = new WeakMap<readonly string[], { rivals: Score[]; strength: Map<number, number> }>();
+const boards = new WeakMap<readonly string[], { rivals: Made[]; strength: Map<number, number> }>();
 
-/** The share of made-up hands this one beats on the board so far. They may hold a card of this seat: near enough for a bet. */
+/** The share of the pot this one wins on average against made-up hands on the board so far. They may hold a card of this seat: near enough for a bet. */
 function postflop(s: DealState, seat: number): number {
   let known = boards.get(s.board);
   if (!known) {
     const rng = createRng(`${s.seed}:pool:${s.board.length}`);
     const left = FULL_DECK.filter((c) => !s.board.includes(c));
-    known = { rivals: Array.from({ length: RIVALS }, () => scoreOf(s.spec, shuffle(left, rng).slice(0, s.spec.holeCards), s.board)), strength: new Map() };
+    known = { rivals: Array.from({ length: RIVALS }, () => made(s.spec, shuffle(left, rng).slice(0, s.spec.holeCards), s.board)), strength: new Map() };
     boards.set(s.board, known);
   }
   const before = known.strength.get(seat);
   if (before !== undefined) return before;
-  const mine = scoreOf(s.spec, s.hands[seat], s.board);
-  const strength = known.rivals.reduce((n, r) => n + (Math.sign(compareScore(mine, r)) + 1) / 2, 0) / RIVALS;
+  const mine = made(s.spec, s.hands[seat], s.board);
+  const strength = known.rivals.reduce((n, r) => n + shareOf(mine, r), 0) / RIVALS;
   known.strength.set(seat, strength);
   return strength;
 }
+
+/** How good a seat's hand looks to its player: 0 (worst) to 1. */
+export const strengthOf = (s: DealState, seat: number) => (s.board.length < 3 ? preflop(s.spec, s.hands[seat]) : postflop(s, seat));
 
 /** How this spot looks to the player: `price` is the call as a share of the pot after it. */
 interface Spot {
@@ -122,7 +152,7 @@ export function decide(s: DealState, seat: number): NLAction {
   const early = s.board.length < 3;
   const spot: Spot = {
     early,
-    strength: early ? preflop(s.hands[seat]) : postflop(s, seat),
+    strength: strengthOf(s, seat),
     owed,
     price: cost / (pot + cost),
     raises: raisesIn(s.street, early ? BLINDS.big : 0),

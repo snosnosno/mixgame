@@ -4,6 +4,7 @@ import { live } from "@/dealing/betting";
 import { boardCards, expectedAction, perform, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { guide } from "@/dealing/guide";
 import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
+import { halfOf, lowPile } from "@/dealing/showdown";
 import { PREP } from "@/dealing/shuffle";
 import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, type Landing, type Target, type Vec } from "@/dealing/pitch";
 import { onCloth } from "@/dealing/ribbon";
@@ -112,7 +113,7 @@ export class DealingScene {
     if (tall !== this.tall || this.furniture.children.length === 0) {
       this.finishMotions();
       // Chips and open cards are put back where they belong; the hand is empty.
-      if (this.held && ["chips", "pot", "open"].includes(this.held.what)) this.held = null;
+      if (this.held && ["chips", "pot", "low", "open"].includes(this.held.what)) this.held = null;
       this.tall = tall;
       this.layout = tableLayout(this.state.players, tall, this.state.button);
       this.scene.remove(this.furniture);
@@ -184,13 +185,13 @@ export class DealingScene {
     const { prep, step, shown } = this.state;
     if (prep < PREP.length) return "prep";
     if (CLOSE.includes(step)) return "board";
-    return (step === "push" || step === "split") && shown.some(Boolean) ? "hands" : "table";
+    return (step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
   }
 
   private view(): View {
     const { shown, pots, spec } = this.state;
     const hands = shown.flatMap((on, seat) => (on ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
-    this.views = buildViews(this.layout, this.camera.aspect, this.tall, [...hands, ...this.layout.pots.filter((_, k) => pots[k] > 0)]);
+    this.views = buildViews(this.layout, this.camera.aspect, this.tall, [...hands, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : [])]);
     return this.sight === "board" ? between(this.views.table, this.views.board, 0.5) : this.views[this.sight];
   }
 
@@ -237,13 +238,11 @@ export class DealingScene {
   }
 
   /** Chips or a player's cards under the finger, once the cards are dealt. */
-  private grab(p: Vec): { what: "open" | "hand" | "chips" | "pot"; n: number; card?: Card3D } | null {
+  private grab(p: Vec): { what: "open" | "hand" | "chips" | "pot" | "low"; n: number; card?: Card3D } | null {
     if (this.state.step === "deal") return null;
     const pot = this.state.step === "push" ? this.bank.potAt(p) : null;
-    if (pot !== null) {
-      this.bank.lift("pot", pot);
-      return { what: "pot", n: pot };
-    }
+    if (pot) this.bank.lift(pot.what, pot.n);
+    if (pot) return pot;
     const card = this.openCards().filter((c) => Math.abs(c.position.x - p.x) < CARD.w / 2 && Math.abs(c.position.z - p.z) < CARD.h / 2);
     if (card.length > 0) return { what: "open", n: 0, card: card.reduce((a, b) => (b.position.y > a.position.y ? b : a)) };
     const bet = this.bank.betAt(p);
@@ -316,7 +315,7 @@ export class DealingScene {
     else if (this.dragged(h)) this.dropLoose(h, v);
     else {
       this.putBack(h);
-      if (h.what !== "pot" && e.timeStamp - h.samples[0].t < TAP.ms) this.tapSeat(h.n);
+      if (h.what !== "pot" && h.what !== "low" && e.timeStamp - h.samples[0].t < TAP.ms) this.tapSeat(h.n);
     }
   };
 
@@ -356,8 +355,8 @@ export class DealingScene {
       if (this.loose === h.n && (distance(h.at, this.layout.seats[h.n]) < 9 || lands([{ ...stackSpot(this.layout, h.n), place: h.n, radius: 9 }]) !== null)) return this.giveBack(h.n);
       if (lands([potTarget(this.layout)])) return this.collect(this.bank.lifted());
     }
-    const to = h.what === "pot" ? (lands(this.openHands()) ?? lands(seatTargets(this.layout))) : null;
-    if (to) return this.push(h.n, to.place as number);
+    const to = h.what === "pot" || h.what === "low" ? (lands(this.openHands()) ?? lands(seatTargets(this.layout))) : null;
+    if (to) return this.push({ type: "push", pot: h.n, seat: to.place as number, half: halfOf(this.state, h.n, h.what === "low") });
     this.putBack(h);
   }
 
@@ -424,9 +423,10 @@ export class DealingScene {
     this.bank.giveBack(state, seat);
   }
 
-  private push(pot: number, seat: number) {
-    const amount = this.state.payouts.find((p) => p.pot === pot && p.seat === seat)?.amount ?? 0;
-    const { state, mistake } = this.run({ type: "push", pot, seat });
+  private push(a: DealAction & { type: "push" }) {
+    const { pot, seat, half } = a;
+    const amount = this.state.payouts.find((p) => p.pot === pot && p.seat === seat && p.half === half)?.amount ?? 0;
+    const { state, mistake } = this.run(a);
     if (mistake) return this.bank.putBack();
     playCardSound("chips");
     this.bank.pay(state, seat, amount);
@@ -677,10 +677,10 @@ export class DealingScene {
       return this.collect(a.seats);
     }
     if (a.type === "push") {
-      this.bank.lift("pot", a.pot);
-      return this.push(a.pot, a.seat);
+      this.bank.lift(a.half === "low" ? "low" : "pot", a.pot);
+      return this.push(a);
     }
-    if (a.type === "count" || a.type === "change" || a.type === "pots" || a.type === "split") {
+    if (a.type === "count" || a.type === "change" || a.type === "pots" || a.type === "halve" || a.type === "split") {
       playCardSound("chips");
       return this.bank.show(this.run(a).state);
     }
@@ -721,7 +721,7 @@ export class DealingScene {
 
   /** The card in the fingers follows at once; its tail trails behind the movement. */
   private carry(h: Held) {
-    if (h.what === "chips" || h.what === "pot") return void (this.dragged(h) && this.bank.carry(h.at));
+    if (h.what === "chips" || h.what === "pot" || h.what === "low") return void (this.dragged(h) && this.bank.carry(h.at));
     if (h.what === "hand" && this.dragged(h))
       this.cardsAt(h.n).forEach((card, k) => {
         const p = this.spot(h.n, k);
