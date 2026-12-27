@@ -187,7 +187,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
           <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />
         </div>
       )}
-      {canRead && !open && (
+      {canRead && !open && state?.step !== "split" && (
         <button type="button" className="btn-ghost absolute bottom-[4.25rem] right-3 bg-black/45 flat:bottom-2" onClick={() => setReading(true)}>
           {t("dealHands")}
         </button>
@@ -221,6 +221,12 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         <p aria-live="assertive" data-pick className={at < 0 ? "sr-only" : "min-w-0 truncate rounded-full flat:absolute flat:left-0 flat:top-full flat:mt-2 bg-gold-400 px-3 py-1.5 text-sm font-bold text-felt-950"}>
           {at < 0 ? "" : name(list[at])}
         </p>
+        {/* Off the desk, which fills the table down to here. */}
+        {canRead && !open && state?.step === "split" && (
+          <button type="button" className="btn-ghost ml-auto shrink-0 bg-black/45" onClick={() => setReading(true)}>
+            {t("dealHands")}
+          </button>
+        )}
         <button type="button" className="btn-ghost shrink-0 bg-black/45" disabled={!state || done} onClick={help}>
           {t("dealAuto")}
         </button>

@@ -48,23 +48,31 @@ export function splitStacks(amount: number, winners: number): Stack[] {
 /** `winners`: a pile for each of them from the start. */
 export const rowsOf = (stacks: readonly Stack[], winners = 0): Row[] => stacks.map(({ value, count }) => ({ value, left: count, piles: Array.from({ length: winners }, () => 0) }));
 
-/** The pile the next chips go to: a new one, or for a split the winner with the fewest. */
-export const nextPile = (row: Row, split: boolean) => (split ? row.piles.indexOf(Math.min(...row.piles)) : Math.min(row.piles.length, MAX_PILES - 1));
+/** The pile the next chips go to: a new one while there is room. */
+export const nextPile = (row: Row) => Math.min(row.piles.length, MAX_PILES - 1);
 
-export function pull(row: Row, n: number, split: boolean): Row {
+export function pull(row: Row, n: number): Row {
   const take = Math.min(n, row.left);
   if (take <= 0) return row;
-  const at = nextPile(row, split);
+  const at = nextPile(row);
   const piles = at < row.piles.length ? row.piles.map((p, i) => (i === at ? p + take : p)) : [...row.piles, take];
   return { ...row, left: row.left - take, piles };
 }
 
 /** Pile `i` goes back onto its stack. */
-export const undo = (row: Row, i: number, split: boolean): Row => ({ ...row, left: row.left + row.piles[i], piles: split ? row.piles.map((p, k) => (k === i ? 0 : p)) : row.piles.filter((_, k) => k !== i) });
+export const undo = (row: Row, i: number): Row => ({ ...row, left: row.left + row.piles[i], piles: row.piles.filter((_, k) => k !== i) });
+
+/** How many chips each winner can still get from a stack. */
+export const rounds = (row: Row) => Math.floor(row.left / row.piles.length);
+/** `n` chips more for every winner, so their piles are always level (user decision 2026-12-27). Below 0 they go back. */
+export function share(row: Row, n: number): Row {
+  const each = Math.max(Math.min(n, rounds(row)), -row.piles[0]);
+  return { ...row, left: row.left - each * row.piles.length, piles: row.piles.map((p) => p + each) };
+}
 
 /** `n` chips laid out beside the stack in proper piles; the last one may still be short. */
 export function lay(row: Row, n: number): Row {
-  const next = pull(row, Math.min(n, groupOf(row.value)), false);
+  const next = pull(row, Math.min(n, groupOf(row.value)));
   return next === row ? row : lay(next, n - groupOf(row.value));
 }
 /** Pile `i` and those cut after it go back onto the stack, so only the last pile can be short. */
