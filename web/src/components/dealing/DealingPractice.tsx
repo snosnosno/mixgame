@@ -105,7 +105,11 @@ export function DealingPractice() {
   const finish = (r: Result, next: number) => {
     setButton(next);
     setResult(r);
-    over("dealing", players, handScore(r.stages));
+    if (r.byHand) return over("dealing", players, handScore(r.stages));
+    // Dealt by the app from end to end: nothing to keep, nothing earned.
+    setRewards(null);
+    track("dealing-finish");
+    setPhase("over");
   };
   const finishCount = (notes: CountNote[]) => {
     setCounted(notes);

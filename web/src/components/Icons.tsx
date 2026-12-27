@@ -118,6 +118,14 @@ export const IconDealing = ({ className = "h-9 w-9" }: P) => (
   </svg>
 );
 
+export const IconChips = ({ className = "h-9 w-9" }: P) => (
+  <svg {...base} strokeWidth={1.6} className={className}>
+    <ellipse cx="9" cy="8" rx="5.5" ry="2.5" fill="currentColor" fillOpacity="0.15" />
+    <path d="M3.5 8v8.5c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5V8M3.5 12.2c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5" />
+    <path d="M17.5 12.5c1.8.4 3 1.2 3 2.1v3c0 .9-1.2 1.7-3 2.1" />
+  </svg>
+);
+
 export const IconHiLow = ({ className = "h-9 w-9" }: P) => (
   <svg {...base} strokeWidth={1.6} className={className}>
     <path d="M7.5 19V5M3.8 8.7L7.5 5l3.7 3.7" />

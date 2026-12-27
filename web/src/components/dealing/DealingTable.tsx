@@ -6,15 +6,17 @@ import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { choices, type Choice } from "@/dealing/choices";
 import { nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState } from "@/dealing/deal";
-import { noteOf, report, stageOf, type Note } from "@/dealing/report";
+import { byHand, noteOf, report, stageOf, type Note } from "@/dealing/report";
 import type { Landing } from "@/dealing/pitch";
 import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
+import { wins } from "@/dealing/winners";
 import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
+import { HandsView } from "./HandsView";
 import { PotTask } from "./PotTask";
 import { dealStepKey } from "./stepKey";
-import { TableLabels } from "./TableLabels";
+import { PotList, TableLabels } from "./TableLabels";
 import type { DealingScene } from "./scene";
 
 /** Wrong twice at the same step: the right place lights up. */
@@ -22,10 +24,12 @@ const HINT_AFTER = 2;
 const NOTE_MS = 2600;
 /** The button slides into place before the result comes up. */
 const END_MS = 900;
+/** The last card is seen arriving before the hands are shown big. */
+const READ_MS = 900;
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
 export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Result, button: number) => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const scene = useRef<DealingScene | null>(null);
@@ -39,6 +43,10 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const [failed, setFailed] = useState(false);
   /** The move picked with the arrow keys. */
   const [picked, setPicked] = useState<string | null>(null);
+  /** The hands up close. */
+  const [reading, setReading] = useState(false);
+  /** They were opened for the pots: once a hand. */
+  const [read, setRead] = useState(false);
 
   useEffect(() => {
     let gone = false;
@@ -84,7 +92,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     return () => clearTimeout(id);
   }, [mistake]);
 
-  const end = useEffectEvent((ms: number) => onEnd({ stages: report(notes.current), ms, winners: winners(state!) }, state!.button));
+  const end = useEffectEvent((ms: number) => onEnd({ stages: report(notes.current), ms, wins: wins(state!), byHand: byHand(notes.current) }, state!.button));
   const done = state?.step === "done";
   useEffect(() => {
     if (!done) return;
@@ -92,6 +100,26 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     const id = setTimeout(() => end(ms), END_MS);
     return () => clearTimeout(id);
   }, [done]);
+
+  const shown = state?.shown.some(Boolean) ?? false;
+  const toPay = shown && (state?.step === "split" || state?.step === "push");
+  const canRead = shown && !done && state?.step !== "sweep" && state?.step !== "button";
+  const open = reading && canRead;
+  const openHands = useEffectEvent(() => {
+    // Already at work on the pots: no need.
+    if (read || state!.won.length > 0) return;
+    setReading(true);
+    setRead(true);
+  });
+  useEffect(() => {
+    if (!toPay) return;
+    const id = setTimeout(() => openHands(), READ_MS);
+    return () => clearTimeout(id);
+  }, [toPay]);
+  const closeHands = () => {
+    setReading(false);
+    canvas.current?.focus({ preventScroll: true });
+  };
 
   const name = (c: Choice) => fill(t(c.key), { n: c.n ?? "", pot: c.pot ?? "" });
   const list = state ? choices(state) : [];
@@ -105,14 +133,21 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   };
   const onKey = (e: KeyboardEvent) => {
     const step = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at < 0 ? -1 : at - 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
-    if (list.length === 0 || (step === undefined && e.key !== "Enter" && e.key !== " ")) return;
+    if (open || list.length === 0 || (step === undefined && e.key !== "Enter" && e.key !== " ")) return;
     e.preventDefault();
     if (step !== undefined) return pick(step);
     if (at >= 0 && !e.repeat) scene.current?.act(list[at].action);
   };
 
   const help = () => {
-    if (state && scene.current?.auto()) notes.current = [...notes.current, { stage: stageOf(state), helped: true }];
+    if (!state) return;
+    if (open) closeHands();
+    const before = notes.current.length;
+    if (!scene.current?.auto()) return;
+    if (toPay) setRead(true);
+    const made = notes.current.slice(before);
+    // The shuffle makes its move a little later: noted now, the stage is marked all the same.
+    notes.current = [...notes.current.slice(0, before), ...(made.length > 0 ? made.map((n) => ({ ...n, helped: true })) : [{ stage: stageOf(state), helped: true }])];
   };
 
   // The button goes away with the shuffle: the keyboard goes on at the table.
@@ -142,10 +177,22 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         className="absolute inset-0 h-full w-full cursor-grab touch-none select-none outline-none -outline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-300 active:cursor-grabbing sm:rounded-3xl"
       />
       <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden">
-        {state && TableLabels({ s: state, t })}
+        {state && TableLabels({ s: state, t, lang })}
       </div>
+      {state && <PotList s={state} />}
       {state?.step === "pots" && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
-      {state && chipWork && state.step !== "pots" && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
+      {/* A shared pot is cut after the hands were read; opened again, they lie over the desk. */}
+      {state && chipWork && state.step !== "pots" && (state.step !== "split" || read) && (
+        <div inert={open}>
+          <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />
+        </div>
+      )}
+      {canRead && !open && (
+        <button type="button" className="btn-ghost absolute bottom-[4.25rem] right-3 bg-black/45 flat:bottom-2" onClick={() => setReading(true)}>
+          {t("dealHands")}
+        </button>
+      )}
+      {state && open && <HandsView s={state} onClose={closeHands} />}
       <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 flat:top-1.5">
         {/* A phone on its side: in the empty middle of the header, off the far seats. */}
         <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight">

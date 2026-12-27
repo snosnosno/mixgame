@@ -363,10 +363,41 @@ test("3D dealing: an all-in is counted out by hand, and a wrong total does not s
   await expect(table).toBeFocused();
 });
 
+test("3D dealing: the hands open big before the pot is pushed, and the winner is named only after it", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { table, at, drag, autoUntil } = await open(page, "showdown", 6, 3);
+  const hands = page.getByRole("region", { name: "패 보기" });
+  const names = /하이카드|원페어|투페어|트리플|스트레이트|플러시|풀하우스|포카드/;
+  await autoUntil(/^show$/);
+  await expect(page.getByRole("button", { name: "패 보기" })).toHaveCount(0);
+  await autoUntil(/^push$/);
+  const back = page.getByRole("button", { name: "테이블로" });
+  await expect(back).toBeFocused({ timeout: 20_000 });
+  await expect(hands.getByRole("img")).toHaveCount(5 + (await page.locator("[data-hand]").count()) * 2);
+  await expect(page.locator("body")).not.toContainText(names);
+  await page.keyboard.press("Enter");
+  await expect(hands).toHaveCount(0);
+  await expect(table).toBeFocused();
+  // As often as wanted, but by itself only once.
+  await page.getByRole("button", { name: "패 보기" }).click();
+  await back.click();
+  await page.waitForTimeout(1500);
+  await expect(hands).toHaveCount(0);
+  await drag(await at("grab"), await at("aim"));
+  await expect(table).toHaveAttribute("data-step", "sweep");
+  await expect(page.locator("[data-at^=seat]").filter({ hasText: names })).toHaveCount(1);
+  await autoUntil(/^done$/);
+  await expect(page.locator("[data-win]")).toContainText(names);
+  await expect(page.locator("[data-win]").getByRole("img")).toHaveCount(5);
+});
+
 test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", async ({ page }) => {
   test.setTimeout(120_000);
   const { table, autoUntil } = await open(page, "split", 6, comesTo("split", "split"));
   await autoUntil(/^split$/);
+  // The hands first, then the desk.
+  await expect(page.locator("canvas[data-desk]")).toHaveCount(0);
+  await page.getByRole("button", { name: "테이블로" }).click();
   const { left, cut } = chipDesk(page);
   const counts = await left();
   // Named once the desk is open.
