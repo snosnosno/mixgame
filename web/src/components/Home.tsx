@@ -8,7 +8,7 @@ import { COMMON_DRILLS, GROUPS, groupVariants, type GameGroup } from "@/lib/grou
 import { recordKey, type DrillRecord } from "@/stores/records";
 import { useSettings } from "@/stores/settings";
 import { SettingsButtons } from "./Shell";
-import { IconBoardReading, IconCalculator, IconChevron, IconCrown, IconDealing, IconHistory, IconHiLow, IconSidePots, IconStats } from "./Icons";
+import { IconBoardReading, IconCalculator, IconChevron, IconChips, IconCrown, IconDealing, IconHistory, IconHiLow, IconSidePots, IconStats } from "./Icons";
 import { DailyCard } from "./daily/DailyCard";
 import { RankCard, useProgressStats } from "./Progress";
 import { AdBanner, CreditChip, SignupCard, WelcomeCard } from "./credits/Credits";
@@ -33,7 +33,7 @@ interface Extra {
 }
 const practice: Extra[] = [
   { href: "/dealing/", title: "dealing", hint: "homeHint_dealing", Icon: IconDealing },
-  { href: "/dealing/?kind=chips", title: "dealKind_chips", hint: "homeHint_chipCount", Icon: IconDealing },
+  { href: "/dealing/?kind=chips", title: "dealKind_chips", hint: "homeHint_chipCount", Icon: IconChips },
   ...COMMON_DRILLS.map((c) => ({ href: `/games/${c.variant}/${c.drill}/`, title: `drill_${c.drill}` as MessageKey, hint: `homeHint_${c.drill}` as MessageKey, Icon: c.drill === "showdownOrder" ? IconHiLow : IconSidePots })),
 ];
 const review: Extra[] = [

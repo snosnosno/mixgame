@@ -1,15 +1,16 @@
 import { FULL_DECK, shuffle, type Rng } from "@/poker/core/cards";
 import { createRng, randomSeed } from "@/poker/core/rng";
+import type { VariantSpec } from "@/poker/variants/spec";
 import { act, type NLAction, type NLTable } from "@/poker/betting/noLimit";
 import { BLINDS, canBet, live, nextToAct, openStreet, openTable, smallBlind } from "./betting";
-import { decide } from "./players";
+import { decide, saysPot } from "./players";
 import { PREP, type PrepMove } from "./shuffle";
 import type { Landing } from "./pitch";
 import type { Spread } from "./ribbon";
 import { nextToShow, payouts, potsOf, uncalled, type Payout } from "./showdown";
 
 /**
- * One hand of hold'em as the dealer runs it: one card at a time from the left of the button; point at
+ * One hand of a board game as the dealer runs it: one card at a time from the left of the button; point at
  * each player to act, muck folded cards and pull in what lay before them, give back an uncalled bet, pull the bets in; tap, burn and open
  * before each later round; at the end have the hands shown in order and push each pot to its winner.
  * Last, the cards are swept back to the deck and the button goes on.
@@ -17,7 +18,7 @@ import { nextToShow, payouts, potsOf, uncalled, type Payout } from "./showdown";
  * A move out of order changes nothing and says why, so the hand goes on.
  */
 export type Place = number | "burn" | "board";
-export type DealStep = PrepMove | "deal" | "bet" | "muck" | "take" | "count" | "return" | "change" | "collect" | "pots" | "tap" | "burn" | "flop" | "flip" | "spread" | "turn" | "river" | "place" | "show" | "split" | "push" | "sweep" | "button" | "done";
+export type DealStep = PrepMove | "deal" | "bet" | "potSize" | "muck" | "take" | "count" | "return" | "change" | "collect" | "pots" | "tap" | "burn" | "flop" | "flip" | "spread" | "turn" | "river" | "place" | "show" | "split" | "push" | "sweep" | "button" | "done";
 /** `front`: the turn or river is opened in front of the dealer first, then slid into line ("place"). Both ways are right. */
 export type DealAction =
   | { type: "prep"; move: PrepMove | "skip"; spread?: Spread }
@@ -25,8 +26,8 @@ export type DealAction =
   | { type: "tap" | "flip" | "spread" | "place" }
   | { type: "point" | "muck" | "return" | "show"; seat: number }
   | { type: "collect"; seats: readonly number[] }
-  /** An all-in bet counted out; the change for one big chip; both are said as an amount. */
-  | { type: "count" | "change"; seat: number; amount: number }
+  /** An all-in bet counted out; the change for one big chip; what a pot bet comes to. All are said as an amount. */
+  | { type: "count" | "change" | "potSize"; seat: number; amount: number }
   /** The bets shared out over the pot they belong to and the new side pots, in that order. */
   | { type: "pots"; amounts: readonly number[] }
   /** The pot in stacks, one for each winner in the order of the payouts. */
@@ -38,10 +39,13 @@ export type DealMistake =
   | "wrongSeat" | "dealFirst" | "tapFirst" | "burnFirst" | "alreadyBurned" | "dealtAlready" | "boardFull" | "flopFirst" | "flipFirst" | "placeFirst"
   | "wrongTurn" | "roundOver" | "notClosed" | "muckFirst" | "takeFirst" | "onlyFolded" | "stillIn" | "returnFirst" | "collectFirst" | "showFirst" | "wrongShow" | "sideFirst" | "notWinner" | "pushFirst"
   | "shuffleFirst" | "riffleNow" | "stripNow" | "cutNow"
+  | "potSizeFirst" | "wrongPotSize"
   | "countFirst" | "potsFirst" | "wrongPots" | "changeFirst" | "splitFirst" | "wrongCount" | "wrongChange" | "wrongSplit" | "wrongOdd"
   | "handNotOver" | "sweepFirst" | "wrongButton" | "buttonFirst";
 
 export interface DealState {
+  /** The game: how many cards a player gets, and how hands and bets are judged. */
+  readonly spec: VariantSpec;
   readonly players: number;
   readonly button: number;
   /** Decides what the players do. */
@@ -95,13 +99,14 @@ export interface DealSetup {
   deck?: readonly string[];
 }
 
-export function startDeal(players: number, rng: Rng, setup: DealSetup = {}): DealState {
-  if (!Number.isInteger(players) || players < 2 || players > 9) throw new Error(`Bad player count ${players}`);
+export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: DealSetup = {}): DealState {
+  if (!Number.isInteger(players) || players < 2 || players > 9 || players * spec.holeCards + 8 > FULL_DECK.length) throw new Error(`Bad player count ${players}`);
   const button = setup.button ?? Math.floor(rng() * players);
   const table = openTable(players, button);
   const front = table.seats.map((s) => s.committed);
   const none = front.map(() => 0);
   return {
+    spec,
     players,
     button,
     seed: randomSeed(rng),
@@ -132,15 +137,15 @@ export function startDeal(players: number, rng: Rng, setup: DealSetup = {}): Dea
 /** The same hand with the deck still to be spread, washed and shuffled. What is dealt was settled before: the shuffle is for the hands. */
 export const withPrep = (s: DealState): DealState => ({ ...s, prep: 0, step: PREP[0] });
 
-/** The seat that gets the next card, or null once everybody has two. */
+/** The seat that gets the next card, or null once everybody has a full hand. */
 export function nextSeat(s: DealState): number | null {
   const dealt = s.hands.reduce((n, h) => n + h.length, 0);
-  return dealt < s.players * 2 ? (s.button + 1 + dealt) % s.players : null;
+  return dealt < s.players * s.spec.holeCards ? (s.button + 1 + dealt) % s.players : null;
 }
 
 /** The five cards that will make the board, in order: one burn before the flop, the turn and the river. */
 export function boardCards(start: DealState): string[] {
-  const first = start.players * 2 + 1;
+  const first = start.players * start.spec.holeCards + 1;
   return [0, 1, 2, 4, 6].map((i) => start.stub[first + i]);
 }
 
@@ -169,6 +174,8 @@ export function expectedAction(s: DealState): DealAction | null {
       return { type: "card", to: "burn" };
     case "bet":
       return { type: "point", seat: s.turn! };
+    case "potSize":
+      return { type: "potSize", seat: s.turn!, amount: decide(s, s.turn!).to! };
     case "muck":
       return { type: "muck", seat: lastSeat(s) };
     case "take":
@@ -204,6 +211,7 @@ export function expectedAction(s: DealState): DealAction | null {
 const UNFINISHED: Partial<Record<DealStep, DealMistake>> = {
   deal: "dealFirst",
   bet: "notClosed",
+  potSize: "potSizeFirst",
   muck: "muckFirst",
   take: "takeFirst",
   count: "countFirst",
@@ -242,11 +250,13 @@ function prepMistake(s: DealState, move: PrepMove | "skip"): DealMistake | null 
   return now === "riffle" ? "riffleNow" : now === "strip" ? "stripNow" : now === "cut" ? "cutNow" : "shuffleFirst";
 }
 
-/** Counting, changing and splitting: whether the amounts are right. */
-function chipMistake(s: DealState, a: DealAction & { type: "count" | "change" | "split" }): DealMistake | null {
+const WRONG_AMOUNT = { count: "wrongCount", change: "wrongChange", potSize: "wrongPotSize" } as const;
+
+/** Counting, changing, naming a pot bet and splitting: whether the amounts are right. */
+function chipMistake(s: DealState, a: DealAction & { type: "count" | "change" | "potSize" | "split" }): DealMistake | null {
   const now = expectedAction(s);
   if (s.step !== a.type) return UNFINISHED[s.step] ?? "roundOver";
-  if (a.type !== "split") return now?.type === a.type && now.seat === a.seat && now.amount === a.amount ? null : a.type === "count" ? "wrongCount" : "wrongChange";
+  if (a.type !== "split") return now?.type === a.type && now.seat === a.seat && now.amount === a.amount ? null : WRONG_AMOUNT[a.type];
   const right = nextParts(s.payouts).map((p) => p.amount);
   if (a.shares.length === right.length && a.shares.every((n, i) => n === right[i])) return null;
   const sorted = (list: readonly number[]) => [...list].sort((x, y) => x - y).join();
@@ -275,8 +285,9 @@ function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
       return cardMistake(s, a.to);
     case "point":
       if (s.step === "bet") return a.seat === s.turn ? null : "wrongTurn";
-      return s.step === "deal" || s.step === "muck" || s.step === "take" || s.step === "count" || s.step === "pots" || s.step === "split" || s.step === "push" ? UNFINISHED[s.step]! : "roundOver";
+      return s.step === "deal" || s.step === "potSize" || s.step === "muck" || s.step === "take" || s.step === "count" || s.step === "pots" || s.step === "split" || s.step === "push" ? UNFINISHED[s.step]! : "roundOver";
     case "muck":
+      if (s.step === "potSize") return "potSizeFirst";
       return s.step === "muck" && a.seat === lastSeat(s) ? null : "stillIn";
     case "return":
       return s.step === "return" && a.seat === uncalled(s)!.seat ? null : (UNFINISHED[s.step] ?? "roundOver");
@@ -288,6 +299,7 @@ function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
       return s.shown[a.seat] || a.seat === nextToShow(s) || (allIn(s) && live(s.table).includes(a.seat)) ? null : "wrongShow";
     case "count":
     case "change":
+    case "potSize":
     case "split":
       return chipMistake(s, a);
     case "pots":
@@ -347,8 +359,14 @@ function bigChip(s: DealState, seat: number, action: NLAction, put: number): Dea
   return chip !== undefined && s.stacks[seat] >= chip ? { seat, chip } : null;
 }
 
+/** A pot bet waits for the dealer to say how much it is; anything else is done at once. */
 function pointAt(s: DealState, seat: number): DealState {
   const action = decide(s, seat);
+  return saysPot(s, action) ? { ...s, step: "potSize" } : played(s, action);
+}
+
+function played(s: DealState, action: NLAction): DealState {
+  const { seat } = action;
   const table = act(s.table, action);
   const put = table.seats[seat].committed - s.table.seats[seat].committed;
   const add = (list: readonly number[], n: number) => list.map((v, i) => (i === seat ? v + n : v));
@@ -427,6 +445,8 @@ function apply(s: DealState, a: DealAction): DealState {
       return dealCard(s, a.to, a.front);
     case "point":
       return pointAt(s, a.seat);
+    case "potSize":
+      return played(s, decide(s, a.seat));
     case "muck":
       // What the player had bet goes in before anybody else acts.
       return s.front[a.seat] > 0 ? { ...s, step: "take" } : goOn(s);

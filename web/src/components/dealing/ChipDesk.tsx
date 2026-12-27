@@ -36,6 +36,8 @@ export function ChipDesk({ start, names, count = false, onRows }: { start: reado
       .then(({ DeskScene }) => {
         if (gone || !canvas.current || !labels.current) return;
         scene.current = new DeskScene({ canvas: canvas.current, labels: labels.current, rows: start, split, count, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches, onRows: (r, i) => changed(r, i), onHand: (v, n) => inHand(v, n) });
+        // A pot is cut on the desk alone; a count is typed.
+        if (split) canvas.current.focus({ preventScroll: true });
       })
       .catch((e: unknown) => {
         console.error("Chip desk failed to start:", e);

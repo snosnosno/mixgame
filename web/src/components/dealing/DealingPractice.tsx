@@ -8,7 +8,9 @@ import { randomSeed } from "@/poker/core/rng";
 import { withPrep, type DealState } from "@/dealing/deal";
 import { countReport, type CountNote } from "@/dealing/chipWork";
 import { handScore } from "@/dealing/report";
-import { anyKind, dealHand, SCENARIOS, type Scenario } from "@/dealing/scenario";
+import { DEALT, isDealt, type Dealt } from "@/dealing/games";
+import { getVariant } from "@/poker/variants/registry";
+import { anyKind, dealHandSoon, SCENARIOS, type Scenario } from "@/dealing/scenario";
 import { useSettings } from "@/stores/settings";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
@@ -23,6 +25,8 @@ type Phase = "start" | "playing" | "over";
 /** "chips": no hand, only stacks to count. */
 type Kind = Scenario | "any" | "chips";
 const MAX_PLAYERS = 8;
+const seatsFor = (game: Dealt) => Math.min(MAX_PLAYERS, getVariant(game).maxPlayers);
+const SELECT = "h-11 min-w-48 rounded-2xl border border-white/15 bg-felt-950/60 px-4 text-center text-[17px] font-bold text-ivory transition hover:border-gold-400/50 focus-visible:outline-2 focus-visible:outline-gold-300";
 
 /** Asked once: every 3D canvas made for the question would count against the browser's limit. */
 let webgl: boolean | undefined;
@@ -39,10 +43,11 @@ async function tableReady(): Promise<boolean> {
   }
 }
 
-/** Dealing hold'em by hand, one paid hand at a time (plan/2026-12-26-holdem-dealing-design.md). */
+/** Dealing by hand, one paid hand at a time (plan/2026-12-26-holdem-dealing-design.md). */
 export function DealingPractice() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [phase, setPhase] = useState<Phase>("start");
+  const [game, setGame] = useState<Dealt>("nlhe");
   const [players, setPlayers] = useState(6);
   const [kind, setKind] = useState<Kind>("any");
   const [hand, setHand] = useState<{ n: number; start: DealState } | null>(null);
@@ -55,16 +60,20 @@ export function DealingPractice() {
   const [round, setRound] = useState(0);
   const [loading, setLoading] = useState(false);
   const [no3d, setNo3d] = useState(false);
+  const [noHand, setNoHand] = useState(false);
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
 
   /** A swipe from the edge goes back by accident: the hand stays, and leaving is asked. */
   const [leaving, setLeaving] = useState(false);
   useBackGuard(phase === "playing", () => setLeaving(true));
 
-  // The home page links straight to the chip count (?kind=chips).
+  // The home page links straight to the chip count (?kind=chips), the page of a game to that game (?game=plo).
   useEffect(() => {
+    const asked = new URLSearchParams(window.location.search);
+    const id = asked.get("game");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
-    if (new URLSearchParams(window.location.search).get("kind") === "chips") setKind("chips");
+    if (asked.get("kind") === "chips") setKind("chips");
+    if (isDealt(id)) setGame(id);
   }, []);
 
   const here = useRef(false);
@@ -81,11 +90,14 @@ export function DealingPractice() {
     const ready = await tableReady();
     // Gone while the table was loading: nothing is paid.
     if (!here.current) return;
-    setLoading(false);
     setNo3d(!ready);
-    if (!ready) return setPhase("start");
     // Dealt before it is paid for.
-    const start = kind === "chips" ? null : withPrep(dealHand(players, kind === "any" ? anyKind(Math.random) : kind, randomSeed(), button !== undefined && button < players ? button : undefined));
+    const make = async (which: Scenario) => withPrep(await dealHandSoon(getVariant(game), players, which, randomSeed(), button !== undefined && button < players ? button : undefined));
+    const start = !ready || kind === "chips" ? null : await make(kind === "any" ? anyKind(Math.random) : kind).catch((e: unknown) => console.error("No hand could be dealt:", e));
+    if (!here.current) return;
+    setLoading(false);
+    setNoHand(start === undefined);
+    if (!ready || start === undefined) return setPhase("start");
     const step = await begin();
     if (step === "busy") return;
     if (step !== "ok") return setPhase("start");
@@ -97,7 +109,8 @@ export function DealingPractice() {
 
   const over = (drill: "dealing" | "chipCount", at: number, { score, total }: { score: number; total: number }) => {
     const before = progressNow();
-    submitResult("nlhe", drill, { players: at, score, total, questions: total });
+    // Chips are counted the same way in every game.
+    submitResult(drill === "chipCount" ? "nlhe" : game, drill, { players: at, score, total, questions: total });
     setRewards({ score, total, before, after: progressNow() });
     track("dealing-finish");
     setPhase("over");
@@ -105,7 +118,11 @@ export function DealingPractice() {
   const finish = (r: Result, next: number) => {
     setButton(next);
     setResult(r);
-    over("dealing", players, handScore(r.stages));
+    if (r.byHand) return over("dealing", players, handScore(r.stages));
+    // Dealt by the app from end to end: nothing to keep, nothing earned.
+    setRewards(null);
+    track("dealing-finish");
+    setPhase("over");
   };
   const finishCount = (notes: CountNote[]) => {
     setCounted(notes);
@@ -118,6 +135,10 @@ export function DealingPractice() {
     setPlayers(n);
     setButton(undefined);
     if (n < 3 && kind === "sidePot") setKind("any");
+  };
+  const play = (id: Dealt) => {
+    setGame(id);
+    if (players > seatsFor(id)) seat(seatsFor(id));
   };
   const kinds: readonly Kind[] = ["any", "chips", ...SCENARIOS.filter((k) => players > 2 || k !== "sidePot")];
   const busy = starting || loading;
@@ -138,9 +159,9 @@ export function DealingPractice() {
                 <IconPlay className="h-4 w-4" /> {t("startGame")}
               </button>
               <PlayCost today={creditDay} />
-              {(no3d || startError) && (
+              {(no3d || noHand || startError) && (
                 <p role="alert" className="text-sm font-bold text-red-200">
-                  {no3d ? t("dealNo3d") : startError}
+                  {no3d ? t("dealNo3d") : noHand ? t("dealNoHand") : startError}
                 </p>
               )}
             </div>
@@ -148,10 +169,22 @@ export function DealingPractice() {
         >
           {/* The hand being started keeps the setup it was started with. */}
           <fieldset disabled={busy} className="flex flex-col items-center gap-5">
-            {kind !== "chips" && <PlayerCountPicker value={players} onChange={seat} max={MAX_PLAYERS} />}
+            {kind !== "chips" && DEALT.length > 1 && (
+              <label className="flex flex-col items-center gap-2.5">
+                <span className="eyebrow">{t("dealGame")}</span>
+                <select value={game} onChange={(e) => play(e.target.value as Dealt)} className={SELECT}>
+                  {DEALT.map((id) => (
+                    <option key={id} value={id} className="bg-felt-950 text-ivory">
+                      {getVariant(id).name[lang]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {kind !== "chips" && <PlayerCountPicker value={players} onChange={seat} max={seatsFor(game)} />}
             <label className="flex flex-col items-center gap-2.5">
               <span className="eyebrow">{t("dealKind")}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className="h-11 min-w-48 rounded-2xl border border-white/15 bg-felt-950/60 px-4 text-center text-[17px] font-bold text-ivory transition hover:border-gold-400/50 focus-visible:outline-2 focus-visible:outline-gold-300">
+              <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={SELECT}>
                 {kinds.map((k) => (
                   <option key={k} value={k} className="bg-felt-950 text-ivory">
                     {t(`dealKind_${k}`)}

@@ -1,15 +1,16 @@
 import { Group, Plane, Raycaster, Scene, Vector2, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type Texture, type WebGLRenderer } from "three";
 import { prettyCard } from "@/poker/core/cards";
+import { handSpot } from "@/dealing/handSpots";
 import { live } from "@/dealing/betting";
 import { boardCards, expectedAction, perform, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { guide } from "@/dealing/guide";
-import { betSpot, BOARD_STEP, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
+import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
 import { PREP } from "@/dealing/shuffle";
 import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, type Landing, type Target, type Vec } from "@/dealing/pitch";
 import { onCloth } from "@/dealing/ribbon";
 import { buildViews, newCamera, type View } from "./camera";
 import { Card3D, cardMaterial } from "./card";
-import { glide, pitch, takeBack, type Rest } from "./cardMoves";
+import { FLIP, glide, pitch, SPREAD, takeBack, turnPile, type Rest } from "./cardMoves";
 import { playCardSound } from "./cardSound";
 import { ChipBank } from "./chips";
 import { CleanupStage } from "./cleanupStage";
@@ -22,9 +23,6 @@ import type { Held, Motion, Options, Stage } from "./sceneTypes";
 import { ShuffleStage } from "./shuffleStage";
 import { cardBack, cardFace, plainFace } from "./textures";
 
-/** How far the hand moves to turn the pile over, and then to spread it (cm). */
-const FLIP = 9;
-const SPREAD = BOARD_STEP * 2;
 const HOLD_HEIGHT = 2.6;
 /** The turn and river roll over while the hand moves this far from the deck (cm). */
 const ROLL = { from: 4, to: 12 };
@@ -165,13 +163,10 @@ export class DealingScene {
     if (place === "muck") return { x: this.layout.muck.x + ((k * 5) % 7) * 0.35 - 1, z: this.layout.muck.z + ((k * 3) % 5) * 0.4 - 0.8 };
     if (place === "burn") return burnSpot(this.layout, k);
     if (place === "board") return boardSpot(this.layout, k);
-    const out = this.layout.out[place];
-    const at = this.layout.seats[place];
-    // Shown hands lie side by side for the dealer to read; folded ones are pushed forward, unless the button is in the way.
-    const pushed = place === this.state.button ? 0 : this.state.shown[place] ? 1.5 : this.state.table.seats[place].folded ? 2.2 : 0;
-    if (this.state.shown[place]) return { x: at.x - out.x * pushed + (k - 0.5) * 6.8, z: at.z - out.z * pushed };
-    return { x: at.x - out.x * pushed - out.z * k * 2.4, z: at.z - out.z * pushed + out.x * k * 2.4 };
+    return handSpot(this.layout, place, k, this.look(place));
   }
+
+  private look = (seat: number) => ({ cards: this.state.spec.holeCards, shown: this.state.shown[seat], folded: this.state.table.seats[seat].folded });
 
   private cardsAt = (place: Place | "muck") => [...this.placed].flatMap(([card, p]) => (p === place ? [card] : []));
 
@@ -241,7 +236,7 @@ export class DealingScene {
       this.bank.lift(this.loose === bet ? "extra" : "bet", bet);
       return { what: "chips", n: bet };
     }
-    const hand = this.layout.seats.findIndex((s, i) => !this.state.shown[i] && this.cardsAt(i).length === 2 && distance(s, p) < 6);
+    const hand = this.layout.seats.findIndex((s, i) => !this.state.shown[i] && this.cardsAt(i).length === this.state.spec.holeCards && distance(s, p) < 6);
     return hand < 0 ? null : { what: "hand", n: hand };
   }
 
@@ -341,9 +336,15 @@ export class DealingScene {
 
   private tapSeat(seat: number) {
     if (this.state.step === "show") return this.reveal(seat);
+    this.answer({ type: "point", seat });
+  }
+
+  /** The player does something: when pointed at, or once the size of a pot bet was said. */
+  private answer(a: Extract<DealAction, { seat: number }>) {
+    const { seat } = a;
     const before = this.state.front[seat];
-    const { state, mistake } = this.run({ type: "point", seat });
-    if (mistake) return;
+    const { state, mistake } = this.run(a);
+    if (mistake || state.step === "potSize") return;
     // One big chip for a smaller bet is put down whole.
     const put = (state.over?.seat === seat ? state.over.chip : state.front[seat]) - before;
     if (put > 0) return this.bank.bet(state, seat, put, () => playCardSound("chips"));
@@ -405,12 +406,11 @@ export class DealingScene {
   }
 
   private settle(card: Card3D, seat: number, k: number, ms: number) {
-    const { shown, table } = this.state;
-    const out = this.layout.out[seat];
+    const shown = this.state.shown[seat];
     const face = this.faces.get(card.code);
-    if (shown[seat] && face) card.setFace(cardMaterial(face));
-    const yaw = shown[seat] ? 0 : Math.atan2(-out.x, -out.z) + (table.seats[seat].folded ? 0.5 - k * 0.25 : 0);
-    this.glide(card, { to: this.spot(seat, k), y: CARD.t * (0.7 + (shown[seat] ? 0 : k * 1.3)), yaw, roll: shown[seat] ? 0 : Math.PI }, ms);
+    if (shown && face) card.setFace(cardMaterial(face));
+    const { y, yaw, ...to } = handSpot(this.layout, seat, k, this.look(seat));
+    this.glide(card, { to, y, yaw, roll: shown ? 0 : Math.PI }, ms);
   }
 
   private glide(card: Card3D, to: Rest, ms: number) {
@@ -542,20 +542,9 @@ export class DealingScene {
     });
   }
 
-  /** Show the pile turned by `at`: 0 face down, FLIP face up, FLIP + SPREAD three cards side by side. */
   private turnPile(at: number) {
     this.pileAt = at;
-    const p = smooth(clamp(at / FLIP));
-    const s = clamp((at - FLIP) / SPREAD);
-    const base = this.layout.board[0];
-    const angle = Math.PI * (1 - p);
-    const lift = Math.sin(angle);
-    this.pile.forEach((card, j) => {
-      const layer = (1 - j) * CARD.t * 1.3;
-      card.position.set(base.x - lift * layer + (2 - j) * BOARD_STEP * s, CARD.t * 2.2 + lift * CARD.w * 0.47 + Math.cos(angle) * layer * (1 - s * 0.6), base.z);
-      card.rotation.set(0, card.rotation.y * (1 - Math.max(p, s) * 0.5), angle);
-      card.flex(0, -0.7 * lift, 1);
-    });
+    turnPile(this.pile, at, this.layout.board[0]);
   }
 
   private finishPile(reached: number) {
@@ -630,6 +619,11 @@ export class DealingScene {
     return true;
   }
 
+  /** Nothing is moving and nothing is held. */
+  get resting() {
+    return !this.held && this.motions.length === 0;
+  }
+
   /** The dealer's move from the keyboard, right or wrong. */
   act(a: DealAction) {
     if (this.held) return;
@@ -652,6 +646,7 @@ export class DealingScene {
     if (a.type === "tap") return this.knock(this.layout.front);
     if (a.type === "place") return this.slideIn(this.front!, 130);
     if (a.type === "point" || a.type === "show") return this.tapSeat(a.seat);
+    if (a.type === "potSize") return this.answer(a);
     if (a.type === "muck") return this.muck(a.seat);
     if (a.type === "return") {
       this.bank.lift("extra", a.seat);

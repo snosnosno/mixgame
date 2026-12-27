@@ -51,6 +51,7 @@ export function choices(s: DealState): Choice[] {
   switch (s.step) {
     // Chips are counted and cut on the desk, which has keys of its own.
     case "count":
+    case "potSize":
     case "change":
     case "pots":
     case "split":

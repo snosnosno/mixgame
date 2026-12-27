@@ -5,21 +5,29 @@ import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { clock, type StageReport } from "@/dealing/report";
+import type { Win } from "@/dealing/winners";
+import { highName, readingOrder } from "@/poker/eval/describe";
 import { IconCheck, IconPlay } from "../Icons";
+import { formatAmount } from "../NumPad";
+import { PlayingCard } from "../PlayingCard";
 import { ResultRewards, type Rewards } from "../Progress";
 
 export interface Result {
   stages: StageReport[];
   ms: number;
-  winners: string;
+  /** Who was pushed what, and with which hand. */
+  wins: Win[];
+  /** The dealer made a right move of their own: the hand goes into the records. */
+  byHand: boolean;
 }
 
 /** After the hand: what went wrong and why, stage by stage. */
 export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: Result; rewards: Rewards | null; busy: boolean; onNew: () => void; onSetup: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   const mistakes = result.stages.flatMap((s) => s.mistakes).reduce((n, m) => n + m.count, 0);
+  const pots = [...new Set(result.wins.map((w) => w.pot))];
   const facts = [
     [t("dealResultMistakes"), String(mistakes)],
     [t("dealResultHelped"), String(result.stages.filter((s) => s.helped).length)],
@@ -31,8 +39,31 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
         <h2 ref={title} tabIndex={-1} className="text-2xl font-black tracking-tight outline-none">
           {t("dealResult")}
         </h2>
-        <p className="mt-1 text-sm text-white/75">{fill(t("dealWinner"), { n: result.winners })}</p>
+        {!result.byHand && <p className="mt-1 break-keep text-sm text-white/75">{t("dealNotSaved")}</p>}
       </div>
+      <dl className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 px-3">
+        {pots.map((pot) => (
+          <div key={pot} className="grid grid-cols-[3.75rem_1fr] gap-2 py-2.5 text-sm">
+            <dt className="font-bold">{fill(t(pot === 0 ? "dealPot" : "dealSide"), { n: pot })}</dt>
+            {result.wins
+              .filter((w) => w.pot === pot)
+              .map((w) => (
+                <dd key={w.seat} data-win={w.seat} className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <span className="font-bold">{fill(t("dealSeat"), { n: w.seat + 1 })}</span>
+                  <span className="tabular font-bold text-gold-300">+{formatAmount(w.amount)}</span>
+                  <span className="text-white/75">{w.hand ? highName(w.hand, lang) : t("dealAllFolded")}</span>
+                  {w.hand && (
+                    <span className="flex w-full gap-1">
+                      {readingOrder(w.hand).map((c) => (
+                        <PlayingCard key={c} code={c} width={38} />
+                      ))}
+                    </span>
+                  )}
+                </dd>
+              ))}
+          </div>
+        ))}
+      </dl>
       <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
         {facts.map(([name, value]) => (
           <div key={name} className="flex flex-col-reverse px-1">

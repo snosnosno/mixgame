@@ -38,7 +38,7 @@ export interface TableLayout {
 /** A long table on a wide screen; a deeper, narrower one on a phone held upright. */
 export function tableLayout(players: number, tall: boolean, button = -1): TableLayout {
   const rx = tall ? 37 : 84;
-  const rz = tall ? 56 : 47;
+  const rz = tall ? 64 : 47;
   const from = tall ? 198 : 192;
   const seats: Vec[] = [];
   const out: Vec[] = [];

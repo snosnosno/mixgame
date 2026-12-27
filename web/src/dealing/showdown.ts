@@ -2,11 +2,8 @@ import { MIN_CHIP } from "@/poker/core/chips";
 import { buildPots, type Pot, type PotPart } from "@/poker/betting/sidePots";
 import { splitPot } from "@/poker/betting/payout";
 import { showdown } from "@/poker/showdown";
-import { getVariant } from "@/poker/variants/registry";
 import { firstToShow, leftOfButtonOrder, type SOStep } from "@/drills/showdownOrder/showdownOrder";
 import type { DealState } from "./deal";
-
-export const HOLDEM = getVariant("nlhe");
 
 export interface Payout {
   pot: number;
@@ -36,7 +33,7 @@ export function payouts(s: DealState): Payout[] {
   const order = leftOfButtonOrder(s.players, s.button, () => true);
   return potsOf(s).flatMap(({ amount, eligible }, pot) => {
     if (eligible.length === 1) return [{ pot, seat: eligible[0], amount }];
-    const result = showdown(HOLDEM, { hands: eligible.map((i) => s.hands[i]), board: s.board });
+    const result = showdown(s.spec, { hands: eligible.map((i) => s.hands[i]), board: s.board });
     const { amounts } = splitPot(result, eligible.length, amount, MIN_CHIP, order.flatMap((seat) => (eligible.includes(seat) ? [eligible.indexOf(seat)] : [])));
     return amounts.flatMap((n, k) => (n > 0 ? [{ pot, seat: eligible[k], amount: n }] : []));
   });

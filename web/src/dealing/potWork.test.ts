@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { expectedAction, perform, type DealAction, type DealState } from "./deal";
 import { betChips, chipsIn, moveChips, potWork, wrongPots, type BetChip } from "./potWork";
 import { dealHand } from "./scenario";
+import { getVariant } from "@/poker/variants/registry";
+
+const HOLDEM = getVariant("nlhe");
 
 const sum = (list: readonly number[]) => list.reduce((n, v) => n + v, 0);
 /** Every state where the pots have to be made, over many hands. */
@@ -9,7 +12,7 @@ const all: DealState[] = [];
 let sideHands = 0;
 for (let players = 3; players <= 8; players++)
   for (let n = 0; n < 6; n++) {
-    let s = dealHand(players, "sidePot", `pots:${players}:${n}`);
+    let s = dealHand(HOLDEM, players, "sidePot", `pots:${players}:${n}`);
     let seen = false;
     for (let a = expectedAction(s); a; a = expectedAction(s)) {
       if (s.step === "pots") {
@@ -27,7 +30,7 @@ describe("making the pots", () => {
     expect(sideHands).toBe(36);
     for (const kind of ["showdown", "allFold", "allIn", "split"] as const)
       for (let n = 0; n < 4; n++) {
-        let s = dealHand(6, kind, `none:${n}`);
+        let s = dealHand(HOLDEM, 6, kind, `none:${n}`);
         for (let a = expectedAction(s); a; a = expectedAction(s)) {
           if (kind !== "allFold") expect(s.step).not.toBe("pots");
           s = perform(s, a).state;

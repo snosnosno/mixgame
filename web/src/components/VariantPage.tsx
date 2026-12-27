@@ -13,7 +13,8 @@ import { recordKey } from "@/stores/records";
 import { PageShell } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
 import { BoardReadingGuide } from "./BoardReadingGuide";
-import { IconChevron, IconInfo } from "./Icons";
+import { IconChevron, IconDealing, IconInfo } from "./Icons";
+import { isDealt } from "@/dealing/games";
 import { groupFor, groupVariants, isCommonDrill } from "@/lib/groups";
 
 /** Sibling games of the same group (NLH · LH · 6+): one tap switches the whole page. */
@@ -104,6 +105,16 @@ export function VariantPage({ id }: { id: string }) {
   return (
     <PageShell title={spec.name[lang]}>
       <GroupSwitch id={id} />
+      {isDealt(id) && (
+        <Link href={`/dealing/?game=${id}`} className="group mb-5 flex min-h-16 items-center gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-4 py-3 transition hover:border-gold-400/70 active:scale-[0.99]">
+          <IconDealing className="h-8 w-8 shrink-0 text-gold-300" />
+          <span className="flex-1">
+            <span className="block text-lg font-extrabold tracking-tight">{t("dealing")}</span>
+            <span className="block text-xs text-white/75">{t("homeHint_dealing")}</span>
+          </span>
+          <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
+        </Link>
+      )}
       <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
       <ul className="flex flex-col gap-2">
         {playableDrills(spec).filter((d) => !isCommonDrill(id, d)).map((d) => {
