@@ -6,14 +6,16 @@ import { BLINDS, canBet, live, nextToAct, openStreet, openTable, smallBlind } fr
 import { decide, saysPot } from "./players";
 import { PREP, type PrepMove } from "./shuffle";
 import type { Landing } from "./pitch";
+import { cardsForBoards, isBoard, nextBoard, streetDone, streetStep, type BoardNo, type BoardPlace } from "./boards";
 import type { Spread } from "./ribbon";
-import { halves, nextParts, nextToShow, payouts, potsOf, splitParts, uncalled, type Half, type Payout } from "./showdown";
+import { cutShares, halveShares, nextParts, nextToShow, openBoard, openPot, payouts, potParts, potsOf, splitParts, uncalled, type Half, type Payout, type Side } from "./showdown";
 
 /**
  * One hand of a board game as the dealer runs it: one card at a time from the left of the button; point at
  * each player to act, muck folded cards and pull in what lay before them, give back an uncalled bet, pull the bets in; tap, burn and open
  * before each later round; at the end have the hands shown in order and push each pot to its winner.
  * Hi/Lo: a pot with a low is cut in two first, and each half pushed to its own winner.
+ * Double board: every street is dealt to the top board, then to the bottom one, and a pot is cut in a half for each board first.
  * Last, the cards are swept back to the deck and the button goes on.
  * All in with cards to come: every hand is shown first, then the board is only burned and opened.
  * Some things go in any order: a folded player's cards and chips, and, when one player wins it all, the pots and
@@ -22,7 +24,7 @@ import { halves, nextParts, nextToShow, payouts, potsOf, splitParts, uncalled, t
  * all-in left, that much of each goes in, and what remains makes the next pot (user decision 2026-12-28).
  * A move out of order changes nothing and says why, so the hand goes on.
  */
-export type Place = number | "burn" | "board";
+export type Place = number | "burn" | BoardPlace;
 export type DealStep = PrepMove | "deal" | "bet" | "potSize" | "muck" | "take" | "count" | "return" | "change" | "collect" | "pots" | "tap" | "burn" | "flop" | "flip" | "spread" | "turn" | "river" | "place" | "show" | "halve" | "split" | "push" | "sweep" | "button" | "done";
 /** `front`: the turn or river is opened in front of the dealer first, then slid into line ("place"). Both ways are right. */
 export type DealAction =
@@ -38,21 +40,21 @@ export type DealAction =
   /** All at once instead: what the pot the bets belong to and each new side pot come to, in that order. */
   | { type: "pots"; amounts: readonly number[] }
   /** The pot in stacks, one for each winner in the order of the payouts. */
-  | { type: "split"; pot: number; half?: Half; shares: readonly number[] }
-  /** The pot in two: the high half, then the low half. */
+  | { type: "split"; pot: number; half?: Half; board?: BoardNo; shares: readonly number[] }
+  /** The pot in two: the high half, then the low half; in a double board game first the top board's, then the bottom one's. */
   | { type: "halve"; pot: number; shares: readonly number[] }
-  | { type: "push"; pot: number; seat: number; half?: Half }
+  | { type: "push"; pot: number; seat: number; half?: Half; board?: BoardNo }
   /** Bets still out in front of the losers, straight to the winner of everything. */
   | { type: "award"; seats: readonly number[]; seat: number }
   | { type: "sweep"; cards: readonly string[] }
   | { type: "button"; seat: number };
 export type DealMistake =
-  | "wrongSeat" | "dealFirst" | "tapFirst" | "burnFirst" | "alreadyBurned" | "dealtAlready" | "boardFull" | "flopFirst" | "flipFirst" | "placeFirst"
+  | "wrongSeat" | "dealFirst" | "tapFirst" | "burnFirst" | "alreadyBurned" | "dealtAlready" | "boardFull" | "flopFirst" | "flipFirst" | "placeFirst" | "wrongBoard"
   | "wrongTurn" | "roundOver" | "notClosed" | "muckFirst" | "takeFirst" | "onlyFolded" | "stillIn" | "returnFirst" | "collectFirst" | "showFirst" | "wrongShow" | "sideFirst" | "notWinner" | "pushFirst"
   | "shuffleFirst" | "riffleNow" | "stripNow" | "cutNow"
   | "potSizeFirst" | "wrongPotSize"
   | "countFirst" | "potsFirst" | "wrongPots" | "matchFirst" | "notShortest" | "changeFirst" | "splitFirst" | "wrongCount" | "wrongChange" | "wrongSplit" | "wrongOdd"
-  | "halveFirst" | "wrongOddHalf" | "notHalfWinner"
+  | "halveFirst" | "wrongOddHalf" | "notHalfWinner" | "wrongOddBoard" | "notBoardWinner" | "topFirst"
   | "handNotOver" | "sweepFirst" | "wrongButton" | "buttonFirst";
 
 export interface DealState {
@@ -67,6 +69,8 @@ export interface DealState {
   readonly hands: readonly (readonly string[])[];
   readonly burns: readonly string[];
   readonly board: readonly string[];
+  /** Double board: the bottom one. Always empty in other games. */
+  readonly board2: readonly string[];
   readonly step: DealStep;
   /** Steps of getting the deck ready already done. */
   readonly prep: number;
@@ -100,6 +104,8 @@ export interface DealState {
   readonly payouts: readonly Payout[];
   /** The half whose shares are being cut; null when the pot has no halves or they are cut. */
   readonly half: Half | null;
+  /** Double board: the board whose part is being cut; null when the pot is still to be cut in one part for each, or nothing is cut. */
+  readonly boardOn: BoardNo | null;
   /** Pot parts already pushed. */
   readonly won: readonly Payout[];
   /** Cards back on the deck after the hand. */
@@ -118,7 +124,7 @@ export interface DealSetup {
 }
 
 export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: DealSetup = {}): DealState {
-  if (!Number.isInteger(players) || players < 2 || players > 9 || players * spec.holeCards + 8 > deckFor(spec.deck).length) throw new Error(`Bad player count ${players}`);
+  if (!Number.isInteger(players) || players < 2 || players > 9 || players * spec.holeCards + cardsForBoards(spec) > deckFor(spec.deck).length) throw new Error(`Bad player count ${players}`);
   const button = setup.button ?? Math.floor(rng() * players);
   const table = openTable(players, button);
   const front = table.seats.map((s) => s.committed);
@@ -132,6 +138,7 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
     hands: front.map(() => []),
     burns: [],
     board: [],
+    board2: [],
     step: "deal",
     prep: PREP.length,
     stacks: front.map((f, i) => (setup.stacks?.[i] ?? 100 * BLINDS.big) - f),
@@ -150,6 +157,7 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
     sole: null,
     payouts: [],
     half: null,
+    boardOn: null,
     won: [],
     swept: [],
   };
@@ -164,19 +172,13 @@ export function nextSeat(s: DealState): number | null {
   return dealt < s.players * s.spec.holeCards ? (s.button + 1 + dealt) % s.players : null;
 }
 
-/** The five cards that will make the board, in order: one burn before the flop, the turn and the river. */
-export function boardCards(start: DealState): string[] {
-  const first = start.players * start.spec.holeCards + 1;
-  return [0, 1, 2, 4, 6].map((i) => start.stub[first + i]);
-}
-
 /** Every card dealt, burned or opened that is not back on the deck. */
-export const onTable = (s: DealState) => [...s.hands.flat(), ...s.burns, ...s.board].filter((c) => !s.swept.includes(c));
+export const onTable = (s: DealState) => [...s.hands.flat(), ...s.burns, ...s.board, ...s.board2].filter((c) => !s.swept.includes(c));
 const nextButton = (s: DealState) => (s.button + 1) % s.players;
 
 const lastSeat = (s: DealState) => s.street[s.street.length - 1].seat;
 /** Named in a move only when there is one, so that moves compare as they are. */
-const named = (half: Half | null | undefined) => (half ? { half } : {});
+const named = ({ half, board }: { half?: Half | null; board?: BoardNo | null }): Side => ({ ...(half && { half }), ...(board && { board }) });
 
 /** Seats whose bets still have to go to the winner of everything. */
 export const owing = (s: DealState) => s.front.flatMap((f, i) => (f > 0 && i !== s.sole ? [i] : []));
@@ -243,9 +245,9 @@ export function expectedAction(s: DealState): DealAction | null {
     case "change":
       return { type: "change", seat: s.over!.seat, amount: s.over!.chip - s.front[s.over!.seat] };
     case "split":
-      return { type: "split", pot: s.payouts[s.payouts.length - 1].pot, ...named(s.half), shares: splitParts(s).map((p) => p.amount) };
+      return { type: "split", pot: s.payouts[s.payouts.length - 1].pot, ...named({ half: s.half, board: s.boardOn }), shares: splitParts(s).map((p) => p.amount) };
     case "halve":
-      return { type: "halve", pot: s.payouts[s.payouts.length - 1].pot, shares: halves(nextParts(s.payouts)) };
+      return { type: "halve", pot: s.payouts[s.payouts.length - 1].pot, shares: halveShares(s) };
     case "return":
       return { type: "return", seat: uncalled(s)!.seat };
     case "collect":
@@ -259,15 +261,15 @@ export function expectedAction(s: DealState): DealAction | null {
         const out = owing(s);
         return out.length > 0 ? { type: "award", seats: out, seat: s.sole } : { type: "push", pot: s.pots.findLastIndex((p) => p > 0), seat: s.sole };
       }
-      const { pot, seat, half } = s.payouts[s.payouts.length - 1];
-      return { type: "push", pot, seat, ...named(half) };
+      const part = nextParts(s.payouts).at(-1)!;
+      return { type: "push", pot: part.pot, seat: part.seat, ...named(part) };
     }
     case "sweep":
       return { type: "sweep", cards: onTable(s) };
     case "button":
       return { type: "button", seat: nextButton(s) };
     default:
-      return { type: "card", to: "board" };
+      return { type: "card", to: nextBoard(s)! };
   }
 }
 
@@ -300,17 +302,20 @@ function cardMistake(s: DealState, to: Place): DealMistake | null {
   if (s.step === "place") return "placeFirst";
   if (to === "burn") return s.step === "burn" ? null : "alreadyBurned";
   if (s.step === "burn") return "burnFirst";
-  return s.step === "flop" || s.step === "turn" || s.step === "river" ? null : "boardFull";
+  if (s.step !== "flop" && s.step !== "turn" && s.step !== "river") return "boardFull";
+  return to === nextBoard(s) ? null : "wrongBoard";
 }
 
-function pushMistake(s: DealState, { pot, seat, half }: DealAction & { type: "push" }): DealMistake | null {
+function pushMistake(s: DealState, { pot, seat, half, board }: DealAction & { type: "push" }): DealMistake | null {
   const all = takesAll(s);
   if (all !== null) return seat !== all ? "notWinner" : s.pots[pot] > 0 ? null : (UNFINISHED[s.step] ?? "roundOver");
   if (s.step !== "push") return UNFINISHED[s.step] ?? "roundOver";
   if (pot !== s.payouts[s.payouts.length - 1].pot) return "sideFirst";
   const parts = nextParts(s.payouts);
-  if (parts.some((p) => p.seat === seat && p.half === half)) return null;
-  return parts[0].half ? "notHalfWinner" : "notWinner";
+  if (parts.some((p) => p.seat === seat && p.half === half && p.board === board)) return null;
+  // The bottom board's part waits until the top one, cut in halves, is pushed.
+  if (board === 2 && !parts.some((p) => p.board === 2)) return "topFirst";
+  return parts[0].half ? "notHalfWinner" : parts[0].board ? "notBoardWinner" : "notWinner";
 }
 
 function awardMistake(s: DealState, seat: number): DealMistake | null {
@@ -333,6 +338,9 @@ function prepMistake(s: DealState, move: PrepMove | "skip"): DealMistake | null 
   return now === "riffle" ? "riffleNow" : now === "strip" ? "stripNow" : now === "cut" ? "cutNow" : "shuffleFirst";
 }
 
+/** The pot is being cut in a part for each board, not in a high and a low half. */
+export const byBoard = (s: DealState) => s.step === "halve" && s.boardOn === null && potParts(s.payouts)[0].board !== undefined;
+
 const WRONG_AMOUNT = { count: "wrongCount", change: "wrongChange", potSize: "wrongPotSize" } as const;
 
 /** Counting, changing, naming a pot bet and splitting: whether the amounts are right. */
@@ -340,10 +348,10 @@ function chipMistake(s: DealState, a: DealAction & { type: "count" | "change" | 
   const now = expectedAction(s);
   if (s.step !== a.type) return UNFINISHED[s.step] ?? "roundOver";
   if (a.type !== "split" && a.type !== "halve") return now?.type === a.type && now.seat === a.seat && now.amount === a.amount ? null : WRONG_AMOUNT[a.type];
-  const right = a.type === "halve" ? halves(nextParts(s.payouts)) : splitParts(s).map((p) => p.amount);
+  const right = a.type === "halve" ? halveShares(s) : splitParts(s).map((p) => p.amount);
   if (a.shares.length === right.length && a.shares.every((n, i) => n === right[i])) return null;
   const sorted = (list: readonly number[]) => [...list].sort((x, y) => x - y).join();
-  return sorted(a.shares) === sorted(right) ? (a.type === "halve" ? "wrongOddHalf" : "wrongOdd") : "wrongSplit";
+  return sorted(a.shares) === sorted(right) ? (a.type === "split" ? "wrongOdd" : byBoard(s) ? "wrongOddBoard" : "wrongOddHalf") : "wrongSplit";
 }
 
 function potsMistake(s: DealState, amounts: readonly number[]): DealMistake | null {
@@ -406,7 +414,6 @@ function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
   }
 }
 
-const streetAfterBurn = (board: number): DealStep => (board === 0 ? "flop" : board === 3 ? "turn" : "river");
 /** Somebody still in is all in: the hands are opened together, in any order. */
 export const allIn = (s: DealState) => live(s.table).some((i) => s.table.seats[i].allIn);
 /** All in with cards to come: no more betting, only the board. */
@@ -418,20 +425,10 @@ function afterOpen(s: DealState): DealState {
   return { ...s, table, street: [], turn: nextToAct(table, s.button), step: "bet" };
 }
 
-/** What is done with the next pot: cut in a high and a low half, cut into its winners' shares, or pushed. */
-function openPot(payouts: readonly Payout[]): Pick<DealState, "step" | "half"> {
-  const parts = nextParts(payouts);
-  return { half: null, step: parts[0].half ? "halve" : parts.length > 1 ? "split" : "push" };
-}
-/** The shares of a half with several winners are cut before anything is pushed: the high, then the low. */
-function cutHalves(s: DealState, left: readonly Half[]): DealState {
-  const half = left.find((h) => nextParts(s.payouts).filter((p) => p.half === h).length > 1) ?? null;
-  return { ...s, half, step: half ? "split" : "push" };
-}
-function toPush(s: DealState): DealState {
-  const parts = payouts(s);
-  return { ...s, payouts: parts, ...openPot(parts) };
-}
+/** The street goes on on the other board, or it is over. */
+const opened = (s: DealState): DealState => (streetDone(s) ? afterOpen(s) : { ...s, step: streetStep(s) });
+
+const toPush = (s: DealState): DealState => openPot({ ...s, payouts: payouts(s) });
 
 /** The bets are in: the hand is won, is shown down, or goes to the next cards. */
 function afterBets(s: DealState): DealState {
@@ -563,20 +560,23 @@ function award(s: DealState, seats: readonly number[], seat: number): DealState 
   return awarded({ ...s, sole: seat, step: "push", front: s.front.map((f, i) => f - given(i)), paid: s.paid.map((p, i) => p + given(i)), stacks: s.stacks.map((v, i) => (i === seat ? v + total : v)) });
 }
 
-function push(s: DealState, { pot, seat, half }: DealAction & { type: "push" }): DealState {
+function push(s: DealState, { pot, seat, half, board }: DealAction & { type: "push" }): DealState {
   if (takesAll(s) !== null) return awarded({ ...s, sole: seat, step: "push", pots: s.pots.map((p, k) => (k === pot ? 0 : p)), stacks: s.stacks.map((v, i) => (i === seat ? v + s.pots[pot] : v)) });
-  const part = s.payouts.find((p) => p.pot === pot && p.seat === seat && p.half === half)!;
+  const part = s.payouts.find((p) => p.pot === pot && p.seat === seat && p.half === half && p.board === board)!;
   const left = s.payouts.filter((p) => p !== part);
-  return { ...s, payouts: left, won: [...s.won, part], pots: s.pots.map((p, k) => (k === pot ? p - part.amount : p)), stacks: s.stacks.map((v, i) => (i === seat ? v + part.amount : v)), ...(left.length === 0 ? { step: "sweep" } : left[left.length - 1].pot === pot ? { step: "push" } : openPot(left)) };
+  const next: DealState = { ...s, payouts: left, won: [...s.won, part], pots: s.pots.map((p, k) => (k === pot ? p - part.amount : p)), stacks: s.stacks.map((v, i) => (i === seat ? v + part.amount : v)) };
+  if (left.length === 0) return { ...next, step: "sweep" };
+  return nextParts(s.payouts).length > 1 ? next : openPot(next);
 }
 
 function dealCard(s: DealState, to: Place, front?: boolean): DealState {
   const [card, ...stub] = s.stub;
-  if (to === "burn") return { ...s, stub, burns: [...s.burns, card], step: streetAfterBurn(s.board.length) };
-  if (to === "board") {
-    const next = { ...s, stub, board: [...s.board, card] };
-    if (next.board.length <= 3) return { ...next, step: next.board.length < 3 ? "flop" : "flip" };
-    return front ? { ...next, step: "place" } : afterOpen(next);
+  if (to === "burn") return { ...s, stub, burns: [...s.burns, card], step: streetStep(s) };
+  if (isBoard(to)) {
+    const cards = [...s[to], card];
+    const next = { ...s, stub, [to]: cards };
+    if (cards.length <= 3) return { ...next, step: cards.length < 3 ? "flop" : "flip" };
+    return front ? { ...next, step: "place" } : opened(next);
   }
   const dealt = { ...s, stub, hands: s.hands.map((h, i) => (i === to ? [...h, card] : h)) };
   if (nextSeat(dealt) !== null) return dealt;
@@ -596,7 +596,7 @@ function apply(s: DealState, a: DealAction): DealState {
       return { ...s, step: "spread" };
     case "spread":
     case "place":
-      return afterOpen(s);
+      return opened(s);
     case "card":
       return dealCard(s, a.to, a.front);
     case "point":
@@ -611,9 +611,9 @@ function apply(s: DealState, a: DealAction): DealState {
     case "change":
       return toCollect({ ...s, over: null, changed: true });
     case "halve":
-      return cutHalves(s, ["high", "low"]);
+      return byBoard(s) ? openBoard(s) : cutShares(s);
     case "split":
-      return cutHalves(s, s.half === "high" ? ["low"] : []);
+      return cutShares(s, named({ half: s.half, board: s.boardOn }));
     case "pots":
       return afterBets({ ...gathered(s), cut: null, pots: [...s.pots.slice(0, -1), ...a.amounts] });
     case "match":

@@ -77,22 +77,26 @@ function shareOf(mine: Made, other: Made): number {
   if (!mine.low && !other.low) return high;
   return (high + (!other.low ? 1 : !mine.low ? 0 : wonOf(mine.low, other.low))) / 2;
 }
-/** Kept with the board array, which belongs to one hand: the made-up hands, and how each seat does against them. */
-const boards = new WeakMap<readonly string[], { rivals: Made[]; strength: Map<number, number> }>();
+/** Kept with the board array, which belongs to one hand: the made-up hands on each board, and how each seat does against them. */
+const boards = new WeakMap<readonly string[], { rivals: Made[][]; strength: Map<number, number> }>();
+
+const madeOnEach = (s: DealState, hand: readonly string[]) => [s.board, ...(s.spec.boards === 2 ? [s.board2] : [])].map((board) => made(s.spec, hand, board));
+/** Half the pot goes to each of two boards. */
+const shareOfAll = (mine: readonly Made[], other: readonly Made[]) => mine.reduce((n, m, i) => n + shareOf(m, other[i]), 0) / mine.length;
 
 /** The share of the pot this one wins on average against made-up hands on the board so far. They may hold a card of this seat: near enough for a bet. */
 function postflop(s: DealState, seat: number): number {
   let known = boards.get(s.board);
   if (!known) {
     const rng = createRng(`${s.seed}:pool:${s.board.length}`);
-    const left = deckFor(s.spec.deck).filter((c) => !s.board.includes(c));
-    known = { rivals: Array.from({ length: RIVALS }, () => made(s.spec, shuffle(left, rng).slice(0, s.spec.holeCards), s.board)), strength: new Map() };
+    const left = deckFor(s.spec.deck).filter((c) => !s.board.includes(c) && !s.board2.includes(c));
+    known = { rivals: Array.from({ length: RIVALS }, () => madeOnEach(s, shuffle(left, rng).slice(0, s.spec.holeCards))), strength: new Map() };
     boards.set(s.board, known);
   }
   const before = known.strength.get(seat);
   if (before !== undefined) return before;
-  const mine = made(s.spec, s.hands[seat], s.board);
-  const strength = known.rivals.reduce((n, r) => n + shareOf(mine, r), 0) / RIVALS;
+  const mine = madeOnEach(s, s.hands[seat]);
+  const strength = known.rivals.reduce((n, r) => n + shareOfAll(mine, r), 0) / RIVALS;
   known.strength.set(seat, strength);
   return strength;
 }

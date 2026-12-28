@@ -44,7 +44,7 @@ export function buildViews(l: TableLayout, aspect: number, tall: boolean, hands:
   const prep = fit([{ x: -s.arc.r - 2, z: s.arc.z }, { x: s.arc.r + 2, z: s.arc.z }, { x: 0, z: s.arc.z - s.arc.r }, s.cut, s.base], aspect, angle + 0.05);
   // A phone on its side has buttons in the upper corners: the hands stay under them.
   const under = aspect > 1.7 && hands.length > 0 ? [{ x: 0, z: Math.min(...hands.map((h) => h.z)) - 4 }] : [];
-  return { prep, hands: fit([...l.board, ...hands, ...under], aspect, angle + 0.12), table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
+  return { prep, hands: fit([...l.board, ...l.board2, ...hands, ...under], aspect, angle + 0.12), table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, ...l.board2, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
 }
 
 export const newCamera = () => new PerspectiveCamera(FOV, 1, 5, 900);

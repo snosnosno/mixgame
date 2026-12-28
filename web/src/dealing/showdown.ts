@@ -3,15 +3,21 @@ import { buildPots, type Pot, type PotPart } from "@/poker/betting/sidePots";
 import { splitPot } from "@/poker/betting/payout";
 import { showdown } from "@/poker/showdown";
 import { firstToShow, leftOfButtonOrder, type SOStep } from "@/drills/showdownOrder/showdownOrder";
+import type { BoardNo } from "./boards";
 import type { DealState } from "./deal";
 
 export type Half = "high" | "low";
-export interface Payout {
+/** The part of a pot a hand wins. */
+export interface Side {
+  /** The half it is won with, when the pot is cut in two. Without a low, or with one player best both ways, it is not. */
+  half?: Half;
+  /** Double board: the board it is won on. Not named when one player wins it all. */
+  board?: BoardNo;
+}
+export interface Payout extends Side {
   pot: number;
   seat: number;
   amount: number;
-  /** The half it is won with, when the pot is cut in two. Without a low, or with one player best both ways, it is not. */
-  half?: Half;
 }
 
 const contributions = (s: DealState, amounts: readonly number[]) => amounts.map((amount, i) => ({ amount, folded: s.table.seats[i].folded }));
@@ -34,33 +40,88 @@ export function nextToShow(s: DealState): number | null {
 /**
  * Who gets what from each pot, main pot first; the odd chip goes to the winner nearest the button's left.
  * Hi/Lo: the high half, then the low half; the odd chip between them goes to the high.
+ * Double board: the top board's part, then the bottom one's.
  */
 export function payouts(s: DealState): Payout[] {
   const order = leftOfButtonOrder(s.players, s.button, () => true);
   return potsOf(s).flatMap(({ amount, eligible }, pot) => {
     if (eligible.length === 1) return [{ pot, seat: eligible[0], amount }];
-    const result = showdown(s.spec, { hands: eligible.map((i) => s.hands[i]), board: s.board });
+    const result = showdown(s.spec, { hands: eligible.map((i) => s.hands[i]), board: s.board, board2: s.board2 });
     const { amounts, sides } = splitPot(result, eligible.length, amount, MIN_CHIP, order.flatMap((seat) => (eligible.includes(seat) ? [eligible.indexOf(seat)] : [])));
     // In the order of the seats, so that the first one named is not always the one for the odd chip.
     if (sides.length > 1 && result.wholePot?.length !== 1)
-      return sides.flatMap(({ half, winners, each }) => winners.map((k, i) => ({ pot, seat: eligible[k], amount: each[i], half: half as Half })).sort((a, b) => a.seat - b.seat));
+      return ([undefined, 1, 2] as const).flatMap((board) => {
+        const here = sides.filter((x) => x.board === board);
+        const scooped = here.length > 1 && here.every(({ winners }) => winners.length === 1 && winners[0] === here[0].winners[0]);
+        if (scooped) return [{ pot, seat: eligible[here[0].winners[0]], amount: here.reduce((n, x) => n + x.amount, 0), board }];
+        return here.flatMap(({ half, winners, each }) =>
+          winners.map((k, i) => ({ pot, seat: eligible[k], amount: each[i], ...(here.length > 1 && { half: half as Half }), ...(board && { board }) })).sort((a, b) => a.seat - b.seat),
+        );
+      });
     return amounts.flatMap((n, k) => (n > 0 ? [{ pot, seat: eligible[k], amount: n }] : []));
   });
 }
 
-/** The parts of the pot to be pushed next. */
-export const nextParts = (payouts: readonly Payout[]) => payouts.filter((p) => p.pot === payouts[payouts.length - 1].pot);
+/** The parts of the next pot. */
+export const potParts = (payouts: readonly Payout[]) => payouts.filter((p) => p.pot === payouts[payouts.length - 1].pot);
+/**
+ * Those to be pushed next. Double board: both boards' in any order; but when one of them is cut in a high and a low
+ * the top board is finished first, so that no more than three piles lie side by side.
+ */
+export function nextParts(payouts: readonly Payout[]): Payout[] {
+  const parts = potParts(payouts);
+  return parts.some((p) => p.half) && parts.some((p) => p.board === 1) ? parts.filter((p) => p.board === 1) : parts;
+}
 const inHalf = (parts: readonly Payout[], half: Half) => parts.filter((p) => p.half === half);
 /** What the high half and the low half of a pot come to. */
 export const halves = (parts: readonly Payout[]) => (["high", "low"] as const).map((half) => inHalf(parts, half).reduce((n, p) => n + p.amount, 0));
-/** The parts being cut on the desk: of one half, or of the whole pot. */
-export const splitParts = (s: DealState) => nextParts(s.payouts).filter((p) => s.half === null || p.half === s.half);
+/** What the next pot is cut in two for: each board, or the high and the low. */
+export function halveShares(s: DealState): number[] {
+  const parts = potParts(s.payouts);
+  if (s.boardOn !== null || !parts[0].board) return halves(nextParts(s.payouts));
+  return [1, 2].map((board) => parts.reduce((n, p) => n + (p.board === board ? p.amount : 0), 0));
+}
+const sameSide = (a: Side, b: Side) => a.half === b.half && a.board === b.board;
+/** The parts being cut on the desk: of one half or one board, or of the whole pot. */
+export const splitParts = (s: DealState) => nextParts(s.payouts).filter((p) => sameSide(p, { half: s.half ?? undefined, board: s.boardOn ?? undefined }));
 
-/** The half the chips of a pot are, while it is the one cut in two. */
-export const halfOf = (s: DealState, pot: number, low: boolean): Half | undefined => {
-  const now = s.payouts.at(-1);
-  return now?.pot === pot && now.half ? (low ? "low" : "high") : undefined;
-};
+/** The next pot, or what is left of it: cut in a part for each board, or on to its halves and shares. */
+export function openPot(s: DealState): DealState {
+  const parts = potParts(s.payouts);
+  return parts.some((p) => p.board === 1) && parts.some((p) => p.board === 2) ? { ...s, step: "halve", half: null, boardOn: null } : openBoard(s);
+}
+/** One board's part, or a pot that was not cut for boards: in a high and a low half first, if there is a low. */
+export function openBoard(s: DealState): DealState {
+  const [{ half, board }] = nextParts(s.payouts);
+  return half ? { ...s, step: "halve", half: null, boardOn: board ?? null } : cutShares(s);
+}
+/** Whatever has several winners is cut in shares before anything is pushed, one side after another; `done`: the last one cut. */
+export function cutShares(s: DealState, done?: Side): DealState {
+  const parts = nextParts(s.payouts);
+  const sides = parts.filter((p, i) => parts.findIndex((q) => sameSide(p, q)) === i);
+  const left = done ? sides.slice(sides.findIndex((p) => sameSide(p, done)) + 1) : sides;
+  const next = left.find((side) => parts.filter((p) => sameSide(p, side)).length > 1);
+  return { ...s, step: next ? "split" : "push", half: next?.half ?? null, boardOn: next?.board ?? null };
+}
 
+/** Where the chips of the pot being pushed lie: in its place, or beside it the low half and the bottom board's part. */
+export type PotPile = "pot" | "low" | "second";
+/** What a pile of a pot is, once it is cut; nothing for a pot in one. */
+export function sideOf(s: DealState, pot: number, pile: PotPile): Side {
+  if (s.payouts.at(-1)?.pot !== pot) return {};
+  if (pile === "second") return { board: 2 };
+  const [{ half, board }] = nextParts(s.payouts);
+  if (half) return { half: pile === "low" ? "low" : "high", ...(board && { board }) };
+  return board ? { board: 1 } : {};
+}
+
+/** Nothing of the pot is cut yet. */
+const whole = (s: DealState) => s.payouts.length === 0 || (s.step === "halve" && s.boardOn === null);
 /** The low half that lies beside its pot, once the pot is cut in two. */
-export const lowPile = (s: DealState) => (s.payouts.length === 0 || s.step === "halve" ? 0 : halves(nextParts(s.payouts))[1]);
+export const lowPile = (s: DealState) => (whole(s) || s.step === "halve" ? 0 : halves(nextParts(s.payouts))[1]);
+/** The bottom board's part. It takes the place of the pot only when it is cut in halves itself. */
+export function secondPile(s: DealState): number {
+  if (whole(s)) return 0;
+  const now = nextParts(s.payouts);
+  return potParts(s.payouts).reduce((n, p) => n + (p.board === 2 && (!p.half || !now.includes(p)) ? p.amount : 0), 0);
+}

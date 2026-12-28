@@ -1,3 +1,4 @@
+import type { BoardPlace } from "./boards";
 import type { Place } from "./deal";
 import { distance, type Target, type Vec } from "./pitch";
 
@@ -6,12 +7,14 @@ export const CARD = { w: 6.35, h: 8.89, t: 0.03 };
 export const CHIP = { r: 1.95, h: 0.33 };
 /** Board cards side by side, with a finger-wide gap. */
 export const BOARD_STEP = CARD.w + 0.75;
+/** Two boards, one above the other. */
+const BOARD_ROW = CARD.h + 0.5;
 
 /** The dealer button. */
 export const BUTTON_R = 2.6;
 
-/** A bet stands this far in front of the seat's cards. */
-export const BET_REACH = 8.5;
+/** A bet stands this far in front of the seat's cards; closer where a second board needs the room. */
+const REACH = { one: 8.5, two: 6.5 };
 
 export interface TableLayout {
   rx: number;
@@ -23,14 +26,20 @@ export interface TableLayout {
   pots: Vec[];
   /** The low half of a pot cut in two: open cloth beside the main pot, away from the side pots. */
   low: Vec;
+  /** Double board: the bottom board's part of a pot, until it is pushed or cut itself. */
+  second: Vec;
+  /** How far in front of the cards a bet stands. */
+  reach: number;
   /** Where dead cards go, at the dealer's right. */
   muck: Vec;
   /** The first burn card: its far end is tucked under the pot. */
   burn: Vec;
   /** Open cloth in front of the dealer: where to tap, and where the turn may be opened first. */
   front: Vec;
-  /** Five board places, left to right. */
+  /** Five board places, left to right; in a double board game those of the top board. */
   board: Vec[];
+  /** The bottom board, nearer the dealer. Empty in other games. */
+  board2: Vec[];
   /** Where each seat's cards stop, seat 0 at the dealer's left, going round clockwise. */
   seats: Vec[];
   /** Unit vector from the middle of the table towards each seat. */
@@ -38,10 +47,12 @@ export interface TableLayout {
 }
 
 /** A long table on a wide screen; a deeper, narrower one on a phone held upright. */
-export function tableLayout(players: number, tall: boolean, button = -1): TableLayout {
+export function tableLayout(players: number, tall: boolean, button = -1, boards = 1): TableLayout {
   const rx = tall ? 37 : 84;
   const rz = tall ? 64 : 47;
-  const from = tall ? 198 : 192;
+  const two = boards === 2;
+  // The narrow table with two boards: the lowest seats sit a little higher, so that the button there clears the top board.
+  const from = tall ? (two ? 186 : 198) : 192;
   const seats: Vec[] = [];
   const out: Vec[] = [];
   for (let i = 0; i < players; i++) {
@@ -52,9 +63,10 @@ export function tableLayout(players: number, tall: boolean, button = -1): TableL
     out.push({ x: p.x / len, z: p.z / len });
   }
   // The narrow table has bets level with its middle: the board lies nearer the dealer there.
-  const boardZ = tall ? 10 : -2;
+  const boardZ = two ? (tall ? 3.8 : -7.4) : tall ? 10 : -2;
+  const line = (z: number): Vec[] => Array.from({ length: 5 }, (_, i) => ({ x: (i - 2) * BOARD_STEP, z }));
   const pots = tall
-    ? [{ x: -14, z: 23 }, { x: -25.5, z: 21 }, { x: -24, z: 32 }]
+    ? [{ x: -14, z: two ? 25 : 23 }, { x: -25.5, z: 21 }, { x: -24, z: 32 }]
     : [{ x: -18, z: 14 }, { x: -31, z: 14 }, { x: -44, z: 12 }];
   return {
     rx,
@@ -62,11 +74,14 @@ export function tableLayout(players: number, tall: boolean, button = -1): TableL
     button,
     deck: { x: 0, z: rz * (tall ? 0.6 : 0.58) },
     pots,
-    low: { x: pots[0].x + 11.5, z: pots[0].z },
-    muck: { x: -pots[0].x, z: pots[0].z },
+    low: { x: pots[0].x + (two && tall ? 10.5 : 11.5), z: pots[0].z },
+    second: { x: pots[0].x + (tall ? 20.5 : 23), z: pots[0].z },
+    reach: two && tall ? REACH.two : REACH.one,
+    muck: { x: two && tall ? 21 : -pots[0].x, z: pots[0].z },
     burn: { x: pots[0].x, z: pots[0].z + 5 },
-    front: { x: 0, z: tall ? 22 : 13 },
-    board: Array.from({ length: 5 }, (_, i) => ({ x: (i - 2) * BOARD_STEP, z: boardZ })),
+    front: { x: 0, z: tall ? (two ? 25 : 22) : 13 },
+    board: line(boardZ),
+    board2: two ? line(boardZ + BOARD_ROW) : [],
     seats,
     out,
   };
@@ -83,7 +98,7 @@ function aside(l: TableLayout, seat: number, p: Vec, d: number): Vec {
 
 /** In front of the cards; beside the button where that lies. */
 export function betSpot(l: TableLayout, seat: number): Vec {
-  const p = before(l, seat, BET_REACH);
+  const p = before(l, seat, l.reach);
   return seat === l.button ? aside(l, seat, p, BUTTON_R + CHIP.r + 0.3) : p;
 }
 
@@ -92,9 +107,9 @@ export const burnTarget = (l: TableLayout): Target<Place> => ({ ...l.burn, place
 /** Burn cards lie apart, so they can be counted. */
 export const burnSpot = (l: TableLayout, k: number): Vec => ({ x: l.burn.x - k * 1.7, z: l.burn.z });
 /** The flop is stacked on the first board place; the turn and river go to the fourth and fifth. */
-export const boardSpot = (l: TableLayout, k: number): Vec => l.board[k < 3 ? 0 : Math.min(k, 4)];
+export const boardSpot = (l: TableLayout, k: number, place: BoardPlace = "board"): Vec => l[place][k < 3 ? 0 : Math.min(k, 4)];
 /** With `out` cards on the board, letting go anywhere near the next place counts. */
-export const boardTarget = (l: TableLayout, out = 0): Target<Place> => ({ ...l.board[out < 3 ? 1 : Math.min(out, 4)], place: "board", radius: 13 });
+export const boardTarget = (l: TableLayout, out = 0, place: BoardPlace = "board"): Target<Place> => ({ ...l[place][out < 3 ? 1 : Math.min(out, 4)], place, radius: 13 });
 export const FRONT_RADIUS = 6;
 export const potTarget = (l: TableLayout): Target<"pot"> => ({ ...l.pots[0], place: "pot", radius: 12 });
 export const muckTarget = (l: TableLayout): Target<"muck"> => ({ ...l.muck, place: "muck", radius: 11 });

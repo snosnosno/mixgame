@@ -1,6 +1,6 @@
 import { live } from "./betting";
 import type { DealState } from "./deal";
-import { BET_REACH, betSpot, BUTTON_R, CARD, CHIP, type TableLayout } from "./layout";
+import { betSpot, BUTTON_R, CARD, CHIP, type TableLayout } from "./layout";
 import { distance, type Vec } from "./pitch";
 
 /** How a player's cards lie. */
@@ -31,7 +31,7 @@ export function betPlace(l: TableLayout, s: DealState, seat: number): Vec {
   const hands = live(s.table).map((i) => readSpot(l, s, i));
   const covers = (p: Vec) => hands.some((h) => Math.abs(p.x - h.x) < READ.w / 2 + CHIP.r && Math.abs(p.z - h.z) < CARD.h / 2 + CHIP.r);
   // The button lies in the middle of its seat then.
-  const most = seat === l.button ? distance(bet, l.seats[seat]) - BUTTON_R - CHIP.r - 0.3 : BET_REACH;
+  const most = seat === l.button ? distance(bet, l.seats[seat]) - BUTTON_R - CHIP.r - 0.3 : l.reach;
   let back = 0;
   const at = () => ({ x: bet.x + l.out[seat].x * back, z: bet.z + l.out[seat].z * back });
   while (covers(at()) && back < most) back += 0.5;

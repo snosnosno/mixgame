@@ -6,7 +6,7 @@ import { prettyCard } from "@/poker/core/cards";
 import { handTitle, highName, type Lang } from "@/poker/eval/describe";
 import { smallBlind } from "@/dealing/betting";
 import type { DealState } from "@/dealing/deal";
-import { halfOf, lowPile } from "@/dealing/showdown";
+import { lowPile, secondPile, sideOf } from "@/dealing/showdown";
 import { wins } from "@/dealing/winners";
 import { PREP } from "@/dealing/shuffle";
 
@@ -33,15 +33,25 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
   const box = "absolute left-0 top-0 flex flex-col items-center whitespace-nowrap rounded-lg px-2 py-0.5 text-[13px] font-bold leading-tight tabular";
   const shuffling = s.prep < PREP.length;
   const won = wins(s);
-  /** What a seat has won with so far: the high hand, the low, or both. */
+  /** What a seat has won with so far: the high hand, the low, or both; on two boards, what won on each. */
   const wonWith = (seat: number) => {
-    const mine = won.filter((w) => w.seat === seat);
-    const [hand, low] = [mine.find((w) => w.hand)?.hand, mine.find((w) => w.low)?.low];
-    return [...(hand ? [highName(hand, lang)] : []), ...(low ? [handTitle("a5-8", low, lang)] : [])].join(" · ");
+    const mine = won.filter((w) => w.seat === seat).flatMap((w) => [w, ...(w.second ? [w.second] : [])]);
+    const highs = mine.flatMap(({ hand }) => (hand ? [highName(hand, lang)] : []));
+    const lows = mine.flatMap(({ low }) => (low ? [handTitle("a5-8", low, lang)] : []));
+    // Every side pot is won with the same hand: named once.
+    return [...new Set([...highs, ...lows])].join(" · ");
   };
-  const low = lowPile(s);
-  /** Cut in two: what is left in its place is the high half. */
-  const cut = (pot: number) => s.step !== "halve" && halfOf(s, pot, false) !== undefined;
+  const [low, second] = [lowPile(s), secondPile(s)];
+  const now = s.payouts.at(-1)?.pot;
+  /** Cut: what is left in its place is the high half or the top board's part. */
+  const cut = (pot: number): MessageKey | null => {
+    if (pot !== now || (s.step === "halve" && s.boardOn === null)) return null;
+    const { half, board } = sideOf(s, pot, "pot");
+    if (half && s.step !== "halve") return "dealHigh";
+    return board ? (board === 1 ? "dealTop" : "dealBottom") : null;
+  };
+  /** What lies beside a pot. */
+  const beside = (pot: number) => (pot === now ? low + second : 0);
   const cleared = s.step === "sweep" || s.step === "button" || s.step === "done";
   return [
     ...s.stacks.map((_, seat) => {
@@ -60,24 +70,26 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
     }),
     // Named from the first card on; the shuffle needs that part of the cloth.
     ...(shuffling ? [] : [s.pots[0] ?? 0, ...s.pots.slice(1)]).flatMap((amount, k) =>
-      (amount === 0 && k > 0) || (cut(k) && amount === low)
+      (amount === 0 && k > 0) || (cut(k) && amount === beside(k))
         ? []
         : [
             <div key={`pot${k}`} data-at={`pot:${k}`} className={`${box} !flex-row gap-1 bg-black/65 text-white`}>
-              <span>{cut(k) ? `${k === 0 ? "" : `${k} `}${t("dealHigh")}` : k === 0 ? t("dealPot") : k}</span>
+              <span>{cut(k) ? `${k === 0 ? "" : `${k} `}${t(cut(k)!)}` : k === 0 ? t("dealPot") : k}</span>
               {/* Side by side the amounts would cover the chips: they are listed in the corner (PotList). */}
-              {amount > 0 && s.pots.length === 1 && <span className="text-gold-300">{money(cut(k) ? amount - low : amount)}</span>}
+              {amount > 0 && s.pots.length === 1 && <span className="text-gold-300">{money(amount - beside(k))}</span>}
             </div>,
           ],
     ),
-    ...(low === 0
-      ? []
-      : [
-          <div key="low" data-at="low:0" className={`${box} !flex-row gap-1 bg-black/65 text-white`}>
-            <span>{t("dealLow")}</span>
-            {s.pots.length === 1 && <span className="text-gold-300">{money(low)}</span>}
-          </div>,
-        ]),
+    ...([["low", "dealLow", low], ["second", "dealBottom", second]] as const).flatMap(([at, name, amount]) =>
+      amount === 0
+        ? []
+        : [
+            <div key={at} data-at={`${at}:0`} className={`${box} !flex-row gap-1 bg-black/65 text-white`}>
+              <span>{t(name)}</span>
+              {s.pots.length === 1 && <span className="text-gold-300">{money(amount)}</span>}
+            </div>,
+          ],
+    ),
     ...(shuffling
       ? []
       : [

@@ -2,6 +2,7 @@ import type { Group, Vector3 } from "three";
 import type { TableLayout } from "@/dealing/layout";
 import type { DealAction, DealOutcome, DealState } from "@/dealing/deal";
 import type { Sample, Vec } from "@/dealing/pitch";
+import type { PotPile } from "@/dealing/showdown";
 import type { Card3D } from "./card";
 
 export interface Options {
@@ -22,8 +23,8 @@ export interface Motion {
 export interface Held {
   pointer: number;
   samples: Sample[];
-  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, bets, a pot, or the low half of one. */
-  what: "open" | "card" | "front" | "pile" | "hand" | "chips" | "pot" | "low";
+  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, bets, a pot, or a part of one. */
+  what: "open" | "card" | "front" | "pile" | "hand" | "chips" | PotPile;
   /** The seat of the hand or of the uncalled chips, or the number of the pot. */
   n: number;
   card: Card3D | null;
