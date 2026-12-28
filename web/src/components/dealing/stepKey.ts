@@ -1,8 +1,11 @@
 import type { MessageKey } from "@/i18n/messages";
-import type { DealState } from "@/dealing/deal";
+import type { DealMistake, DealState } from "@/dealing/deal";
 import { live } from "@/dealing/betting";
 import { allIn, byBoard, takesAll } from "@/dealing/deal";
-import { lastBoard, nextBoard, type BoardNo } from "@/dealing/boards";
+import { cardsOut, lastBoard, nextBoard, type BoardNo } from "@/dealing/boards";
+import type { Stage } from "@/dealing/report";
+import { directionOf, isStud, studRound } from "@/dealing/stud";
+import type { VariantSpec } from "@/poker/variants/spec";
 import { nextParts } from "@/dealing/showdown";
 
 const both = (s: DealState) => new Set(nextParts(s.payouts).map((p) => p.board)).size > 1;
@@ -29,9 +32,23 @@ export function stepBoard(s: DealState): BoardNo | null {
   }
 }
 
+/** Mistakes that are explained by the button or the board elsewhere. */
+const STUD_WHY: readonly DealMistake[] = ["wrongShow", "wrongSeat", "wrongOdd", "alreadyBurned"];
+const RAZZ_WHY: readonly DealMistake[] = ["wrongBringIn", "wrongFirst"];
+/** Why a move was wrong, in the words of the game. */
+export function mistakeKey(why: DealMistake, spec: VariantSpec): MessageKey {
+  if (isStud(spec) && STUD_WHY.includes(why)) return `dealMistake_${why}Stud` as MessageKey;
+  return `dealMistake_${why}${RAZZ_WHY.includes(why) && directionOf(spec) === "low" ? "Razz" : ""}` as MessageKey;
+}
+
+const isStreet = (stage: Stage): stage is Extract<Stage, `street${number}`> => stage.startsWith("street");
+export const stageKey = (stage: Stage): MessageKey => (isStreet(stage) ? stage : `dealStage_${stage}`);
+
 /** What to tell the dealer. Whether the betting is over, and whose chips were not called, is for them to see. */
 export function dealStepKey(s: DealState): MessageKey {
   switch (s.step) {
+    case "bet":
+      return !isStud(s.spec) || s.street.length > 0 ? "dealStep_bet" : studRound(s) === 0 ? "dealStep_bringIn" : "dealStep_first";
     case "muck":
       return s.front[s.street[s.street.length - 1].seat] > 0 ? "dealStep_muckChips" : "dealStep_muck";
     case "take":
@@ -39,13 +56,14 @@ export function dealStepKey(s: DealState): MessageKey {
     case "return":
     case "collect":
       if (takesAll(s) !== null) return "dealStep_pushEarly";
-      if (s.board.length === 5 && s.shown.some(Boolean)) return "dealStep_collectFirst";
+      if (cardsOut(s) && s.shown.some(Boolean)) return "dealStep_collectFirst";
       return "dealStep_bet";
     case "pots":
       if (!s.cut) return "dealStep_pots";
       if (s.cut.every((n, i) => n === s.front[i])) return "dealStep_potsRest";
       return s.pots.length > 1 ? "dealStep_potsSide" : "dealStep_potsMain";
     case "show":
+      if (s.laidOpen) return "dealStep_showLast";
       return allIn(s) ? "dealStep_showAll" : s.shown.some(Boolean) ? "dealStep_showNext" : "dealStep_show";
     case "halve":
       return byBoard(s) ? "dealStep_halveBoards" : "dealStep_halve";

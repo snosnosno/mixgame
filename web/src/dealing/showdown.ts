@@ -5,6 +5,8 @@ import { showdown } from "@/poker/showdown";
 import { firstToShow, leftOfButtonOrder, type SOStep } from "@/drills/showdownOrder/showdownOrder";
 import type { BoardNo } from "./boards";
 import type { DealState } from "./deal";
+import { directionOf, isStud, showing } from "./stud";
+import { studOddChipOrder } from "@/poker/stud";
 
 export type Half = "high" | "low";
 /** The part of a pot a hand wins. */
@@ -28,17 +30,17 @@ export const uncalled = (s: DealState): PotPart | null => buildPots(contribution
 /** The main pot and side pots, once all the bets are in. */
 export const potsOf = (s: DealState): Pot[] => buildPots(contributions(s, s.paid)).pots;
 
-/** The seat that shows next: the last bettor of the final round, or the first left of the button; then clockwise. */
+/** The seat that shows next: the last bettor of the final round, or the first left of the button, in stud the best hand showing; then clockwise. */
 export function nextToShow(s: DealState): number | null {
   const left = leftOfButtonOrder(s.players, s.button, (i) => !s.table.seats[i].folded);
   const actions = s.street.filter((a): a is typeof a & SOStep => a.kind !== "allIn");
-  const { seat } = firstToShow({ players: s.players, button: s.button, foldedBefore: s.table.seats.map((t) => t.folded), up: null, dir: null, actions });
+  const { seat } = firstToShow({ players: s.players, button: s.button, foldedBefore: s.table.seats.map((t) => t.folded), ...(isStud(s.spec) ? { up: showing(s), dir: directionOf(s.spec) } : { up: null, dir: null }), actions });
   const from = Math.max(left.indexOf(seat), 0);
   return [...left.slice(from), ...left.slice(0, from)].find((i) => !s.shown[i]) ?? null;
 }
 
 /**
- * Who gets what from each pot, main pot first; the odd chip goes to the winner nearest the button's left.
+ * Who gets what from each pot, main pot first; the odd chip goes to the winner nearest the button's left, in stud by the suit of the highest card.
  * Hi/Lo: the high half, then the low half; the odd chip between them goes to the high.
  * Double board: the top board's part, then the bottom one's.
  */
@@ -47,7 +49,7 @@ export function payouts(s: DealState): Payout[] {
   return potsOf(s).flatMap(({ amount, eligible }, pot) => {
     if (eligible.length === 1) return [{ pot, seat: eligible[0], amount }];
     const result = showdown(s.spec, { hands: eligible.map((i) => s.hands[i]), board: s.board, board2: s.board2 });
-    const { amounts, sides } = splitPot(result, eligible.length, amount, MIN_CHIP, order.flatMap((seat) => (eligible.includes(seat) ? [eligible.indexOf(seat)] : [])));
+    const { amounts, sides } = splitPot(result, eligible.length, amount, MIN_CHIP, isStud(s.spec) ? studOddChipOrder : order.flatMap((seat) => (eligible.includes(seat) ? [eligible.indexOf(seat)] : [])));
     // In the order of the seats, so that the first one named is not always the one for the odd chip.
     if (sides.length > 1 && result.wholePot?.length !== 1)
       return ([undefined, 1, 2] as const).flatMap((board) => {

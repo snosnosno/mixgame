@@ -37,7 +37,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
   const wonWith = (seat: number) => {
     const mine = won.filter((w) => w.seat === seat).flatMap((w) => [w, ...(w.second ? [w.second] : [])]);
     const highs = mine.flatMap(({ hand }) => (hand ? [highName(hand, lang)] : []));
-    const lows = mine.flatMap(({ low }) => (low ? [handTitle("a5-8", low, lang)] : []));
+    const lows = mine.flatMap(({ low }) => (low ? [handTitle(s.spec.low!, low, lang)] : []));
     // Every side pot is won with the same hand: named once.
     return [...new Set([...highs, ...lows])].join(" · ");
   };

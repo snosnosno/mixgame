@@ -7,30 +7,34 @@ import { live } from "./betting";
 import { boardCards } from "./boards";
 import { expectedAction, perform, startDeal, type DealState } from "./deal";
 import { potsOf } from "./showdown";
+import { isStud, STRUCTURES, type StudStakes } from "./stud";
+import { startSplit } from "./studSplit";
 
 export const SCENARIOS = ["showdown", "allFold", "allIn", "sidePot", "split"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
-/** Longer rounds of betting than this only tire. */
-const MAX_TURNS = 30;
+/** Longer rounds of betting than this only tire. Stud has a round more. */
+const MAX_TURNS = { board: 30, stud: 38 };
 const MAX_POTS = 3;
 const TRIES = 20_000;
 
-/** Runs the hand to the end without a mistake. */
+/** Runs the hand to the end without a mistake. Seven stud players can run out of cards: it stops there. */
 export function playOut(start: DealState): DealState {
   let s = start;
-  for (let a = expectedAction(s); a; a = expectedAction(s)) s = perform(s, a).state;
+  for (let a = expectedAction(s); a && (a.type !== "card" || s.stub.length > 0); a = expectedAction(s)) s = perform(s, a).state;
   return s;
 }
 
 /** What kind of hand it turned out to be, or null for one not worth dealing. */
 export function kindOf(end: DealState): Scenario | null {
+  if (end.step !== "done") return null;
   const pots = potsOf(end);
-  if (end.turns > MAX_TURNS || pots.length > MAX_POTS) return null;
+  const stud = isStud(end.spec);
+  if (end.turns > (stud ? MAX_TURNS.stud : MAX_TURNS.board) || pots.length > MAX_POTS) return null;
   const { seats } = end.table;
   const left = live(end.table);
-  // Fewer turns than players: everybody folded to the big blind, and there was nothing to deal.
-  if (left.length === 1) return end.turns < end.players ? null : "allFold";
+  // Fewer turns than players: everybody folded to the big blind, and there was nothing to deal. The bring-in is a turn of its own.
+  if (left.length === 1) return end.turns < end.players + (stud ? 1 : 0) ? null : "allFold";
   if (pots.some((p) => p.eligible.length < 2)) return null;
   // Cut for boards, halves and ties, a small pot leaves somebody without a chip: nothing to push.
   if (end.won.some((w) => w.amount === 0)) return null;
@@ -43,6 +47,18 @@ export function kindOf(end: DealState): Scenario | null {
 function stacksFor(kind: Scenario, players: number, rng: Rng): number[] {
   const short = kind === "allIn" || kind === "sidePot";
   return Array.from({ length: players }, () => (short && rng() < 0.7 ? 1500 + 100 * randomInt(rng, 60) : 20_000 + 100 * randomInt(rng, 200)));
+}
+
+/** Limit: nobody can lose more than 20 big bets and the ante in a hand, short stacks up to five. */
+function studStacks(kind: Scenario, players: number, { ante, small }: StudStakes, rng: Rng): number[] {
+  const short = kind === "allIn" || kind === "sidePot";
+  return Array.from({ length: players }, () => ante + (short && rng() < 0.7 ? small + 100 * randomInt(rng, (small * 9) / 100) : small * 40 + 100 * randomInt(rng, (small * 40) / 100)));
+}
+
+function startStud(spec: VariantSpec, players: number, kind: Scenario, rng: Rng): DealState | null {
+  const stakes = STRUCTURES[randomInt(rng, STRUCTURES.length)];
+  const start = startDeal(spec, players, rng, { stakes, stacks: studStacks(kind, players, stakes, rng), deck: shuffle(deckFor(spec.deck), rng) });
+  return kind === "split" ? startSplit(start, rng) : start;
 }
 
 /** Whether any two hands tie on a board to come, for the high or for the low. Without a tie no pot is shared, and the hand need not be played out to know it. */
@@ -64,6 +80,11 @@ function* tries(spec: VariantSpec, players: number, kind: Scenario, seed: string
   const want = kind === "sidePot" && players < 3 ? "allIn" : kind;
   for (let i = 0; i < TRIES; i++) {
     const rng = createRng(`${seed}:${i}`);
+    if (isStud(spec)) {
+      const start = startStud(spec, players, want, rng);
+      yield start && kindOf(playOut(start)) === want ? start : null;
+      continue;
+    }
     const start = startDeal(spec, players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(deckFor(spec.deck), rng) });
     yield (want !== "split" || anyTie(start)) && kindOf(playOut(start)) === want ? start : null;
   }

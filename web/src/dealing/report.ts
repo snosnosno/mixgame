@@ -1,9 +1,13 @@
 import type { DealAction, DealMistake, DealState } from "./deal";
 import type { Landing } from "./pitch";
 import type { Spread } from "./ribbon";
+import { cardsOut } from "./boards";
 import { PREP } from "./shuffle";
+import { isStud, studRound } from "./stud";
 
-export type Stage = "shuffle" | "deal" | "preflop" | "flop" | "turn" | "river" | "showdown" | "pot" | "cleanup";
+/** Stud streets are named by the cards each player has. */
+const STREETS = ["street3", "street4", "street5", "street6", "street7"] as const;
+export type Stage = "shuffle" | "ante" | "deal" | (typeof STREETS)[number] | "preflop" | "flop" | "turn" | "river" | "showdown" | "pot" | "cleanup";
 /** One thing the dealer did: at which stage, and whether it was wrong, done by the app, or skipped. */
 export interface Note {
   stage: Stage;
@@ -31,6 +35,8 @@ const ROUNDS = ["preflop", "flop", "turn", "river"] as const;
 export function stageOf(s: DealState): Stage {
   if (s.prep < PREP.length) return "shuffle";
   switch (s.step) {
+    case "ante":
+      return "ante";
     case "deal":
       return "deal";
     case "show":
@@ -45,6 +51,7 @@ export function stageOf(s: DealState): Stage {
       return "cleanup";
     case "tap":
     case "burn":
+      if (isStud(s.spec)) return STREETS[studRound(s) + 1];
       return ROUNDS[s.board.length === 0 ? 1 : s.board.length - 1];
     case "turn":
       return "turn";
@@ -56,7 +63,8 @@ export function stageOf(s: DealState): Stage {
       return "flop";
     default:
       // The hands were shown before the bets came in.
-      if (s.board.length === 5 && s.shown.some(Boolean)) return "showdown";
+      if (cardsOut(s) && s.shown.some(Boolean)) return "showdown";
+      if (isStud(s.spec)) return STREETS[studRound(s)];
       return ROUNDS[s.board.length === 0 ? 0 : s.board.length - 2];
   }
 }

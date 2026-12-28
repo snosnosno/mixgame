@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
-import type { MessageKey } from "@/i18n/messages";
+import type { VariantSpec } from "@/poker/variants/spec";
 import { clock, type StageReport } from "@/dealing/report";
 import type { Win } from "@/dealing/winners";
 import { cardsInOrder, handTitle, highName, readingOrder } from "@/poker/eval/describe";
@@ -11,8 +11,11 @@ import { IconCheck, IconPlay } from "../Icons";
 import { formatAmount } from "../NumPad";
 import { PlayingCard } from "../PlayingCard";
 import { ResultRewards, type Rewards } from "../Progress";
+import { mistakeKey, stageKey } from "./stepKey";
 
 export interface Result {
+  /** The game that was dealt. */
+  spec: VariantSpec;
   stages: StageReport[];
   ms: number;
   /** Who was pushed what, and with which hand. */
@@ -72,7 +75,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
                     return (
                       <Fragment key={i}>
                         {h.hand && <WonWith tag={[...on, ...(w.half || h.low ? [t("dealHigh")] : [])].join(" · ")} name={highName(h.hand, lang)} cards={readingOrder(h.hand)} />}
-                        {h.low && <WonWith tag={[...on, t("dealLow")].join(" · ")} name={handTitle("a5-8", h.low, lang)} cards={cardsInOrder("a5-8", h.low)} />}
+                        {h.low && <WonWith tag={[...on, ...(result.spec.high ? [t("dealLow")] : [])].join(" · ")} name={handTitle(result.spec.low!, h.low, lang)} cards={cardsInOrder(result.spec.low!, h.low)} />}
                         {h.noLow && <span className="w-full text-white/75">{t("dealNoLow")}</span>}
                       </Fragment>
                     );
@@ -94,11 +97,11 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
       <ol className="divide-y divide-white/10">
         {result.stages.map((s) => (
           <li key={s.stage} className="grid grid-cols-[5.5rem_1fr] gap-3 py-2.5 text-sm">
-            <span className="font-bold">{t(`dealStage_${s.stage}`)}</span>
+            <span className="font-bold">{t(stageKey(s.stage))}</span>
             <ul className="space-y-1">
               {s.mistakes.map((m) => (
                 <li key={m.why} className="break-keep text-red-200">
-                  {t(`dealMistake_${m.why}` as MessageKey)}
+                  {t(mistakeKey(m.why, result.spec))}
                   {m.count > 1 && <span className="tabular ml-1.5 whitespace-nowrap font-bold">{fill(t("dealTimes"), { n: m.count })}</span>}
                 </li>
               ))}
