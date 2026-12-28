@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { countReport, countTask, cutOff, cutRight, float, giveOdd, groupOf, handful, lay, leftOver, MAX_PILES, oddLeft, pull, ROUND, rounds, type Row, rowsOf, share, shares, splitStacks, sum, undo, undoFrom } from "./chipWork";
+import { countReport, countTask, cutOff, cutRight, float, giveOdd, groupOf, handful, lay, leftOver, MAX_PILES, notch, oddLeft, pull, ROUND, rounds, type Row, rowsOf, share, shares, splitStacks, sum, undo, undoFrom } from "./chipWork";
 import { nextParts } from "./showdown";
 import { expectedAction, perform, type DealState, type DealStep } from "./deal";
 import { dealHand, SCENARIOS } from "./scenario";
@@ -147,6 +147,12 @@ describe("chip work in a hand", () => {
     // Often enough to be practised, but not in every other hand.
     expect(hands / (SCENARIOS.length * 40)).toBeGreaterThan(0.1);
     expect(hands / (SCENARIOS.length * 40)).toBeLessThan(0.3);
+  });
+
+  it("a pull holds on to each whole chip, then lets go to the next", () => {
+    expect([0, 1, 7].map(notch)).toEqual([0, 1, 7]);
+    expect(notch(3.5)).toBeLessThan(3.2);
+    expect(notch(3.99)).toBeGreaterThan(3.9);
   });
 
   it("a shared pot is cut into equal shares; the odd chip has its owner", () => {

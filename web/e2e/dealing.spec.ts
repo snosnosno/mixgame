@@ -735,6 +735,18 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
   const deskBox = (await desk.boundingBox())!;
   await page.mouse.click(under.x + under.width / 2, deskBox.y + Number((await desk.getAttribute("data-stacks"))!.split(";")[last].split(",")[1]));
   await expect.poll(async () => (await left())[last]).toBe(counts[last]);
+  // The line goes up with the hand, stays at a whole chip while it holds still there, and is gone once the piles are level.
+  const stack = (await desk.getAttribute("data-stacks"))!.split(";")[last].split(",").map(Number);
+  const line = async () => Number((await desk.getAttribute("data-line")) || -1);
+  await page.mouse.move(deskBox.x + stack[0], deskBox.y + stack[1]);
+  await page.mouse.down();
+  await page.mouse.move(deskBox.x + stack[0] + 400, deskBox.y + stack[1], { steps: 6 });
+  await expect.poll(line).toBe(Math.floor(counts[last] / winners));
+  await page.mouse.move(deskBox.x + stack[0], deskBox.y + stack[1], { steps: 6 });
+  await expect.poll(line).toBe(0);
+  await page.mouse.up();
+  expect(await left()).toEqual(counts.map((n, i) => (i === last ? n : n % winners)));
+  expect(await line()).toBe(-1);
   // However fast the hand is, the chips leave the stack one round after another.
   const from = Date.now();
   await cut(last, 30);
