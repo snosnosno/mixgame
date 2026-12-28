@@ -1,4 +1,4 @@
-import { AmbientLight, DirectionalLight, Euler, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Scene, Vector3, type WebGLRenderer } from "three";
+import { AmbientLight, Color, DirectionalLight, Euler, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Scene, Vector3, type WebGLRenderer } from "three";
 import { giveOdd, groupOf, lay, MAX_PILES, nextPile, oddLeft, pull, rounds, share, undo, undoFrom, type Row } from "@/dealing/chipWork";
 import { CHIP } from "@/dealing/layout";
 import { fit, newCamera } from "./camera";
@@ -6,7 +6,7 @@ import { playCardSound } from "./cardSound";
 import { CHIP_KINDS, chipLook, chipShape } from "./chipKinds";
 import { dispose } from "./dispose";
 import { clamp } from "./ease";
-import { closeRenderer, darkRoom, FrameTuner, newRenderer } from "./renderer";
+import { closeRenderer, FrameTuner, newRenderer, ROOM_COLOR } from "./renderer";
 import { grain } from "./textures";
 
 interface Options {
@@ -74,8 +74,7 @@ export class DeskScene {
     this.rows = opt.rows;
     this.renderer = newRenderer(opt.canvas, () => this.wake());
     this.tuner = new FrameTuner(this.renderer);
-    darkRoom(this.scene, this.renderer);
-    this.scene.fog = null;
+    this.scene.background = new Color(ROOM_COLOR);
     const cloth = new Mesh(new PlaneGeometry(260, 260), new MeshStandardMaterial({ color: "#14533a", bumpMap: grain("cloth", 40), bumpScale: 0.8, roughness: 1 }));
     cloth.rotation.x = -Math.PI / 2;
     cloth.receiveShadow = true;
@@ -85,7 +84,10 @@ export class DeskScene {
     lamp.shadow.mapSize.set(1024, 1024);
     Object.assign(lamp.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 5, far: 100 });
     lamp.shadow.normalBias = 0.03;
-    this.scene.add(cloth, lamp, new AmbientLight("#a9bcd8", 0.5));
+    // The light of the room, without the table's reflections (`darkRoom`): cloth and chips are dull, and working
+    // those out froze the page for seconds on a machine without a fast GPU, before the first chip was seen.
+    const room = new HemisphereLight("#ffffff", "#a0a0a0", 0.8);
+    this.scene.add(cloth, lamp, new AmbientLight("#a9bcd8", 0.5), room);
     this.build();
 
     const c = opt.canvas;
@@ -474,7 +476,6 @@ export class DeskScene {
     c.removeEventListener("pointerup", this.onUp);
     c.removeEventListener("pointercancel", this.onCancel);
     dispose(this.scene);
-    this.scene.environment?.dispose();
     closeRenderer(this.renderer);
   }
 }

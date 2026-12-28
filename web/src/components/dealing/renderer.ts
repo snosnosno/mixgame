@@ -17,10 +17,13 @@ export function closeRenderer(r: WebGLRenderer) {
   if (!r.domElement.isConnected) r.forceContextLoss();
 }
 
+/** Around the table and the chip desk. */
+export const ROOM_COLOR = "#0a0605";
+
 /** A dark room with a little light of its own, for soft reflections. */
 export function darkRoom(scene: Scene, renderer: WebGLRenderer) {
-  scene.background = new Color("#0a0605");
-  scene.fog = new Fog("#0a0605", 230, 480);
+  scene.background = new Color(ROOM_COLOR);
+  scene.fog = new Fog(ROOM_COLOR, 230, 480);
   const room = new RoomEnvironment();
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(room, 0.04).texture;

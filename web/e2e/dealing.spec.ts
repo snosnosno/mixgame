@@ -663,6 +663,24 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
   expect(errors).toEqual([]);
 });
 
+test("chip counting: the desk works out no reflections, which froze the page for seconds without a GPU", async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: string[] = ((window as unknown as { shaders: string[] }).shaders = []);
+    const source = WebGL2RenderingContext.prototype.shaderSource;
+    WebGL2RenderingContext.prototype.shaderSource = function (shader, text) {
+      seen.push(/SHADER_NAME (\w+)/.exec(text)?.[1] ?? "");
+      source.call(this, shader, text);
+    };
+  });
+  await page.goto("/dealing/");
+  await page.getByLabel("상황").selectOption("chips");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page.locator("canvas[data-desk]")).toHaveAttribute("data-busy", "false", { timeout: 20_000 });
+  const shaders = await page.evaluate(() => (window as unknown as { shaders: string[] }).shaders);
+  expect(shaders.length).toBeGreaterThan(0);
+  expect(shaders.filter((name) => name.startsWith("PMREM"))).toEqual([]);
+});
+
 test("3D dealing: the side pots are worked out; a wrong pot is marked and the hand goes on", async ({ page }) => {
   test.setTimeout(180_000);
   const digit = comesTo("pots", "sidePot", (s) => maySum(s) && !s.cut);
