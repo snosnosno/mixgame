@@ -66,9 +66,13 @@ export const undo = (row: Row, i: number): Row => ({ ...row, left: row.left + ro
 export const rounds = (row: Row) => Math.floor(row.left / row.piles.length);
 /** Chips that cannot be shared evenly are left in the stack: each is given to one winner. */
 export const oddLeft = (row: Row) => row.left > 0 && rounds(row) === 0;
+/** A pull of `n` chips that holds on to each whole one, then lets go to the next. */
+export const notch = (n: number) => Math.floor(n) + (n % 1) ** 3;
 const level = (row: Row) => Math.min(...row.piles);
+/** An odd chip for winner `k`, one each. */
+export const giveOdd = (row: Row, k: number): Row => (oddLeft(row) && row.piles[k] === level(row) ? { ...row, left: row.left - 1, piles: row.piles.map((p, i) => (i === k ? p + 1 : p)) } : row);
 
-/** With the keyboard: `n` chips more for every winner, so their piles are level (user decision 2026-12-27). Below 0 they go back, odd chips first. */
+/** `n` chips more for every winner, so their piles are level (user decision 2026-12-27). Below 0 they go back, odd chips first. */
 export function share(row: Row, n: number): Row {
   const even = level(row);
   const odd = row.piles.reduce((sum, p) => sum + p - even, 0);

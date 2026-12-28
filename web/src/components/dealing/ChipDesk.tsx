@@ -73,12 +73,10 @@ export function ChipDesk({ start, names, count = false, onRows }: { start: reado
           </span>
         ))}
         {names?.map((n, k) => (
-          <span key={k} data-at={`pile:${k}`} className={`${name} data-on:bg-gold-400 data-on:text-felt-950`}>
+          <span key={k} data-at={`pile:${k}`} className={name}>
             {n}
           </span>
         ))}
-        {/* Filled in by the scene, as the hand moves. */}
-        {split && <span data-at="held:0" hidden aria-hidden className={`${name} !bg-gold-400 !text-base !text-felt-950`} />}
       </div>
       <p aria-live="polite" className="sr-only">
         {hand}

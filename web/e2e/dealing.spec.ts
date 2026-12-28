@@ -416,32 +416,7 @@ const chipDesk = (page: Page) => {
     await page.mouse.up();
   };
   const values = async () => (await page.locator("[data-at^=row]").allInnerTexts()).map((v) => Number(v.replaceAll(",", "")));
-  /** Splitting: `n` chips from the top of the stack (0) or a pile (1, 2, …) of a row are carried to another one. */
-  const carry = async (row: number, from: number, to: number, n: number) => {
-    await left();
-    const box = (await desk.boundingBox())!;
-    const spots = (await desk.getAttribute("data-spots"))!.split(";")[row].split(" ").map((v) => v.split(",").map(Number));
-    const has = [(await left())[row], ...(await piles(row))][from];
-    const [x, low, high] = spots[from];
-    const y = box.y + high + ((low - high) * (Math.min(n, has) - 0.5)) / has;
-    await page.mouse.move(box.x + x, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + spots[to][0], y, { steps: 8 });
-    await page.mouse.up();
-  };
-  const piles = async (row: number) => (await desk.getAttribute("data-piles"))!.split(";")[row].split(",").map(Number);
-  /** Every winner gets the same from each stack; what cannot be shared stays. The front row first: a tall stack hides the one behind it. */
-  const share = async () => {
-    const counts = await left();
-    for (const row of [...counts.keys()].reverse()) {
-      const all = (await piles(row)).length;
-      const each = Math.floor(counts[row] / all);
-      for (let k = 1; k <= all && each > 0; k++) await carry(row, 0, k, each);
-      expect(await left().then((now) => now[row])).toBe(counts[row] % all);
-      expect(await piles(row)).toEqual(Array.from({ length: all }, () => each));
-    }
-  };
-  return { desk, left, cut, values, carry, piles, share };
+  return { desk, left, cut, values };
 };
 
 test("3D dealing: an all-in is counted out by hand, and a wrong total does not stop the hand", async ({ page }) => {
@@ -609,10 +584,10 @@ test("3D dealing: a PLO8 pot is cut into high and low by hand, the odd chip to t
   await autoUntil(/^halve$/);
   await expect(page.getByText("로우가 있습니다")).toBeVisible();
   await page.getByRole("button", { name: "팟 나누기" }).click();
-  const { desk, left, share } = chipDesk(page);
+  const { desk, left, cut } = chipDesk(page);
   await expect(desk).toBeFocused({ timeout: 20_000 });
   await expect(page.locator("[data-at^=pile]")).toHaveText(["하이", "로우"]);
-  await share();
+  for (const row of (await left()).keys()) await cut(row, 30);
   expect((await left()).reduce((n, v) => n + v, 0)).toBe(1);
   await expect(page.getByText("남은 칩은 받을 쪽으로 끌어다 주세요")).toBeVisible();
   const done = page.getByRole("button", { name: "다 나눴습니다" });
@@ -722,7 +697,7 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
   await expect(page.locator("canvas[data-desk]")).toHaveCount(0);
   await page.mouse.click(...(await at("aim")));
   await expect(page.locator("canvas[data-desk]")).toBeFocused({ timeout: 20_000 });
-  const { desk, left, carry, piles, share } = chipDesk(page);
+  const { desk, left, cut } = chipDesk(page);
   const counts = await left();
   // Named once the desk is open.
   const winners = await page.locator("[data-at^=pile]").count();
@@ -731,48 +706,54 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
   const box = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!;
   const [read, ready] = [await box("카드 보기"), await box("다 나눴습니다")];
   expect(read.y >= ready.y + ready.height || read.y + read.height <= ready.y).toBe(true);
+  // However far it is pulled, everyone has the same.
+  const level = async () => {
+    const said = await page.getByText(/칩, 남은 \d+개\. 나눈 묶음/).innerText();
+    const has = [...said.split("묶음: ")[1].matchAll(/번 (\d+(?:,\d+)*)/g)].map((m) => m[1]);
+    expect(has).toHaveLength(winners);
+    expect(new Set(has).size).toBe(1);
+  };
   const last = counts.length - 1;
-  const none = Array.from({ length: winners }, () => 0);
-  // The hand takes the chips from its height up; further down it takes more, and let go at once it takes none.
-  const deskBox = (await desk.boundingBox())!;
-  const [x, low, high] = (await desk.getAttribute("data-spots"))!.split(";")[last].split(" ")[0].split(",").map(Number);
-  const held = page.locator('[data-at="held:0"]');
-  await page.mouse.move(deskBox.x + x, deskBox.y + (low + high) / 2);
-  await page.mouse.down();
-  await expect(held).toBeVisible();
-  const some = Number(await held.textContent());
-  expect(some).toBeLessThan(counts[last]);
-  await page.mouse.move(deskBox.x + x, deskBox.y + (low + high) / 2 + 20, { steps: 4 });
-  await expect(held).toHaveText(String(some + 1));
-  await page.mouse.up();
-  await expect(held).toBeHidden();
-  expect(await piles(last)).toEqual(none);
-  // Two for the first winner; whatever is held over the next pile, two stay there.
-  await carry(last, 0, 1, 2);
-  expect(await left()).toEqual(counts.map((n, i) => (i === last ? n - 2 : n)));
-  await Promise.all([says(page, "똑같이 나뉘지 않았습니다"), page.getByRole("button", { name: "다 나눴습니다" }).click()]);
-  for (let k = 2; k <= winners; k++) await carry(last, 0, k, 99);
-  await expect.poll(() => piles(last)).toEqual(none.map(() => 2));
+  await cut(last, 1);
+  await level();
+  expect((await left())[last]).toBeLessThan(counts[last]);
+  await Promise.all([says(page, "나누지 않은 칩이 있습니다"), page.getByRole("button", { name: "다 나눴습니다" }).click()]);
   // The cards seen again: the desk keeps its chips, and the keyboard goes on there. One back from everyone, one more for everyone.
   await page.getByRole("button", { name: "카드 보기" }).click();
   await expect(desk).toBeHidden();
   await page.getByRole("button", { name: "팟 나누기" }).click();
   await expect(desk).toBeFocused();
+  const some = (await left())[last];
   await page.keyboard.press("ArrowLeft");
-  await expect.poll(() => piles(last)).toEqual(none.map(() => 1));
-  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await left())[last]).toBe(some + winners);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await left())[last]).toBe(some);
+  // A tap on a pile puts the whole row back: the first winner's name lies right in front of it.
+  for (const row of counts.keys()) await cut(row, 30);
+  expect(await left()).toEqual(counts.map((n) => n % winners));
+  const under = (await page.locator('[data-at="pile:0"]').boundingBox())!;
+  const deskBox = (await desk.boundingBox())!;
+  await page.mouse.click(under.x + under.width / 2, deskBox.y + Number((await desk.getAttribute("data-stacks"))!.split(";")[last].split(",")[1]));
   await expect.poll(async () => (await left())[last]).toBe(counts[last]);
-  await share();
-  // A tap on a pile puts it back. Taken again, it lands chip by chip.
-  const each = Math.floor(counts[last] / winners);
-  const pile = (await desk.getAttribute("data-spots"))!.split(";")[last].split(" ")[1].split(",").map(Number);
-  const now = (await desk.boundingBox())!;
-  await page.mouse.click(now.x + pile[0], now.y + (pile[1] + pile[2]) / 2);
-  await expect.poll(() => piles(last)).toEqual(none.map((_, k) => (k ? each : 0)));
-  await carry(last, 0, 1, 99);
-  await expect(desk).toHaveAttribute("data-busy", "true");
+  // The line goes up with the hand, stays at a whole chip while it holds still there, and is gone once the piles are level.
+  const stack = (await desk.getAttribute("data-stacks"))!.split(";")[last].split(",").map(Number);
+  const line = async () => Number((await desk.getAttribute("data-line")) || -1);
+  await page.mouse.move(deskBox.x + stack[0], deskBox.y + stack[1]);
+  await page.mouse.down();
+  await page.mouse.move(deskBox.x + stack[0] + 400, deskBox.y + stack[1], { steps: 6 });
+  await expect.poll(line).toBe(Math.floor(counts[last] / winners));
+  await page.mouse.move(deskBox.x + stack[0], deskBox.y + stack[1], { steps: 6 });
+  await expect.poll(line).toBe(0);
+  await page.mouse.up();
+  expect(await left()).toEqual(counts.map((n, i) => (i === last ? n : n % winners)));
+  expect(await line()).toBe(-1);
+  // However fast the hand is, the chips leave the stack one round after another.
+  const from = Date.now();
+  await cut(last, 30);
   await left();
-  expect(await piles(last)).toEqual(none.map(() => each));
+  expect(Date.now() - from).toBeGreaterThan((Math.floor(counts[last] / winners) - 1) * 180);
+  expect(await left()).toEqual(counts.map((n) => n % winners));
+  await level();
   await page.getByRole("button", { name: "다 나눴습니다" }).click();
   // An odd chip is asked for: "대신 해 주기" knows its owner.
   if (counts.some((n) => n % winners > 0)) {
@@ -995,8 +976,9 @@ test("3D dealing: the odd chip of a shared pot is dragged to the winner who gets
   const { table, autoUntil } = await open(page, "split", 6, digit);
   await autoUntil(/^split$/);
   await page.getByRole("button", { name: "팟 나누기" }).click();
-  const { desk, left, carry, piles, share } = chipDesk(page);
-  await share();
+  const { desk, left, cut } = chipDesk(page);
+  const counts = await left();
+  for (const row of counts.keys()) await cut(row, 30);
   await expect(page.getByText("남은 칩은 받을 사람에게 끌어다 주세요")).toBeVisible();
   const odd = (await left()).findIndex((n) => n > 0);
   const to = right[0] > right[1] ? 0 : 1;
@@ -1010,15 +992,15 @@ test("3D dealing: the odd chip of a shared pot is dragged to the winner who gets
     await page.mouse.move(pile.x + pile.width / 2, box.y + y, { steps: 6 });
     await page.mouse.up();
   };
-  // To the wrong one first: said, and then moved over to the other.
+  // To the wrong one first: said, and taken back with a tap on the pile.
   await give(1 - to);
   expect((await left())[odd]).toBe(0);
   await Promise.all([says(page, "남는 칩"), page.getByRole("button", { name: "다 나눴습니다" }).click()]);
-  await carry(odd, 2 - to, 1 + to, 1);
-  // Told again only once the chips lie still.
-  await left();
-  const has = await piles(odd);
-  expect(has[to] - has[1 - to]).toBe(1);
+  const pile = (await page.locator(`[data-at="pile:${1 - to}"]`).boundingBox())!;
+  const [, y] = (await desk.getAttribute("data-stacks"))!.split(";")[odd].split(",").map(Number);
+  await page.mouse.click(pile.x + pile.width / 2, box.y + y);
+  await expect.poll(async () => (await left())[odd]).toBe(1);
+  await give(to);
   await page.getByRole("button", { name: "다 나눴습니다" }).click();
   await expect(table).toHaveAttribute("data-step", "push");
 });

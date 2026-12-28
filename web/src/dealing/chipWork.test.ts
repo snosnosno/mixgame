@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, lay, leftOver, MAX_PILES, oddLeft, pull, ROUND, rounds, type Row, rowsOf, share, shares, splitStacks, sum, undo, undoFrom } from "./chipWork";
+import { countReport, countTask, cutOff, cutRight, float, giveOdd, groupOf, handful, lay, leftOver, MAX_PILES, notch, oddLeft, pull, ROUND, rounds, type Row, rowsOf, share, shares, splitStacks, sum, undo, undoFrom } from "./chipWork";
 import { nextParts } from "./showdown";
 import { expectedAction, perform, type DealState, type DealStep } from "./deal";
 import { dealHand, SCENARIOS } from "./scenario";
@@ -66,7 +66,7 @@ describe("cutting chips", () => {
       }
   });
 
-  it("with the keyboard a pot is split a chip at a time for every winner; odd chips stay", () => {
+  it("a pot is split a chip at a time for every winner, so the piles are always level; odd chips stay", () => {
     const [row] = rowsOf([{ value: 100, count: 11 }], 3);
     expect(share(row, 2)).toEqual({ value: 100, left: 5, piles: [2, 2, 2] });
     expect(share(row, 99)).toEqual({ value: 100, left: 2, piles: [3, 3, 3] });
@@ -77,16 +77,23 @@ describe("cutting chips", () => {
     expect([leftOver(rows), cutOff(rows)]).toEqual([100, 10_200]);
   });
 
-  it("odd chips stay in the stack, and come back before the even ones", () => {
+  it("odd chips are given one by one, each to another winner, and come back before the even ones", () => {
     const [row] = rowsOf([{ value: 100, count: 11 }], 3);
+    expect(giveOdd(row, 0)).toBe(row);
     const even = share(row, 3);
     expect([oddLeft(row), oddLeft(even)]).toEqual([false, true]);
-    const two: Row = { value: 100, left: 0, piles: [4, 3, 4] };
+    const one = giveOdd(even, 2);
+    expect(one).toEqual({ value: 100, left: 1, piles: [3, 3, 4] });
+    expect(giveOdd(one, 2)).toBe(one);
+    const two = giveOdd(one, 0);
+    expect(two).toEqual({ value: 100, left: 0, piles: [4, 3, 4] });
+    expect(giveOdd(two, 1)).toBe(two);
     expect(shares([two])).toEqual([400, 300, 400]);
     expect(share(two, 1)).toBe(two);
     expect(share(two, -1)).toEqual(even);
     // A lone chip: nothing even to share.
-    expect(share({ value: 100, left: 0, piles: [0, 1] }, -1)).toEqual({ value: 100, left: 1, piles: [0, 0] });
+    const lone = giveOdd({ value: 100, left: 1, piles: [0, 0] }, 1);
+    expect(share(lone, -1)).toEqual({ value: 100, left: 1, piles: [0, 0] });
   });
 });
 
@@ -140,6 +147,12 @@ describe("chip work in a hand", () => {
     // Often enough to be practised, but not in every other hand.
     expect(hands / (SCENARIOS.length * 40)).toBeGreaterThan(0.1);
     expect(hands / (SCENARIOS.length * 40)).toBeLessThan(0.3);
+  });
+
+  it("a pull holds on to each whole chip, then lets go to the next", () => {
+    expect([0, 1, 7].map(notch)).toEqual([0, 1, 7]);
+    expect(notch(3.5)).toBeLessThan(3.2);
+    expect(notch(3.99)).toBeGreaterThan(3.9);
   });
 
   it("a shared pot is cut into equal shares; the odd chip has its owner", () => {
