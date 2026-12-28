@@ -53,7 +53,7 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
   const low = Math.min(...cut);
   const done = () => (left > 0 && left < parts.length && cut.every((n) => n - low <= MIN_CHIP) ? setOdd([]) : split([]));
   // Every stack is shared out: what is left goes to a winner by hand, here or when asked.
-  const onlyOdd = left > 0 && rows.every((r) => r.left === 0 || oddLeft(r));
+  const onlyOdd = left > 0 && rows.every((r) => (r.left === 0 || oddLeft(r)) && Math.max(...r.piles) - Math.min(...r.piles) <= 1);
   const giveOdd = (i: number) => {
     const given = [...odd!, i];
     if (given.length < left) return setOdd(given);
