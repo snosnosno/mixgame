@@ -66,6 +66,9 @@ class Pile extends Group {
   }
 }
 
+/** A pot comes apart, or its next part to the middle, slowly enough to follow. */
+const APART_MS = 650;
+
 /** Every chip on the table. At rest it shows the hand's amounts; chips on the way are extra piles. */
 export class ChipBank extends Group {
   private readonly shape = chipShape();
@@ -158,7 +161,9 @@ export class ChipBank extends Group {
       const from: Key = `${kind === "extra" ? "bet" : "extra"}:${Number(seat)}`;
       if ((kind === "extra" || kind === "bet") && !old && before.has(from)) this.slide(pile, this.home(from), this.home(key));
       // The top board is paid: the bottom one's part comes to the middle to be cut.
-      if (kind === "pot" && s.step === "halve" && s.boardOn === 2 && before.has(`second:${Number(seat)}`)) this.slide(pile, this.home(`second:${Number(seat)}`), this.home(key));
+      if (kind === "pot" && s.step === "halve" && s.boardOn === 2 && before.has(`second:${Number(seat)}`)) this.slide(pile, this.home(`second:${Number(seat)}`), this.home(key), APART_MS);
+      // A pot was cut: the part beside it comes out of it.
+      if ((kind === "low" || kind === "second") && !old && before.has(`pot:${Number(seat)}`)) this.slide(pile, this.home(`pot:${Number(seat)}`), this.home(key), APART_MS);
     }
     for (const seat of opened) this.makeRoom(seat);
   }
@@ -171,9 +176,12 @@ export class ChipBank extends Group {
     if (from.distanceTo(to) > 0.1) this.slide(pile, from, to);
   }
 
-  private slide(pile: Pile, from: Vector3, to: Vector3) {
+  private slide(pile: Pile, from: Vector3, to: Vector3, ms = 280) {
     pile.position.copy(from);
-    this.move(280, (u) => pile.position.lerpVectors(from, to, 1 - (1 - u) ** 2));
+    this.move(ms, (u) => {
+      // Picked up on the way: it follows the hand.
+      if (!this.held.some((h) => h.pile === pile)) pile.position.lerpVectors(from, to, 1 - (1 - u) ** 2);
+    });
   }
 
   /** Slide a pile that no longer belongs to a place to `to`; what lies there changes when it arrives. */
@@ -295,7 +303,8 @@ export class ChipBank extends Group {
     this.send(share, `stack:${seat}`, 520);
     this.show(s);
     const rest = key && this.piles.get(key);
-    if (!rest || !at) return;
+    // The bottom board's part is on its way there already (`show`).
+    if (!rest || !at || s.step === "halve") return;
     const to = this.home(key);
     this.move(320, (u) => rest.position.lerpVectors(at, to, 1 - (1 - u) ** 2));
   }

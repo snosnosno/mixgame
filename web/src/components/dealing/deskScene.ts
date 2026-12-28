@@ -27,6 +27,14 @@ interface Options {
 interface Chip {
   at: Vector3;
   goal: Vector3;
+  /** It stays where it is until then (ms): the chips of a split leave the stack one round after another. */
+  start: number;
+  /** Where it waits. */
+  rest: Vector3;
+  /** Its leaving is still to be heard. */
+  due: boolean;
+  /** How high it is carried over the others. */
+  up: number;
   tilt: number;
   lean: number;
 }
@@ -45,6 +53,10 @@ const COUNT_GAP = 4.9;
 const HOLD = 0.6;
 /** The hand moves this far (cm on the cloth, but never less than a finger can feel) for each chip. */
 const STEP = { cm: 1.5, px: 15 };
+/** A split: one chip for every winner in this time, however fast the hand is (user decision 2026-12-28). */
+const ROUND_MS = 180;
+/** How slowly a chip closes in on its place (ms), the same on every screen: some draw twice as often as others. */
+const GLIDE = { split: 90, other: 43 };
 /** A finger this near (px) to a stack or pile means it. */
 const NEAR = 36;
 
@@ -68,6 +80,8 @@ export class DeskScene {
   private picked = 0;
   private gap = ROW.wide;
   private frame = 0;
+  /** When the last frame was drawn; 0 at rest. */
+  private drawn = 0;
   private dead = false;
 
   constructor(private readonly opt: Options) {
@@ -127,9 +141,13 @@ export class DeskScene {
       this.scene.add(m);
       return m;
     });
-    this.chips = this.goals().map((row) => row.map(({ at, lean }) => ({ at: at.clone(), goal: at, tilt: lean, lean })));
+    this.chips = this.goals().map((row) => row.map(({ at, lean }) => ({ at: at.clone(), goal: at, start: 0, rest: at, due: false, up: 0, tilt: lean, lean })));
   }
 
+  /** The chips of a split leave one round after another. */
+  private get paced() {
+    return this.opt.split && !this.opt.reduced;
+  }
   private rowZ = (i: number) => (i - (this.rows.length - 1) / 2) * this.gap;
   private get piles() {
     return this.opt.split ? this.rows[0].piles.length : MAX_PILES;
@@ -192,13 +210,32 @@ export class DeskScene {
   }
 
   private arrange() {
-    this.goals().forEach((row, i) =>
+    this.goals().forEach((row, i) => {
+      if (this.paced) this.queue(this.chips[i], row.map(({ at }) => at));
       row.forEach(({ at, lean }, j) => {
         this.chips[i][j].goal = at;
         this.chips[i][j].lean = lean;
-      }),
-    );
+      });
+    });
     this.wake();
+  }
+
+  /** Chips that leave the stack wait for the rounds before them; the top one is the last of its row and goes first. */
+  private queue(chips: readonly Chip[], goals: readonly Vector3[]) {
+    const off = (at: Vector3) => at.x > (STACK_X + SHARE.x) / 2;
+    const leaving = chips.filter((c, j) => off(goals[j]) && !off(c.goal)).reverse();
+    const before = chips.filter((c, j) => off(goals[j]) && off(c.goal)).map((c) => c.start + ROUND_MS);
+    const first = Math.max(performance.now(), ...before);
+    chips.forEach((c, j) => {
+      if (off(goals[j])) return;
+      c.start = 0;
+      c.due = false;
+    });
+    leaving.forEach((c, k) => {
+      c.start = first + Math.floor(k / this.piles) * ROUND_MS;
+      c.rest = c.goal;
+      c.due = true;
+    });
   }
 
   // ── The hand ────────────────────────────────────────────────────────────
@@ -208,7 +245,8 @@ export class DeskScene {
     const now = clamp(n, 0, this.opt.split ? rounds(this.rows[row]) : this.rows[row].left);
     if (this.hand?.row === row && this.hand.n === now) return;
     if (now > 0 || this.hand) {
-      playCardSound("chip");
+      // A split is heard as its chips leave the stack.
+      if (!this.paced) playCardSound("chip");
       navigator.vibrate?.(4);
     }
     this.hand = { row, n: now, slide: 0 };
@@ -225,7 +263,7 @@ export class DeskScene {
     const to = k >= 0 && giveOdd(this.rows[row], k) !== this.rows[row] ? k : undefined;
     if (this.hand?.row === row && this.hand.to === to) return;
     if (to !== undefined) {
-      playCardSound("chip");
+      if (!this.paced) playCardSound("chip");
       navigator.vibrate?.(4);
     }
     this.hand = { row, n: 0, slide: 0, to };
@@ -253,7 +291,7 @@ export class DeskScene {
     if (h?.to !== undefined) return this.change(h.row, giveOdd(this.rows[h.row], h.to));
     if (!h || h.n === 0) return this.arrange();
     const row = this.rows[h.row];
-    this.change(h.row, this.opt.count ? lay(row, h.n) : this.opt.split ? share(row, h.n) : pull(row, h.n), !this.opt.count);
+    this.change(h.row, this.opt.count ? lay(row, h.n) : this.opt.split ? share(row, h.n) : pull(row, h.n), !this.opt.count && !this.paced);
   }
 
   private giveBack(row: number, pile: number) {
@@ -385,7 +423,7 @@ export class DeskScene {
       } else if (name === " ") this.toggle(this.picked, this.open?.row === this.picked ? this.open.pile + 1 : 0);
     } else if (this.opt.split && (name === "ArrowRight" || name === "ArrowLeft")) {
       const next = share(row, name === "ArrowRight" ? 1 : -1);
-      if (next.left !== row.left) this.change(this.picked, next);
+      if (next.left !== row.left) this.change(this.picked, next, !this.paced || next.left > row.left);
     } else if (name === "ArrowRight") this.slip(this.picked, n + 1);
     else if (name === "ArrowLeft" && n > 0) this.slip(this.picked, n - 1);
     else if (name === "ArrowLeft") {
@@ -425,26 +463,39 @@ export class DeskScene {
     this.frame = 0;
     if (this.dead) return;
     this.tuner.frame(now);
-    const share = this.opt.reduced ? 1 : 0.32;
+    const ms = this.drawn ? now - this.drawn : 1000 / 60;
+    this.drawn = now;
+    const share = this.opt.reduced ? 1 : 1 - Math.exp(-ms / (this.opt.split ? GLIDE.split : GLIDE.other));
     let far = 0;
+    let leaves = false;
     this.chips.forEach((row, i) => {
       row.forEach((c, j) => {
-        c.at.lerp(c.goal, share);
+        const waits = c.start > now;
+        if (c.due && !waits) {
+          c.due = false;
+          leaves = true;
+        }
+        c.at.lerp(waits ? c.rest : c.goal, share);
         c.tilt += (c.lean - c.tilt) * share;
         const d = c.at.distanceTo(c.goal);
-        far = Math.max(far, d);
         // Carried over the other chips, not through them.
-        const at = c.at.clone().setY(c.at.y + Math.min(d, 6) * 0.35);
+        c.up += ((waits ? 0 : Math.min(d, 6) * 0.35) - c.up) * share;
+        far = Math.max(far, d, c.up);
+        const at = c.at.clone().setY(c.at.y + c.up);
         const turn = new Quaternion().setFromEuler(new Euler(0, 0, c.tilt)).multiply(new Quaternion().setFromEuler(new Euler(0, c.lean ? 0 : j * 1.7, 0)));
         this.meshes[i].setMatrixAt(j, new Matrix4().compose(at, turn, new Vector3(1, 1, 1)));
       });
       this.meshes[i].instanceMatrix.needsUpdate = true;
     });
+    if (leaves) playCardSound("chip");
     this.placeLabels();
     this.renderer.render(this.scene, this.camera);
     this.tell(far > 0.02);
     if (far > 0.02) this.wake();
-    else this.tuner.rest();
+    else {
+      this.drawn = 0;
+      this.tuner.rest();
+    }
   };
 
   private placeLabels() {

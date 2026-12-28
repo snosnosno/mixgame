@@ -50,6 +50,9 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   /** The pots are worked out on the desk instead (`turns`: in which round). */
   const [sums, setSums] = useState<number | null>(null);
 
+  // A tap on the pot does what the button does.
+  const openCut = useEffectEvent(() => setCutting({ for: chipWork, open: true }));
+
   useEffect(() => {
     let gone = false;
     let current = start;
@@ -72,7 +75,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     import("./scene")
       .then(({ DealingScene }) => {
         if (gone || !canvas.current || !labels.current) return;
-        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, onCut: () => openCut(), reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
         began.current = performance.now();
         setState(current);
         canvas.current.focus({ preventScroll: true });

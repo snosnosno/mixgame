@@ -12,6 +12,8 @@ export interface Options {
   state: DealState;
   /** Applies the dealer's move to the hand; the scene shows what came of it. */
   perform: (a: DealAction) => DealOutcome;
+  /** A pot that has to be cut was tapped. */
+  onCut: () => void;
   reduced: boolean;
 }
 export interface Motion {

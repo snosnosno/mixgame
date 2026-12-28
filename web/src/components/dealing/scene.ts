@@ -200,6 +200,7 @@ export class DealingScene {
     const { prep, step, shown } = this.state;
     if (prep < PREP.length) return "prep";
     if (CLOSE.includes(step)) return "board";
+    if (step === "potSize") return "pad";
     return (step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
   }
 
@@ -208,7 +209,7 @@ export class DealingScene {
     const hands = shown.flatMap((on, seat) => (on ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
     // Bets the winner still gets have to be in sight too.
     const bets = this.state.sole === null ? [] : owing(this.state).map((i) => betPlace(this.layout, this.state, i));
-    this.views = buildViews(this.layout, this.camera.aspect, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : [])]);
+    this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : [])]);
     return this.sight === "board" ? between(this.views.table, this.views.board, 0.5) : this.views[this.sight];
   }
 
@@ -545,6 +546,8 @@ export class DealingScene {
     const from = this.touch!;
     this.touch = null;
     const p = this.onTable(e);
+    const toCut = this.state.step === "halve" || this.state.step === "split";
+    if (p && toCut && distance(p, from) < TAP.cm && this.bank.potAt(p)) return this.opt.onCut();
     if (p && e.timeStamp - from.t < TAP.ms && distance(p, from) < TAP.cm) {
       const seat = this.state.step === "deal" ? null : seatAt(this.layout, p);
       if (seat === null) this.knock(p);
