@@ -1,8 +1,8 @@
-import { FULL_DECK, shuffle } from "@/poker/core/cards";
+import { deckFor, shuffle } from "@/poker/core/cards";
 import { createRng, randomInt, type Rng } from "@/poker/core/rng";
 import { compareScore } from "@/poker/eval/score";
 import { bestHandFor } from "@/poker/showdown";
-import type { VariantSpec } from "@/poker/variants/spec";
+import type { HighRule, LowRule, VariantSpec } from "@/poker/variants/spec";
 import { live } from "./betting";
 import { boardCards, expectedAction, perform, startDeal, type DealState } from "./deal";
 import { potsOf } from "./showdown";
@@ -47,11 +47,12 @@ function anyTie(start: DealState): boolean {
   const { players, spec, stub } = start;
   const board = boardCards(start);
   const hands = Array.from({ length: players }, (_, i) => Array.from({ length: spec.holeCards }, (_, round) => stub[round * players + i]));
-  const tie = (rule: "standard" | "a5-8") => {
+  const tie = (rule: HighRule | LowRule | null) => {
+    if (!rule) return false;
     const scores = hands.map((hand) => bestHandFor(rule, spec, hand, board)?.score);
     return scores.some((a, i) => a && scores.slice(i + 1).some((b) => b && compareScore(a, b) === 0));
   };
-  return tie("standard") || (spec.low !== null && tie("a5-8"));
+  return tie(spec.high) || tie(spec.low);
 }
 
 /** Hands from the seed, one after the other: null for each that does not end the wanted way. */
@@ -60,7 +61,7 @@ function* tries(spec: VariantSpec, players: number, kind: Scenario, seed: string
   const want = kind === "sidePot" && players < 3 ? "allIn" : kind;
   for (let i = 0; i < TRIES; i++) {
     const rng = createRng(`${seed}:${i}`);
-    const start = startDeal(spec, players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(FULL_DECK, rng) });
+    const start = startDeal(spec, players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(deckFor(spec.deck), rng) });
     yield (want !== "split" || anyTie(start)) && kindOf(playOut(start)) === want ? start : null;
   }
   throw new Error(`No ${want} hand for ${players} players from seed ${seed}`);

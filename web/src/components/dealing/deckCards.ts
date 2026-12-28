@@ -27,14 +27,15 @@ function side(cell: number, up: 1 | -1) {
   return g;
 }
 
-/** All 52 cards apart, drawn in one go: one picture holds every face and the back, so a phone can keep up. */
+/** All the cards of a deck apart, drawn in one go: one picture holds every face and the back, so a phone can keep up. */
 export class DeckCards extends BatchedMesh {
+  private readonly codes: readonly string[];
   private readonly ids: number[];
   private readonly picture: CanvasTexture;
   private readonly g: CanvasRenderingContext2D;
   private gone = false;
 
-  constructor(back: Texture) {
+  constructor(back: Texture, deck: readonly string[]) {
     const el = document.createElement("canvas");
     [el.width, el.height] = [W, H];
     const g = el.getContext("2d");
@@ -42,14 +43,15 @@ export class DeckCards extends BatchedMesh {
     const picture = new CanvasTexture(el);
     picture.colorSpace = SRGBColorSpace;
     picture.anisotropy = 8;
-    super(52, 52 * 8, 52 * 12, cardMaterial(picture));
+    super(deck.length, deck.length * 8, deck.length * 12, cardMaterial(picture));
     this.g = g;
     this.picture = picture;
     this.castShadow = true;
     this.receiveShadow = true;
     this.frustumCulled = false;
     this.paint(BACK, back);
-    this.ids = CODES.map((_, i) => {
+    this.codes = CODES.filter((c) => deck.includes(c));
+    this.ids = this.codes.map((_, i) => {
       const both = [side(i, 1), side(BACK, -1)];
       const card = mergeGeometries(both);
       const id = this.addInstance(this.addGeometry(card));
@@ -63,13 +65,13 @@ export class DeckCards extends BatchedMesh {
     this.g.drawImage(from.image as HTMLCanvasElement, x, y, CELL.w, CELL.h);
   }
 
-  /** Only the ribbon shows faces. A few at a time, so a phone never holds 52 big pictures at once. */
+  /** Only the ribbon shows faces. A few at a time, so a phone never holds all the big pictures at once. */
   async loadFaces(ready: () => void) {
     const blank = plainFace("");
-    CODES.forEach((_, i) => this.paint(i, blank));
+    this.codes.forEach((_, i) => this.paint(i, blank));
     blank.dispose();
-    for (let i = 0; i < CODES.length && !this.gone; i += 6) {
-      const some = await Promise.all(CODES.slice(i, i + 6).map((code) => cardFace(code).catch(() => plainFace(prettyCard(code)))));
+    for (let i = 0; i < this.codes.length && !this.gone; i += 6) {
+      const some = await Promise.all(this.codes.slice(i, i + 6).map((code) => cardFace(code).catch(() => plainFace(prettyCard(code)))));
       some.forEach((face, k) => {
         this.paint(i + k, face);
         face.dispose();

@@ -1,5 +1,6 @@
 import { Group, Plane, Raycaster, Scene, Vector2, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
 import { betPlace, handSpot, readSpot } from "@/dealing/handSpots";
+import { deckFor } from "@/poker/core/cards";
 import { live } from "@/dealing/betting";
 import { boardCards, expectedAction, mayShow, owing, perform, reachable, takesAll, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { guide } from "@/dealing/guide";
@@ -674,6 +675,7 @@ export class DealingScene {
     this.stage = new ShuffleStage({
       layout: this.layout,
       back: this.back.map!,
+      deck: deckFor(this.state.spec.deck),
       at: this.state.prep,
       move: (ms, step, end, real) => this.move(ms, step, end, real),
       perform: (move, spread) => this.run({ type: "prep", move, spread }).mistake === null,

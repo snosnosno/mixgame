@@ -1,4 +1,4 @@
-import { FULL_DECK, parseCard, shuffle } from "@/poker/core/cards";
+import { deckFor, parseCard, shuffle } from "@/poker/core/cards";
 import { MIN_CHIP } from "@/poker/core/chips";
 import { createRng } from "@/poker/core/rng";
 import { lowValue } from "@/poker/eval/lowA5";
@@ -44,16 +44,16 @@ function lowPoints(hand: readonly string[]): number {
 const LOW_SHARE = 0.5;
 const bothWays = (hand: readonly string[]) => points(hand) + LOW_SHARE * Math.max(...hand.flatMap((a, i) => hand.slice(i + 1).map((b) => lowPoints([a, b]))));
 
-/** The points of 1,000 random hands, by how many cards a hand has and whether there is a low. */
+/** The points of 1,000 random hands, by the deck, how many cards a hand has and whether there is a low. */
 const dealt = new Map<string, readonly number[]>();
 /** The share of random hands these cards have more points than. */
 function preflop(spec: VariantSpec, hand: readonly string[]): number {
   const worth = spec.low ? bothWays : points;
-  const kind = `${hand.length}${spec.low ?? ""}`;
+  const kind = `${spec.deck}${hand.length}${spec.low ?? ""}`;
   let random = dealt.get(kind);
   if (!random) {
     const rng = createRng("preflop");
-    random = Array.from({ length: 1000 }, () => worth(shuffle(FULL_DECK, rng).slice(0, hand.length)));
+    random = Array.from({ length: 1000 }, () => worth(shuffle(deckFor(spec.deck), rng).slice(0, hand.length)));
     dealt.set(kind, random);
   }
   const mine = worth(hand);
@@ -67,7 +67,7 @@ interface Made {
   low: Score | null;
 }
 const made = (spec: VariantSpec, hand: readonly string[], board: readonly string[]): Made => ({
-  high: bestHandFor("standard", spec, hand, board)!.score,
+  high: bestHandFor(spec.high!, spec, hand, board)!.score,
   low: (spec.low && bestHandFor("a5-8", spec, hand, board)?.score) ?? null,
 });
 /** What the first of two hands gets of a pot between them: 1 for all, a half for a tie. */
@@ -85,7 +85,7 @@ function postflop(s: DealState, seat: number): number {
   let known = boards.get(s.board);
   if (!known) {
     const rng = createRng(`${s.seed}:pool:${s.board.length}`);
-    const left = FULL_DECK.filter((c) => !s.board.includes(c));
+    const left = deckFor(s.spec.deck).filter((c) => !s.board.includes(c));
     known = { rivals: Array.from({ length: RIVALS }, () => made(s.spec, shuffle(left, rng).slice(0, s.spec.holeCards), s.board)), strength: new Map() };
     boards.set(s.board, known);
   }

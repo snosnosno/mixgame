@@ -10,7 +10,7 @@ import { byHand, noteOf, report, stageOf, type Note } from "@/dealing/report";
 import type { Landing } from "@/dealing/pitch";
 import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
-import { prettyCard } from "@/poker/core/cards";
+import { deckFor, prettyCard } from "@/poker/core/cards";
 import { wins } from "@/dealing/winners";
 import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
@@ -191,7 +191,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         </p>
         {/* How the deck was spread, for as long as it lies there. */}
         <p aria-live="polite" data-spread className={spread && state?.step === "turnover" ? "tabular animate-fade-up break-keep text-balance rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
-          {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen })} · ${t(spreadTip(spread))}`}
+          {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen, all: spread.of })} · ${t(spreadTip(spread))}`}
         </p>
       </div>
       {/* On its side: down here, off the all-ins of the far seats. */}
@@ -231,13 +231,14 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
 }
 
 /** What would have made the spread better. */
-const spreadTip = ({ score, seen }: Spread): MessageKey => (score >= 85 ? "dealSpreadGood" : seen < 46 ? "dealSpreadWider" : "dealSpreadRounder");
+const spreadTip = ({ score, seen, of }: Spread): MessageKey => (score >= 85 ? "dealSpreadGood" : seen < of * 0.88 ? "dealSpreadWider" : "dealSpreadRounder");
 
 const winners = (s: DealState) => [...new Set(s.won.map((w) => w.seat + 1))].sort((a, b) => a - b).join(", ");
 
 /** The seat to deal to, the side pot to push, or the winners. */
 function stepNumber(s: DealState): string {
   if (s.step === "done") return winners(s);
+  if (s.step === "turnover") return String(deckFor(s.spec.deck).length);
   if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
   if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
   if (s.step === "potSize") return String(s.turn! + 1);

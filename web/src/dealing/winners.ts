@@ -17,7 +17,7 @@ export interface Win extends Payout {
 
 const shownDown = (s: DealState) => live(s.table).length > 1 && s.board.length === 5;
 /** The hand a seat has at the showdown, or null when there was none. */
-export const handOf = (s: DealState, seat: number): HighHand | null => (shownDown(s) ? bestHandFor("standard", s.spec, s.hands[seat], s.board) : null);
+export const handOf = (s: DealState, seat: number): HighHand | null => (shownDown(s) ? (bestHandFor(s.spec.high!, s.spec, s.hands[seat], s.board) as HighHand | null) : null);
 /** The low a seat has at the showdown, 8 or better, in a Hi/Lo game. */
 const lowOf = (s: DealState, seat: number): LowHand | null => (s.spec.low && shownDown(s) ? bestHandFor("a5-8", s.spec, s.hands[seat], s.board) : null);
 

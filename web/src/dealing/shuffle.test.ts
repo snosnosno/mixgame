@@ -105,7 +105,7 @@ describe("the spread follows the hand", () => {
 
   it("an even half circle scores best, by hand too; flat, cramped, hollow and crossed ones score less", () => {
     const model = judge(arcPath(s));
-    expect(model).toEqual({ seen: 52, score: 100 });
+    expect(model).toEqual({ seen: 52, of: 52, score: 100 });
     const hand = judge(drawn(90, (u) => bow(u, 0.3)));
     const flat = judge(drawn(60, (u) => line(u, 56)));
     const cramped = judge(drawn(40, (u) => line(u, 26)));

@@ -1,4 +1,4 @@
-import { FULL_DECK, shuffle, type Rng } from "@/poker/core/cards";
+import { deckFor, shuffle, type Rng } from "@/poker/core/cards";
 import { createRng, randomSeed } from "@/poker/core/rng";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { act, type NLAction, type NLTable } from "@/poker/betting/noLimit";
@@ -118,7 +118,7 @@ export interface DealSetup {
 }
 
 export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: DealSetup = {}): DealState {
-  if (!Number.isInteger(players) || players < 2 || players > 9 || players * spec.holeCards + 8 > FULL_DECK.length) throw new Error(`Bad player count ${players}`);
+  if (!Number.isInteger(players) || players < 2 || players > 9 || players * spec.holeCards + 8 > deckFor(spec.deck).length) throw new Error(`Bad player count ${players}`);
   const button = setup.button ?? Math.floor(rng() * players);
   const table = openTable(players, button);
   const front = table.seats.map((s) => s.committed);
@@ -128,7 +128,7 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
     players,
     button,
     seed: randomSeed(rng),
-    stub: setup.deck ?? shuffle(FULL_DECK, rng),
+    stub: setup.deck ?? shuffle(deckFor(spec.deck), rng),
     hands: front.map(() => []),
     burns: [],
     board: [],

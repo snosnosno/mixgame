@@ -1,19 +1,19 @@
 import { CARD, type TableLayout } from "./layout";
 import { distance, type Vec } from "./pitch";
-import { DOWN, type Pose, type PrepSpots } from "./shuffle";
+import { DOWN, FULL, type Pose, type PrepSpots } from "./shuffle";
 
 /** The way the hand went over the cloth, and how long it is. */
 export interface Path {
   points: readonly Vec[];
   length: number;
 }
-/** How well the deck was spread: cards whose number shows, and marks out of 100. */
+/** How well the deck was spread: cards whose number shows, of how many, and marks out of 100. */
 export interface Spread {
   seen: number;
+  of: number;
   score: number;
 }
 
-const CARDS = 52;
 /** The hand trails the finger like this (cm), so a shaky finger still draws a smooth line. */
 const TRAIL = 1.6;
 /** Cards leave the hand this far apart; the rest is shared out over the line at the end. */
@@ -74,9 +74,9 @@ export const movePath = (p: Path, from: PrepSpots["arc"], to: PrepSpots["arc"], 
   pathOf(p.points.map((q) => onCloth(l, { x: to.x + ((q.x - from.x) / from.r) * to.r, z: to.z + ((q.z - from.z) / from.r) * to.r })));
 
 /** Spread evenly over the whole line. */
-export const evenGap = (p: Path) => p.length / (CARDS - 1);
+export const evenGap = (p: Path, cards = FULL) => p.length / (cards - 1);
 /** While the hand still moves, what is not laid yet rides in it. */
-export const layingGap = (p: Path) => Math.max(LAID, evenGap(p));
+export const layingGap = (p: Path, cards = FULL) => Math.max(LAID, evenGap(p, cards));
 
 /** Card i of the spread, `gap` cm from the one before; `wave` is where along the line the cards are turning over. */
 export function ribbonPose(path: Path, i: number, gap: number, wave: number): Pose {
@@ -104,8 +104,8 @@ export function follow(path: Path, p: Vec, from: number): number {
 }
 
 /** Cards whose number is not under a later card, and that are not upside down for the dealer. */
-function cardsSeen(path: Path): number {
-  const poses = Array.from({ length: CARDS }, (_, i) => ribbonPose(path, i, evenGap(path), -99));
+function cardsSeen(path: Path, cards: number): number {
+  const poses = Array.from({ length: cards }, (_, i) => ribbonPose(path, i, evenGap(path, cards), -99));
   const covers = (c: Pose, p: Vec) => {
     const [dx, dz] = [p.x - c.x, p.z - c.z];
     const [cos, sin] = [Math.cos(c.yaw), Math.sin(c.yaw)];
@@ -139,7 +139,7 @@ function roundness(path: Path): number {
   return Math.min(Math.max(1 - (off - 0.07) / 0.7, 0), 1);
 }
 
-export function judge(path: Path): Spread {
-  const seen = cardsSeen(path);
-  return { seen, score: Math.round((seen / CARDS) * 50 + roundness(path) * 50) };
+export function judge(path: Path, cards = FULL): Spread {
+  const seen = cardsSeen(path, cards);
+  return { seen, of: cards, score: Math.round((seen / cards) * 50 + roundness(path) * 50) };
 }
