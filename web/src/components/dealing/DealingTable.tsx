@@ -26,7 +26,7 @@ const NOTE_MS = 2600;
 /** The button slides into place before the result comes up. */
 const END_MS = 900;
 /** Steps done on a desk over the table. */
-const DESK: readonly DealStep[] = ["count", "potSize", "pots", "change", "split"];
+const DESK: readonly DealStep[] = ["count", "potSize", "pots", "change", "halve", "split"];
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
 export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Result, button: number) => void }) {
@@ -134,12 +134,12 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   };
 
   // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
-  const chipWork = state && DESK.includes(state.step) ? `${state.step}${state.payouts.length}` : "";
+  const chipWork = state && DESK.includes(state.step) ? `${state.step}${state.payouts.length}${state.half ?? ""}` : "";
   useEffect(() => {
     if (document.activeElement !== document.body) return;
     canvas.current?.focus({ preventScroll: true });
   }, [chipWork]);
-  const toCut = state?.step === "split";
+  const toCut = state?.step === "split" || state?.step === "halve";
   const cutOpen = toCut && cutting.for === chipWork && cutting.open;
   useEffect(() => {
     if (cutOpen) canvas.current?.parentElement?.querySelector<HTMLElement>("canvas[data-desk]")?.focus({ preventScroll: true });
@@ -173,7 +173,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
       )}
       {state && state.board.length > 0 && <p className="sr-only">{`${t("dealBoard")}: ${state.board.map(prettyCard).join(" ")}`}</p>}
       {/* On its side, a split has two buttons up there: the notes go under them. */}
-      <div className={`pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 ${state?.step === "split" ? "flat:top-14" : "flat:top-1.5"}`}>
+      <div className={`pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 ${toCut ? "flat:top-14" : "flat:top-1.5"}`}>
         {/* A phone on its side: in the empty middle of the header, off the far seats. */}
         <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight">
           {failed ? t("dealNo3d") : step}

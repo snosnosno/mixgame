@@ -6,7 +6,7 @@ import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { clock, type StageReport } from "@/dealing/report";
 import type { Win } from "@/dealing/winners";
-import { highName, readingOrder } from "@/poker/eval/describe";
+import { cardsInOrder, handTitle, highName, readingOrder } from "@/poker/eval/describe";
 import { IconCheck, IconPlay } from "../Icons";
 import { formatAmount } from "../NumPad";
 import { PlayingCard } from "../PlayingCard";
@@ -19,6 +19,20 @@ export interface Result {
   wins: Win[];
   /** The dealer made a right move of their own: the hand goes into the records. */
   byHand: boolean;
+}
+
+/** A hand that won: which half, its name and its five cards. */
+function WonWith({ tag, name, cards }: { tag: string; name: string; cards: readonly string[] }) {
+  return (
+    <>
+      <span className="text-white/75">{tag ? `${tag} · ${name}` : name}</span>
+      <span className="flex w-full gap-1">
+        {cards.map((c) => (
+          <PlayingCard key={c} code={c} width={38} />
+        ))}
+      </span>
+    </>
+  );
 }
 
 /** After the hand: what went wrong and why, stage by stage. */
@@ -48,17 +62,13 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
             {result.wins
               .filter((w) => w.pot === pot)
               .map((w) => (
-                <dd key={w.seat} data-win={w.seat} className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <dd key={`${w.seat}${w.half ?? ""}`} data-win={w.seat} data-half={w.half} className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
                   <span className="font-bold">{fill(t("dealSeat"), { n: w.seat + 1 })}</span>
                   <span className="tabular font-bold text-gold-300">+{formatAmount(w.amount)}</span>
-                  <span className="text-white/75">{w.hand ? highName(w.hand, lang) : t("dealAllFolded")}</span>
-                  {w.hand && (
-                    <span className="flex w-full gap-1">
-                      {readingOrder(w.hand).map((c) => (
-                        <PlayingCard key={c} code={c} width={38} />
-                      ))}
-                    </span>
-                  )}
+                  {!w.hand && !w.low && <span className="text-white/75">{t("dealAllFolded")}</span>}
+                  {w.hand && <WonWith tag={w.half || w.low ? t("dealHigh") : ""} name={highName(w.hand, lang)} cards={readingOrder(w.hand)} />}
+                  {w.low && <WonWith tag={t("dealLow")} name={handTitle("a5-8", w.low, lang)} cards={cardsInOrder("a5-8", w.low)} />}
+                  {w.noLow && <span className="w-full text-white/75">{t("dealNoLow")}</span>}
                 </dd>
               ))}
           </div>

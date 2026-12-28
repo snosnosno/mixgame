@@ -2,7 +2,7 @@ import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 import { betSpot, CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
 import type { DealState } from "@/dealing/deal";
-import { uncalled } from "@/dealing/showdown";
+import { lowPile, uncalled } from "@/dealing/showdown";
 import { handful } from "@/dealing/chipWork";
 import { CHIP_KINDS, chipLook, chipShape } from "./chipKinds";
 
@@ -48,7 +48,7 @@ function stackColumns(amount: number, out: Vec): Column[] {
   });
 }
 
-type Key = `${"stack" | "bet" | "extra" | "pot"}:${number}`;
+type Key = `${"stack" | "bet" | "extra" | "pot" | "low"}:${number}`;
 export type MoveFn = (ms: number, step: (u: number) => void, end?: () => void) => void;
 
 class Pile extends Group {
@@ -112,7 +112,7 @@ export class ChipBank extends Group {
 
   private home(key: Key): Vector3 {
     const [kind, n] = [key.split(":")[0], Number(key.split(":")[1])];
-    const p = kind === "stack" ? stackSpot(this.l, n) : kind === "bet" ? betSpot(this.l, n) : kind === "extra" ? extraSpot(this.l, n) : this.l.pots[n];
+    const p = kind === "stack" ? stackSpot(this.l, n) : kind === "bet" ? betSpot(this.l, n) : kind === "extra" ? extraSpot(this.l, n) : kind === "low" ? this.l.low : this.l.pots[n];
     return new Vector3(p.x, kind === "pot" ? POT_LIFT : 0, p.z);
   }
 
@@ -121,11 +121,15 @@ export class ChipBank extends Group {
     const extra = s.step === "return" ? uncalled(s) : null;
     // One big chip lies there for a smaller bet until the change is given.
     const more = (i: number) => (s.over?.seat === i ? s.over.chip - s.front[i] : 0);
+    // The pot being pushed may lie in two: the high half in its place, the low half beside it.
+    const now = s.payouts.at(-1)?.pot;
+    const low = (k: number) => (k === now ? lowPile(s) : 0);
     return [
       ...s.stacks.map((n, i): [Key, number] => [`stack:${i}`, n - more(i)]),
       ...s.front.map((n, i): [Key, number] => [`bet:${i}`, n + more(i) - (extra?.seat === i ? extra.amount : 0)]),
       ...s.front.map((_, i): [Key, number] => [`extra:${i}`, extra?.seat === i ? extra.amount : 0]),
-      ...this.l.pots.map((_, k): [Key, number] => [`pot:${k}`, s.pots[k] ?? 0]),
+      ...this.l.pots.map((_, k): [Key, number] => [`pot:${k}`, (s.pots[k] ?? 0) - low(k)]),
+      ...this.l.pots.map((_, k): [Key, number] => [`low:${k}`, low(k)]),
     ];
   }
 
@@ -138,7 +142,7 @@ export class ChipBank extends Group {
       old?.dispose();
       this.piles.delete(key);
       if (amount === 0) continue;
-      const pile = this.make(key.startsWith("stack") ? stackColumns(amount, this.l.out[Number(key.slice(6))]) : key.startsWith("pot") ? potColumns(amount) : this.betLook(Number(key.split(":")[1]), amount), amount);
+      const pile = this.make(key.startsWith("stack") ? stackColumns(amount, this.l.out[Number(key.slice(6))]) : key.startsWith("pot") || key.startsWith("low") ? potColumns(amount) : this.betLook(Number(key.split(":")[1]), amount), amount);
       pile.position.copy(this.home(key));
       this.piles.set(key, pile);
       this.add(pile);
@@ -192,13 +196,21 @@ export class ChipBank extends Group {
     return near.length > 0 ? near.reduce((a, b) => (a.d <= b.d ? a : b)).i : null;
   }
 
-  potAt(p: Vec): number | null {
-    const k = this.l.pots.findIndex((q, i) => this.piles.has(`pot:${i}`) && !this.waiting.includes(`pot:${i}`) && distance(p, q) < 6.5);
-    return k < 0 ? null : k;
+  /** The pot, or the low half of one, at `p`. */
+  potAt(p: Vec): { what: "pot" | "low"; n: number } | null {
+    const near = (["pot", "low"] as const).flatMap((what) =>
+      this.l.pots.flatMap((q, n) => {
+        const d = distance(p, what === "low" ? this.l.low : q);
+        return this.piles.has(`${what}:${n}`) && !this.waiting.includes(`${what}:${n}`) && d < 6.5 ? [{ what, n, d }] : [];
+      }),
+    );
+    if (near.length === 0) return null;
+    const { what, n } = near.reduce((a, b) => (b.d < a.d ? b : a));
+    return { what, n };
   }
 
   /** Chips under the hand: they follow it until they are sent somewhere or put back. */
-  lift(kind: "bet" | "extra" | "pot", n: number) {
+  lift(kind: "bet" | "extra" | "pot" | "low", n: number) {
     const key: Key = `${kind}:${n}`;
     const pile = this.piles.get(key);
     if (pile && !this.held.some((h) => h.key === key)) this.held = [...this.held, { pile, key }];

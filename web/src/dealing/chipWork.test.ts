@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, lay, leftOver, MAX_PILES, pull, ROUND, rounds, rowsOf, share, shares, splitStacks, sum, undo, undoFrom, type Row } from "./chipWork";
-import { expectedAction, nextParts, perform, type DealState, type DealStep } from "./deal";
+import { nextParts } from "./showdown";
+import { expectedAction, perform, type DealState, type DealStep } from "./deal";
 import { dealHand, SCENARIOS } from "./scenario";
 import { getVariant } from "@/poker/variants/registry";
 
