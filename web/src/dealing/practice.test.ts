@@ -85,7 +85,7 @@ describe("the result", () => {
     ]);
     // The skipped shuffle is left out, the deal went wrong: one good stage of two.
     expect(handScore(report(notes))).toEqual({ score: 1, total: 2 });
-    const spread = { seen: 50, score: 93 };
+    const spread = { seen: 50, of: 52, score: 93 };
     expect(report([noteOf(start, { type: "prep", move: "fan", spread }, null)])[0].spread).toEqual(spread);
     const pitched = (how: "good" | "short") => noteOf(dealt, { type: "card", to: 0, landing: { x: 0, z: 0, miss: 0, how } }, null);
     expect(report([pitched("good"), pitched("short"), { stage: "deal" }])[0].pitched).toEqual({ all: 2, good: 1 });

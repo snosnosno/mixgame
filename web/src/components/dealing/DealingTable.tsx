@@ -4,19 +4,20 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Keyb
 import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
+import { cardsOn, nextBoard } from "@/dealing/boards";
 import { choices, type Choice } from "@/dealing/choices";
 import { maySum, nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState, type DealStep } from "@/dealing/deal";
 import { byHand, noteOf, report, stageOf, type Note } from "@/dealing/report";
 import type { Landing } from "@/dealing/pitch";
 import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
-import { prettyCard } from "@/poker/core/cards";
+import { deckFor, prettyCard } from "@/poker/core/cards";
 import { wins } from "@/dealing/winners";
 import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
 import { PotSizeTask } from "./PotSizeTask";
 import { PotTask } from "./PotTask";
-import { dealStepKey } from "./stepKey";
+import { dealStepKey, stepBoard } from "./stepKey";
 import { PotList, TableLabels } from "./TableLabels";
 import type { DealingScene } from "./scene";
 
@@ -49,6 +50,9 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   /** The pots are worked out on the desk instead (`turns`: in which round). */
   const [sums, setSums] = useState<number | null>(null);
 
+  // A tap on the pot does what the button does.
+  const openCut = useEffectEvent(() => setCutting({ for: chipWork, open: true }));
+
   useEffect(() => {
     let gone = false;
     let current = start;
@@ -71,7 +75,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     import("./scene")
       .then(({ DealingScene }) => {
         if (gone || !canvas.current || !labels.current) return;
-        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, onCut: () => openCut(), reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
         began.current = performance.now();
         setState(current);
         canvas.current.focus({ preventScroll: true });
@@ -138,7 +142,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
   const canSum = state !== null && maySum(state);
   const sumOpen = canSum && sums === state.turns;
-  const chipWork = state && (sumOpen || DESK.includes(state.step)) ? `${state.step}${state.payouts.length}${state.half ?? ""}` : "";
+  const chipWork = state && (sumOpen || DESK.includes(state.step)) ? `${state.step}${state.payouts.length}${state.half ?? ""}${state.boardOn ?? ""}` : "";
   useEffect(() => {
     if (document.activeElement !== document.body) return;
     canvas.current?.focus({ preventScroll: true });
@@ -149,7 +153,9 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     if (cutOpen) canvas.current?.parentElement?.querySelector<HTMLElement>("canvas[data-desk]")?.focus({ preventScroll: true });
   }, [cutOpen]);
 
-  const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.step === "pots" ? state.pots.length - 1 : state.board.length + 1 }) : t("dealLoading");
+  const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.step === "pots" ? state.pots.length - 1 : cardsOn(state, nextBoard(state) ?? "board").length + 1 }) : t("dealLoading");
+
+  const board = state && stepBoard(state);
 
   return (
     <div className="relative -mx-3 -mb-8 -mt-4 min-h-[420px] flex-1 overflow-hidden bg-[#0a0605] sm:mx-0 sm:mb-0 sm:rounded-3xl flat:-mb-8 flat:-mt-1 flat:min-h-0 flat:rounded-none">
@@ -160,6 +166,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         aria-label={t("dealTableSr")}
         data-step={state?.step}
         data-board={state?.board.length}
+        data-board2={state?.board2.length}
         onKeyDown={onKey}
         onPointerDown={() => setPicked(null)}
         className="absolute inset-0 h-full w-full cursor-grab touch-none select-none outline-none -outline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-300 active:cursor-grabbing sm:rounded-3xl"
@@ -176,12 +183,13 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
           <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />
         </div>
       )}
-      {state && state.board.length > 0 && <p className="sr-only">{`${t("dealBoard")}: ${state.board.map(prettyCard).join(" ")}`}</p>}
+      {state && state.board.length > 0 && <p className="sr-only">{`${t(state.spec.boards === 2 ? "dealTop" : "dealBoard")}: ${state.board.map(prettyCard).join(" ")}`}</p>}
+      {state && state.board2.length > 0 && <p className="sr-only">{`${t("dealBottom")}: ${state.board2.map(prettyCard).join(" ")}`}</p>}
       {/* On its side, a split has two buttons up there: the notes go under them. */}
       <div className={`pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 ${toCut ? "flat:top-14" : "flat:top-1.5"}`}>
         {/* A phone on its side: in the empty middle of the header, off the far seats. */}
         <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight">
-          {failed ? t("dealNo3d") : step}
+          {failed ? t("dealNo3d") : board ? `${t(board === 1 ? "dealTop" : "dealBottom")}: ${step}` : step}
         </p>
         <p role="status" key={mistake?.id} className={mistake ? "animate-fade-up break-keep text-balance rounded-2xl bg-[#7f1d1d]/90 px-4 py-2 text-[15px] font-bold text-white" : "sr-only"}>
           {mistake && t(`dealMistake_${mistake.why}` as MessageKey)}
@@ -191,7 +199,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         </p>
         {/* How the deck was spread, for as long as it lies there. */}
         <p aria-live="polite" data-spread className={spread && state?.step === "turnover" ? "tabular animate-fade-up break-keep text-balance rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
-          {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen })} · ${t(spreadTip(spread))}`}
+          {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen, all: spread.of })} · ${t(spreadTip(spread))}`}
         </p>
       </div>
       {/* On its side: down here, off the all-ins of the far seats. */}
@@ -231,13 +239,14 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
 }
 
 /** What would have made the spread better. */
-const spreadTip = ({ score, seen }: Spread): MessageKey => (score >= 85 ? "dealSpreadGood" : seen < 46 ? "dealSpreadWider" : "dealSpreadRounder");
+const spreadTip = ({ score, seen, of }: Spread): MessageKey => (score >= 85 ? "dealSpreadGood" : seen < of * 0.88 ? "dealSpreadWider" : "dealSpreadRounder");
 
 const winners = (s: DealState) => [...new Set(s.won.map((w) => w.seat + 1))].sort((a, b) => a - b).join(", ");
 
 /** The seat to deal to, the side pot to push, or the winners. */
 function stepNumber(s: DealState): string {
   if (s.step === "done") return winners(s);
+  if (s.step === "turnover") return String(deckFor(s.spec.deck).length);
   if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
   if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
   if (s.step === "potSize") return String(s.turn! + 1);

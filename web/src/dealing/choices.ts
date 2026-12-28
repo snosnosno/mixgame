@@ -1,7 +1,7 @@
 import type { MessageKey } from "@/i18n/messages";
 import { live } from "./betting";
 import { expectedAction, mayShow, owing, takesAll, type DealAction, type DealState } from "./deal";
-import { lowPile } from "./showdown";
+import { lowPile, secondPile, sideOf, type PotPile } from "./showdown";
 import { PREP } from "./shuffle";
 
 /** Something the dealer could do now, named by a message ({n}: a seat, {pot}: a side pot). */
@@ -17,21 +17,30 @@ const BOARD: readonly Choice[] = [
   { action: { type: "card", to: "burn" }, key: "dealKey_burn" },
   { action: { type: "card", to: "board" }, key: "dealKey_board" },
 ];
+/** Both boards are always on offer: which one is next is not given away. */
+const middle = (s: DealState): readonly Choice[] =>
+  s.spec.boards === 2 ? [BOARD[0], BOARD[1], { ...BOARD[2], key: "dealKey_boardTop" }, { action: { type: "card", to: "board2" }, key: "dealKey_boardBottom" }] : BOARD;
 const SHUFFLES = ["riffle", "strip", "cut"] as const;
 
 const bySeat = (seats: readonly number[], key: MessageKey, action: (seat: number) => DealAction): Choice[] => seats.map((seat) => ({ action: action(seat), key, n: seat + 1 }));
 
 const showing = (s: DealState) => bySeat(live(s.table).filter((i) => !s.shown[i]), "dealKey_show", (seat) => ({ type: "show", seat }));
 
-/** Every pot to every player left; the one cut in two as a high and a low half. */
+/** What a part of a pot is called. */
+const PART = { high: "dealKey_pushHigh", low: "dealKey_pushLow", 1: "dealKey_pushTop", 2: "dealKey_pushBottom" } as const;
+/** Every pot to every player left; the one being pushed as the piles it is cut in. */
 function pushes(s: DealState): Choice[] {
   const now = s.payouts.at(-1);
-  const low = lowPile(s);
+  const [low, second] = [lowPile(s), secondPile(s)];
   return s.pots.flatMap((amount, pot) => {
     if (amount === 0) return [];
-    if (pot !== now?.pot || !now.half) return bySeat(live(s.table), pot === 0 ? "dealKey_push" : "dealKey_pushSide", (seat) => ({ type: "push", pot, seat })).map((c) => ({ ...c, pot }));
-    const left = [...(amount > low ? (["high"] as const) : []), ...(low > 0 ? (["low"] as const) : [])];
-    return left.flatMap((h) => bySeat(live(s.table), h === "high" ? "dealKey_pushHigh" : "dealKey_pushLow", (seat) => ({ type: "push", pot, seat, half: h })));
+    const side = sideOf(s, pot, "pot");
+    if (pot !== now?.pot || (!side.half && !side.board)) return bySeat(live(s.table), pot === 0 ? "dealKey_push" : "dealKey_pushSide", (seat) => ({ type: "push", pot, seat })).map((c) => ({ ...c, pot }));
+    const piles: PotPile[] = [...(amount > low + second ? (["pot"] as const) : []), ...(low > 0 ? (["low"] as const) : []), ...(second > 0 ? (["second"] as const) : [])];
+    return piles.flatMap((pile) => {
+      const part = sideOf(s, pot, pile);
+      return bySeat(live(s.table), PART[part.half ?? part.board!], (seat) => ({ type: "push", pot, seat, ...part }));
+    });
   });
 }
 
@@ -117,10 +126,10 @@ export function choices(s: DealState): Choice[] {
       return bySeat(seats, "dealKey_button", (seat) => ({ type: "button", seat }));
     case "flip":
     case "spread":
-      return [...BOARD, { action: { type: "flip" }, key: "dealKey_flip" }, { action: { type: "spread" }, key: "dealKey_spread" }];
+      return [...middle(s), { action: { type: "flip" }, key: "dealKey_flip" }, { action: { type: "spread" }, key: "dealKey_spread" }];
     case "place":
-      return [...BOARD, { action: { type: "place" }, key: "dealKey_place" }];
+      return [...middle(s), { action: { type: "place" }, key: "dealKey_place" }];
     default:
-      return [...BOARD];
+      return [...middle(s)];
   }
 }

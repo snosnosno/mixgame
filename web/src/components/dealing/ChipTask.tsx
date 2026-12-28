@@ -5,15 +5,16 @@ import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { MIN_CHIP } from "@/poker/core/chips";
 import { cutOff, float, handful, leftOver, oddLeft, rowsOf, shares, splitStacks, type Row } from "@/dealing/chipWork";
-import type { DealAction, DealState } from "@/dealing/deal";
-import { halves, nextParts, splitParts } from "@/dealing/showdown";
+import { byBoard, type DealAction, type DealState } from "@/dealing/deal";
+import { halveShares, splitParts } from "@/dealing/showdown";
 import { formatAmount, NumPad } from "../NumPad";
 import { ChipDesk } from "./ChipDesk";
 import { DeskPanel } from "./DeskPanel";
 
-/** The stacks a pot is cut into: the high and the low half, or one for each winner. */
-const piles = (s: DealState): { name: "high" | "low" | number; amount: number }[] =>
-  s.step === "halve" ? halves(nextParts(s.payouts)).map((amount, i) => ({ name: i === 0 ? "high" : "low", amount })) : splitParts(s).map(({ seat, amount }) => ({ name: seat, amount }));
+type Name = "dealHigh" | "dealLow" | "dealTop" | "dealBottom" | number;
+/** The stacks a pot is cut into: the high and the low half, a part for each board, or one for each winner. */
+const piles = (s: DealState): { name: Name; amount: number }[] =>
+  s.step === "halve" ? halveShares(s).map((amount, i) => ({ name: (byBoard(s) ? (["dealTop", "dealBottom"] as const) : (["dealHigh", "dealLow"] as const))[i], amount })) : splitParts(s).map(({ seat, amount }) => ({ name: seat, amount }));
 
 const start = (s: DealState): Row[] => {
   const seat = s.street.at(-1)?.seat ?? 0;
@@ -33,8 +34,9 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
   const [odd, setOdd] = useState<number[] | null>(null);
 
   const cutting = s.step === "split" || s.step === "halve";
+  const boards = byBoard(s);
   const parts = cutting ? piles(s) : [];
-  const nameOf = (name: "high" | "low" | number) => (typeof name === "number" ? fill(t("dealSeat"), { n: name + 1 }) : t(name === "high" ? "dealHigh" : "dealLow"));
+  const nameOf = (name: Name) => (typeof name === "number" ? fill(t("dealSeat"), { n: name + 1 }) : t(name));
   const changed = (r: readonly Row[]) => {
     setRows(r);
     setOdd(null);
@@ -45,7 +47,7 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
   const split = (given: readonly number[]) => {
     const pot = s.payouts[s.payouts.length - 1].pot;
     const said = cut.map((n, i) => n + (given.includes(i) ? MIN_CHIP : 0));
-    act(s.step === "halve" ? { type: "halve", pot, shares: said } : { type: "split", pot, ...(s.half && { half: s.half }), shares: said });
+    act(s.step === "halve" ? { type: "halve", pot, shares: said } : { type: "split", pot, ...(s.half && { half: s.half }), ...(s.boardOn && { board: s.boardOn }), shares: said });
   };
   // Even stacks and a chip or two that cannot be divided: who gets them?
   const low = Math.min(...cut);
@@ -60,11 +62,11 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
   };
 
   return (
-    <DeskPanel title={t(`chipTitle_${s.step as "count" | "change" | "halve" | "split"}`)} now={cutting}>
+    <DeskPanel title={t(boards ? "chipTitle_boards" : `chipTitle_${s.step as "count" | "change" | "halve" | "split"}`)} now={cutting}>
       <p className={`${s.step === "count" ? "flat:hidden" : ""} tabular break-keep px-3 py-2 text-center text-sm text-balance text-white/85`}>
         {s.step === "count" && t("chipHow_count")}
         {s.step === "change" && fill(t("chipHow_change"), { bet: formatAmount(s.front[s.over!.seat]), chip: formatAmount(s.over!.chip) })}
-        {s.step === "halve" && t(onlyOdd ? "chipHow_oddHalf" : "chipHow_halve")}
+        {s.step === "halve" && t(boards ? (onlyOdd ? "chipHow_oddBoard" : "chipHow_boards") : onlyOdd ? "chipHow_oddHalf" : "chipHow_halve")}
         {s.step === "split" && t(onlyOdd ? "chipHow_odd" : "chipHow_split")}
       </p>
       <div className={`flex min-h-0 flex-1 flex-col ${s.step === "count" ? "flat:flex-row lg:flex-row" : ""}`}>
@@ -83,7 +85,7 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
         )}
         {odd && (
           <fieldset className="flex flex-wrap items-center justify-center gap-2">
-            <legend className="mb-2 w-full break-keep text-center text-sm font-bold">{fill(t(s.step === "halve" ? "chipOddHalf" : "chipOdd"), { n: left - odd.length })}</legend>
+            <legend className="mb-2 w-full break-keep text-center text-sm font-bold">{fill(t(boards ? "chipOddBoard" : s.step === "halve" ? "chipOddHalf" : "chipOdd"), { n: left - odd.length })}</legend>
             {parts.map((p, i) => (
               <button key={p.name} type="button" autoFocus={i === 0} className="btn-ghost" disabled={odd.includes(i) || cut[i] > low} onClick={() => giveOdd(i)}>
                 {nameOf(p.name)}

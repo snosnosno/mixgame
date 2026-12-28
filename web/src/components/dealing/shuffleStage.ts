@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Texture } from "three";
 import { CARD, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
-import { ACROSS, cutPose, pilePose, PREP, prepSpots, riffled, rifflePose, rub, stripped, stripSpot, washed, type Pose, type PrepMove, type PrepSpots } from "@/dealing/shuffle";
+import { ACROSS, cutPose, FULL, pilePose, PREP, prepSpots, riffled, rifflePose, rub, stripped, stripSpot, washed, type Pose, type PrepMove, type PrepSpots } from "@/dealing/shuffle";
 import { arcPath, along, draw, evenGap, follow, judge, layingGap, movePath, onCloth, ribbonPose, SHORTEST, startPath, type Path, type Spread } from "@/dealing/ribbon";
 import { playCardSound } from "./cardSound";
 import { DeckCards } from "./deckCards";
@@ -10,6 +10,8 @@ import type { Stage } from "./sceneTypes";
 
 interface Options {
   layout: TableLayout;
+  /** Every card of the game's deck. */
+  deck: readonly string[];
   back: Texture;
   /** The first step still to do. */
   at: number;
@@ -27,9 +29,6 @@ interface Touch {
   use: "fan" | "turnover" | "wash" | "gather" | "half" | "hold" | "strip" | "cut" | "dead" | null;
 }
 
-const DECK = Array.from({ length: 52 }, (_, i) => i);
-/** Falling cards overlap a little: after this many every card is down. */
-const FALLEN = 54;
 /** Held down this long, every card has fallen (user decision 2026-12-28). */
 const RIFFLE_MS = 600;
 /** The hand has shown what it is up to after this far (cm). */
@@ -38,21 +37,24 @@ const SPLIT = CARD.h + 2;
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 const mixPose = (a: Pose, b: Pose, u: number): Pose => ({ x: mix(a.x, b.x, u), y: mix(a.y, b.y, u), z: mix(a.z, b.z, u), yaw: mix(a.yaw, b.yaw, u), pitch: mix(a.pitch, b.pitch, u), roll: mix(a.roll, b.roll, u) });
 
-/** The deck before the deal: 52 loose cards that are spread, washed, riffled, stripped and cut by hand. */
+/** The deck before the deal: loose cards that are spread, washed, riffled, stripped and cut by hand. */
 export class ShuffleStage extends Group implements Stage {
   private readonly cards: DeckCards;
+  private readonly ids: readonly number[];
+  /** Falling cards overlap a little: after this many every card is down. */
+  private readonly allDown: number;
   private readonly cutCard = new Mesh(new BoxGeometry(CARD.h, 0.05, CARD.w), new MeshStandardMaterial({ color: "#d9a514", roughness: 0.5 }));
   private spots: PrepSpots;
   private l: TableLayout;
   private at: number;
   private poses: Pose[] = [];
   /** Bottom card first. */
-  private order: readonly number[] = DECK;
+  private order: readonly number[];
   /** The line the deck is spread along, how far apart the cards are on it, and where on it they turn over. */
   private path: Path;
   private gap = 0;
   private wave = 0;
-  private moved: number[] = DECK.map(() => 0);
+  private moved: number[];
   private rubbed = 0;
   private scatter: Pose[] = [];
   private gathered: number[] = [];
@@ -69,11 +71,15 @@ export class ShuffleStage extends Group implements Stage {
 
   constructor(private readonly opt: Options) {
     super();
+    this.ids = opt.deck.map((_, i) => i);
+    this.order = this.ids;
+    this.moved = this.ids.map(() => 0);
+    this.allDown = this.ids.length + 2;
     this.at = opt.at;
     this.l = opt.layout;
     this.spots = prepSpots(opt.layout);
     this.path = startPath(this.start);
-    this.cards = new DeckCards(opt.back);
+    this.cards = new DeckCards(opt.back, opt.deck);
     this.cutCard.receiveShadow = true;
     this.add(this.cards, this.cutCard);
     if (this.now === "fan") void this.cards.loadFaces(() => opt.move(0, () => {}));
@@ -88,7 +94,7 @@ export class ShuffleStage extends Group implements Stage {
   }
   /** Cards still in the pile the hand works from. */
   private get rest(): readonly number[] {
-    return this.order.slice(0, 52 - this.packets.flat().length);
+    return this.order.slice(0, this.ids.length - this.packets.flat().length);
   }
 
   /** The table changed shape: the step starts again on the new one; washed cards stay as mixed as they were. */
@@ -119,9 +125,9 @@ export class ShuffleStage extends Group implements Stage {
     if (this.now === "gather") return this.startGather();
     if (this.now === "fan" || this.now === "turnover" || this.now === "wash") {
       if (this.now === "fan") this.path = startPath(this.start);
-      this.gap = evenGap(this.path);
+      this.gap = evenGap(this.path, this.ids.length);
       this.wave = this.now === "wash" ? this.path.length + 5 : -5;
-      this.moved = DECK.map(() => 0);
+      this.moved = this.ids.map(() => 0);
       return this.ribbon();
     }
     this.pile(this.order, this.spots.base);
@@ -129,7 +135,7 @@ export class ShuffleStage extends Group implements Stage {
 
   private startGather() {
     this.scatter = this.poses;
-    this.gathered = DECK.map(() => 0);
+    this.gathered = this.ids.map(() => 0);
   }
 
   /** The step is finished. */
@@ -191,7 +197,7 @@ export class ShuffleStage extends Group implements Stage {
   private pile = (ids: readonly number[], at: Vec, lift = 0) => this.set(ids, (k) => pilePose(at, k, lift));
 
   private ribbon() {
-    this.set(DECK, (i) => ribbonPose(this.path, i, this.gap, this.wave));
+    this.set(this.ids, (i) => ribbonPose(this.path, i, this.gap, this.wave));
   }
 
   // ── Hands ───────────────────────────────────────────────────────────────
@@ -255,7 +261,7 @@ export class ShuffleStage extends Group implements Stage {
   private spread({ at, start }: Touch) {
     const before = this.path.length;
     this.path = draw(this.path, onCloth(this.l, { x: this.start.x + at.x - start.x, z: this.start.z + at.z - start.z }));
-    this.gap = layingGap(this.path);
+    this.gap = layingGap(this.path, this.ids.length);
     if (Math.floor(before / 4) !== Math.floor(this.path.length / 4)) playCardSound("rub");
     this.ribbon();
   }
@@ -265,16 +271,16 @@ export class ShuffleStage extends Group implements Stage {
     if (cancelled || this.path.length < SHORTEST) {
       this.path = startPath(this.start);
       this.gap = 0;
-      return this.glide(DECK.map((i) => [i, ribbonPose(this.path, i, 0, this.wave)] as const), 200);
+      return this.glide(this.ids.map((i) => [i, ribbonPose(this.path, i, 0, this.wave)] as const), 200);
     }
-    const [from, to] = [this.gap, evenGap(this.path)];
+    const [from, to] = [this.gap, evenGap(this.path, this.ids.length)];
     this.play(
       220,
       (u) => {
         this.gap = mix(from, to, smooth(u));
         this.ribbon();
       },
-      () => this.done(judge(this.path)),
+      () => this.done(judge(this.path, this.ids.length)),
     );
   }
 
@@ -319,7 +325,7 @@ export class ShuffleStage extends Group implements Stage {
     const d = distance(a, b) / 25;
     const { base } = this.spots;
     this.gathered = this.gathered.map((g, i) => Math.min(g + d * (0.6 + Math.max(1 - distance(this.poses[i], b) / 12, 0)), 1));
-    this.set(DECK, (i) => {
+    this.set(this.ids, (i) => {
       const s = this.scatter[i];
       // The back looks the same upside down: turn to the nearer way round.
       return mixPose(s, { ...pilePose(base, i), yaw: ACROSS + Math.round((s.yaw - ACROSS) / Math.PI) * Math.PI }, smooth(this.gathered[i]));
@@ -334,7 +340,7 @@ export class ShuffleStage extends Group implements Stage {
   private halves(t: Touch, u = clamp(Math.abs(t.at.x - t.start.x) / SPLIT)) {
     const { base } = this.spots;
     this.set(this.order, (rank) => {
-      const [a, b] = [pilePose(base, rank), rifflePose(base, rank, this.topSide, 0, 0)];
+      const [a, b] = [pilePose(base, rank), rifflePose(base, rank, this.topSide, 0, 0, this.ids.length)];
       // The top half stays up until it is clear of the rest.
       return { ...mixPose(a, b, u), y: mix(a.y, b.y, clamp((u - 0.88) / 0.12)) };
     });
@@ -366,7 +372,7 @@ export class ShuffleStage extends Group implements Stage {
 
   private fall(fallen: number, raised = 1) {
     this.fallen = fallen;
-    this.set(this.order, (rank) => rifflePose(this.spots.base, rank, this.topSide, raised, fallen));
+    this.set(this.order, (rank) => rifflePose(this.spots.base, rank, this.topSide, raised, fallen, this.ids.length));
   }
 
   /** Cards run off both thumbs for as long as the finger is down. */
@@ -375,11 +381,11 @@ export class ShuffleStage extends Group implements Stage {
     const from = this.fallen;
     const held = () => !t || [...this.touches.values()].includes(t);
     this.move(
-      (1 - from / FALLEN) * RIFFLE_MS,
+      (1 - from / this.allDown) * RIFFLE_MS,
       (u) => {
         if (!held() || !this.split) return;
-        if (Math.floor(this.fallen / 2) !== Math.floor(mix(from, FALLEN, u) / 2)) playCardSound("riffle");
-        this.fall(mix(from, FALLEN, u));
+        if (Math.floor(this.fallen / 2) !== Math.floor(mix(from, this.allDown, u) / 2)) playCardSound("riffle");
+        this.fall(mix(from, this.allDown, u));
       },
       () => {
         if (!held() || !this.split) return;
@@ -401,12 +407,13 @@ export class ShuffleStage extends Group implements Stage {
   private height = () => this.rest.length * CARD.t;
   private under = (t: Touch): Vec => ({ x: this.spots.base.x + t.at.x - t.start.x, z: this.spots.base.z + t.at.z - t.start.z });
 
-  /** Takes a packet off the top: about ten cards for a strip, about half for the cut. */
+  /** Takes a packet off the top: about a fifth for a strip, about half for the cut. */
   private lift() {
+    const of = (n: number) => Math.round((n * this.ids.length) / FULL);
     const left = this.rest.length;
     const strip = this.now === "strip";
-    const n = strip ? 9 + Math.floor(Math.random() * 5) : 23 + Math.floor(Math.random() * 7);
-    const all = strip ? left <= 13 : left < 52;
+    const n = strip ? of(9 + Math.floor(Math.random() * 5)) : of(23 + Math.floor(Math.random() * 7));
+    const all = strip ? left <= of(13) : left < this.ids.length;
     this.lifted = this.rest.slice(all ? 0 : left - n);
   }
 
@@ -460,7 +467,7 @@ export class ShuffleStage extends Group implements Stage {
         900,
         (u) => {
           this.path = arcPath(this.spots, Math.max(smooth(u), 0.01));
-          this.gap = layingGap(this.path);
+          this.gap = layingGap(this.path, this.ids.length);
           this.ribbon();
         },
         () => this.done(),

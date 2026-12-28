@@ -1,10 +1,11 @@
-import { FULL_DECK, shuffle } from "@/poker/core/cards";
+import { deckFor, shuffle } from "@/poker/core/cards";
 import { createRng, randomInt, type Rng } from "@/poker/core/rng";
 import { compareScore } from "@/poker/eval/score";
 import { bestHandFor } from "@/poker/showdown";
-import type { VariantSpec } from "@/poker/variants/spec";
+import type { HighRule, LowRule, VariantSpec } from "@/poker/variants/spec";
 import { live } from "./betting";
-import { boardCards, expectedAction, perform, startDeal, type DealState } from "./deal";
+import { boardCards } from "./boards";
+import { expectedAction, perform, startDeal, type DealState } from "./deal";
 import { potsOf } from "./showdown";
 
 export const SCENARIOS = ["showdown", "allFold", "allIn", "sidePot", "split"] as const;
@@ -31,10 +32,12 @@ export function kindOf(end: DealState): Scenario | null {
   // Fewer turns than players: everybody folded to the big blind, and there was nothing to deal.
   if (left.length === 1) return end.turns < end.players ? null : "allFold";
   if (pots.some((p) => p.eligible.length < 2)) return null;
+  // Cut for boards, halves and ties, a small pot leaves somebody without a chip: nothing to push.
+  if (end.won.some((w) => w.amount === 0)) return null;
   if (pots.length > 1) return "sidePot";
   if (left.some((i) => seats[i].allIn)) return "allIn";
-  // Hi/Lo: a high and a low winner are no split; two winners of the same half are.
-  return end.won.some((a, i) => end.won.slice(i + 1).some((b) => a.half === b.half)) ? "split" : "showdown";
+  // A high and a low winner, or one for each board, are no split; two winners of the same part are.
+  return end.won.some((a, i) => end.won.slice(i + 1).some((b) => a.half === b.half && a.board === b.board)) ? "split" : "showdown";
 }
 
 function stacksFor(kind: Scenario, players: number, rng: Rng): number[] {
@@ -42,16 +45,17 @@ function stacksFor(kind: Scenario, players: number, rng: Rng): number[] {
   return Array.from({ length: players }, () => (short && rng() < 0.7 ? 1500 + 100 * randomInt(rng, 60) : 20_000 + 100 * randomInt(rng, 200)));
 }
 
-/** Whether any two hands tie on the board to come, for the high or for the low. Without a tie no pot is shared, and the hand need not be played out to know it. */
+/** Whether any two hands tie on a board to come, for the high or for the low. Without a tie no pot is shared, and the hand need not be played out to know it. */
 function anyTie(start: DealState): boolean {
   const { players, spec, stub } = start;
-  const board = boardCards(start);
   const hands = Array.from({ length: players }, (_, i) => Array.from({ length: spec.holeCards }, (_, round) => stub[round * players + i]));
-  const tie = (rule: "standard" | "a5-8") => {
+  const tie = (rule: HighRule | LowRule | null, board: readonly string[]) => {
+    if (!rule) return false;
     const scores = hands.map((hand) => bestHandFor(rule, spec, hand, board)?.score);
     return scores.some((a, i) => a && scores.slice(i + 1).some((b) => b && compareScore(a, b) === 0));
   };
-  return tie("standard") || (spec.low !== null && tie("a5-8"));
+  const boards = [boardCards(start), ...(spec.boards === 2 ? [boardCards(start, "board2")] : [])];
+  return boards.some((board) => tie(spec.high, board) || tie(spec.low, board));
 }
 
 /** Hands from the seed, one after the other: null for each that does not end the wanted way. */
@@ -60,7 +64,7 @@ function* tries(spec: VariantSpec, players: number, kind: Scenario, seed: string
   const want = kind === "sidePot" && players < 3 ? "allIn" : kind;
   for (let i = 0; i < TRIES; i++) {
     const rng = createRng(`${seed}:${i}`);
-    const start = startDeal(spec, players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(FULL_DECK, rng) });
+    const start = startDeal(spec, players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(deckFor(spec.deck), rng) });
     yield (want !== "split" || anyTie(start)) && kindOf(playOut(start)) === want ? start : null;
   }
   throw new Error(`No ${want} hand for ${players} players from seed ${seed}`);

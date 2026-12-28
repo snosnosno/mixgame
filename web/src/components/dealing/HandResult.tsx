@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
@@ -62,13 +62,21 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
             {result.wins
               .filter((w) => w.pot === pot)
               .map((w) => (
-                <dd key={`${w.seat}${w.half ?? ""}`} data-win={w.seat} data-half={w.half} className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <dd key={`${w.seat}${w.half ?? ""}${w.board ?? ""}`} data-win={w.seat} data-half={w.half} data-board={w.board} className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
                   <span className="font-bold">{fill(t("dealSeat"), { n: w.seat + 1 })}</span>
                   <span className="tabular font-bold text-gold-300">+{formatAmount(w.amount)}</span>
                   {!w.hand && !w.low && <span className="text-white/75">{t("dealAllFolded")}</span>}
-                  {w.hand && <WonWith tag={w.half || w.low ? t("dealHigh") : ""} name={highName(w.hand, lang)} cards={readingOrder(w.hand)} />}
-                  {w.low && <WonWith tag={t("dealLow")} name={handTitle("a5-8", w.low, lang)} cards={cardsInOrder("a5-8", w.low)} />}
-                  {w.noLow && <span className="w-full text-white/75">{t("dealNoLow")}</span>}
+                  {[w, ...(w.second ? [w.second] : [])].map((h, i) => {
+                    const board = w.second ? i + 1 : w.board;
+                    const on = board ? [t(board === 1 ? "dealTop" : "dealBottom")] : [];
+                    return (
+                      <Fragment key={i}>
+                        {h.hand && <WonWith tag={[...on, ...(w.half || h.low ? [t("dealHigh")] : [])].join(" · ")} name={highName(h.hand, lang)} cards={readingOrder(h.hand)} />}
+                        {h.low && <WonWith tag={[...on, t("dealLow")].join(" · ")} name={handTitle("a5-8", h.low, lang)} cards={cardsInOrder("a5-8", h.low)} />}
+                        {h.noLow && <span className="w-full text-white/75">{t("dealNoLow")}</span>}
+                      </Fragment>
+                    );
+                  })}
                 </dd>
               ))}
           </div>
@@ -96,7 +104,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
               ))}
               {s.spread && (
                 <li className="tabular break-keep text-white/75">
-                  {fill(t("dealSpread"), { score: s.spread.score, seen: s.spread.seen })}
+                  {fill(t("dealSpread"), { score: s.spread.score, seen: s.spread.seen, all: s.spread.of })}
                 </li>
               )}
               {s.pitched && <li className="tabular break-keep text-white/75">{fill(t("dealPitched"), s.pitched)}</li>}

@@ -1,7 +1,33 @@
 import type { MessageKey } from "@/i18n/messages";
 import type { DealState } from "@/dealing/deal";
 import { live } from "@/dealing/betting";
-import { allIn, takesAll } from "@/dealing/deal";
+import { allIn, byBoard, takesAll } from "@/dealing/deal";
+import { lastBoard, nextBoard, type BoardNo } from "@/dealing/boards";
+import { nextParts } from "@/dealing/showdown";
+
+const both = (s: DealState) => new Set(nextParts(s.payouts).map((p) => p.board)).size > 1;
+
+/** Double board: the board the step is about, when it is about one. */
+export function stepBoard(s: DealState): BoardNo | null {
+  if (s.spec.boards !== 2) return null;
+  switch (s.step) {
+    case "flop":
+    case "turn":
+    case "river":
+      return nextBoard(s) === "board2" ? 2 : 1;
+    case "flip":
+    case "spread":
+    case "place":
+      return lastBoard(s) === "board2" ? 2 : 1;
+    case "halve":
+    case "split":
+      return s.boardOn;
+    case "push":
+      return s.payouts.length === 0 || both(s) ? null : (nextParts(s.payouts)[0].board ?? null);
+    default:
+      return null;
+  }
+}
 
 /** What to tell the dealer. Whether the betting is over, and whose chips were not called, is for them to see. */
 export function dealStepKey(s: DealState): MessageKey {
@@ -21,12 +47,15 @@ export function dealStepKey(s: DealState): MessageKey {
       return s.pots.length > 1 ? "dealStep_potsSide" : "dealStep_potsMain";
     case "show":
       return allIn(s) ? "dealStep_showAll" : s.shown.some(Boolean) ? "dealStep_showNext" : "dealStep_show";
+    case "halve":
+      return byBoard(s) ? "dealStep_halveBoards" : "dealStep_halve";
     case "split":
       return s.half ? (s.half === "high" ? "dealStep_splitHigh" : "dealStep_splitLow") : "dealStep_split";
     case "push":
       if (s.sole !== null) return live(s.table).length === 1 ? "dealStep_awardAlone" : "dealStep_award";
       if (live(s.table).length === 1) return "dealStep_pushAlone";
-      if (s.payouts[s.payouts.length - 1].half) return "dealStep_pushHalves";
+      if (nextParts(s.payouts)[0].half) return "dealStep_pushHalves";
+      if (both(s)) return "dealStep_pushBoards";
       return s.payouts[s.payouts.length - 1].pot > 0 ? "dealStep_pushSide" : "dealStep_push";
     default:
       return `dealStep_${s.step}`;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { boardCards, expectedAction, nextSeat, perform, startDeal, type DealAction, type DealState } from "./deal";
+import { boardCards } from "./boards";
+import { expectedAction, nextSeat, perform, startDeal, type DealAction, type DealState } from "./deal";
 import { dealHand } from "./scenario";
 import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout } from "./layout";
 import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime } from "./pitch";

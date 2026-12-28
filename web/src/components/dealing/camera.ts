@@ -12,8 +12,16 @@ const FOV = 36;
 /** Share of the screen the table may fill; the rest is for the text above and the buttons below. */
 const FILL = { x: 0.95, y: 0.8 };
 
-/** The closest dealer's-eye view (looking down at `angle`) that still shows all `spots`. */
-export function fit(spots: readonly Vec[], aspect: number, angle: number): View {
+/** Upright, the number pad and the buttons cover this much of the bottom, the text and the far names this much of the top (px). */
+const PAD = { low: 342, high: 96 };
+/** The keys of `NumPad` are lower on short screens (up to 760 px with the header) and higher from 640 px of width. */
+const SHORT = { height: 695, low: 318 };
+const WIDE = { width: 640, low: 380 };
+/** The table is never squeezed into less than this (px): then the bets can be read, and the pot may be covered. */
+const LEAST = 150;
+
+/** The closest dealer's-eye view (looking down at `angle`) that still shows all `spots`, between the heights `band` of the screen (-1 to 1). */
+export function fit(spots: readonly Vec[], aspect: number, angle: number, band: readonly [number, number] = [-FILL.y, FILL.y]): View {
   const cam = new PerspectiveCamera(FOV, aspect, 1, 900);
   const dir = new Vector3(0, Math.sin(angle), Math.cos(angle));
   const corners = spots.flatMap((s) => [-1, 1].flatMap((a) => [-1, 1].map((b) => new Vector3(s.x + a * CARD.w * 0.7, 0, s.z + b * CARD.h * 0.6))));
@@ -27,24 +35,29 @@ export function fit(spots: readonly Vec[], aspect: number, angle: number): View 
     const top = Math.max(...seen.map((p) => p.y));
     const bottom = Math.min(...seen.map((p) => p.y));
     const [left, right] = [Math.min(...seen.map((p) => p.x)), Math.max(...seen.map((p) => p.x))];
-    const need = Math.max((right - left) / 2 / FILL.x, (top - bottom) / 2 / FILL.y);
+    const need = Math.max((right - left) / 2 / FILL.x, (top - bottom) / (band[1] - band[0]));
     target.x += ((left + right) / 2) * dist * 0.25 * aspect;
-    target.z -= ((top + bottom) / 2) * dist * 0.25;
+    target.z -= ((top + bottom - band[0] - band[1]) / 2) * dist * 0.25;
     dist *= 1 + (need - 1) * 0.6;
   }
   return { position: target.clone().addScaledVector(dir, dist), target };
 }
 
-export type Views = Record<"table" | "board" | "prep" | "hands", View>;
+export type Views = Record<"table" | "board" | "prep" | "hands" | "pad", View>;
 
-/** `hands`: what has to be seen to read the shown hands and push the pots. */
-export function buildViews(l: TableLayout, aspect: number, tall: boolean, hands: readonly Vec[]): Views {
+/** `hands`: what has to be seen to read the shown hands and push the pots. `height`: of the screen (px). */
+export function buildViews(l: TableLayout, aspect: number, height: number, tall: boolean, hands: readonly Vec[]): Views {
   const angle = tall ? 0.98 : 0.8;
   const s = prepSpots(l);
   const prep = fit([{ x: -s.arc.r - 2, z: s.arc.z }, { x: s.arc.r + 2, z: s.arc.z }, { x: 0, z: s.arc.z - s.arc.r }, s.cut, s.base], aspect, angle + 0.05);
   // A phone on its side has buttons in the upper corners: the hands stay under them.
   const under = aspect > 1.7 && hands.length > 0 ? [{ x: 0, z: Math.min(...hands.map((h) => h.z)) - 4 }] : [];
-  return { prep, hands: fit([...l.board, ...hands, ...under], aspect, angle + 0.12), table: fit([...l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 })), l.deck], aspect, angle), board: fit([...l.board, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
+  const seats = l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 }));
+  const table = fit([...seats, l.deck], aspect, angle);
+  // The pad lies over the near half: every bet and the pot stay above it, to be added up. On a wide screen it lies beside the pot.
+  const low = Math.min(height <= SHORT.height ? SHORT.low : aspect * height >= WIDE.width ? WIDE.low : PAD.low, height - PAD.high - LEAST);
+  const pad = tall ? fit([...seats, ...hands, l.pots[0]], aspect, angle - 0.2, [(2 * low) / height - 1, 1 - (2 * PAD.high) / height]) : table;
+  return { prep, pad, table, hands: fit([...l.board, ...l.board2, ...hands, ...under], aspect, angle + 0.12), board: fit([...l.board, ...l.board2, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
 }
 
 export const newCamera = () => new PerspectiveCamera(FOV, 1, 5, 900);
