@@ -155,7 +155,8 @@ test("3D dealing: a side pot hand runs to the end, through a turned screen", asy
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { at, autoUntil } = await open(page, "sidePot");
-  await autoUntil(/^collect$/);
+  // All in before the flop, the first bets to be pulled in already make the pots.
+  await autoUntil(/^(collect|pots)$/);
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.height, height: size.width });
   await autoUntil(/^show$/);
