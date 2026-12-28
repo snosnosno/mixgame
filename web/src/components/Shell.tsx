@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useSettings } from "@/stores/settings";
 import { GAME_SECONDS } from "@/lib/useCountdown";
+import { useHydrated } from "@/lib/useHydrated";
 import type { MessageKey } from "@/i18n/messages";
 import { streakHeat } from "@/stores/progress";
 import { IconBack, IconCheck, IconClose, IconEye, IconGlobe, IconSoundOff, IconSoundOn, IconTap } from "./Icons";
@@ -309,6 +310,7 @@ export function StartScreen({
   actions: ReactNode;
 }) {
   const { t } = useI18n();
+  const hydrated = useHydrated();
   return (
     <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col items-center gap-5 text-center">
       <div className="flex flex-col items-center gap-3">
@@ -332,14 +334,17 @@ export function StartScreen({
         })}
       </ol>
       <p className="max-w-sm text-balance break-keep text-[13px] leading-relaxed text-white/70">{note}</p>
-      {children}
-      {highScore !== undefined && (
-        <div className="flex items-center gap-2 rounded-full border border-gold-400/25 bg-felt-950/40 px-4 py-1.5">
-          <span className="eyebrow">{t("highScore")}</span>
-          <span className="tabular text-lg font-extrabold text-gold-300">{highScore}</span>
-        </div>
-      )}
-      <div className="flex w-full flex-col gap-2.5 sm:flex-row-reverse sm:justify-center">{actions}</div>
+      {/* A choice made before the page listens would be lost, and another round than the picked one started. */}
+      <fieldset disabled={!hydrated} className="contents">
+        {children}
+        {highScore !== undefined && (
+          <div className="flex items-center gap-2 rounded-full border border-gold-400/25 bg-felt-950/40 px-4 py-1.5">
+            <span className="eyebrow">{t("highScore")}</span>
+            <span className="tabular text-lg font-extrabold text-gold-300">{highScore}</span>
+          </div>
+        )}
+        <div className="flex w-full flex-col gap-2.5 sm:flex-row-reverse sm:justify-center">{actions}</div>
+      </fieldset>
     </div>
   );
 }
