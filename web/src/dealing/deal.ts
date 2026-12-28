@@ -16,6 +16,10 @@ import { halves, nextParts, nextToShow, payouts, potsOf, splitParts, uncalled, t
  * Hi/Lo: a pot with a low is cut in two first, and each half pushed to its own winner.
  * Last, the cards are swept back to the deck and the button goes on.
  * All in with cards to come: every hand is shown first, then the board is only burned and opened.
+ * Some things go in any order: a folded player's cards and chips, and, when one player wins it all, the pots and
+ * the losers' bets, which need not be pulled in first. The winner's own bet may stay where it is (user decision 2026-12-28).
+ * All-ins of different sizes: the pots are made on the table, one after the other. Every bet is cut to the shortest
+ * all-in left, that much of each goes in, and what remains makes the next pot (user decision 2026-12-28).
  * A move out of order changes nothing and says why, so the hand goes on.
  */
 export type Place = number | "burn" | "board";
@@ -26,16 +30,20 @@ export type DealAction =
   | { type: "card"; to: Place; front?: boolean; landing?: Landing }
   | { type: "tap" | "flip" | "spread" | "place" }
   | { type: "point" | "muck" | "return" | "show"; seat: number }
+  /** The bets are cut to the size of this all-in, the shortest one left. */
+  | { type: "match"; seat: number }
   | { type: "collect"; seats: readonly number[] }
   /** An all-in bet counted out; the change for one big chip; what a pot bet comes to. All are said as an amount. */
   | { type: "count" | "change" | "potSize"; seat: number; amount: number }
-  /** The bets shared out over the pot they belong to and the new side pots, in that order. */
+  /** All at once instead: what the pot the bets belong to and each new side pot come to, in that order. */
   | { type: "pots"; amounts: readonly number[] }
   /** The pot in stacks, one for each winner in the order of the payouts. */
   | { type: "split"; pot: number; half?: Half; shares: readonly number[] }
   /** The pot in two: the high half, then the low half. */
   | { type: "halve"; pot: number; shares: readonly number[] }
   | { type: "push"; pot: number; seat: number; half?: Half }
+  /** Bets still out in front of the losers, straight to the winner of everything. */
+  | { type: "award"; seats: readonly number[]; seat: number }
   | { type: "sweep"; cards: readonly string[] }
   | { type: "button"; seat: number };
 export type DealMistake =
@@ -43,7 +51,7 @@ export type DealMistake =
   | "wrongTurn" | "roundOver" | "notClosed" | "muckFirst" | "takeFirst" | "onlyFolded" | "stillIn" | "returnFirst" | "collectFirst" | "showFirst" | "wrongShow" | "sideFirst" | "notWinner" | "pushFirst"
   | "shuffleFirst" | "riffleNow" | "stripNow" | "cutNow"
   | "potSizeFirst" | "wrongPotSize"
-  | "countFirst" | "potsFirst" | "wrongPots" | "changeFirst" | "splitFirst" | "wrongCount" | "wrongChange" | "wrongSplit" | "wrongOdd"
+  | "countFirst" | "potsFirst" | "wrongPots" | "matchFirst" | "notShortest" | "changeFirst" | "splitFirst" | "wrongCount" | "wrongChange" | "wrongSplit" | "wrongOdd"
   | "halveFirst" | "wrongOddHalf" | "notHalfWinner"
   | "handNotOver" | "sweepFirst" | "wrongButton" | "buttonFirst";
 
@@ -70,6 +78,8 @@ export interface DealState {
   readonly paid: readonly number[];
   /** Chips in each pot in the middle, main pot first. */
   readonly pots: readonly number[];
+  /** Making the pots: how much of each bet goes into the last one. Null until the bets are cut, and in every other step. */
+  readonly cut: readonly number[] | null;
   readonly table: NLTable;
   /** The seat to act; null when the round is over. */
   readonly turn: number | null;
@@ -84,6 +94,8 @@ export interface DealState {
   /** Who called with one chip that is worth more than the bet. The bet in `front` is what was called. */
   readonly over: { readonly seat: number; readonly chip: number } | null;
   readonly shown: readonly boolean[];
+  /** The seat that wins everything while bets are still out: pots and bets go to it in any order. Null in every other hand. */
+  readonly sole: number | null;
   /** Pot parts still to be pushed, main pot first. */
   readonly payouts: readonly Payout[];
   /** The half whose shares are being cut; null when the pot has no halves or they are cut. */
@@ -126,6 +138,7 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
     front,
     paid: none,
     pots: [],
+    cut: null,
     table,
     turn: null,
     street: [],
@@ -134,6 +147,7 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
     changed: false,
     over: null,
     shown: front.map(() => false),
+    sole: null,
     payouts: [],
     half: null,
     won: [],
@@ -163,6 +177,43 @@ const nextButton = (s: DealState) => (s.button + 1) % s.players;
 const lastSeat = (s: DealState) => s.street[s.street.length - 1].seat;
 /** Named in a move only when there is one, so that moves compare as they are. */
 const named = (half: Half | null | undefined) => (half ? { half } : {});
+
+/** Seats whose bets still have to go to the winner of everything. */
+export const owing = (s: DealState) => s.front.flatMap((f, i) => (f > 0 && i !== s.sole ? [i] : []));
+
+/** Who may be given everything right now, bets in front included: the last player left once the folded cards are gone, or the one winner at the showdown. */
+export function takesAll(s: DealState): number | null {
+  if (s.sole !== null) return s.step === "push" ? s.sole : null;
+  const left = live(s.table);
+  return left.length === 1 && (s.step === "take" || s.step === "return" || s.step === "collect") ? left[0] : null;
+}
+
+/** Every bet counted as if it lay in the last pot. */
+export const gathered = (s: DealState): DealState => ({
+  ...s,
+  paid: s.paid.map((p, i) => p + s.front[i]),
+  front: s.front.map(() => 0),
+  pots: [...s.pots.slice(0, -1), (s.pots.at(-1) ?? 0) + s.front.reduce((a, b) => a + b, 0)],
+});
+/** What the last pot and the side pots after it have to come to. */
+export const rightPots = (s: DealState): number[] => potsOf(gathered(s)).slice(Math.max(s.pots.length - 1, 0)).map((p) => p.amount);
+/** Of each bet, what belongs in the last pot. */
+function due(s: DealState): number[] {
+  const { level } = potsOf(gathered(s))[s.pots.length - 1];
+  return s.front.map((f, i) => Math.min(Math.max(level - s.paid[i], 0), f));
+}
+/** The players whose whole bet is as small as the next pot allows. */
+function shortest(s: DealState): number[] {
+  const part = due(s);
+  return s.front.flatMap((f, i) => (f > 0 && part[i] === f ? [i] : []));
+}
+/** What the dealer can pull in of a seat's bet now. */
+export const reachable = (s: DealState, seat: number) => (s.step === "pots" && s.cut ? s.cut[seat] : s.front[seat]);
+/** The amounts can be worked out instead: more than one pot is to be made, and none is yet. */
+export const maySum = (s: DealState) => s.step === "pots" && rightPots(s).length > 1 && s.front.every((f, i) => f === s.table.seats[i].committed || s.table.seats[i].folded);
+
+/** After the last bets the hands may be shown with the bets still out. */
+export const mayShow = (s: DealState) => s.step === "show" || ((s.step === "collect" || s.step === "pots") && s.board.length === 5 && live(s.table).length > 1 && nextToShow(s) !== null);
 
 /** The right move now, or null when the last pot is pushed. */
 export function expectedAction(s: DealState): DealAction | null {
@@ -200,10 +251,14 @@ export function expectedAction(s: DealState): DealAction | null {
     case "collect":
       return { type: "collect", seats: s.front.flatMap((f, i) => (f > 0 ? [i] : [])) };
     case "pots":
-      return { type: "pots", amounts: potsOf(s).slice(s.pots.length - 1).map((p) => p.amount) };
+      return s.cut ? { type: "collect", seats: s.cut.flatMap((n, i) => (n > 0 ? [i] : [])) } : { type: "match", seat: shortest(s)[0] };
     case "show":
       return { type: "show", seat: nextToShow(s)! };
     case "push": {
+      if (s.sole !== null) {
+        const out = owing(s);
+        return out.length > 0 ? { type: "award", seats: out, seat: s.sole } : { type: "push", pot: s.pots.findLastIndex((p) => p > 0), seat: s.sole };
+      }
       const { pot, seat, half } = s.payouts[s.payouts.length - 1];
       return { type: "push", pot, seat, ...named(half) };
     }
@@ -249,11 +304,27 @@ function cardMistake(s: DealState, to: Place): DealMistake | null {
 }
 
 function pushMistake(s: DealState, { pot, seat, half }: DealAction & { type: "push" }): DealMistake | null {
+  const all = takesAll(s);
+  if (all !== null) return seat !== all ? "notWinner" : s.pots[pot] > 0 ? null : (UNFINISHED[s.step] ?? "roundOver");
   if (s.step !== "push") return UNFINISHED[s.step] ?? "roundOver";
   if (pot !== s.payouts[s.payouts.length - 1].pot) return "sideFirst";
   const parts = nextParts(s.payouts);
   if (parts.some((p) => p.seat === seat && p.half === half)) return null;
   return parts[0].half ? "notHalfWinner" : "notWinner";
+}
+
+function awardMistake(s: DealState, seat: number): DealMistake | null {
+  const all = takesAll(s);
+  if (all === null) return UNFINISHED[s.step] ?? "roundOver";
+  return seat === all ? null : "notWinner";
+}
+
+function collectMistake(s: DealState, seats: readonly number[]): DealMistake | null {
+  if (s.step === "take" || (s.step === "muck" && s.front[lastSeat(s)] > 0)) return seats.length === 1 && seats[0] === lastSeat(s) ? null : "onlyFolded";
+  // The shortest all-in pulled in first cuts the others by itself.
+  if (s.step === "pots") return s.cut || seats.every((i) => shortest(s).includes(i)) ? null : "matchFirst";
+  const out = s.front.some((f) => f > 0) && !needsPots(s);
+  return s.step === "collect" || (out && (s.step === "show" || s.sole !== null)) ? null : (UNFINISHED[s.step] ?? "roundOver");
 }
 
 function prepMistake(s: DealState, move: PrepMove | "skip"): DealMistake | null {
@@ -276,9 +347,14 @@ function chipMistake(s: DealState, a: DealAction & { type: "count" | "change" | 
 }
 
 function potsMistake(s: DealState, amounts: readonly number[]): DealMistake | null {
-  const now = expectedAction(s);
-  if (now?.type !== "pots") return UNFINISHED[s.step] ?? "roundOver";
-  return amounts.length === now.amounts.length && amounts.every((n, i) => n === now.amounts[i]) ? null : "wrongPots";
+  if (!maySum(s)) return UNFINISHED[s.step] ?? "roundOver";
+  const right = rightPots(s);
+  return amounts.length === right.length && amounts.every((n, i) => n === right[i]) ? null : "wrongPots";
+}
+
+function matchMistake(s: DealState, seat: number): DealMistake | null {
+  if (s.step !== "pots" || s.cut) return UNFINISHED[s.step] ?? "roundOver";
+  return shortest(s).includes(seat) ? null : "notShortest";
 }
 
 function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
@@ -304,10 +380,9 @@ function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
     case "return":
       return s.step === "return" && a.seat === uncalled(s)!.seat ? null : (UNFINISHED[s.step] ?? "roundOver");
     case "collect":
-      if (s.step === "take") return a.seats.length === 1 && a.seats[0] === lastSeat(s) ? null : "onlyFolded";
-      return s.step === "collect" ? null : (UNFINISHED[s.step] ?? "roundOver");
+      return collectMistake(s, a.seats);
     case "show":
-      if (s.step !== "show") return UNFINISHED[s.step] ?? "roundOver";
+      if (!mayShow(s)) return UNFINISHED[s.step] ?? "roundOver";
       return s.shown[a.seat] || a.seat === nextToShow(s) || (allIn(s) && live(s.table).includes(a.seat)) ? null : "wrongShow";
     case "count":
     case "change":
@@ -317,8 +392,12 @@ function mistakeFor(s: DealState, a: DealAction): DealMistake | null {
       return chipMistake(s, a);
     case "pots":
       return potsMistake(s, a.amounts);
+    case "match":
+      return matchMistake(s, a.seat);
     case "push":
       return pushMistake(s, a);
+    case "award":
+      return awardMistake(s, a.seat);
     case "sweep":
       return s.step === "sweep" ? null : (UNFINISHED[s.step] ?? "handNotOver");
     case "button":
@@ -357,12 +436,37 @@ function toPush(s: DealState): DealState {
 /** The bets are in: the hand is won, is shown down, or goes to the next cards. */
 function afterBets(s: DealState): DealState {
   if (live(s.table).length === 1) return toPush(s);
-  if (s.board.length === 5 || runOut(s)) return { ...s, step: "show" };
+  // The hands may have been shown before the bets came in.
+  if (s.board.length === 5 || runOut(s)) return nextToShow(s) === null ? toPush(s) : { ...s, step: "show" };
   return { ...s, step: "tap" };
 }
 
+/** The bets make a new side pot. */
+const needsPots = (s: DealState) => live(s.table).length > 1 && potsOf(gathered(s)).length > Math.max(s.pots.length, 1);
+/** The bets are pulled in, over one pot or more. */
+const toCollect = (s: DealState): DealState => (needsPots(s) ? nextPot({ ...s, pots: s.pots.length > 0 ? s.pots : [0], step: "pots" }) : { ...s, step: "collect" });
 /** All bets are called: change is given before they are pulled in. */
-const gather = (s: DealState): DealStep => (s.over ? "change" : "collect");
+const gather = (s: DealState): DealState => (s.over ? { ...s, step: "change" } : toCollect(s));
+
+/** On to the pot the bets left belong to. When all of them go in whole there is nothing to cut. */
+function nextPot(s: DealState): DealState {
+  const right = potsOf(gathered(s)).map((p) => p.amount);
+  if (s.front.every((f) => f === 0)) return afterBets({ ...s, pots: right, cut: null });
+  const part = due(s);
+  const k = s.pots.length - 1;
+  // Full: what a folded player had put in above this pot goes along to the next one.
+  if (part.every((n) => n === 0)) return nextPot({ ...s, pots: [...s.pots.slice(0, k), right[k], s.pots[k] - right[k]] });
+  return { ...s, cut: part.every((n, i) => n === s.front[i]) ? part : null };
+}
+
+/** The cut part of these bets goes into the pot being made. */
+function collectCut(s: DealState, seats: readonly number[]): DealState {
+  const cut = s.cut ?? due(s);
+  const take = (i: number) => (seats.includes(i) ? cut[i] : 0);
+  const taken = seats.reduce((n, i) => n + cut[i], 0);
+  const next = { ...s, cut: cut.map((n, i) => n - take(i)), paid: s.paid.map((p, i) => p + take(i)), front: s.front.map((f, i) => f - take(i)), pots: s.pots.map((p, k) => (k === s.pots.length - 1 ? p + taken : p)) };
+  return next.cut.every((n) => n === 0) ? nextPot(next) : next;
+}
 
 /** After a player acts (and any folded cards are gone): the next player, or the end of the round. */
 function goOn(s: DealState): DealState {
@@ -370,7 +474,7 @@ function goOn(s: DealState): DealState {
   if (turn !== null) return { ...s, turn, step: "bet" };
   const closed = { ...s, turn };
   if (closed.front.every((f) => f === 0)) return afterBets(closed);
-  return { ...closed, step: uncalled(closed) ? "return" : gather(closed) };
+  return uncalled(closed) ? { ...closed, step: "return" } : gather(closed);
 }
 
 /** Now and then the last player to call does it with one big chip and says nothing: that is a call (TDA), with change to come. */
@@ -400,36 +504,67 @@ function played(s: DealState, action: NLAction): DealState {
   return asked ? { ...on, counted: true, step: "count" } : on;
 }
 
-function giveBack(s: DealState): DealState {
+/** The chips nobody called, back behind the player who bet them. */
+function takeBack(s: DealState): DealState {
   const { seat, amount } = uncalled(s)!;
   const front = s.front.map((f, i) => (i === seat ? f - amount : f));
   const table = { ...s.table, seats: s.table.seats.map((t, i) => (i === seat ? { ...t, committed: t.committed - amount } : t)) };
-  const next: DealState = { ...s, table, front, stacks: s.stacks.map((v, i) => (i === seat ? v + amount : v)), step: gather(s) };
+  return { ...s, table, front, stacks: s.stacks.map((v, i) => (i === seat ? v + amount : v)) };
+}
+
+function giveBack(s: DealState): DealState {
+  const next = takeBack(s);
   // Nobody called any of it: there is nothing to pull in.
-  return front.every((f) => f === 0) ? afterBets(next) : next;
+  return next.front.every((f) => f === 0) ? afterBets(next) : gather(next);
 }
 
 function collect(s: DealState, seats: readonly number[]): DealState {
+  if (s.step === "pots") return collectCut(s, seats);
   const take = (i: number) => (seats.includes(i) ? s.front[i] : 0);
   const next = { ...s, paid: s.paid.map((p, i) => p + take(i)), front: s.front.map((f, i) => f - take(i)) };
-  // Half pulled in: they join the last pot until all of them are there and a side pot can be made.
   const taken = seats.reduce((n, i) => n + s.front[i], 0);
   const pots = s.pots.length > 0 ? s.pots : [0];
   const joined = { ...next, pots: pots.map((p, k) => (k === pots.length - 1 ? p + taken : p)) };
   if (s.step === "take") return goOn(joined);
+  // The cards are still to be mucked, or everything goes to one player anyway.
+  if (s.step === "muck" || s.sole !== null) return joined;
   if (next.front.some((f) => f > 0)) return joined;
-  const made = potsOf(next).map((p) => p.amount);
-  // A new side pot: the dealer makes it.
-  return made.length > pots.length ? { ...joined, step: "pots" } : afterBets({ ...next, pots: made });
+  return afterBets({ ...next, pots: potsOf(next).map((p) => p.amount) });
 }
 
 function show(s: DealState, seat: number): DealState {
-  const next = { ...s, shown: s.shown.map((v, i) => v || i === seat) };
-  if (nextToShow(next) !== null) return next;
-  return next.board.length < 5 ? { ...next, step: "burn" } : toPush(next);
+  const next = { ...s, cut: null, shown: s.shown.map((v, i) => v || i === seat) };
+  if (nextToShow(next) !== null) return { ...next, step: "show" };
+  if (next.board.length < 5) return { ...next, step: "burn" };
+  return next.front.some((f) => f > 0) ? toAward(next) : toPush(next);
+}
+
+/** Every bet counted as if it lay in the pots. */
+const everything = (s: DealState) => payouts({ ...s, paid: s.paid.map((p, i) => p + s.front[i]) });
+
+/** Shown with the bets still out: one winner gets them as they lie, for several they have to be in the pots first. */
+function toAward(s: DealState): DealState {
+  const winners = new Set(everything(s).map((p) => p.seat));
+  return winners.size === 1 ? { ...s, sole: [...winners][0], step: "push" } : toCollect(s);
+}
+
+/** Pots and bets on their way to the one winner; the last of them ends the hand, as if all bets had gone through the pots. */
+function awarded(s: DealState): DealState {
+  if (s.pots.some((p) => p > 0) || owing(s).length > 0) return s;
+  const own = uncalled(s) ? takeBack(s) : s;
+  const paid = own.paid.map((p, i) => p + own.front[i]);
+  return { ...own, sole: null, won: everything(own).reverse(), pots: potsOf({ ...own, paid }).map(() => 0), paid, stacks: own.stacks.map((v, i) => v + own.front[i]), front: own.front.map(() => 0), step: "sweep" };
+}
+
+function award(s: DealState, seats: readonly number[], seat: number): DealState {
+  // The winner's own chips are theirs already.
+  const given = (i: number) => (i !== seat && seats.includes(i) ? s.front[i] : 0);
+  const total = s.front.reduce((n, _, i) => n + given(i), 0);
+  return awarded({ ...s, sole: seat, step: "push", front: s.front.map((f, i) => f - given(i)), paid: s.paid.map((p, i) => p + given(i)), stacks: s.stacks.map((v, i) => (i === seat ? v + total : v)) });
 }
 
 function push(s: DealState, { pot, seat, half }: DealAction & { type: "push" }): DealState {
+  if (takesAll(s) !== null) return awarded({ ...s, sole: seat, step: "push", pots: s.pots.map((p, k) => (k === pot ? 0 : p)), stacks: s.stacks.map((v, i) => (i === seat ? v + s.pots[pot] : v)) });
   const part = s.payouts.find((p) => p.pot === pot && p.seat === seat && p.half === half)!;
   const left = s.payouts.filter((p) => p !== part);
   return { ...s, payouts: left, won: [...s.won, part], pots: s.pots.map((p, k) => (k === pot ? p - part.amount : p)), stacks: s.stacks.map((v, i) => (i === seat ? v + part.amount : v)), ...(left.length === 0 ? { step: "sweep" } : left[left.length - 1].pot === pot ? { step: "push" } : openPot(left)) };
@@ -474,13 +609,15 @@ function apply(s: DealState, a: DealAction): DealState {
     case "count":
       return { ...s, step: "bet" };
     case "change":
-      return { ...s, over: null, changed: true, step: "collect" };
+      return toCollect({ ...s, over: null, changed: true });
     case "halve":
       return cutHalves(s, ["high", "low"]);
     case "split":
       return cutHalves(s, s.half === "high" ? ["low"] : []);
     case "pots":
-      return afterBets({ ...s, pots: [...s.pots.slice(0, -1), ...a.amounts] });
+      return afterBets({ ...gathered(s), cut: null, pots: [...s.pots.slice(0, -1), ...a.amounts] });
+    case "match":
+      return { ...s, cut: due(s) };
     case "return":
       return giveBack(s);
     case "collect":
@@ -489,6 +626,8 @@ function apply(s: DealState, a: DealAction): DealState {
       return show(s, a.seat);
     case "push":
       return push(s, a);
+    case "award":
+      return award(s, a.seats, a.seat);
     case "sweep": {
       const next = { ...s, swept: [...s.swept, ...onTable(s).filter((c) => a.cards.includes(c))] };
       return onTable(next).length === 0 ? { ...next, step: "button" } : next;

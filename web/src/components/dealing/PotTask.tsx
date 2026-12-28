@@ -5,7 +5,7 @@ import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { playSound } from "@/lib/sound";
 import { stackAt, type ChipPlace } from "@/drills/payout/payout";
-import { expectedAction, type DealAction, type DealState } from "@/dealing/deal";
+import { rightPots, type DealAction, type DealState } from "@/dealing/deal";
 import { betChips, chipsIn, moveChips, potWork, wrongPots, type BetChip } from "@/dealing/potWork";
 import { ChipColumn, chipLabel } from "../Chips";
 import { buzz, useChipDrag } from "../drills/useChipDrag";
@@ -52,8 +52,7 @@ export function PotTask({ s, act }: { s: DealState; act: (a: DealAction) => void
   });
 
   const give = (amounts: readonly number[]) => {
-    const right = expectedAction(s);
-    if (right?.type === "pots") setWrong(wrongPots(amounts, right.amounts));
+    setWrong(wrongPots(amounts, rightPots(s)));
     act({ type: "pots", amounts });
   };
   /** The next pot without an amount, or all of them are given. */
@@ -85,7 +84,7 @@ export function PotTask({ s, act }: { s: DealState; act: (a: DealAction) => void
   );
 
   return (
-    <DeskPanel title={t("chipTitle_pots")}>
+    <DeskPanel title={t("chipTitle_pots")} now>
       <div className="flex min-h-0 flex-1 flex-col flat:flex-row lg:flex-row">
         <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2.5 pt-2.5">
           <div role="group" aria-label={t("chipTitle_pots")} className="grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-white/[0.06] p-1">

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { MIN_CHIP } from "@/poker/core/chips";
-import { cutOff, float, handful, leftOver, rowsOf, shares, splitStacks, type Row } from "@/dealing/chipWork";
+import { cutOff, float, handful, leftOver, oddLeft, rowsOf, shares, splitStacks, type Row } from "@/dealing/chipWork";
 import type { DealAction, DealState } from "@/dealing/deal";
 import { halves, nextParts, splitParts } from "@/dealing/showdown";
 import { formatAmount, NumPad } from "../NumPad";
@@ -48,7 +48,10 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
     act(s.step === "halve" ? { type: "halve", pot, shares: said } : { type: "split", pot, ...(s.half && { half: s.half }), shares: said });
   };
   // Even stacks and a chip or two that cannot be divided: who gets them?
-  const done = () => (left > 0 && left < parts.length && cut.every((n) => n === cut[0]) ? setOdd([]) : split([]));
+  const low = Math.min(...cut);
+  const done = () => (left > 0 && left < parts.length && cut.every((n) => n - low <= MIN_CHIP) ? setOdd([]) : split([]));
+  // Every stack is shared out: what is left goes to a winner by hand, here or when asked.
+  const onlyOdd = left > 0 && rows.every((r) => r.left === 0 || oddLeft(r));
   const giveOdd = (i: number) => {
     const given = [...odd!, i];
     if (given.length < left) return setOdd(given);
@@ -61,8 +64,8 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
       <p className={`${s.step === "count" ? "flat:hidden" : ""} tabular break-keep px-3 py-2 text-center text-sm text-balance text-white/85`}>
         {s.step === "count" && t("chipHow_count")}
         {s.step === "change" && fill(t("chipHow_change"), { bet: formatAmount(s.front[s.over!.seat]), chip: formatAmount(s.over!.chip) })}
-        {s.step === "split" && t("chipHow_split")}
-        {s.step === "halve" && t("chipHow_halve")}
+        {s.step === "halve" && t(onlyOdd ? "chipHow_oddHalf" : "chipHow_halve")}
+        {s.step === "split" && t(onlyOdd ? "chipHow_odd" : "chipHow_split")}
       </p>
       <div className={`flex min-h-0 flex-1 flex-col ${s.step === "count" ? "flat:flex-row lg:flex-row" : ""}`}>
       <ChipDesk start={first} count={s.step === "count"} names={cutting ? parts.map((p) => nameOf(p.name)) : undefined} onRows={changed} />
@@ -82,7 +85,7 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
           <fieldset className="flex flex-wrap items-center justify-center gap-2">
             <legend className="mb-2 w-full break-keep text-center text-sm font-bold">{fill(t(s.step === "halve" ? "chipOddHalf" : "chipOdd"), { n: left - odd.length })}</legend>
             {parts.map((p, i) => (
-              <button key={p.name} type="button" autoFocus={i === 0} className="btn-ghost" disabled={odd.includes(i)} onClick={() => giveOdd(i)}>
+              <button key={p.name} type="button" autoFocus={i === 0} className="btn-ghost" disabled={odd.includes(i) || cut[i] > low} onClick={() => giveOdd(i)}>
                 {nameOf(p.name)}
               </button>
             ))}

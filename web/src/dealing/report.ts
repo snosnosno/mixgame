@@ -55,11 +55,13 @@ export function stageOf(s: DealState): Stage {
     case "spread":
       return "flop";
     default:
+      // The hands were shown before the bets came in.
+      if (s.board.length === 5 && s.shown.some(Boolean)) return "showdown";
       return ROUNDS[s.board.length === 0 ? 0 : s.board.length - 2];
   }
 }
 
-export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null): Note => ({ stage: stageOf(before), ...(why && { why }), ...(a.type === "prep" && a.move === "skip" && { skipped: true }), ...(a.type === "prep" && a.spread && { spread: a.spread }), ...(a.type === "card" && !why && a.landing && { landing: a.landing }) });
+export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null): Note => ({ stage: !why && (a.type === "push" || a.type === "award") ? "pot" : !why && a.type === "show" ? "showdown" : stageOf(before), ...(why && { why }), ...(a.type === "prep" && a.move === "skip" && { skipped: true }), ...(a.type === "prep" && a.spread && { spread: a.spread }), ...(a.type === "card" && !why && a.landing && { landing: a.landing }) });
 
 /** The hand stage by stage, in the order it was dealt. */
 export function report(notes: readonly Note[]): StageReport[] {

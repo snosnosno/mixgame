@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { countReport, countTask, cutOff, cutRight, float, groupOf, handful, lay, leftOver, MAX_PILES, pull, ROUND, rounds, rowsOf, share, shares, splitStacks, sum, undo, undoFrom, type Row } from "./chipWork";
+import { countReport, countTask, cutOff, cutRight, float, giveOdd, groupOf, handful, lay, leftOver, MAX_PILES, oddLeft, pull, ROUND, rounds, type Row, rowsOf, share, shares, splitStacks, sum, undo, undoFrom } from "./chipWork";
 import { nextParts } from "./showdown";
 import { expectedAction, perform, type DealState, type DealStep } from "./deal";
 import { dealHand, SCENARIOS } from "./scenario";
@@ -75,6 +75,25 @@ describe("cutting chips", () => {
     const rows = rowsOf(splitStacks(10_300, 2), 2).map((r) => share(r, rounds(r)));
     expect(shares(rows)).toEqual([5100, 5100]);
     expect([leftOver(rows), cutOff(rows)]).toEqual([100, 10_200]);
+  });
+
+  it("odd chips are given one by one, each to another winner, and come back before the even ones", () => {
+    const [row] = rowsOf([{ value: 100, count: 11 }], 3);
+    expect(giveOdd(row, 0)).toBe(row);
+    const even = share(row, 3);
+    expect([oddLeft(row), oddLeft(even)]).toEqual([false, true]);
+    const one = giveOdd(even, 2);
+    expect(one).toEqual({ value: 100, left: 1, piles: [3, 3, 4] });
+    expect(giveOdd(one, 2)).toBe(one);
+    const two = giveOdd(one, 0);
+    expect(two).toEqual({ value: 100, left: 0, piles: [4, 3, 4] });
+    expect(giveOdd(two, 1)).toBe(two);
+    expect(shares([two])).toEqual([400, 300, 400]);
+    expect(share(two, 1)).toBe(two);
+    expect(share(two, -1)).toEqual(even);
+    // A lone chip: nothing even to share.
+    const lone = giveOdd({ value: 100, left: 1, piles: [0, 0] }, 1);
+    expect(share(lone, -1)).toEqual({ value: 100, left: 1, piles: [0, 0] });
   });
 });
 

@@ -30,8 +30,8 @@ interface Touch {
 const DECK = Array.from({ length: 52 }, (_, i) => i);
 /** Falling cards overlap a little: after this many every card is down. */
 const FALLEN = 54;
-/** Held down this long, every card has fallen (user decision 2026-12-27). */
-const RIFFLE_MS = 1000;
+/** Held down this long, every card has fallen (user decision 2026-12-28). */
+const RIFFLE_MS = 600;
 /** The hand has shown what it is up to after this far (cm). */
 const CLEAR = 2.5;
 const SPLIT = CARD.h + 2;

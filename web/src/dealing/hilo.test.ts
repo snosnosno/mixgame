@@ -171,7 +171,7 @@ describe("Hi/Lo Omaha from the deal to the button", () => {
             expect([deck.length, new Set(deck).size]).toEqual([52, 52]);
             const done = all[i + 1]?.street.at(-1);
             if (s.step === "bet" && all[i + 1].turns > s.turns && done?.to !== undefined && done.to > s.table.round.currentBet) expect(done.to).toBeLessThanOrEqual(limitFor(s, done.seat));
-            if (["count", "potSize", "change", "pots", "halve", "split"].includes(s.step)) {
+            if (["count", "potSize", "change", "halve", "split"].includes(s.step)) {
               expect(choices(s)).toEqual([]);
               continue;
             }

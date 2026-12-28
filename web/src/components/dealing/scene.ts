@@ -1,7 +1,7 @@
 import { Group, Plane, Raycaster, Scene, Vector2, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
-import { handSpot, readSpot } from "@/dealing/handSpots";
+import { betPlace, handSpot, readSpot } from "@/dealing/handSpots";
 import { live } from "@/dealing/betting";
-import { boardCards, expectedAction, perform, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { boardCards, expectedAction, mayShow, owing, perform, reachable, takesAll, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { guide } from "@/dealing/guide";
 import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
 import { halfOf, lowPile } from "@/dealing/showdown";
@@ -30,6 +30,10 @@ const HOLD_HEIGHT = 2.6;
 const ROLL = { from: 4, to: 12 };
 /** A tap is short and stays where it was. */
 const TAP = { ms: 350, cm: 2 };
+/** A shown card held still this long brings the whole hand along (user decision 2026-12-28). */
+const HOLD_MS = 380;
+/** A frame counts for no more than this: after a slow one the finger may have moved long ago. */
+const STILL_MS = 50;
 /** Steps where the dealer works in the middle of the table: the camera leans in. */
 const CLOSE: readonly DealStep[] = ["tap", "burn", "flop", "flip", "spread", "turn", "river", "place"];
 
@@ -97,6 +101,8 @@ export class DealingScene {
     c.addEventListener("pointermove", this.onMove, { signal });
     c.addEventListener("pointerup", this.onUp, { signal });
     c.addEventListener("pointercancel", this.onCancel, { signal });
+    // Holding a card still is a move of the dealer's, not a call for the browser's menu.
+    c.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(c.parentElement ?? c);
     this.resize();
@@ -169,7 +175,7 @@ export class DealingScene {
     this.clearButton();
     if (this.sight !== from) this.move(800, this.eye.lean(this.view()));
     if (r.state.step === "sweep" && !this.stage) this.openCleanup();
-    if (r.state.step === "show") this.faces.load(live(r.state.table).flatMap((i) => r.state.hands[i]));
+    if (mayShow(r.state)) this.faces.load(live(r.state.table).flatMap((i) => r.state.hands[i]));
     return r;
   }
 
@@ -191,7 +197,9 @@ export class DealingScene {
   private view(): View {
     const { shown, pots, spec } = this.state;
     const hands = shown.flatMap((on, seat) => (on ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
-    this.views = buildViews(this.layout, this.camera.aspect, this.tall, [...hands, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : [])]);
+    // Bets the winner still gets have to be in sight too.
+    const bets = this.state.sole === null ? [] : owing(this.state).map((i) => betPlace(this.layout, this.state, i));
+    this.views = buildViews(this.layout, this.camera.aspect, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : [])]);
     return this.sight === "board" ? between(this.views.table, this.views.board, 0.5) : this.views[this.sight];
   }
 
@@ -223,7 +231,7 @@ export class DealingScene {
       return;
     }
     const card = what === "front" ? this.front : what === "card" ? this.takeTop() : (loose?.card ?? null);
-    this.held = { pointer: e.pointerId, samples: [{ ...p, t: e.timeStamp }], what: what ?? loose!.what, n: loose?.n ?? 0, card, home: loose?.card?.position.clone(), from: this.pileAt, start: p, at: p };
+    this.held = { pointer: e.pointerId, samples: [{ ...p, t: e.timeStamp }], what: what ?? loose!.what, n: loose?.n ?? 0, card, home: loose?.card?.position.clone(), still: { ms: 0, at: performance.now() }, from: this.pileAt, start: p, at: p };
     this.stackDeck();
     playCardSound("pick");
     this.wake();
@@ -240,10 +248,13 @@ export class DealingScene {
   /** Chips or a player's cards under the finger, once the cards are dealt. */
   private grab(p: Vec): { what: "open" | "hand" | "chips" | "pot" | "low"; n: number; card?: Card3D } | null {
     if (this.state.step === "deal") return null;
-    const pot = this.state.step === "push" ? this.bank.potAt(p) : null;
+    const all = takesAll(this.state);
+    const pot = this.state.step === "push" || all !== null ? this.bank.potAt(p) : null;
     if (pot) this.bank.lift(pot.what, pot.n);
     if (pot) return pot;
-    const card = this.openCards().filter((c) => Math.abs(c.position.x - p.x) < CARD.w / 2 && Math.abs(c.position.z - p.z) < CARD.h / 2);
+    // Bets may lie by the shown hands: the chips are on top.
+    const won = this.state.sole === null ? null : this.bank.betAt(p);
+    const card = won !== null ? [] : this.openCards().filter((c) => Math.abs(c.position.x - p.x) < CARD.w / 2 && Math.abs(c.position.z - p.z) < CARD.h / 2);
     if (card.length > 0) return { what: "open", n: 0, card: card.reduce((a, b) => (b.position.y > a.position.y ? b : a)) };
     const bet = this.bank.betAt(p);
     if (bet !== null) {
@@ -281,7 +292,9 @@ export class DealingScene {
     }
     h.at = h.samples[h.samples.length - 1];
     if (h.what === "pile") this.turnPile(this.reach(h));
-    if (h.what === "chips" && this.loose !== h.n && this.state.step !== "take") this.sweep(h);
+    // Not before the bets are cut: the shortest all-in goes in alone.
+    const alone = this.loose === h.n || this.state.step === "take" || this.state.step === "muck" || (this.state.step === "pots" && !this.state.cut);
+    if (h.what === "chips" && !alone) this.sweep(h);
     this.wake();
   };
 
@@ -289,7 +302,8 @@ export class DealingScene {
   private sweep(h: Held) {
     for (const p of h.samples) {
       const seat = this.bank.betAt(p);
-      if (seat !== null) this.bank.lift("bet", seat);
+      // The winner's own chips stay, unless they are what was picked up.
+      if (seat !== null && seat !== this.state.sole) this.bank.lift("bet", seat);
     }
   }
 
@@ -315,7 +329,7 @@ export class DealingScene {
     else if (this.dragged(h)) this.dropLoose(h, v);
     else {
       this.putBack(h);
-      if (h.what !== "pot" && h.what !== "low" && e.timeStamp - h.samples[0].t < TAP.ms) this.tapSeat(h.n);
+      if (h.what !== "pot" && h.what !== "low" && e.timeStamp - h.samples[0].t < TAP.ms) this.tapSeat(h.n, h.what === "chips");
     }
   };
 
@@ -332,18 +346,34 @@ export class DealingScene {
   };
 
   private putBack(h: Held) {
-    if (h.what === "open") h.card!.position.copy(h.home!);
+    if (h.all) for (const { card, home } of h.all) card.position.copy(home);
+    else if (h.what === "open") h.card!.position.copy(h.home!);
     else if (h.what === "hand") this.settleHand(h.n);
     else this.bank.putBack();
   }
 
-  /** An open card lies where it is put, over the others; off the cloth it goes back. */
+  /** Open cards lie where they are put, over the others; off the cloth they go back. */
   private dropOpen(h: Held) {
     const { x, z } = h.card!.position;
     if (!this.dragged(h) || Math.hypot(x / this.layout.rx, z / this.layout.rz) > 0.85) return this.putBack(h);
-    const top = Math.max(...this.openCards().flatMap((c) => (c === h.card ? [] : [c.position.y])));
-    h.card!.position.setY(top + CARD.t * 1.3);
+    const cards = h.all?.map((c) => c.card) ?? [h.card!];
+    const top = Math.max(0, ...this.openCards().flatMap((c) => (cards.includes(c) ? [] : [c.position.y])));
+    cards.forEach((c, k) => c.position.setY(top + CARD.t * 1.3 * (k + 1)));
     playCardSound("land");
+  }
+
+  /** The finger stays on a shown card: the rest of that hand comes along, side by side as it was shown. */
+  private liftHand(h: Held) {
+    const seat = this.placed.get(h.card!);
+    if (h.all || typeof seat !== "number" || this.dragged(h)) return;
+    const now = performance.now();
+    h.still = { ms: h.still.ms + Math.min(now - h.still.at, STILL_MS), at: now };
+    if (h.still.ms < HOLD_MS) return;
+    const cards = this.cardsAt(seat);
+    const mine = this.spot(seat, cards.indexOf(h.card!)).x;
+    h.all = cards.map((card, k) => ({ card, home: card === h.card ? h.home! : card.position.clone(), dx: this.spot(seat, k).x - mine }));
+    playCardSound("spread");
+    navigator.vibrate?.(18);
   }
 
   /** Cards, bets or a pot let go: they go where they were dropped or flicked, or back. */
@@ -353,7 +383,15 @@ export class DealingScene {
     if (h.what === "hand" && lands([muckTarget(this.layout)])) return this.muck(h.n);
     if (h.what === "chips") {
       if (this.loose === h.n && (distance(h.at, this.layout.seats[h.n]) < 9 || lands([{ ...stackSpot(this.layout, h.n), place: h.n, radius: 9 }]) !== null)) return this.giveBack(h.n);
-      if (lands([potTarget(this.layout)])) return this.collect(this.bank.lifted());
+      const all = takesAll(this.state);
+      const seats = this.bank.lifted();
+      // Dropped at a player: only when somebody gets everything, and not their own chips.
+      const winners = all === null || seats.every((i) => i === all) ? [] : [...this.openHands(), ...seatTargets(this.layout)];
+      // A side pot stands beside the main pot: anywhere there is meant for the one being made.
+      const sides = this.layout.pots.slice(1, this.state.pots.length).map((q) => ({ ...q, place: "pot" as const, radius: 8 }));
+      const to = lands<Place | "pot">([potTarget(this.layout), ...sides, ...winners]);
+      if (to?.place === "pot") return this.collect(seats);
+      if (to) return this.award(seats, to.place as number);
     }
     const to = h.what === "pot" || h.what === "low" ? (lands(this.openHands()) ?? lands(seatTargets(this.layout))) : null;
     if (to) return this.push({ type: "push", pot: h.n, seat: to.place as number, half: halfOf(this.state, h.n, h.what === "low") });
@@ -365,8 +403,11 @@ export class DealingScene {
 
   // ── Players, bets and pots ──────────────────────────────────────────────
 
-  private tapSeat(seat: number) {
-    if (this.state.step === "show") return this.reveal(seat);
+  /** `chips`: it was the bet that was touched. */
+  private tapSeat(seat: number, chips = false) {
+    // With the bets still out the right hand is shown; anybody else is pointed at.
+    if (this.state.step === "show" || (!chips && mayShow(this.state) && !perform(this.state, { type: "show", seat }).mistake)) return this.reveal(seat);
+    if (this.state.step === "pots") return this.state.cut ? undefined : this.match(seat);
     this.answer({ type: "point", seat });
   }
 
@@ -386,6 +427,14 @@ export class DealingScene {
     }
     playCardSound("knock");
     this.ring(betSpot(this.layout, seat));
+  }
+
+  /** The bets are cut to the size of this one. */
+  private match(seat: number) {
+    const { state, mistake } = this.run({ type: "match", seat });
+    if (mistake) return;
+    playCardSound("cut");
+    this.bank.show(state);
   }
 
   private reveal(seat: number) {
@@ -410,10 +459,22 @@ export class DealingScene {
   }
 
   private collect(seats: readonly number[]) {
+    const into = Math.max(this.state.pots.length - 1, 0);
     const { state, mistake } = this.run({ type: "collect", seats });
     if (mistake) return this.bank.putBack();
     playCardSound("chips");
-    this.bank.collect(state);
+    this.bank.collect(state, into);
+  }
+
+  /** The pots as they were worked out: all bets go in at once. */
+  private allPots(a: DealAction & { type: "pots" }) {
+    const into = this.state.pots.length - 1;
+    this.state.front.forEach((_, i) => {
+      this.bank.lift("bet", i);
+      this.bank.lift("extra", i);
+    });
+    playCardSound("chips");
+    this.bank.collect(this.run(a).state, into);
   }
 
   private giveBack(seat: number) {
@@ -425,11 +486,31 @@ export class DealingScene {
 
   private push(a: DealAction & { type: "push" }) {
     const { pot, seat, half } = a;
-    const amount = this.state.payouts.find((p) => p.pot === pot && p.seat === seat && p.half === half)?.amount ?? 0;
+    const before = this.state;
+    const amount = before.payouts.find((p) => p.pot === pot && p.seat === seat && p.half === half)?.amount ?? before.pots[pot];
     const { state, mistake } = this.run(a);
     if (mistake) return this.bank.putBack();
     playCardSound("chips");
     this.bank.pay(state, seat, amount);
+    this.ownChips(before, seat);
+  }
+
+  /** Bets of the losers, straight to the winner. */
+  private award(seats: readonly number[], seat: number) {
+    const before = this.state;
+    const { state, mistake } = this.run({ type: "award", seats, seat });
+    if (mistake) return this.bank.putBack();
+    playCardSound("chips");
+    this.bank.giveBack(state, seat);
+    this.ownChips(before, seat);
+  }
+
+  /** All is given: the winner takes in what they had bet themselves. */
+  private ownChips(before: DealState, seat: number) {
+    if (this.state.step !== "sweep" || before.front[seat] === 0) return;
+    this.bank.lift("bet", seat);
+    this.bank.lift("extra", seat);
+    this.bank.giveBack(this.state, seat);
   }
 
   /** A player's cards go to where they lie now: dealt, folded or shown. */
@@ -666,6 +747,8 @@ export class DealingScene {
     if (a.type === "tap") return this.knock(this.layout.front);
     if (a.type === "place") return this.slideIn(this.front!, 130);
     if (a.type === "point" || a.type === "show") return this.tapSeat(a.seat);
+    if (a.type === "match") return this.match(a.seat);
+    if (a.type === "pots") return this.allPots(a);
     if (a.type === "potSize") return this.answer(a);
     if (a.type === "muck") return this.muck(a.seat);
     if (a.type === "return") {
@@ -676,11 +759,15 @@ export class DealingScene {
       for (const seat of a.seats) this.bank.lift("bet", seat);
       return this.collect(a.seats);
     }
+    if (a.type === "award") {
+      for (const seat of a.seats) this.bank.lift("bet", seat);
+      return this.award(a.seats, a.seat);
+    }
     if (a.type === "push") {
       this.bank.lift(a.half === "low" ? "low" : "pot", a.pot);
       return this.push(a);
     }
-    if (a.type === "count" || a.type === "change" || a.type === "pots" || a.type === "halve" || a.type === "split") {
+    if (a.type === "count" || a.type === "change" || a.type === "halve" || a.type === "split") {
       playCardSound("chips");
       return this.bank.show(this.run(a).state);
     }
@@ -729,7 +816,12 @@ export class DealingScene {
       });
     if (!h.card) return;
     const c = h.card;
-    if (h.what === "open") return void c.position.set(h.home!.x + h.at.x - h.start.x, 1, h.home!.z + h.at.z - h.start.z);
+    if (h.what === "open") {
+      this.liftHand(h);
+      const [x, z] = [h.home!.x + h.at.x - h.start.x, h.home!.z + h.at.z - h.start.z];
+      if (!h.all) return void c.position.set(x, 1, z);
+      return h.all.forEach(({ card, dx }, k) => card.position.lerp(new Vector3(x + dx, 1.6 + k * 0.05, z), card === c ? 1 : 0.4));
+    }
     if (h.what === "front") {
       const { x, z } = this.layout.front;
       return void c.position.set(x + h.at.x - h.start.x, CARD.t * 2, z + h.at.z - h.start.z);
@@ -783,7 +875,7 @@ export class DealingScene {
       const { x, y } = this.onScreen(v);
       return `${x.toFixed(4)},${y.toFixed(4)}`;
     };
-    Object.assign(this.opt.canvas.dataset, { deck: at(this.layout.deck), front: at(this.layout.front), grab: g ? at(g.from) : "", aim: g ? at(g.to) : "", moving: String(this.motions.length), open: this.openCards().map((c) => at(c.position)).join(" ") });
+    Object.assign(this.opt.canvas.dataset, { deck: at(this.layout.deck), front: at(this.layout.front), grab: g ? at(g.from) : "", aim: g ? at(g.to) : "", moving: String(this.motions.length), lifted: String(this.held?.all?.length ?? 0), open: this.openCards().map((c) => at(c.position)).join(" "), bets: this.state.front.flatMap((_, i) => (reachable(this.state, i) > 0 ? [`${i}:${at(betPlace(this.layout, this.state, i))}`] : [])).join(" "), pots: this.layout.pots.map(at).join(" "), seats: this.layout.seats.map((v, i) => at(this.state.shown[i] ? readSpot(this.layout, this.state, i) : v)).join(" ") });
   }
 
   dispose() {

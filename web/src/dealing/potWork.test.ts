@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectedAction, perform, type DealAction, type DealState } from "./deal";
+import { expectedAction, maySum, perform, rightPots, type DealState } from "./deal";
 import { betChips, chipsIn, moveChips, potWork, wrongPots, type BetChip } from "./potWork";
 import { dealHand } from "./scenario";
 import { getVariant } from "@/poker/variants/registry";
@@ -7,7 +7,7 @@ import { getVariant } from "@/poker/variants/registry";
 const HOLDEM = getVariant("nlhe");
 
 const sum = (list: readonly number[]) => list.reduce((n, v) => n + v, 0);
-/** Every state where the pots have to be made, over many hands. */
+/** Every state where the pots can be worked out at once, over many hands. */
 const all: DealState[] = [];
 let sideHands = 0;
 for (let players = 3; players <= 8; players++)
@@ -15,15 +15,15 @@ for (let players = 3; players <= 8; players++)
     let s = dealHand(HOLDEM, players, "sidePot", `pots:${players}:${n}`);
     let seen = false;
     for (let a = expectedAction(s); a; a = expectedAction(s)) {
-      if (s.step === "pots") {
-        all.push(s);
-        seen = true;
-      }
+      if (maySum(s)) all.push(s);
+      seen ||= s.step === "pots";
       s = perform(s, a).state;
     }
     sideHands += Number(seen);
   }
-const right = (s: DealState) => (expectedAction(s) as DealAction & { type: "pots" }).amounts;
+const right = rightPots;
+/** Everything in the last pot and still in front of the players. */
+const middle = (s: DealState) => s.pots.at(-1)! + sum(s.front);
 
 describe("making the pots", () => {
   it("every side pot hand asks for it, and no other hand does", () => {
@@ -38,18 +38,18 @@ describe("making the pots", () => {
       }
   });
 
-  it("the chips lie together until the right amounts are given; anything else changes nothing", () => {
+  it("worked out at once: the right amounts put everything in; anything else changes nothing", () => {
     for (const s of all) {
       const amounts = right(s);
       expect(amounts.length).toBeGreaterThan(1);
-      expect(sum(amounts)).toBe(s.pots.at(-1));
-      expect(s.front.every((f) => f === 0)).toBe(true);
+      expect(sum(amounts)).toBe(middle(s));
       expect(perform(s, { type: "pots", amounts: [amounts[0] + 100, amounts[1] - 100, ...amounts.slice(2)] })).toEqual({ state: s, mistake: "wrongPots" });
       expect(perform(s, { type: "pots", amounts: [sum(amounts)] }).mistake).toBe("wrongPots");
       expect(perform(s, { type: "card", to: "burn" }).mistake).toBe("potsFirst");
       expect(perform(s, { type: "point", seat: 0 }).mistake).toBe("potsFirst");
       const next = perform(s, { type: "pots", amounts }).state;
       expect(next.pots).toEqual([...s.pots.slice(0, -1), ...amounts]);
+      expect(sum(next.front)).toBe(0);
       expect(next.step).not.toBe("pots");
     }
   });
@@ -60,7 +60,7 @@ describe("making the pots", () => {
     for (const s of all) {
       const { base, bets } = potWork(s);
       expect(base).toBeGreaterThanOrEqual(0);
-      expect(base + sum(bets.map((b) => b.amount))).toBe(s.pots.at(-1));
+      expect(base + sum(bets.map((b) => b.amount))).toBe(middle(s));
     }
   });
 
@@ -83,6 +83,63 @@ describe("making the pots", () => {
       expect(chips.every((c) => c.pot !== null)).toBe(true);
       expect(layers.map((_, k) => chipsIn(chips, k) + (k === 0 ? base : 0))).toEqual(right(s));
     }
+  });
+});
+
+describe("making the pots on the table", () => {
+  const steps = (start: DealState, stop: (s: DealState) => boolean) => {
+    let s = start;
+    while (!stop(s)) s = perform(s, expectedAction(s)!).state;
+    return s;
+  };
+
+  it("cut to the shortest all-in, one pot after the other: the same as worked out", () => {
+    let folded = 0;
+    for (const s of all) {
+      const made = steps(s, (h) => h.step !== "pots");
+      expect(made).toEqual(perform(s, { type: "pots", amounts: right(s) }).state);
+      folded += Number(s.table.seats.some((t, i) => t.folded && t.committed > 0 && s.front[i] === 0));
+    }
+    expect(folded).toBeGreaterThan(0);
+  });
+
+  it("only the shortest all-in is matched; every bet is cut to it, and nothing goes in uncut", () => {
+    let cuts = 0;
+    for (const s of all) {
+      if (s.cut) continue;
+      cuts++;
+      const out = s.front.flatMap((f, i) => (f > 0 ? [i] : []));
+      const least = Math.min(...out.map((i) => s.front[i]));
+      for (const seat of out) {
+        const r = perform(s, { type: "match", seat });
+        expect(r.mistake).toBe(s.front[seat] === least ? null : "notShortest");
+        if (!r.mistake) expect(r.state.cut).toEqual(s.front.map((f) => Math.min(f, least)));
+      }
+      expect(perform(s, { type: "collect", seats: out })).toEqual({ state: s, mistake: "matchFirst" });
+      for (const [seat, f] of s.front.entries()) if (f === 0) expect(perform(s, { type: "match", seat }).mistake).toBe("notShortest");
+    }
+    expect(cuts).toBeGreaterThan(10);
+  });
+
+  it("pulling the shortest all-in in first cuts the others by itself, and the bets go in one by one in any order", () => {
+    for (const start of all.filter((h) => !h.cut)) {
+      const seat = start.front.indexOf(Math.min(...start.front.filter((f) => f > 0)));
+      let s = perform(start, { type: "collect", seats: [seat] }).state;
+      expect(s.front[seat]).toBe(0);
+      while (s.step === "pots") {
+        const a = expectedAction(s)!;
+        const before = middle(s) + sum(s.pots.slice(0, -1));
+        s = perform(s, a.type === "collect" ? { ...a, seats: a.seats.slice(-1) } : a).state;
+        expect(middle(s) + sum(s.pots.slice(0, -1))).toBe(before);
+      }
+      expect(s.pots).toEqual([...start.pots.slice(0, -1), ...right(start)]);
+    }
+  });
+
+  it("once a pot is made the rest is not worked out any more", () => {
+    const s = steps(all.find((h) => right(h).length > 1 && !h.cut)!, (h) => h.pots.length > 1);
+    expect(maySum(s)).toBe(false);
+    expect(perform(s, { type: "pots", amounts: right(s) }).mistake).toBe("potsFirst");
   });
 });
 

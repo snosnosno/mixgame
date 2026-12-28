@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { choices, type Choice } from "@/dealing/choices";
-import { nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState, type DealStep } from "@/dealing/deal";
+import { maySum, nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState, type DealStep } from "@/dealing/deal";
 import { byHand, noteOf, report, stageOf, type Note } from "@/dealing/report";
 import type { Landing } from "@/dealing/pitch";
 import type { Spread } from "@/dealing/ribbon";
@@ -26,7 +26,7 @@ const NOTE_MS = 2600;
 /** The button slides into place before the result comes up. */
 const END_MS = 900;
 /** Steps done on a desk over the table. */
-const DESK: readonly DealStep[] = ["count", "potSize", "pots", "change", "halve", "split"];
+const DESK: readonly DealStep[] = ["count", "potSize", "change", "halve", "split"];
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
 export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Result, button: number) => void }) {
@@ -46,6 +46,8 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const [picked, setPicked] = useState<string | null>(null);
   /** The desk a pot is cut on (`for`: which one), or laid aside to see the cards again. */
   const [cutting, setCutting] = useState({ for: "", open: false });
+  /** The pots are worked out on the desk instead (`turns`: in which round). */
+  const [sums, setSums] = useState<number | null>(null);
 
   useEffect(() => {
     let gone = false;
@@ -134,7 +136,9 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   };
 
   // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
-  const chipWork = state && DESK.includes(state.step) ? `${state.step}${state.payouts.length}${state.half ?? ""}` : "";
+  const canSum = state !== null && maySum(state);
+  const sumOpen = canSum && sums === state.turns;
+  const chipWork = state && (sumOpen || DESK.includes(state.step)) ? `${state.step}${state.payouts.length}${state.half ?? ""}` : "";
   useEffect(() => {
     if (document.activeElement !== document.body) return;
     canvas.current?.focus({ preventScroll: true });
@@ -145,7 +149,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     if (cutOpen) canvas.current?.parentElement?.querySelector<HTMLElement>("canvas[data-desk]")?.focus({ preventScroll: true });
   }, [cutOpen]);
 
-  const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.board.length + 1 }) : t("dealLoading");
+  const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.step === "pots" ? state.pots.length - 1 : state.board.length + 1 }) : t("dealLoading");
 
   return (
     <div className="relative -mx-3 -mb-8 -mt-4 min-h-[420px] flex-1 overflow-hidden bg-[#0a0605] sm:mx-0 sm:mb-0 sm:rounded-3xl flat:-mb-8 flat:-mt-1 flat:min-h-0 flat:rounded-none">
@@ -155,6 +159,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         role="application"
         aria-label={t("dealTableSr")}
         data-step={state?.step}
+        data-board={state?.board.length}
         onKeyDown={onKey}
         onPointerDown={() => setPicked(null)}
         className="absolute inset-0 h-full w-full cursor-grab touch-none select-none outline-none -outline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-300 active:cursor-grabbing sm:rounded-3xl"
@@ -164,7 +169,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
       </div>
       {state && <PotList s={state} />}
       {state?.step === "potSize" && <PotSizeTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} />}
-      {state?.step === "pots" && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
+      {sumOpen && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
       {/* A shared pot is cut when the dealer has read the cards; the desk keeps its chips while it is aside. */}
       {state && (state.step === "count" || state.step === "change" || (toCut && cutting.for === chipWork)) && (
         <div className={toCut && !cutOpen ? "hidden" : undefined}>
@@ -189,6 +194,12 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
           {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen })} · ${t(spreadTip(spread))}`}
         </p>
       </div>
+      {/* On its side: down here, off the all-ins of the far seats. */}
+      {canSum && !sumOpen && (
+        <button type="button" className="btn-ghost absolute bottom-2 right-3 hidden bg-black/45 flat:block" onClick={() => setSums(state.turns)}>
+          {t("potOnDesk")}
+        </button>
+      )}
       <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2 flat:bottom-auto flat:top-1">
         {state && state.prep < PREP.length && (
           <div className="absolute bottom-full right-0 mb-2 flat:bottom-auto flat:top-full flat:mb-0 flat:mt-2">
@@ -204,6 +215,11 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         {toCut && (
           <button type="button" autoFocus className={`${cutOpen ? "btn-ghost bg-black/45" : "btn-primary"} ml-auto shrink-0 max-[379px]:px-3`} onClick={() => setCutting({ for: chipWork, open: !cutOpen })}>
             {t(cutOpen ? "dealSeeCards" : "dealCut")}
+          </button>
+        )}
+        {canSum && (
+          <button type="button" className={`btn-ghost ml-auto shrink-0 bg-black/45 max-[379px]:px-3 ${sumOpen ? "" : "flat:hidden"}`} onClick={() => setSums(sumOpen ? null : state.turns)}>
+            {t(sumOpen ? "potOnTable" : "potOnDesk")}
           </button>
         )}
         <button type="button" className="btn-ghost shrink-0 bg-black/45 max-[379px]:px-3" disabled={!state || done} onClick={help}>
@@ -225,8 +241,9 @@ function stepNumber(s: DealState): string {
   if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
   if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
   if (s.step === "potSize") return String(s.turn! + 1);
+  if (s.step === "pots") return Math.max(0, ...(s.cut ?? [])).toLocaleString("en-US");
   if (s.step === "change") return String(s.over!.seat + 1);
-  if (s.step === "push") return String(s.payouts[s.payouts.length - 1].pot);
+  if (s.step === "push") return String(s.payouts.at(-1)?.pot ?? "");
   const seat = nextSeat(s);
   return seat === null ? "" : String(seat + 1);
 }
