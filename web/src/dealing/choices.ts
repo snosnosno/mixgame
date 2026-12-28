@@ -57,6 +57,17 @@ function betting(s: DealState): Choice[] {
   ];
 }
 
+/** Side pots: whose all-in the bets are cut to, then pulling the cut part in. */
+function making(s: DealState): Choice[] {
+  const out = s.front.flatMap((f, i) => (f > 0 ? [i] : []));
+  return [
+    ...(s.cut ? [] : bySeat(out, "dealKey_match", (seat) => ({ type: "match", seat }))),
+    ...(mayShow(s) ? showing(s) : []),
+    { action: { type: "collect", seats: s.cut ? out.filter((i) => s.cut![i] > 0) : out }, key: "dealKey_collect" },
+    BOARD[1],
+  ];
+}
+
 /** What a dealer at the keyboard can pick from: the right move and the likely wrong ones, always in the same order. */
 export function choices(s: DealState): Choice[] {
   if (s.prep < PREP.length) {
@@ -70,7 +81,6 @@ export function choices(s: DealState): Choice[] {
     case "count":
     case "potSize":
     case "change":
-    case "pots":
     case "split":
     case "done":
       return [];
@@ -82,6 +92,8 @@ export function choices(s: DealState): Choice[] {
     case "return":
     case "collect":
       return betting(s);
+    case "pots":
+      return making(s);
     case "show":
       return showing(s);
     case "push":

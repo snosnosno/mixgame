@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectedAction, mayShow, owing, perform, takesAll, type DealState } from "../src/dealing/deal";
+import { expectedAction, maySum, mayShow, nextParts, owing, perform, rightPots, takesAll, type DealState } from "../src/dealing/deal";
 import { betChips, potWork } from "../src/dealing/potWork";
 import { dealHand } from "../src/dealing/scenario";
 import { getVariant } from "../src/poker/variants/registry";
@@ -16,20 +16,19 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** A digit whose hand of `kind` comes to `step`. */
-const comesTo = (step: string, kind: "allIn" | "split" | "sidePot") =>
+const comesTo = (step: string, kind: "allIn" | "split" | "sidePot", ok: (s: DealState) => boolean = () => true) =>
   Array.from({ length: 36 }, (_, d) => d).find((d) => {
     let s = dealHand(HOLDEM, 6, kind, d.toString(36).repeat(8));
     for (let a = expectedAction(s); a && s.step !== step; a = expectedAction(s)) s = perform(s, a).state;
-    return s.step === step;
+    return s.step === step && ok(s);
   })!;
 
 /** The hand of `digit` when its side pot has to be made. */
 const potsOfHand = (digit: number) => {
   let s = dealHand(HOLDEM, 6, "sidePot", digit.toString(36).repeat(8));
   for (let a = expectedAction(s); a && s.step !== "pots"; a = expectedAction(s)) s = perform(s, a).state;
-  const a = expectedAction(s);
-  if (a?.type !== "pots") throw new Error("no pots");
-  return { ...potWork(s), amounts: a.amounts };
+  if (!maySum(s)) throw new Error("no pots");
+  return { ...potWork(s), amounts: rightPots(s) };
 };
 
 /** A digit whose hand (seed: the digit eight times) has a player folding behind a bet. */
@@ -665,10 +664,11 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
 
 test("3D dealing: the side pots are worked out; a wrong pot is marked and the hand goes on", async ({ page }) => {
   test.setTimeout(180_000);
-  const digit = comesTo("pots", "sidePot");
+  const digit = comesTo("pots", "sidePot", (s) => maySum(s) && !s.cut);
   const { amounts } = potsOfHand(digit);
   const { table, autoUntil } = await open(page, "sidePot", 6, digit);
   await autoUntil(/^pots$/);
+  await page.getByRole("button", { name: "계산해서 만들기" }).click();
   await page.getByRole("button", { name: "계산하기" }).click();
   const pots = page.locator("[data-pots] > div");
   await expect(pots).toHaveCount(amounts.length);
@@ -690,10 +690,11 @@ test("3D dealing: the side pots are made by moving the chips", async ({ page }) 
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const digit = comesTo("pots", "sidePot");
+  const digit = comesTo("pots", "sidePot", (s) => maySum(s) && !s.cut);
   const { bets, layers, amounts } = potsOfHand(digit);
   const { table, autoUntil } = await open(page, "sidePot", 6, digit);
   await autoUntil(/^pots$/);
+  await page.getByRole("button", { name: "계산해서 만들기" }).click();
   const pot = (k: number) => page.locator("[data-pots] > div").nth(k);
   const chip = (seat: number, value: number) => page.locator(`[data-bet="${seat}"]`).getByRole("button", { name: `: ${value.toLocaleString("en-US")} 칩` });
   const done = page.getByRole("button", { name: "다 만들었습니다" });
@@ -718,6 +719,111 @@ test("3D dealing: the side pots are made by moving the chips", async ({ page }) 
   await done.click();
   await expect(table).not.toHaveAttribute("data-step", "pots");
   expect(errors).toEqual([]);
+});
+
+test("3D dealing: the pots are made on the table, from the shortest all-in up", async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const digit = comesTo("pots", "sidePot", (s) => maySum(s) && !s.cut);
+  let s = dealHand(HOLDEM, 6, "sidePot", digit.toString(36).repeat(8));
+  const step = () => (s = perform(s, expectedAction(s)!).state);
+  while (s.step !== "pots") step();
+  const right = rightPots(s);
+  const { table, spot, drag, autoUntil } = await open(page, "sidePot", 6, digit);
+  await autoUntil(/^pots$/);
+  const click = async (seat: number) => page.mouse.click(...(await spot("bets", seat)));
+  // The biggest bet is the wrong one to go by.
+  const most = s.front.indexOf(Math.max(...s.front));
+  await Promise.all([says(page, "가장 적은 올인이 아닙니다"), click(most)]);
+  while (s.step === "pots") {
+    const a = expectedAction(s)!;
+    if (a.type === "match") {
+      await click(a.seat);
+      await expect(page.getByText(/씩 맞춰 잘랐습니다/)).toBeVisible();
+    } else if (a.type === "collect") {
+      const into = s.pots.length - 1;
+      for (const seat of a.seats) {
+        // One dragged over another takes it along.
+        if ((await table.getAttribute("data-bets"))!.includes(`${seat}:`)) await drag(await spot("bets", seat), await spot("pots", into));
+      }
+    }
+    step();
+    await expect(page.getByRole("button", { name: "계산해서 만들기" })).toHaveCount(maySum(s) ? 1 : 0);
+  }
+  await expect(table).not.toHaveAttribute("data-step", "pots");
+  for (const n of right) await expect(page.locator("dl")).toContainText(n.toLocaleString("en-US"));
+  await expect(page.getByText("실수 1")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("3D dealing: a card held still brings the whole hand along; let go where it was, nothing moves", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { table, at, autoUntil } = await open(page, "showdown", 4, 3, "plo");
+  await autoUntil(/^push$/);
+  await at("grab");
+  const box = (await table.boundingBox())!;
+  const cards = async () => (await table.getAttribute("data-open"))!.split(" ").map((c) => c.split(",").map(Number));
+  const moved = (a: number[][], b: number[][]) => a.filter(([x, y], i) => Math.hypot(x - b[i][0], y - b[i][1]) > 0.02).length;
+  const before = await cards();
+  const [x, y] = [box.x + before[0][0] * box.width, box.y + before[0][1] * box.height];
+  const hold = async (tx: number, ty: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await expect(table).toHaveAttribute("data-lifted", "4", { timeout: SLOW });
+    await page.mouse.move(tx, ty, { steps: 8 });
+    await page.waitForTimeout(400);
+    await page.mouse.up();
+  };
+  await hold(x, y);
+  await expect.poll(async () => moved(await cards(), before)).toBe(0);
+  await hold(x, y + 0.12 * box.height);
+  await expect.poll(async () => moved(await cards(), before)).toBe(4);
+  const after = await cards();
+  const shift = after.flatMap(([a, b], i) => (Math.hypot(a - before[i][0], b - before[i][1]) > 0.02 ? [b - before[i][1]] : []));
+  expect(Math.max(...shift) - Math.min(...shift)).toBeLessThan(0.02);
+  await expect(page.getByText("실수 0")).toBeVisible();
+  await expect(table).toHaveAttribute("data-step", "push");
+});
+
+test("3D dealing: the odd chip of a shared pot is dragged to the winner who gets it", async ({ page }) => {
+  test.setTimeout(240_000);
+  let right: number[] = [];
+  const digit = comesTo("split", "split", (s) => {
+    right = nextParts(s.payouts).map((p) => p.amount);
+    return right.length === 2 && right[0] !== right[1];
+  });
+  expect(digit).toBeDefined();
+  const { table, autoUntil } = await open(page, "split", 6, digit);
+  await autoUntil(/^split$/);
+  await page.getByRole("button", { name: "팟 나누기" }).click();
+  const { desk, left, cut } = chipDesk(page);
+  const counts = await left();
+  for (const row of counts.keys()) await cut(row, 30);
+  await expect(page.getByText("남은 칩은 받을 사람에게 끌어다 주세요")).toBeVisible();
+  const odd = (await left()).findIndex((n) => n > 0);
+  const to = right[0] > right[1] ? 0 : 1;
+  const box = (await desk.boundingBox())!;
+  const give = async (k: number) => {
+    await left();
+    const [x, y] = (await desk.getAttribute("data-stacks"))!.split(";")[odd].split(",").map(Number);
+    const pile = (await page.locator(`[data-at="pile:${k}"]`).boundingBox())!;
+    await page.mouse.move(box.x + x, box.y + y);
+    await page.mouse.down();
+    await page.mouse.move(pile.x + pile.width / 2, box.y + y, { steps: 6 });
+    await page.mouse.up();
+  };
+  // To the wrong one first: said, and taken back with a tap on the pile.
+  await give(1 - to);
+  expect((await left())[odd]).toBe(0);
+  await Promise.all([says(page, "남는 칩"), page.getByRole("button", { name: "다 나눴습니다" }).click()]);
+  const pile = (await page.locator(`[data-at="pile:${1 - to}"]`).boundingBox())!;
+  const [, y] = (await desk.getAttribute("data-stacks"))!.split(";")[odd].split(",").map(Number);
+  await page.mouse.click(pile.x + pile.width / 2, box.y + y);
+  await expect.poll(async () => (await left())[odd]).toBe(1);
+  await give(to);
+  await page.getByRole("button", { name: "다 나눴습니다" }).click();
+  await expect(table).toHaveAttribute("data-step", "push");
 });
 
 test("3D dealing: going back asks first and the hand stays; a phone on its side shows the whole table", async ({ page }) => {

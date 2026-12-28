@@ -1,5 +1,5 @@
 import { AmbientLight, DirectionalLight, Euler, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Scene, Vector3, type WebGLRenderer } from "three";
-import { groupOf, lay, MAX_PILES, nextPile, pull, rounds, share, undo, undoFrom, type Row } from "@/dealing/chipWork";
+import { giveOdd, groupOf, lay, MAX_PILES, nextPile, oddLeft, pull, rounds, share, undo, undoFrom, type Row } from "@/dealing/chipWork";
 import { CHIP } from "@/dealing/layout";
 import { fit, newCamera } from "./camera";
 import { playCardSound } from "./cardSound";
@@ -59,8 +59,8 @@ export class DeskScene {
   private rows: readonly Row[];
   private meshes: InstancedMesh[] = [];
   private chips: Chip[][] = [];
-  /** `n`: chips in the hand, or for a split what each winner gets. `slide`: how far, in piles, the stack has come off the next pile (counting). */
-  private hand: { row: number; n: number; slide: number } | null = null;
+  /** `n`: chips in the hand, or for a split what each winner gets. `slide`: how far, in piles, the stack has come off the next pile (counting). `to`: the winner an odd chip is held over (split). */
+  private hand: { row: number; n: number; slide: number; to?: number } | null = null;
   private held: { pointer: number; x: number; y: number; row: number; pile: number | null } | null = null;
   /** A pile spread by a tap (counting). */
   private open: { row: number; pile: number } | null = null;
@@ -174,10 +174,12 @@ export class DeskScene {
         return [...piles.flat(), ...rest];
       }
       if (this.opt.split) {
-        const { left, piles } = share(row, out);
+        const to = this.hand?.row === i ? this.hand.to : undefined;
+        const { left, piles } = to === undefined ? share(row, out) : giveOdd(row, to);
         const each = piles.map((n, k) => column(this.pileX(k), n));
-        // The first chip off the stack stays the first one on a pile.
-        const given = Array.from({ length: piles[0] * piles.length }, (_, m) => each[m % piles.length][Math.floor(m / piles.length)]);
+        // The first chip off the stack stays the first one on a pile; odd chips are the last.
+        const even = Math.min(...piles);
+        const given = [...Array.from({ length: even * piles.length }, (_, m) => each[m % piles.length][Math.floor(m / piles.length)]), ...each.flatMap((pile) => pile.slice(even))];
         return [...column(STACK_X, left), ...given.reverse()];
       }
       const to = nextPile(row);
@@ -213,6 +215,21 @@ export class DeskScene {
     this.arrange();
   }
 
+  /** An odd chip goes to the winner whose pile the hand is over, or stays on the stack. */
+  private offer(row: number, x: number) {
+    const at = (k: number) => this.screen(this.pileX(k), 0, this.rowZ(row)).x;
+    const room = (at(1) - at(0)) / 2;
+    const k = this.rows[row].piles.findIndex((_, i) => Math.abs(x - at(i)) <= room);
+    const to = k >= 0 && giveOdd(this.rows[row], k) !== this.rows[row] ? k : undefined;
+    if (this.hand?.row === row && this.hand.to === to) return;
+    if (to !== undefined) {
+      playCardSound("chip");
+      navigator.vibrate?.(4);
+    }
+    this.hand = { row, n: 0, slide: 0, to };
+    this.arrange();
+  }
+
   /** Counting: the stack goes to the right with the hand, `way` piles far, and leaves a pile behind at each place. */
   private leave(row: number, way: number) {
     const { left, value } = this.rows[row];
@@ -231,6 +248,7 @@ export class DeskScene {
   private cut() {
     const h = this.hand;
     this.hand = null;
+    if (h?.to !== undefined) return this.change(h.row, giveOdd(this.rows[h.row], h.to));
     if (!h || h.n === 0) return this.arrange();
     const row = this.rows[h.row];
     this.change(h.row, this.opt.count ? lay(row, h.n) : this.opt.split ? share(row, h.n) : pull(row, h.n), !this.opt.count);
@@ -238,7 +256,7 @@ export class DeskScene {
 
   private giveBack(row: number, pile: number) {
     const now = this.rows[row];
-    if (now.piles[pile] > 0) this.change(row, this.opt.count ? undoFrom(now, pile) : this.opt.split ? share(now, -now.piles[0]) : undo(now, pile));
+    if (now.piles[pile] > 0) this.change(row, this.opt.count ? undoFrom(now, pile) : this.opt.split ? share(now, -Math.max(...now.piles)) : undo(now, pile));
   }
 
   /** A pile is spread to be checked, one at a time, or squared up again. */
@@ -324,6 +342,7 @@ export class DeskScene {
     if (h.pile !== null) return;
     const p = this.local(e);
     if (this.opt.count) return this.leave(h.row, (p.x - h.x) / this.perPile(h.row));
+    if (this.opt.split && oddLeft(this.rows[h.row])) return this.offer(h.row, p.x);
     if (this.opt.split) return this.slip(h.row, Math.floor((p.x - h.x) / this.perRound(h.row)));
     this.slip(h.row, Math.floor(Math.hypot(p.x - h.x, p.y - h.y) / this.perChip));
   };

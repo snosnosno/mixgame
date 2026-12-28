@@ -29,7 +29,11 @@ export interface Held {
   card: Card3D | null;
   /** Where an open card was picked up. */
   home?: Vector3;
+  /** Held still on a shown card: all cards of that hand, in order, and where they lay. */
+  all?: { card: Card3D; home: Vector3; dx: number }[];
   from: number;
+  /** How long the finger has not moved, as of when. */
+  still: { ms: number; at: number };
   start: Vec;
   at: Vec;
 }

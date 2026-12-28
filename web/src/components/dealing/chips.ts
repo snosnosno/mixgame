@@ -1,7 +1,7 @@
 import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 import { CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
-import type { DealState } from "@/dealing/deal";
+import { reachable, type DealState } from "@/dealing/deal";
 import { betPlace } from "@/dealing/handSpots";
 import { uncalled } from "@/dealing/showdown";
 import { handful } from "@/dealing/chipWork";
@@ -120,12 +120,14 @@ export class ChipBank extends Group {
   private amounts(): [Key, number][] {
     const s = this.s;
     const extra = s.step === "return" ? uncalled(s) : null;
+    // Beside the bet: what nobody called, or what is over the pot being made.
+    const aside = (i: number) => (extra?.seat === i ? extra.amount : s.front[i] - reachable(s, i));
     // One big chip lies there for a smaller bet until the change is given.
     const more = (i: number) => (s.over?.seat === i ? s.over.chip - s.front[i] : 0);
     return [
       ...s.stacks.map((n, i): [Key, number] => [`stack:${i}`, n - more(i)]),
-      ...s.front.map((n, i): [Key, number] => [`bet:${i}`, n + more(i) - (extra?.seat === i ? extra.amount : 0)]),
-      ...s.front.map((_, i): [Key, number] => [`extra:${i}`, extra?.seat === i ? extra.amount : 0]),
+      ...s.front.map((n, i): [Key, number] => [`bet:${i}`, n + more(i) - aside(i)]),
+      ...s.front.map((_, i): [Key, number] => [`extra:${i}`, aside(i)]),
       ...this.l.pots.map((_, k): [Key, number] => [`pot:${k}`, s.pots[k] ?? 0]),
     ];
   }
@@ -134,6 +136,7 @@ export class ChipBank extends Group {
   show(s: DealState) {
     const opened = s.shown.flatMap((on, i) => (on && !this.s.shown[i] ? [i] : []));
     this.s = s;
+    const before = new Set(this.piles.keys());
     for (const [key, amount] of this.amounts()) {
       const old = this.piles.get(key);
       if (this.waiting.includes(key) || (key.startsWith("extra") && this.waiting.includes(`bet:${Number(key.slice(6))}`)) || (old?.amount ?? 0) === amount) continue;
@@ -144,6 +147,10 @@ export class ChipBank extends Group {
       pile.position.copy(this.home(key));
       this.piles.set(key, pile);
       this.add(pile);
+      // A bet is cut, or what was beside it is the bet now: the chips slide over.
+      const [kind, seat] = key.split(":");
+      const from: Key = `${kind === "extra" ? "bet" : "extra"}:${Number(seat)}`;
+      if ((kind === "extra" || kind === "bet") && !old && before.has(from)) this.slide(pile, this.home(from), this.home(key));
     }
     for (const seat of opened) this.makeRoom(seat);
   }
@@ -153,7 +160,12 @@ export class ChipBank extends Group {
     const pile = this.piles.get(`bet:${seat}`);
     if (!pile) return;
     const [from, to] = [pile.position.clone(), this.home(`bet:${seat}`)];
-    if (from.distanceTo(to) > 0.1) this.move(280, (u) => pile.position.lerpVectors(from, to, 1 - (1 - u) ** 2));
+    if (from.distanceTo(to) > 0.1) this.slide(pile, from, to);
+  }
+
+  private slide(pile: Pile, from: Vector3, to: Vector3) {
+    pile.position.copy(from);
+    this.move(280, (u) => pile.position.lerpVectors(from, to, 1 - (1 - u) ** 2));
   }
 
   /** Slide a pile that no longer belongs to a place to `to`; what lies there changes when it arrives. */
@@ -198,7 +210,7 @@ export class ChipBank extends Group {
     const near = this.s.front.flatMap((f, i) => {
       const spots = this.piles.has(`extra:${i}`) ? [betPlace(this.l, this.s, i), extraSpot(this.l, i)] : [betPlace(this.l, this.s, i)];
       const d = Math.min(...spots.map((q) => distance(p, q)));
-      return f > 0 && d < 4.6 && !this.waiting.includes(`bet:${i}`) ? [{ i, d }] : [];
+      return f > 0 && reachable(this.s, i) > 0 && d < 4.6 && !this.waiting.includes(`bet:${i}`) ? [{ i, d }] : [];
     });
     return near.length > 0 ? near.reduce((a, b) => (a.d <= b.d ? a : b)).i : null;
   }
@@ -242,12 +254,11 @@ export class ChipBank extends Group {
     }
   }
 
-  /** The held bets go into the pot. A new side pot is made when they are there. */
-  collect(s: DealState) {
+  /** The held bets go into pot `into`. A new side pot is made when they are there. */
+  collect(s: DealState, into: number) {
     const pots = this.l.pots.map((_, k): Key => `pot:${k}`);
     this.waiting = [...this.waiting, ...pots];
-    // Before the round is over they join the pot being played for, the last one.
-    this.release(`pot:${s.step === "pots" || s.sole !== null || s.front.some((f) => f > 0) ? s.pots.length - 1 : 0}`, 320);
+    this.release(`pot:${into}`, 320);
     this.show(s);
     this.move(330, () => {}, () => this.arrive(pots));
   }

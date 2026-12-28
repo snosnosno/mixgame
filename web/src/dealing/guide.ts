@@ -24,8 +24,10 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
       return { from: l.seats[a.seat], to: l.muck };
     case "return":
       return { from: extraSpot(l, a.seat), to: l.seats[a.seat] };
+    case "match":
+      return same(betPlace(l, s, a.seat));
     case "collect":
-      return { from: betPlace(l, s, a.seats[0] ?? 0), to: l.pots[0] };
+      return { from: betPlace(l, s, a.seats[0] ?? 0), to: l.pots[s.step === "pots" ? s.pots.length - 1 : 0] };
     case "push":
       return { from: l.pots[a.pot], to: s.shown[a.seat] ? readSpot(l, s, a.seat) : l.seats[a.seat] };
     case "award":

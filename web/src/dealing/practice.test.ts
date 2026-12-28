@@ -21,7 +21,7 @@ describe("dealing with the keyboard", () => {
         for (const s of states(withPrep(dealHand(HOLDEM, players, kind, "keys")))) {
           const now = expectedAction(s);
           // Done on the chip desk.
-          if (["count", "potSize", "change", "pots", "split"].includes(s.step)) {
+          if (["count", "potSize", "change", "split"].includes(s.step)) {
             expect(choices(s)).toEqual([]);
             continue;
           }
@@ -31,8 +31,8 @@ describe("dealing with the keyboard", () => {
           expect(list.filter((c) => JSON.stringify(c.action) === JSON.stringify(now))).toHaveLength(now ? 1 : 0);
           for (const { action } of list) {
             const r = perform(s, action);
-            // Shared pots, all-in hands, folded cards and chips, and what one winner gets go in any order (anyOrder.test.ts).
-            const free = ["push", "show"].includes(s.step) || ["push", "award", "show"].includes(action.type) || (s.step === "muck" && action.type === "collect");
+            // Shared pots, all-in hands, folded cards and chips, and what one winner gets go in any order, and two all-ins may be equally short (anyOrder.test.ts).
+            const free = ["push", "show"].includes(s.step) || ["push", "award", "show", "match"].includes(action.type) || (s.step === "muck" && action.type === "collect");
             if (r.state !== s && !free) expect(action).toEqual(now);
             if (r.state === s && action.type !== "tap") expect(r.mistake).not.toBeNull();
           }

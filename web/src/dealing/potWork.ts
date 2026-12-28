@@ -1,5 +1,5 @@
 import { chipBreakdown } from "@/poker/core/chips";
-import type { DealState } from "./deal";
+import { gathered, type DealState } from "./deal";
 import { potsOf } from "./showdown";
 
 /** What a player put in on this round. */
@@ -20,7 +20,8 @@ export interface BetChip {
  * The bets of a round that make a new side pot. `base`: what the last pot held before the round.
  * `layers`: for each pot being made, what every seat puts into it out of this round's bet.
  */
-export function potWork(s: DealState): { base: number; bets: RoundBet[]; layers: number[][] } {
+export function potWork(state: DealState): { base: number; bets: RoundBet[]; layers: number[][] } {
+  const s = gathered(state);
   const { seats } = s.table;
   const bets = seats.flatMap(({ committed, folded, allIn }, seat) => (committed > 0 ? [{ seat, amount: committed, folded, allIn }] : []));
   const pots = potsOf(s);

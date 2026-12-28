@@ -15,6 +15,10 @@ export function dealStepKey(s: DealState): MessageKey {
       if (takesAll(s) !== null) return "dealStep_pushEarly";
       if (s.board.length === 5 && s.shown.some(Boolean)) return "dealStep_collectFirst";
       return "dealStep_bet";
+    case "pots":
+      if (!s.cut) return "dealStep_pots";
+      if (s.cut.every((n, i) => n === s.front[i])) return "dealStep_potsRest";
+      return s.pots.length > 1 ? "dealStep_potsSide" : "dealStep_potsMain";
     case "show":
       return allIn(s) ? "dealStep_showAll" : s.shown.some(Boolean) ? "dealStep_showNext" : "dealStep_show";
     case "push":
