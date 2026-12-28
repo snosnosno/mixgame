@@ -25,9 +25,9 @@ const until = (start: DealState, stop: (s: DealState) => boolean) => {
   return s;
 };
 /** The first hand of a kind that comes to such a state. */
-const find = (kind: (typeof SCENARIOS)[number], stop: (s: DealState) => boolean) => {
+const find = (kind: (typeof SCENARIOS)[number], stop: (s: DealState) => boolean, game = HOLDEM) => {
   for (let n = 0; n < 200; n++) {
-    const s = until(dealHand(HOLDEM, 6, kind, `any:${n}`), stop);
+    const s = until(dealHand(game, 6, kind, `any:${n}`), stop);
     if (s.step !== "done") return s;
   }
   throw new Error("No such hand");
@@ -123,6 +123,23 @@ describe("the showdown with the bets still out", () => {
     expect(ending(playOut(s))).toEqual(ending(playOut(start)));
   });
 
+  it("Hi/Lo: high and low to different players need the bets in first; one player with both gets everything as it lies", () => {
+    const PLO8 = getVariant("plo8");
+    const halved = (h: DealState) => river(h) && playOut(h).won.some((w) => w.half === "low");
+    const start = find("showdown", halved, PLO8);
+    const s = showAll(start);
+    expect([s.step, takesAll(s)]).toEqual(["collect", null]);
+    expect(perform(s, { type: "halve", pot: 0, shares: [0, 0] }).mistake).toBe("collectFirst");
+    expect(does(s, expectedAction(s)!).step).toBe("halve");
+    expect(ending(playOut(s))).toEqual(ending(playOut(start)));
+
+    const scooped = find("showdown", (h) => river(h) && playOut(h).won.length === 1 && wins(playOut(h))[0].low !== null, PLO8);
+    const all = showAll(scooped);
+    expect(takesAll(all)).toBe(playOut(scooped).won[0].seat);
+    const end = [{ type: "push", pot: 0, seat: takesAll(all)! } as const, { type: "award", seats: owing(all), seat: takesAll(all)! } as const].reduce(does, all);
+    expect(ending(end)).toEqual(ending(until(scooped, (h) => h.step === "sweep")));
+  });
+
   it("the order of showing is still judged, and an uncalled bet goes back first", () => {
     const s = find("showdown", (h) => river(h) && !live(h.table).some((i) => h.table.seats[i].allIn));
     const first = (expectedAction({ ...s, step: "show" }) as { seat: number }).seat;
@@ -170,12 +187,12 @@ describe("the showdown with the bets still out", () => {
 });
 
 describe("whatever order is allowed", () => {
-  for (const game of ["nlhe", "plo", "plo6"])
+  for (const game of ["nlhe", "plo", "plo6", "plo8", "bigo"])
     it(`${game}: every hand ends with the same chips, and the right move is always open`, () => {
       const seen = { early: 0, award: 0, open: 0 };
       for (const kind of SCENARIOS)
         for (let players = 2; players <= 6; players += 2)
-          for (let n = 0; n < (game === "nlhe" ? 12 : 3); n++) {
+          for (let n = 0; n < (game === "nlhe" ? 12 : game === "bigo" ? 6 : 3); n++) {
             const start = dealHand(getVariant(game), players, kind, `order:${n}`);
             const right = playOut(start);
             const rng = createRng(`order:${kind}:${players}:${n}`);

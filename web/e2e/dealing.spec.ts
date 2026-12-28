@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectedAction, maySum, mayShow, nextParts, owing, perform, rightPots, takesAll, type DealState } from "../src/dealing/deal";
+import { expectedAction, maySum, mayShow, owing, perform, rightPots, takesAll, type DealState } from "../src/dealing/deal";
+import { nextParts } from "../src/dealing/showdown";
 import { betChips, potWork } from "../src/dealing/potWork";
 import { dealHand } from "../src/dealing/scenario";
 import { getVariant } from "../src/poker/variants/registry";
@@ -543,6 +544,74 @@ test("3D dealing: an Omaha hand runs to the end, upright and on its side; a pot 
   await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeVisible();
   const saved = await page.evaluate(() => Object.values(localStorage).join());
   expect(saved).toContain('"plo/dealing"');
+});
+
+/** A digit whose hand of a Hi/Lo game comes to a state that `is` what is wanted. */
+const hiLoHand = (game: string, kind: "showdown" | "split", is: (s: DealState) => boolean) => {
+  for (let d = 0; d < 36; d++) {
+    let s = dealHand(getVariant(game), 6, kind, d.toString(36).repeat(8));
+    for (let a = expectedAction(s); a; a = expectedAction(s)) {
+      if (is(s)) return d;
+      s = perform(s, a).state;
+    }
+  }
+  throw new Error(`no such ${game} hand`);
+};
+/** What the halves of the pot come to, when they are being made. */
+const halved = (s: DealState) => {
+  const a = expectedAction(s);
+  return a?.type === "halve" ? a.shares : null;
+};
+
+test("3D dealing: a PLO8 pot is cut into high and low by hand, the odd chip to the high, and each half pushed to its winner", async ({ page }) => {
+  test.setTimeout(240_000);
+  const digit = hiLoHand("plo8", "showdown", (s) => {
+    const parts = halved(s);
+    return parts !== null && parts[0] !== parts[1];
+  });
+  const { table, at, drag, autoUntil } = await open(page, "showdown", 6, digit, "plo8");
+  await autoUntil(/^halve$/);
+  await expect(page.getByText("로우가 있습니다")).toBeVisible();
+  await page.getByRole("button", { name: "팟 나누기" }).click();
+  const { desk, left, cut } = chipDesk(page);
+  await expect(desk).toBeFocused({ timeout: 20_000 });
+  await expect(page.locator("[data-at^=pile]")).toHaveText(["하이", "로우"]);
+  for (const row of (await left()).keys()) await cut(row, 30);
+  expect((await left()).reduce((n, v) => n + v, 0)).toBe(1);
+  await expect(page.getByText("남은 칩은 받을 쪽으로 끌어다 주세요")).toBeVisible();
+  const done = page.getByRole("button", { name: "다 나눴습니다" });
+  await done.click();
+  await expect(page.getByText("남는 칩 1개는 어느 쪽에 줄까요?")).toBeVisible();
+  await Promise.all([says(page, "남는 칩은 하이 쪽"), page.getByRole("button", { name: "로우", exact: true }).click()]);
+  await expect(table).toHaveAttribute("data-step", "halve");
+  await page.getByRole("button", { name: "하이", exact: true }).click();
+  await expect(table).toHaveAttribute("data-step", "push");
+  // Two piles, named; each is dragged to its winner.
+  await expect(page.locator("[data-at='pot:0']")).toContainText("하이");
+  await expect(page.locator("[data-at='low:0']")).toContainText("로우");
+  await drag(await at("grab"), await at("aim"));
+  await expect(page.locator("[data-at='low:0']")).toHaveCount(0);
+  await expect(page.locator("[data-at='pot:0']")).toContainText("하이");
+  await expect(table).toHaveAttribute("data-step", "push");
+  await drag(await at("grab"), await at("aim"));
+  await expect(table).toHaveAttribute("data-step", "sweep");
+  await autoUntil(/^done$/);
+  await expect(page.locator("[data-half=high]")).toContainText("하이 ·");
+  await expect(page.locator("[data-half=low]")).toContainText(/로우 · [5-8]-[4-7] 로우/);
+  await expect(page.locator("[data-half=low]").getByRole("img")).toHaveCount(5);
+  expect(await page.evaluate(() => Object.values(localStorage).join())).toContain('"plo8/dealing"');
+});
+
+test("3D dealing: a tied low in Big O is cut again, on a phone on its side", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { table, autoUntil } = await open(page, "split", 6, hiLoHand("bigo", "split", (s) => s.half === "low"), "bigo");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await autoUntil(/^split$/);
+  await expect(page.getByText(/(하이|로우) 승자가 여러 명입니다/)).toBeVisible();
+  // Every shown hand has five cards.
+  await expect.poll(async () => ((await table.getAttribute("data-open"))!.split(" ").length - 5) % 5).toBe(0);
+  await autoUntil(/^done$/);
+  await expect(page.locator("[data-half=low]")).not.toHaveCount(1);
 });
 
 test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", async ({ page }) => {

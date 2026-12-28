@@ -1,4 +1,4 @@
-# 다음 세션 프롬프트 (3.15.0 이후)
+# 다음 세션 프롬프트 (3.16.0 이후)
 
 아래 블록을 새 세션에 그대로 붙여 넣습니다. "이번에 할 일"만 원하는 대로 바꾸면 됩니다.
 
@@ -21,8 +21,8 @@ mixgame(딜러 마스터) 다음 작업을 이어서 해 줘. 한국어로.
 
 ## 지금 상태
 - 실사이트: https://dealermaster.site (Cloudflare Pages `dealer-master`, 예비 주소 https://dealer-master.pages.dev)
-- 버전 3.15.0(plan/RELEASE_NOTES_3.15.0.md). 상점은 페이앱 실결제로 열려 있고, 실제 결제·환불과 가입 확인 메일은 내가 2026-12-27에 확인했어. 확인한 상태는 plan/LAUNCH_CHECKLIST.md 맨 위에 있어.
-- 3D 홀덤 딜링 /dealing/: 로직 web/src/dealing/, 화면 web/src/components/dealing/, 설계 plan/2026-12-26-holdem-dealing-design.md. 실제 휴대폰의 던지기·끌기, 소리, 진동은 내가 아직 확인하지 않았어.
+- 버전 3.16.0(plan/RELEASE_NOTES_3.16.0.md). 상점은 페이앱 실결제로 열려 있고, 실제 결제·환불과 가입 확인 메일은 내가 2026-12-27에 확인했어. 확인한 상태는 plan/LAUNCH_CHECKLIST.md 맨 위에 있어.
+- 3D 딜링 /dealing/(홀덤, PLO 4·5·6장, PLO8, 빅 O): 로직 web/src/dealing/, 화면 web/src/components/dealing/, 설계 plan/2026-12-26-holdem-dealing-design.md, plan/2026-12-27-dealing-variants-design.md. 실제 휴대폰의 던지기·끌기, 소리, 진동은 내가 아직 확인하지 않았어.
 - 3D e2e는 CI에 GPU가 없어 느려. 로컬에서는 `--workers=4` 이하로 돌려.
 - 3.10~3.12에서 추가: 규칙 가이드 /learn/, 모의 시험 /exam/, 오답 노트 /notes/, 소개 /about/, 홈 화면 추가 안내, 판정 오류 신고 링크(문의 메일 NEXT_PUBLIC_SUPPORT_EMAIL이 있어야 보임). 출시 노트는 plan/RELEASE_NOTES_3.1x.0.md.
 - 판 시작 크레딧 처리는 모든 화면이 components/credits/usePaidStart.ts, 오늘의 믹스·모의 시험은 components/daily/segments.ts를 같이 써.

@@ -22,8 +22,8 @@ export interface Motion {
 export interface Held {
   pointer: number;
   samples: Sample[];
-  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, bets, or a pot. */
-  what: "open" | "card" | "front" | "pile" | "hand" | "chips" | "pot";
+  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, bets, a pot, or the low half of one. */
+  what: "open" | "card" | "front" | "pile" | "hand" | "chips" | "pot" | "low";
   /** The seat of the hand or of the uncalled chips, or the number of the pot. */
   n: number;
   card: Card3D | null;

@@ -21,9 +21,12 @@ export function dealStepKey(s: DealState): MessageKey {
       return s.pots.length > 1 ? "dealStep_potsSide" : "dealStep_potsMain";
     case "show":
       return allIn(s) ? "dealStep_showAll" : s.shown.some(Boolean) ? "dealStep_showNext" : "dealStep_show";
+    case "split":
+      return s.half ? (s.half === "high" ? "dealStep_splitHigh" : "dealStep_splitLow") : "dealStep_split";
     case "push":
       if (s.sole !== null) return live(s.table).length === 1 ? "dealStep_awardAlone" : "dealStep_award";
       if (live(s.table).length === 1) return "dealStep_pushAlone";
+      if (s.payouts[s.payouts.length - 1].half) return "dealStep_pushHalves";
       return s.payouts[s.payouts.length - 1].pot > 0 ? "dealStep_pushSide" : "dealStep_push";
     default:
       return `dealStep_${s.step}`;

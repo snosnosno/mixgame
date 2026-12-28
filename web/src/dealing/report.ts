@@ -35,6 +35,7 @@ export function stageOf(s: DealState): Stage {
       return "deal";
     case "show":
       return "showdown";
+    case "halve":
     case "split":
     case "push":
       return "pot";

@@ -21,6 +21,8 @@ export interface TableLayout {
   deck: Vec;
   /** The middle of the main pot and of up to two side pots, at the dealer's left. */
   pots: Vec[];
+  /** The low half of a pot cut in two: open cloth beside the main pot, away from the side pots. */
+  low: Vec;
   /** Where dead cards go, at the dealer's right. */
   muck: Vec;
   /** The first burn card: its far end is tucked under the pot. */
@@ -60,6 +62,7 @@ export function tableLayout(players: number, tall: boolean, button = -1): TableL
     button,
     deck: { x: 0, z: rz * (tall ? 0.6 : 0.58) },
     pots,
+    low: { x: pots[0].x + 11.5, z: pots[0].z },
     muck: { x: -pots[0].x, z: pots[0].z },
     burn: { x: pots[0].x, z: pots[0].z + 5 },
     front: { x: 0, z: tall ? 22 : 13 },

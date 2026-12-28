@@ -29,15 +29,17 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
     case "collect":
       return { from: betPlace(l, s, a.seats[0] ?? 0), to: l.pots[s.step === "pots" ? s.pots.length - 1 : 0] };
     case "push":
-      return { from: l.pots[a.pot], to: s.shown[a.seat] ? readSpot(l, s, a.seat) : l.seats[a.seat] };
+      return { from: a.half === "low" ? l.low : l.pots[a.pot], to: s.shown[a.seat] ? readSpot(l, s, a.seat) : l.seats[a.seat] };
     case "award":
       return { from: betPlace(l, s, a.seats[0]), to: s.shown[a.seat] ? readSpot(l, s, a.seat) : l.seats[a.seat] };
     case "count":
     case "potSize":
     case "change":
       return same(betSpot(l, a.seat));
-    case "split":
+    case "halve":
       return same(l.pots[a.pot]);
+    case "split":
+      return same(a.half === "low" ? l.low : l.pots[a.pot]);
     case "sweep":
       return same(l.deck);
     case "button":
