@@ -191,6 +191,11 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight">
           {failed ? t("dealNo3d") : board ? `${t(board === 1 ? "dealTop" : "dealBottom")}: ${step}` : step}
         </p>
+        {state?.stakes && state.prep === PREP.length && (
+          <p className="tabular -mt-1 rounded-full bg-black/55 px-3 py-0.5 text-[13px] font-bold text-gold-300">
+            {fill(t("dealStakes"), { ante: money(state.stakes.ante), bringIn: money(state.stakes.bringIn), small: money(state.stakes.small), big: money(state.stakes.big) })}
+          </p>
+        )}
         <p role="status" key={mistake?.id} className={mistake ? "animate-fade-up break-keep text-balance rounded-2xl bg-[#7f1d1d]/90 px-4 py-2 text-[15px] font-bold text-white" : "sr-only"}>
           {mistake && t(mistakeKey(mistake.why, start.spec))}
         </p>
@@ -237,6 +242,8 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     </div>
   );
 }
+
+const money = (n: number) => n.toLocaleString("en-US");
 
 /** What would have made the spread better. */
 const spreadTip = ({ score, seen, of }: Spread): MessageKey => (score >= 85 ? "dealSpreadGood" : seen < of * 0.88 ? "dealSpreadWider" : "dealSpreadRounder");

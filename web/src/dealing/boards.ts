@@ -48,6 +48,7 @@ export const cardsOut = (s: DealState) => (isStud(s.spec) ? studDone(s) : nextBo
 
 /** The five cards that will make a board, in order. */
 export function boardCards(start: DealState, place: BoardPlace = "board"): string[] {
+  if (isStud(start.spec)) return [];
   let at = start.players * start.spec.holeCards;
   return streets(start.spec).flatMap((street) => {
     at += 1;

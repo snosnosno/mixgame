@@ -5,6 +5,8 @@ import { distance, type Target, type Vec } from "./pitch";
 /** Real sizes in cm (poker card 63 × 88 mm, casino chip 39 mm). */
 export const CARD = { w: 6.35, h: 8.89, t: 0.03 };
 export const CHIP = { r: 1.95, h: 0.33 };
+/** Width of the big index on a stud card: of a card under another at least this much stays in sight. */
+export const JUMBO = 2.2;
 /** Board cards side by side, with a finger-wide gap. */
 export const BOARD_STEP = CARD.w + 0.75;
 /** Two boards, one above the other. */
@@ -44,6 +46,8 @@ export interface TableLayout {
   seats: Vec[];
   /** Unit vector from the middle of the table towards each seat. */
   out: Vec[];
+  /** Stud: every hand is a row of cards across, so chips keep further off its ends. */
+  stud: boolean;
 }
 
 /** A long table on a wide screen; a deeper, narrower one on a phone held upright. */
@@ -84,8 +88,31 @@ export function tableLayout(players: number, tall: boolean, button = -1, boards 
     board2: two ? line(boardZ + BOARD_ROW) : [],
     seats,
     out,
+    stud: false,
   };
 }
+
+/** From the middle of a row of stud cards to chips beside it. */
+const BESIDE = 11.8;
+/**
+ * A stud table: no board and no button. Upright the rows of cards lie in two columns, the right one between the rows of the left,
+ * since next to each other round the end of the table they would cover one another.
+ */
+export function studLayout(players: number, tall: boolean): TableLayout {
+  const l = { ...tableLayout(players, tall), stud: true };
+  if (!tall) return l;
+  const left = Math.ceil(players / 2);
+  const step = Math.min(14.8, 44 / Math.max(left - 1, 1));
+  const low = -20 + (step * (left - 1)) / 2;
+  const seats = l.seats.map((_, i) => {
+    const z = i < left ? low - i * step : low - (players - 1 - i + (players % 2) / 2) * step;
+    const edge = l.rx * Math.sqrt(1 - (z / l.rz) ** 2);
+    return { x: (i < left ? -1 : 1) * (edge - BESIDE - CHIP.r - 1), z };
+  });
+  return { ...l, seats, out: seats.map((s) => ({ x: Math.sign(s.x), z: 0 })) };
+}
+/** How far from the middle of a hand its chips lie: `d` in front of or behind the cards, more at the ends of a stud row. */
+const off = (l: TableLayout, seat: number, d: number) => (l.stud ? Math.abs(l.out[seat].x) * BESIDE + Math.abs(l.out[seat].z) * d : d);
 
 const before = (l: TableLayout, seat: number, reach: number): Vec => ({ x: l.seats[seat].x - l.out[seat].x * reach, z: l.seats[seat].z - l.out[seat].z * reach });
 
@@ -98,7 +125,7 @@ function aside(l: TableLayout, seat: number, p: Vec, d: number): Vec {
 
 /** In front of the cards; beside the button where that lies. */
 export function betSpot(l: TableLayout, seat: number): Vec {
-  const p = before(l, seat, l.reach);
+  const p = before(l, seat, off(l, seat, l.reach));
   return seat === l.button ? aside(l, seat, p, BUTTON_R + CHIP.r + 0.3) : p;
 }
 
@@ -119,7 +146,7 @@ export function extraSpot(l: TableLayout, seat: number): Vec {
   return seat === l.button ? { x: b.x - o.x * 4.4, z: b.z - o.z * 4.4 } : aside(l, seat, b, 4.4);
 }
 /** The middle of a seat's chips, behind the cards. */
-export const stackSpot = (l: TableLayout, seat: number): Vec => ({ x: l.seats[seat].x + l.out[seat].x * 8.2, z: l.seats[seat].z + l.out[seat].z * 8.2 });
+export const stackSpot = (l: TableLayout, seat: number): Vec => before(l, seat, -off(l, seat, 8.2));
 
 /** The dealer button, in the middle of its seat, right in front of the cards. */
 export const buttonSpot = (l: TableLayout, seat: number): Vec => before(l, seat, CARD.h / 2 + BUTTON_R + 0.4);
@@ -138,7 +165,7 @@ export function buttonSeat(l: TableLayout, p: Vec, next: number): number | null 
 
 /** The seat a finger points at: its cards, its chips or its bet. */
 export function seatAt(l: TableLayout, p: Vec): number | null {
-  const off = l.seats.map((s, i) => Math.min(...[s, stackSpot(l, i), betSpot(l, i)].map((q) => distance(p, q))));
+  const off = l.seats.map((s, i) => Math.min(...[s, stackSpot(l, i), betSpot(l, i), ...(l.stud ? [-5, 5].map((d) => ({ x: s.x + d, z: s.z })) : [])].map((q) => distance(p, q))));
   const near = Math.min(...off);
   return near <= 7.5 ? off.indexOf(near) : null;
 }

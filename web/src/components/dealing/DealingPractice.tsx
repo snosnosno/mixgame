@@ -9,6 +9,7 @@ import { withPrep, type DealState } from "@/dealing/deal";
 import { countReport, type CountNote } from "@/dealing/chipWork";
 import { handScore } from "@/dealing/report";
 import { DEALT, isDealt, type Dealt } from "@/dealing/games";
+import { isStud } from "@/dealing/stud";
 import { getVariant } from "@/poker/variants/registry";
 import { anyKind, dealHandSoon, SCENARIOS, type Scenario } from "@/dealing/scenario";
 import { useSettings } from "@/stores/settings";
@@ -116,7 +117,8 @@ export function DealingPractice() {
     setPhase("over");
   };
   const finish = (r: Result, next: number) => {
-    setButton(next);
+    // Stud has no button: the last one stays where it is for the next game.
+    if (!isStud(r.spec)) setButton(next);
     setResult(r);
     if (r.byHand) return over("dealing", players, handScore(r.stages));
     // Dealt by the app from end to end: nothing to keep, nothing earned.
@@ -152,7 +154,7 @@ export function DealingPractice() {
           icon={<IconDealing className="h-9 w-9" />}
           title={t("dealing")}
           steps={t("steps_dealing").split("|")}
-          note={t(kind === "chips" ? "chipIntro" : "dealIntro")}
+          note={t(kind === "chips" ? "chipIntro" : isStud(getVariant(game)) ? "dealIntroStud" : "dealIntro")}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
               <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={busy} onClick={() => void deal()}>

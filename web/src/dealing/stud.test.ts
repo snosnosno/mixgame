@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { boardCards } from "./boards";
 import { getVariant } from "@/poker/variants/registry";
 import { createRng } from "@/poker/core/rng";
 import { live } from "./betting";
@@ -120,4 +121,13 @@ describe("a stud hand", () => {
     expect(steps.at(-1)!.a.type).toBe("sweep");
     expect(report(steps.map(({ s, a }) => noteOf(s, a, null))).map((r) => r.stage)).toEqual(["ante", "deal", "street3", "street4", "street5", "street6", "street7", "showdown", "pot", "cleanup"]);
   });
+});
+
+it("has no board: no card of the deck is taken for one", () => {
+  for (const id of ["stud", "stud8", "razz"] as const)
+    for (const players of [2, 7]) {
+      const s = dealHand(getVariant(id), players, "showdown", "noboard");
+      expect(boardCards(s)).toEqual([]);
+      expect(boardCards(s, "board2")).toEqual([]);
+    }
 });

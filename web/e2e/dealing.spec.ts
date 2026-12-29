@@ -43,7 +43,7 @@ const deadBet = (players: number) =>
 /** A note is gone after a few seconds, on CI before a slow drag is over: watch for it meanwhile. */
 const says = (page: Page, text: string) => expect(page.getByRole("status")).toContainText(text, { timeout: SLOW });
 
-const open = async (page: Page, kind?: string, players = 6, digit?: number, game?: string) => {
+const open = async (page: Page, kind?: string, players = 6, digit?: number, game?: string, first = "deal") => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(game ? `/dealing/?game=${game}` : "/dealing/");
   const table = page.locator("canvas:not([data-desk])");
@@ -59,7 +59,7 @@ const open = async (page: Page, kind?: string, players = 6, digit?: number, game
   if (kind) {
     await expect(table).toHaveAttribute("data-step", "fan");
     await page.getByRole("button", { name: "셔플 건너뛰기" }).click();
-    await expect(table).toHaveAttribute("data-step", "deal");
+    await expect(table).toHaveAttribute("data-step", first);
   }
   const at = async (what: "deck" | "front" | "grab" | "aim") => {
     // The step changes at once, but where things are only with the next frame: let one be drawn first.
@@ -1041,4 +1041,82 @@ test("3D dealing: going back asks first and the hand stays; a phone on its side 
   await page.evaluate(() => history.back());
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("link", { name: /^3D 딜링/ })).toBeVisible();
+});
+
+/** One hand of a stud game, by hand: each kind of step once with the pointer, the rest by the app. */
+for (const { game, kind } of [{ game: "stud8", kind: "allIn" }, { game: "razz", kind: "showdown" }] as const)
+  test(`3D dealing: ${game} is dealt by hand, from the antes to the last card, by the cards showing`, async ({ page }) => {
+    test.setTimeout(480_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    const digit = 7;
+    const { table, at, spot, drag, autoUntil } = await open(page, kind, 7, digit, game, "ante");
+    await expect(page.getByText(/^앤티 [\d,]+ · 브링인 [\d,]+ · 벳 [\d,]+\/[\d,]+$/)).toBeVisible();
+    const state = (stop: (s: DealState) => boolean) => {
+      let s = dealHand(getVariant(game), 7, kind, digit.toString(36).repeat(8));
+      for (let a = expectedAction(s); a && !stop(s); a = expectedAction(s)) s = perform(s, a).state;
+      return s;
+    };
+
+    // No card before the antes are in.
+    await Promise.all([says(page, "앤티를 먼저"), drag(await at("deck"), await spot("seats", 0))]);
+    // One sweep of the hand over all of them, then into the pot.
+    const [antes, pot] = [[], await at("aim")] as [(readonly [number, number])[], readonly [number, number]];
+    for (let i = 0; i < 7; i++) antes.push(await spot("bets", i));
+    await page.mouse.move(...antes[0]);
+    await page.mouse.down();
+    for (const p of [...antes.slice(1), pot]) await page.mouse.move(...p, { steps: 12 });
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await expect(table).toHaveAttribute("data-step", "deal");
+    await drag(await at("deck"), await spot("seats", 0));
+    await expect(table).toHaveAttribute("data-step", "deal");
+
+    // The bring-in goes by the cards showing: first a wrong seat, then the right one.
+    await autoUntil(/^bet$/);
+    const { seat } = expectedAction(state((s) => s.step === "bet")) as { seat: number };
+    await Promise.all([says(page, game === "razz" ? "가장 높은 사람이 브링인" : "가장 낮은 사람이 브링인"), page.mouse.click(...(await spot("seats", (seat + 1) % 7)))]);
+    await page.mouse.click(...(await spot("seats", seat)));
+    await expect(page.locator(`[data-at="seat:${seat}"]`)).toContainText("브링인");
+
+    // Fourth street: tap, burn, and a card to the first player left.
+    await autoUntil(/^tap$/);
+    await page.mouse.click(...(await at("aim")));
+    await expect(table).toHaveAttribute("data-step", "burn");
+    await drag(await at("deck"), await at("aim"));
+    await expect(table).toHaveAttribute("data-step", "cards");
+    await drag(await at("deck"), await at("aim"));
+    await expect(page.getByText("실수 2")).toBeVisible();
+
+    // All in: the last card is dealt face down and opened by hand.
+    await autoUntil(/^show$/);
+    await page.mouse.click(...(await at("aim")));
+    await autoUntil(/^push$/);
+    await autoUntil(/^sweep$/);
+    await expect(async () => {
+      if ((await table.getAttribute("data-step", { timeout: 500 }).catch(() => "")) === "sweep") await page.getByRole("button", { name: "대신 해 주기" }).click({ timeout: 1000 });
+      await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: SLOW });
+    await expect(page.getByRole("listitem").filter({ hasText: /^앤티/ }).first()).toContainText("앤티를 먼저");
+    expect(errors).toEqual([]);
+  });
+
+test("3D dealing: a stud hand for two is dealt with the keyboard only", async ({ page }) => {
+  test.setTimeout(480_000);
+  const { table } = await open(page, "showdown", 2, 3, "stud", "ante");
+  await table.focus();
+  const result = page.getByRole("heading", { name: "핸드 결과" });
+  await expect(async () => {
+    for (let k = 0; k < 40 && !(await result.count()); k++) {
+      // Chips are counted on their own desk.
+      if (/^(count|change|pots|split)$/.test((await table.getAttribute("data-step", { timeout: 500 }).catch(() => "")) ?? "")) {
+        await page.getByRole("button", { name: "대신 해 주기" }).press("Enter");
+        await table.focus();
+      }
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+    }
+    await expect(result).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 180_000, intervals: [50] });
 });

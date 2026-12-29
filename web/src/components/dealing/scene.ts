@@ -1,31 +1,24 @@
-import { Group, Plane, Raycaster, Scene, Vector2, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
-import { betPlace, handSpot, readSpot } from "@/dealing/handSpots";
+import { Plane, Vector2, Vector3 } from "three";
+import { handSpot, inMiddle, readSpot } from "@/dealing/handSpots";
 import { deckFor } from "@/poker/core/cards";
 import { live } from "@/dealing/betting";
-import { boardCards, cardsOn, isBoard, lastBoard, nextBoard, type BoardPlace } from "@/dealing/boards";
-import { expectedAction, mayShow, owing, perform, reachable, takesAll, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
-import { guide } from "@/dealing/guide";
-import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout, type TableLayout } from "@/dealing/layout";
-import { lowPile, secondPile, sideOf, type PotPile } from "@/dealing/showdown";
+import { cardsOn, isBoard, lastBoard, nextBoard, type BoardPlace } from "@/dealing/boards";
+import { expectedAction, mayShow, perform, takesAll, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { betSpot, boardTarget, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot } from "@/dealing/layout";
+import { secondPile, sideOf, type PotPile } from "@/dealing/showdown";
 import { PREP } from "@/dealing/shuffle";
+import { faceUp } from "@/dealing/stud";
 import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, type Landing, type Target, type Vec } from "@/dealing/pitch";
 import { onCloth } from "@/dealing/ribbon";
-import { buildViews, newCamera, type View, type Views } from "./camera";
-import { Card3D, cardMaterial } from "./card";
+import { Card3D } from "./card";
 import { FLIP, glide, pitch, SPREAD, takeBack, turnPile, type Rest } from "./cardMoves";
 import { playCardSound } from "./cardSound";
-import { ChipBank } from "./chips";
 import { CleanupStage } from "./cleanupStage";
-import { dispose } from "./dispose";
 import { clamp, rollLift, smooth } from "./ease";
-import { between, Eye, slide } from "./eye";
-import { Faces } from "./faces";
-import { buildButton, buildDeck, buildLights, buildTable } from "./furniture";
-import { placeLabels } from "./labels";
-import { closeRenderer, darkRoom, FrameTuner, newRenderer, ring, rippling } from "./renderer";
-import type { Held, Motion, Options, Stage } from "./sceneTypes";
+import { rippling } from "./renderer";
+import type { Held, Options } from "./sceneTypes";
 import { ShuffleStage } from "./shuffleStage";
-import { cardBack } from "./textures";
+import { TableScene } from "./tableScene";
 
 const HOLD_HEIGHT = 2.6;
 /** The turn and river roll over while the hand moves this far from the deck (cm). */
@@ -36,71 +29,13 @@ const TAP = { ms: 350, cm: 2 };
 const HOLD_MS = 380;
 /** A frame counts for no more than this: after a slow one the finger may have moved long ago. */
 const STILL_MS = 50;
-/** Steps where the dealer works in the middle of the table: the camera leans in. */
-const CLOSE: readonly DealStep[] = ["tap", "burn", "flop", "flip", "spread", "turn", "river", "place"];
-
 const isPot = (what: Held["what"]): what is PotPile => what === "pot" || what === "low" || what === "second";
 
 /** The 3D table: shows the hand and turns finger movements into the dealer's moves. */
-export class DealingScene {
-  private readonly renderer: WebGLRenderer;
-  private readonly scene = new Scene();
-  private readonly camera = newCamera();
-  private readonly ray = new Raycaster();
-  private readonly back = cardMaterial(cardBack());
-  private readonly faces = new Faces((code, face) => {
-    [...this.placed.keys(), this.held?.card].find((c) => c?.code === code)?.setFace(face);
-    this.wake();
-  });
-  private readonly deck = buildDeck();
-  private readonly deckTop: Card3D;
-  private readonly glow: Mesh<RingGeometry, MeshBasicMaterial>;
-  private readonly observer: ResizeObserver;
-  private readonly ripple: Mesh<RingGeometry, MeshBasicMaterial>;
-  private readonly listening = new AbortController();
-  private furniture = new Group();
-  private readonly bank: ChipBank;
-  private layout: TableLayout;
-  private views!: Views;
-  private readonly eye = new Eye();
-  /** Getting the deck ready before the hand, or clearing the table after it. */
-  private stage: Stage | null = null;
-  private button!: Mesh;
-  private tall = false;
-  private state: DealState;
-  private held: Held | null = null;
-  /** A finger on the bare cloth: maybe a tap. */
-  private touch: (Vec & { pointer: number; t: number }) | null = null;
-  /** The turn or river, opened in front of the dealer and not yet in line. */
-  private front: Card3D | null = null;
-  /** The flop cards last laid down, and on which board. */
-  private pile: Card3D[] = [];
-  private pileOn: BoardPlace = "board";
-  private pileAt = 0;
-  private placed = new Map<Card3D, Place | "muck">();
-  private motions: Motion[] = [];
-  private hint = false;
-  /** The move picked with the keyboard: its place is lit. */
-  private pointed: DealAction | null = null;
-  private frame = 0;
-  private dead = false;
-  private readonly tuner: FrameTuner;
-
-  constructor(private readonly opt: Options) {
-    this.state = opt.state;
-    this.layout = this.layFor(false);
-    this.renderer = newRenderer(opt.canvas, () => this.wake());
-    this.tuner = new FrameTuner(this.renderer);
-    darkRoom(this.scene, this.renderer);
-
-    this.deckTop = new Card3D("", this.back, this.back);
-    this.glow = ring(5.6, 6.3, "#ffd873");
-    this.ripple = ring(0.86, 1, "#fff3d0");
-    this.bank = new ChipBank((ms, step, end) => this.move(ms, step, end), this.layout, this.state);
-    this.scene.add(this.deck, this.deckTop, this.glow, this.ripple, this.furniture, this.bank);
-    this.faces.load([...boardCards(this.state), ...boardCards(this.state, "board2")]);
+export class DealingScene extends TableScene {
+  constructor(opt: Options) {
+    super(opt);
     if (this.state.prep < PREP.length) this.openStage();
-
     const c = opt.canvas;
     const { signal } = this.listening;
     c.addEventListener("pointerdown", this.onDown, { signal });
@@ -109,108 +44,28 @@ export class DealingScene {
     c.addEventListener("pointercancel", this.onCancel, { signal });
     // Holding a card still is a move of the dealer's, not a call for the browser's menu.
     c.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
-    this.observer = new ResizeObserver(() => this.resize());
-    this.observer.observe(c.parentElement ?? c);
-    this.resize();
   }
-
-  private layFor = (tall: boolean) => tableLayout(this.state.players, tall, this.state.button, this.state.spec.boards);
-
-  private resize() {
-    const box = (this.opt.canvas.parentElement ?? this.opt.canvas).getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) return;
-    const aspect = box.width / box.height;
-    const tall = aspect < 0.95;
-    this.renderer.setSize(box.width, box.height, false);
-    this.camera.aspect = aspect;
-    this.camera.updateProjectionMatrix();
-    if (tall !== this.tall || this.furniture.children.length === 0) {
-      this.finishMotions();
-      // Chips and open cards are put back where they belong; the hand is empty.
-      if (this.held && ["chips", "pot", "low", "second", "open"].includes(this.held.what)) this.held = null;
-      this.tall = tall;
-      this.layout = this.layFor(tall);
-      this.scene.remove(this.furniture);
-      dispose(this.furniture);
-      this.furniture = new Group().add(buildTable(this.layout), buildLights(this.layout), (this.button = buildButton(this.layout, this.state.button)));
-      this.bank.place(this.layout);
-      this.stage?.place(this.layout);
-      this.scene.add(this.furniture);
-      this.relay();
-      this.clearButton(0);
-    }
-    this.eye.set(this.view());
-    this.wake();
-  }
-
-  /** The table changed shape (the phone was turned): cards on it go to their new places. */
-  private relay() {
-    const count = new Map<Place | "muck", number>();
-    for (const [card, place] of this.placed) {
-      const k = count.get(place) ?? 0;
-      count.set(place, k + 1);
-      // The first flop of a double board is spread already.
-      const p = place === "board" && this.pileOn === "board2" && k < 3 ? this.layout.board[2 - k] : this.spot(place, k);
-      card.position.set(p.x, card.position.y, p.z);
-    }
-    this.front?.position.set(this.layout.front.x, this.front.position.y, this.layout.front.z);
-    if (this.pile.length === 3) this.turnPile(this.pileAt);
-    this.deck.position.set(this.layout.deck.x, 0, this.layout.deck.z);
-    this.stackDeck();
-  }
-
-  private stackDeck() {
-    const height = Math.max(this.state.stub.length + this.state.swept.length - (this.held?.what === "card" ? 1 : 0), 1) * CARD.t;
-    this.deck.scale.y = height;
-    this.deckTop.position.set(this.layout.deck.x, height + CARD.t / 2, this.layout.deck.z);
-  }
-
-  private spot(place: Place | "muck", k: number): Vec {
-    if (place === "muck") return { x: this.layout.muck.x + ((k * 5) % 7) * 0.35 - 1, z: this.layout.muck.z + ((k * 3) % 5) * 0.4 - 0.8 };
-    if (place === "burn") return burnSpot(this.layout, k);
-    if (isBoard(place)) return boardSpot(this.layout, k, place);
-    return handSpot(this.layout, place, k, this.look(place));
-  }
-
-  private look = (seat: number) => ({ cards: this.state.spec.holeCards, shown: this.state.shown[seat] ? readSpot(this.layout, this.state, seat) : null, folded: this.state.table.seats[seat].folded });
-
-  private cardsAt = (place: Place | "muck") => [...this.placed].flatMap(([card, p]) => (p === place ? [card] : []));
 
   /** Tells the hand what the dealer did, and leans the camera where the next work is. */
   private run(a: DealAction): DealOutcome {
     const from = this.sight;
+    const { step } = this.state;
     const r = this.opt.perform(a);
     this.state = r.state;
     this.clearButton();
     if (this.sight !== from) this.move(800, this.eye.lean(this.view()));
     if (r.state.step === "sweep" && !this.stage) this.openCleanup();
+    if (this.layout.stud) this.loadNext(step);
     if (mayShow(r.state)) this.faces.load(live(r.state.table).flatMap((i) => r.state.hands[i]));
     return r;
   }
 
-  /** The button lies where its seat's cards were, off the shown hands. */
-  private clearButton(ms = 280) {
-    const { shown, button } = this.state;
-    if (this.stage || !shown.some(Boolean) || (!shown[button] && this.cardsAt(button).length > 0)) return;
-    this.move(ms, slide(this.button, this.layout.seats[button]));
-  }
-
-  /** What the dealer looks at now. */
-  private get sight(): keyof Views {
-    const { prep, step, shown } = this.state;
-    if (prep < PREP.length) return "prep";
-    if (CLOSE.includes(step)) return "board";
-    if (step === "potSize") return "pad";
-    return (step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
-  }
-
-  private view(): View {
-    const { shown, pots, spec } = this.state;
-    const hands = shown.flatMap((on, seat) => (on ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
-    // Bets the winner still gets have to be in sight too.
-    const bets = this.state.sole === null ? [] : owing(this.state).map((i) => betPlace(this.layout, this.state, i));
-    this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : [])]);
-    return this.sight === "board" ? between(this.views.table, this.views.board, 0.5) : this.views[this.sight];
+  /** Stud: the faces of the cards dealt face up next. */
+  private loadNext(before: DealStep) {
+    const { step, stub, players, table } = this.state;
+    if (step === before) return;
+    if (step === "deal") this.faces.load(stub.slice(2 * players, 3 * players));
+    if (step === "cards") this.faces.load(stub.slice(0, live(table).length));
   }
 
   // ── Hands ───────────────────────────────────────────────────────────────
@@ -257,7 +112,7 @@ export class DealingScene {
 
   /** Chips or a player's cards under the finger, once the cards are dealt. */
   private grab(p: Vec): { what: "open" | "hand" | "chips" | PotPile; n: number; card?: Card3D } | null {
-    if (this.state.step === "deal") return null;
+    if (this.dealing) return null;
     const all = takesAll(this.state);
     const pot = this.state.step === "push" || all !== null ? this.bank.potAt(p) : null;
     if (pot) this.bank.lift(pot.what, pot.n);
@@ -271,12 +126,9 @@ export class DealingScene {
       this.bank.lift(this.loose === bet ? "extra" : "bet", bet);
       return { what: "chips", n: bet };
     }
-    const hand = this.layout.seats.findIndex((s, i) => !this.state.shown[i] && this.cardsAt(i).length === this.state.spec.holeCards && distance(s, p) < 6);
+    const hand = this.layout.seats.findIndex((s, i) => !this.state.shown[i] && this.cardsAt(i).length > 0 && (distance(s, p) < 6 || (this.layout.stud && seatAt(this.layout, p) === i && Math.abs(s.z - p.z) < CARD.h / 2)));
     return hand < 0 ? null : { what: "hand", n: hand };
   }
-
-  /** Cards the dealer may move aside to read the hands: the shown ones, and the board once it is out. */
-  private openCards = () => [...this.placed].flatMap(([card, p]) => ((typeof p === "number" && this.state.shown[p]) || (isBoard(p) && this.sight === "hands") ? [card] : []));
 
   /** The seat whose bet was not fully called, while those chips are still in front of it. */
   private get loose(): number | null {
@@ -410,7 +262,7 @@ export class DealingScene {
   }
 
   /** A pot is pushed to the hand that wins it. */
-  private openHands = () => this.state.shown.flatMap((on, place) => (on ? [{ ...readSpot(this.layout, this.state, place), place, radius: 8 }] : []));
+  private openHands = () => this.state.shown.flatMap((_, place) => (inMiddle(this.state, place) ? [{ ...readSpot(this.layout, this.state, place), place, radius: 8 }] : []));
 
   // ── Players, bets and pots ──────────────────────────────────────────────
 
@@ -454,7 +306,9 @@ export class DealingScene {
     if (mistake) return;
     this.bank.show(state);
     playCardSound("flip");
-    this.settleHand(seat, 420);
+    // The last stud hand is open: all of them go to the middle.
+    if (this.layout.stud && inMiddle(state, seat)) state.shown.forEach((on, i) => on && this.settleHand(i, 420));
+    else this.settleHand(seat, 420);
   }
 
   private muck(seat: number) {
@@ -530,11 +384,11 @@ export class DealingScene {
   }
 
   private settle(card: Card3D, seat: number, k: number, ms: number) {
-    const shown = this.state.shown[seat];
+    const up = faceUp(this.state, seat, k);
     const face = this.faces.of(card.code);
-    if (shown && face) card.setFace(face);
+    if (up && face) card.setFace(face);
     const { y, yaw, ...to } = handSpot(this.layout, seat, k, this.look(seat));
-    this.glide(card, { to, y, yaw, roll: shown ? 0 : Math.PI }, ms);
+    this.glide(card, { to, y, yaw, roll: up ? 0 : Math.PI }, ms);
   }
 
   private glide(card: Card3D, to: Rest, ms: number) {
@@ -549,7 +403,7 @@ export class DealingScene {
     const toCut = this.state.step === "halve" || this.state.step === "split";
     if (p && toCut && distance(p, from) < TAP.cm && this.bank.potAt(p)) return this.opt.onCut();
     if (p && e.timeStamp - from.t < TAP.ms && distance(p, from) < TAP.cm) {
-      const seat = this.state.step === "deal" ? null : seatAt(this.layout, p);
+      const seat = this.dealing ? null : seatAt(this.layout, p);
       if (seat === null) this.knock(p);
       else this.tapSeat(seat);
     }
@@ -567,7 +421,13 @@ export class DealingScene {
     this.move(420, rippling(this.ripple, p));
   }
 
+  /** Cards are on their way to the players: a finger on the table is about the deck. */
+  private get dealing() {
+    return this.state.step === "deal" || this.state.step === "cards";
+  }
+
   private targets(): Target<Place>[] {
+    if (this.layout.stud) return [...seatTargets(this.layout), burnTarget(this.layout)];
     const other = nextBoard(this.state) === "board2" ? "board" : "board2";
     return [...seatTargets(this.layout), ...this.middle(), ...(this.layout.board2.length > 0 ? [this.boardAim(other)] : [])];
   }
@@ -575,6 +435,7 @@ export class DealingScene {
   private boardAim = (place: BoardPlace) => boardTarget(this.layout, cardsOn(this.state, place).length, place);
 
   private middle(): Target<Place>[] {
+    if (this.layout.stud) return [burnTarget(this.layout)];
     // Two boards lie one behind the other: a flick goes to the one that is next.
     return [burnTarget(this.layout), this.boardAim(nextBoard(this.state) ?? "board")];
   }
@@ -588,7 +449,7 @@ export class DealingScene {
     const from = { x: card.position.x, z: card.position.z };
     const speed = Math.hypot(v.x, v.z);
     // A flick goes to seats while hole cards are out, then to the burn pile or the board; a card set down goes where it lies.
-    const thrown = this.state.step === "deal" ? seatTargets(this.layout) : this.middle();
+    const thrown = this.dealing ? seatTargets(this.layout) : this.middle();
     const target = speed >= PITCH_SPEED ? (placeAt(from, thrown) ?? aimAt(from, v, thrown)) : placeAt(from, this.targets());
     // Thrown from afar, not set down: how hard and how straight decides where it stops.
     const thrownAt = speed >= PITCH_SPEED && typeof target?.place === "number" && !placeAt(from, thrown) ? landing(from, v, target, this.tall) : undefined;
@@ -600,8 +461,10 @@ export class DealingScene {
   /** The hand's move is judged when the card leaves the fingers; where it slides is only for the eye. */
   private play(card: Card3D, place: Place, speed: number, front = false, stop?: Landing) {
     const k = [...this.placed.values()].filter((p) => p === place).length;
-    const open = this.opening && isBoard(place);
+    const { opening } = this;
     const { mistake } = this.run({ type: "card", to: place, front, landing: stop });
+    const seated = !mistake && typeof place === "number";
+    const open = isBoard(place) ? opening : seated && faceUp(this.state, place, k);
     if (!mistake) {
       this.placed.set(card, place);
       if (isBoard(place) && k < 3) {
@@ -614,10 +477,12 @@ export class DealingScene {
     this.stackDeck();
     const to = front ? this.layout.front : this.spot(place, k);
     const missed = !mistake && stop && stop.how !== "good";
-    this.pitch(card, place, { to: missed ? onCloth(this.layout, stop) : to, level: open ? 0 : k, open }, speed, () => {
+    this.pitch(card, place, { to: missed ? onCloth(this.layout, stop) : to, level: open && isBoard(place) ? 0 : k, open }, speed, () => {
       if (mistake) this.after(160, () => this.takeBack(card));
       // The player reaches out for it.
       else if (missed) this.after(260, () => this.placed.get(card) === place && this.settle(card, place as number, k, 280));
+      // Stud cards are laid in a neat row: they have to be read.
+      else if (seated && this.layout.stud && this.placed.get(card) === place) this.settle(card, place, k, 180);
     });
   }
 
@@ -654,7 +519,7 @@ export class DealingScene {
 
   private pitch(card: Card3D, place: Place, at: { to: Vec; level: number; open: boolean }, speed: number, end: () => void) {
     const seat = typeof place === "number";
-    const m = pitch(card, { ...at, out: seat ? this.layout.out[place] : null }, speed);
+    const m = pitch(card, { ...at, out: !seat ? null : this.layout.stud ? { x: 0, z: -1 } : this.layout.out[place] }, speed);
     playCardSound("pitch");
     this.move(m.ms, m.step, () => {
       playCardSound("land");
@@ -670,11 +535,6 @@ export class DealingScene {
       card.dispose();
       this.stackDeck();
     });
-  }
-
-  private turnPile(at: number) {
-    this.pileAt = at;
-    turnPile(this.pile, at, this.layout[this.pileOn][0]);
   }
 
   private finishPile(reached: number) {
@@ -727,15 +587,6 @@ export class DealingScene {
       },
     });
     this.scene.add(this.stage);
-  }
-
-  private closeStage() {
-    if (!this.stage) return;
-    this.scene.remove(this.stage);
-    this.stage.dispose();
-    this.stage = null;
-    this.deck.visible = this.deckTop.visible = true;
-    this.stackDeck();
   }
 
   /** Straight to the deal. */
@@ -808,35 +659,10 @@ export class DealingScene {
     this.wake();
   }
 
-  // ── Frames ──────────────────────────────────────────────────────────────
-
-  private finishMotions() {
-    while (this.motions.length > 0) {
-      const all = this.motions;
-      this.motions = [];
-      for (const m of all) {
-        m.step(1);
-        m.end?.();
-      }
-    }
-  }
-
-  private after(ms: number, end: () => void) {
-    this.move(ms, () => {}, end);
-  }
-
-  /** `real`: takes its time even when motion is reduced. */
-  private move(ms: number, step: (u: number) => void, end?: () => void, real = false) {
-    this.motions = [...this.motions, { start: performance.now(), ms: this.opt.reduced && !real ? 0 : ms, step, end }];
-    this.wake();
-  }
-
-  private wake() {
-    if (!this.frame && !this.dead) this.frame = requestAnimationFrame(this.draw);
-  }
+  // ── In the hand ─────────────────────────────────────────────────────────
 
   /** The card in the fingers follows at once; its tail trails behind the movement. */
-  private carry(h: Held) {
+  protected carry(h: Held) {
     if (h.what === "chips" || isPot(h.what)) return void (this.dragged(h) && this.bank.carry(h.at));
     if (h.what === "hand" && this.dragged(h))
       this.cardsAt(h.n).forEach((card, k) => {
@@ -862,60 +688,5 @@ export class DealingScene {
     c.rotation.x += (clamp(v.z * 0.0011, -0.32, 0.32) - c.rotation.x) * 0.3;
     c.rotation.z += (face + clamp(-v.x * 0.0011, -0.32, 0.32) - c.rotation.z) * 0.3;
     c.flex(0.25 + clamp(Math.hypot(v.x, v.z) * 0.0016, 0, 0.55));
-  }
-
-  private draw = (now: number) => {
-    this.frame = 0;
-    if (this.dead) return;
-    this.tuner.frame(now);
-    const running = this.motions;
-    this.motions = [];
-    const ended: Motion[] = [];
-    for (const m of running) {
-      const u = m.ms === 0 ? 1 : clamp((now - m.start) / m.ms);
-      m.step(u);
-      if (u < 1) this.motions.push(m);
-      else ended.push(m);
-    }
-    for (const m of ended) m.end?.();
-    if (this.held) this.carry(this.held);
-    this.eye.look(this.camera);
-    this.drawHint(now);
-    placeLabels(this.opt.labels, this.layout, (v) => this.onScreen(v), (seat) => readSpot(this.layout, this.state, seat), this.sight === "hands");
-    this.renderer.render(this.scene, this.camera);
-    if (this.motions.length > 0 || this.held || this.glow.visible) this.wake();
-    else this.tuner.rest();
-  };
-
-  /** A spot on the table as shares of the canvas. */
-  private onScreen(v: Vec) {
-    const s = new Vector3(v.x, 0, v.z).project(this.camera);
-    return { x: (s.x + 1) / 2, y: (1 - s.y) / 2 };
-  }
-
-  private drawHint(now: number) {
-    const g = this.stage ? this.stage.guide() : guide(this.state, this.layout, (place, k) => this.spot(place, k));
-    const lit = (this.pointed && guide(this.state, this.layout, (place, k) => this.spot(place, k), this.pointed)) ?? (this.hint ? g : null);
-    this.glow.visible = lit !== null;
-    if (lit) this.glow.position.set(lit.to.x, 0.12, lit.to.z);
-    this.glow.material.opacity = this.opt.reduced ? 0.8 : 0.55 + 0.35 * Math.sin(now / 220);
-    // Where things are on screen, for tests that deal with a real pointer.
-    const at = (v: Vec) => {
-      const { x, y } = this.onScreen(v);
-      return `${x.toFixed(4)},${y.toFixed(4)}`;
-    };
-    Object.assign(this.opt.canvas.dataset, { deck: at(this.layout.deck), front: at(this.layout.front), grab: g ? at(g.from) : "", aim: g ? at(g.to) : "", moving: String(this.motions.length), lifted: String(this.held?.all?.length ?? 0), open: this.openCards().map((c) => at(c.position)).join(" "), bets: this.state.front.flatMap((_, i) => (reachable(this.state, i) > 0 ? [`${i}:${at(betPlace(this.layout, this.state, i))}`] : [])).join(" "), pots: this.layout.pots.map(at).join(" "), seats: this.layout.seats.map((v, i) => at(this.state.shown[i] ? readSpot(this.layout, this.state, i) : v)).join(" ") });
-  }
-
-  dispose() {
-    this.dead = true;
-    cancelAnimationFrame(this.frame);
-    this.observer.disconnect();
-    this.listening.abort();
-    this.closeStage();
-    dispose(this.scene);
-    this.scene.environment?.dispose();
-    this.faces.dispose();
-    closeRenderer(this.renderer);
   }
 }

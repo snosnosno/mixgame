@@ -1,7 +1,7 @@
 import type { Texture } from "three";
 import { prettyCard } from "@/poker/core/cards";
 import { cardMaterial } from "./card";
-import { cardFace, plainFace } from "./textures";
+import { cardFace, jumboFace, plainFace } from "./textures";
 
 type Face = ReturnType<typeof cardMaterial>;
 
@@ -11,11 +11,14 @@ export class Faces {
   private dead = false;
 
   /** `ready`: the face of a card came, maybe after the card itself. */
-  constructor(private readonly ready: (code: string, face: Face) => void) {}
+  constructor(
+    private readonly ready: (code: string, face: Face) => void,
+    private readonly jumbo = false,
+  ) {}
 
   load(codes: readonly string[]) {
     for (const code of codes.filter((c) => !this.maps.has(c)))
-      void cardFace(code)
+      void (this.jumbo ? Promise.resolve(jumboFace(code)) : cardFace(code))
         .catch(() => plainFace(prettyCard(code)))
         .then((map) => {
           if (this.dead) return map.dispose();
