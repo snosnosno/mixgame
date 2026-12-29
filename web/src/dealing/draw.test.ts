@@ -5,12 +5,12 @@ import { live } from "./betting";
 import { boardCards } from "./boards";
 import { choices } from "./choices";
 import { expectedAction, onTable, perform, startDeal, withPrep, type DealAction, type DealState } from "./deal";
-import { missing, muckCards, need } from "./draw";
+import { missing, muckCards, need, nextDrawSeat } from "./draw";
 import { keep } from "./drawPlayers";
 import { byHand, noteOf, report } from "./report";
 import { dealHand, kindOf, playOut, SCENARIOS } from "./scenario";
 import { halfName } from "./cut";
-import { BUTTON_R, buttonSpot, CARD, looseSpot, tableLayout } from "./layout";
+import { BUTTON_R, buttonSpot, CARD, laidSpot, looseSpot, stubSpot, tableLayout } from "./layout";
 import { distance } from "./pitch";
 import { PREP, riffled } from "./shuffle";
 import { wins } from "./winners";
@@ -52,7 +52,7 @@ describe.each(GAMES)("%s on the dealing table", (game) => {
         const list = choices(s);
         expect(list.filter((c) => JSON.stringify(c.action) === JSON.stringify(a))).toHaveLength(1);
         expect(new Set(list.map((c) => `${c.key}:${c.n}:${c.pot}`)).size).toBe(list.length);
-        if (["draw", "discard", "burn", "cards", "tap"].includes(s.step)) for (const c of list) if (c.action.type !== "tap" && JSON.stringify(c.action) !== JSON.stringify(a)) expect(perform(s, c.action).mistake).not.toBeNull();
+        if (["draw", "discard", "burn", "cards", "merge", "tap"].includes(s.step)) for (const c of list) if (c.action.type !== "tap" && JSON.stringify(c.action) !== JSON.stringify(a)) expect(perform(s, c.action).mistake).not.toBeNull();
       }
       const end = playOut(start);
       expect(kindOf(end)).toBe(kind === "sidePot" && players === 2 ? "allIn" : kind);
@@ -73,17 +73,26 @@ describe.each(GAMES)("%s on the dealing table", (game) => {
 });
 
 describe("a draw", () => {
-  it("asks from the left of the button, mucks what is thrown in, burns one and fills one player after the other", () => {
+  it("asks everybody, burns one, then player by player: lays the cards down, gives them, takes the discards; last, those go into the muck", () => {
     const { s, steps } = find("27td", 4, ({ s }) => s.step === "cards" && s.draw!.asked.filter((n) => (n ?? 0) > 1).length > 1);
     const order = (seat: number) => (seat - s.button - 1 + s.players) % s.players;
     const mine = steps.filter((x) => x.s.draw!.round === s.draw!.round && x.s.step !== "bet");
     const asked = mine.flatMap(({ s, a }) => (s.step === "draw" && a.type === "point" ? [order(a.seat)] : []));
     expect(asked).toEqual([...asked].sort());
-    const burned = mine.findIndex(({ a }) => a.type === "card" && a.to === "burn");
-    expect(mine.findLastIndex(({ s }) => s.step === "discard")).toBeLessThan(burned);
-    const dealt = mine.slice(burned + 1).flatMap(({ a }) => (a.type === "card" && typeof a.to === "number" ? [a.to] : []));
-    expect(dealt.map(order)).toEqual(dealt.map(order).sort());
-    expect(dealt).toHaveLength(need(s));
+    const { draw } = s;
+    const drawing = live(s.table).filter((i) => draw!.asked[i]! > 0).sort((a, b) => order(a) - order(b));
+    const rest = mine.slice(mine.findLastIndex(({ s }) => s.step === "draw") + 1).filter(({ a }) => a.type !== "scoop" && a.type !== "prep");
+    expect(rest.map(({ a }) => a).slice(0, need(s) + 2 * drawing.length + 2)).toEqual([
+      { type: "card", to: "burn" },
+      ...drawing.flatMap((seat) => [...Array.from({ length: draw!.asked[seat]! }, () => ({ type: "lay" })), { type: "give", seat }, { type: "apart", seat }]),
+      { type: "merge" },
+    ]);
+    // Until the end the discards lie apart from the muck.
+    const last = rest.find(({ s }) => s.step === "merge")!.s;
+    expect(last.draw!.out).toHaveLength(need(s));
+    const merged = perform(last, { type: "merge" }).state;
+    expect(merged.draw!.out).toEqual([]);
+    expect(muckCards(merged)).toEqual(expect.arrayContaining([...last.draw!.out]));
   });
 
   it("says what is wrong: the wrong player, cards still in front, dealing before everybody was asked", () => {
@@ -91,20 +100,42 @@ describe("a draw", () => {
     const other = live(s.table).find((i) => i !== s.turn)!;
     expect(perform(s, { type: "point", seat: other }).mistake).toBe("wrongDraw");
     expect(perform(s, { type: "card", to: "burn" }).mistake).toBe("drawFirst");
-    const thrown = find("27td", 4, ({ s }) => s.step === "discard").s;
-    expect(perform(thrown, { type: "point", seat: thrown.turn! }).mistake).toBe("discardFirst");
-    expect(perform(thrown, { type: "card", to: "burn" }).mistake).toBe("discardFirst");
-    expect(perform(thrown, { type: "muck", seat: (thrown.turn! + 1) % 4 }).mistake).toBe("stillIn");
-    // What the player keeps is still in play.
-    expect(perform(thrown, { type: "muck", seat: thrown.turn!, hand: true }).mistake).toBe("stillIn");
-    const dealing = find("27td", 4, ({ s }) => s.step === "cards" && live(s.table).length > 2).s;
-    const next = expectedAction(dealing) as { to: number };
-    expect(perform(dealing, { type: "card", to: live(dealing.table).find((i) => i !== next.to)! }).mistake).toBe("wrongDrawSeat");
+    expect(perform(s, { type: "lay" }).mistake).toBe("drawFirst");
+    const waiting = find("27td", 4, ({ s }) => s.step === "discard" && s.draw!.loose.filter((l) => l.length > 0).length > 1).s;
+    const seat = waiting.turn!;
+    const later = waiting.draw!.loose.findIndex((l, i) => l.length > 0 && i !== seat);
+    expect(perform(waiting, { type: "lay" }).mistake).toBe("discardFirst");
+    // Also after the last player: only the discards in front of them are missing.
+    expect(perform(waiting, { type: "merge" }).mistake).toBe("discardFirst");
+    const last = walk(dealHand(getVariant("27td"), 4, "showdown", "last")).find(({ s: h }) => h.step === "discard" && nextDrawSeat(h) === null)!.s;
+    expect(perform(last, { type: "merge" }).mistake).toBe("discardFirst");
+    expect(perform(waiting, { type: "card", to: "burn" }).mistake).toBe("discardFirst");
+    expect(perform(waiting, { type: "apart", seat: later }).mistake).toBe("wrongDiscard");
+    expect(perform(waiting, { type: "apart", seat, muck: true }).mistake).toBe("keepApart");
+    // What the player holds is still in play.
+    expect(perform(waiting, { type: "muck", seat }).mistake).toBe("stillIn");
+    const next = perform(waiting, { type: "apart", seat }).state;
+    expect(perform(next, { type: "merge" }).mistake).toBe("mergeLater");
+  });
+
+  it("the dealer counts: too few cards, one too many, the wrong player, or one pitched from the deck", () => {
+    const { s } = find("27td", 4, ({ s }) => s.step === "cards" && s.draw!.asked[nextDrawSeat(s)!]! > 1 && live(s.table).length > 2);
+    const seat = nextDrawSeat(s)!;
+    expect(perform(s, { type: "card", to: seat }).mistake).toBe("layFirst");
+    expect(perform(s, { type: "apart", seat }).mistake).toBe("giveFirst");
+    let at = perform(s, { type: "lay" }).state;
+    expect(perform(at, { type: "give", seat }).mistake).toBe("tooFewLaid");
+    while (at.draw!.laid.length < s.draw!.asked[seat]!) at = perform(at, { type: "lay" }).state;
+    expect(perform(at, { type: "lay" })).toEqual({ state: at, mistake: "enoughLaid" });
+    expect(perform(at, { type: "give", seat: live(at.table).find((i) => i !== seat)! }).mistake).toBe("wrongDrawSeat");
+    const given = perform(at, { type: "give", seat }).state;
+    expect(given.hands[seat]).toEqual([...at.hands[seat], ...at.draw!.laid]);
+    expect([given.step, given.turn]).toEqual(["discard", seat]);
   });
 
   it("burns nothing when everybody stands pat", () => {
     const { s, steps } = find("badugi", 2, ({ s }) => s.step === "bet" && s.draw!.round > 0 && need(s) === 0);
-    expect(steps.some((x) => x.s.draw!.round === s.draw!.round && ["burn", "cards"].includes(x.s.step))).toBe(false);
+    expect(steps.some((x) => x.s.draw!.round === s.draw!.round && ["burn", "cards", "merge"].includes(x.s.step))).toBe(false);
   });
 
   it("goes on without betting when all are in, and nobody shows before the end", () => {
@@ -133,14 +164,40 @@ describe("too few cards for a draw", () => {
     const back = muckCards(s);
     const after = perform(s, { type: "scoop", from: "muck" }).state;
     expect(after.stub).toHaveLength(s.stub.length + back.length);
-    expect(s.draw!.out.length).toBeGreaterThan(0);
-    expect(s.draw!.out.filter((c) => after.stub.includes(c))).toEqual([]);
+    expect(s.draw!.loose.flat().length).toBeGreaterThan(0);
+    expect(s.draw!.loose.flat().filter((c) => after.stub.includes(c))).toEqual([]);
     // The deck is riffled and cut again, then the draw goes on with a burn.
     expect([after.prep, after.step]).toEqual([PREP.indexOf("riffle"), "riffle"]);
     expect(perform(after, { type: "card", to: "burn" }).mistake).toBe("shuffleFirst");
     const on = perform(after, { type: "prep", move: "skip" }).state;
     expect([on.step, expectedAction(on)]).toEqual(["burn", { type: "card", to: "burn" }]);
     expect(steps.at(-1)!.a.type).toBe("button");
+  });
+});
+
+describe("no hand is dealt with too few cards", () => {
+  it("the stub covers a burn and every new card once the burns, then the muck, are in; nobody gets a card thrown in on this draw", () => {
+    const seen = { burns: 0, muck: 0, exact: 0 };
+    for (const game of ["27td", "badeucey", "badacey"] as const)
+      for (let i = 0; i < 25; i++)
+        for (const { s, a } of walk(dealHand(getVariant(game), 6, "showdown", `short${i}`))) {
+          const thrown = s.draw!.loose.flat();
+          if (a.type === "scoop") {
+            seen[a.from]++;
+            expect(s.stub.length).toBeLessThanOrEqual(need(s));
+            // The muck only when there is no burn card left to add.
+            if (a.from === "muck") expect(s.burns).toEqual([]);
+            // Everybody's discards wait in front of them, off the muck.
+            expect(thrown).toHaveLength(need(s));
+            expect(muckCards(s).filter((c) => thrown.includes(c))).toEqual([]);
+          }
+          if (s.step === "burn" && a.type === "card") {
+            expect(s.stub.length).toBeGreaterThan(need(s));
+            if (s.stub.length === need(s) + 1) seen.exact++;
+          }
+          if (a.type === "give") expect(s.draw!.laid.filter((c) => [...thrown, ...s.draw!.out].includes(c))).toEqual([]);
+        }
+    expect(Math.min(...Object.values(seen))).toBeGreaterThan(5);
   });
 });
 
@@ -168,6 +225,29 @@ describe("at the table", () => {
             if (seat === button) expect(distance(at[1], buttonSpot(l, seat)), name).toBeGreaterThan(BUTTON_R + CARD.w / 2);
           });
         }
+  });
+
+  it("the discards lie apart from the muck, and the new cards clear of the deck", () => {
+    for (const tall of [true, false]) {
+      const l = tableLayout(6, tall, 0, 0);
+      expect(distance(l.apart, l.muck)).toBeGreaterThan(CARD.h + 2);
+      expect(Math.hypot(l.apart.x / l.rx, l.apart.z / l.rz)).toBeLessThan(0.9);
+      for (let k = 0; k < 5; k++) expect(l.deck.z - laidSpot(l, k).z).toBeGreaterThan(CARD.h + 2);
+    }
+  });
+
+  it("the stub is spread in fives on the cloth, clear of the burns, the pot and the muck", () => {
+    for (const tall of [false, true])
+      for (const n of [1, 6, 22, 44]) {
+        const l = tableLayout(6, tall, 0, 0);
+        const spots = Array.from({ length: n }, (_, k) => stubSpot(l, k, n));
+        spots.forEach((p, k) => {
+          for (const dx of [-1, 1]) expect(Math.hypot((p.x + (dx * CARD.w) / 2) / l.rx, (p.z + CARD.h / 2) / l.rz), `${tall} ${n} ${k}`).toBeLessThan(1);
+          expect(p.z - CARD.h / 2).toBeGreaterThan(l.burn.z + CARD.h / 2);
+          const next = spots[k + 1];
+          if (next && next.z === p.z && k % 5 === 4) expect(next.x - p.x).toBeGreaterThan(2 * (spots[1].x - spots[0].x));
+        });
+      }
   });
 
   it("names the halves of the split games", () => {

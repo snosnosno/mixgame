@@ -3,7 +3,7 @@ import type { Rng } from "@/poker/core/rng";
 import { compareScore } from "@/poker/eval/score";
 import { bestHandFor } from "@/poker/showdown";
 import { live } from "./betting";
-import { expectedAction, perform, type DealState } from "./deal";
+import { expectedAction, perform, ranOut, type DealState } from "./deal";
 import { rulesOf } from "./showdown";
 
 const TRIES = 200;
@@ -34,7 +34,7 @@ export function drawSplit(start: DealState, rng: Rng): DealState | null {
   let s = start;
   for (let a = expectedAction(s); s.step !== "cards" || s.draw!.round < s.spec.draws!; a = expectedAction(s)) {
     // Shuffled again, the deck is no longer the one it started with; run out with nothing to shuffle in, there is no such hand.
-    if (!a || a.type === "scoop" || (a.type === "card" && s.stub.length === 0)) return null;
+    if (!a || a.type === "scoop" || ranOut(s, a)) return null;
     s = perform(s, a).state;
   }
   if (live(s.table).length < 2) return null;

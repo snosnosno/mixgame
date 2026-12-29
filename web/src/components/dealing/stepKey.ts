@@ -68,6 +68,8 @@ export function dealStepKey(s: DealState): MessageKey {
     case "show":
       if (s.laidOpen) return "dealStep_showLast";
       return allIn(s) ? "dealStep_showAll" : s.shown.some(Boolean) ? "dealStep_showNext" : "dealStep_show";
+    case "cards":
+      return s.draw ? "dealStep_lay" : "dealStep_cards";
     case "burn":
       return !s.draw ? "dealStep_burn" : s.burns.length > 0 ? "dealStep_burnDraw" : "dealStep_burnDrawMuck";
     case "halve":

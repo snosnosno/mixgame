@@ -6,7 +6,8 @@ import { prettyCard } from "@/poker/core/cards";
 import { handTitle, type Lang } from "@/poker/eval/describe";
 import { smallBlind } from "@/dealing/betting";
 import { halfName, tied } from "@/dealing/cut";
-import type { DealState, DealStep } from "@/dealing/deal";
+import type { DealState } from "@/dealing/deal";
+import { DRAWING } from "@/dealing/draw";
 import { inMiddle } from "@/dealing/handSpots";
 import { faceUp, isStud } from "@/dealing/stud";
 import type { NLActionKind } from "@/poker/betting/noLimit";
@@ -25,7 +26,6 @@ function drawing(s: DealState, seat: number, t: T): string {
   const n = s.draw?.asked[seat] ?? null;
   return n === null || cardsOver(s) ? "" : n === 0 ? t("drawPat") : fill(t("dsDraws"), { n });
 }
-const DRAWING: readonly DealStep[] = ["draw", "discard", "burn", "cards"];
 /** The hands are being shown or paid. */
 const cardsOver = (s: DealState) => s.shown.some(Boolean) || s.won.length > 0;
 
@@ -128,6 +128,14 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
           <div key="muck" data-at="muck" className={`${box} bg-black/65 text-white`}>
             {t("dealMuck")}
           </div>,
+          // Where the discards of this draw go, from the first new card on.
+          ...(s.draw && ["cards", "discard", "merge"].includes(s.step)
+            ? [
+                <div key="apart" data-at="apart" className={`${box} bg-black/65 text-white`}>
+                  {t("dealDiscards")}
+                </div>,
+              ]
+            : []),
         ]),
   ];
 }

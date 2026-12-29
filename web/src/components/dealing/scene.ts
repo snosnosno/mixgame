@@ -4,9 +4,8 @@ import { live } from "@/dealing/betting";
 import { cardsOn, isBoard, lastBoard, nextBoard, type BoardPlace } from "@/dealing/boards";
 import { cutOff } from "@/dealing/chipWork";
 import { standing, workRows } from "@/dealing/cut";
-import type { Scoop } from "@/dealing/draw";
-import { expectedAction, mayShow, perform, takesAll, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
-import { betSpot, boardTarget, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot } from "@/dealing/layout";
+import { expectedAction, maySweep, mayShow, perform, takesAll, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { apartTarget, betSpot, boardTarget, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot } from "@/dealing/layout";
 import { secondPile, sideOf, type PotPile } from "@/dealing/showdown";
 import { PREP } from "@/dealing/shuffle";
 import { faceUp } from "@/dealing/stud";
@@ -18,7 +17,7 @@ import { CardScene } from "./cardScene";
 import { playCardSound } from "./cardSound";
 import { ChipStage } from "./chipStage";
 import { clamp, rollLift, smooth } from "./ease";
-import type { Held, Options } from "./sceneTypes";
+import type { Bunch, Held, Options } from "./sceneTypes";
 
 const HOLD_HEIGHT = 2.6;
 /** The turn and river roll over while the hand moves this far from the deck (cm). */
@@ -31,7 +30,7 @@ const HOLD_MS = 380;
 const STILL_MS = 50;
 /** The big chip is seen arriving before its change is made. */
 const CHANGE_MS = 700;
-const isBunch = (what: Held["what"]): what is "loose" | Scoop => what === "loose" || what === "burns" || what === "muck";
+const isBunch = (what: Held["what"]): what is Bunch => ["loose", "laid", "apart", "burns", "muck"].includes(what);
 const isPot = (what: Held["what"]): what is PotPile => what === "pot" || what === "low" || what === "second";
 
 /** The 3D table: shows the hand and turns finger movements into the dealer's moves. */
@@ -90,6 +89,8 @@ export class DealingScene extends CardScene {
 
   private onDown = (e: PointerEvent) => {
     if (this.held || this.touch || e.button !== 0 || this.state.step === "done" || this.waiting) return;
+    // The stub lies spread: a touch anywhere puts it together.
+    if (this.stub.length > 0) return this.gatherStub();
     const p = this.onTable(e);
     if (this.working) {
       if (this.work?.press(e.pointerId, this.inCanvas(e), p)) this.capture(e);
@@ -109,7 +110,7 @@ export class DealingScene extends CardScene {
       return;
     }
     const card = what === "front" ? this.front : what === "card" ? this.takeTop() : (loose?.card ?? null);
-    this.held = { pointer: e.pointerId, samples: [{ ...p, t: e.timeStamp }], what: what ?? loose!.what, n: loose?.n ?? 0, share: loose?.share, card, home: loose?.card?.position.clone(), all: loose?.cards?.map((c) => ({ card: c, home: c.position.clone(), dx: 0 })), still: { ms: 0, at: performance.now() }, from: this.pileAt, start: p, at: p };
+    this.held = { pointer: e.pointerId, samples: [{ ...p, t: e.timeStamp }], what: what ?? loose!.what, n: loose?.n ?? 0, share: loose?.share, card, home: loose?.card?.position.clone(), all: loose?.cards?.map((c) => ({ card: c, home: c.position.clone(), dx: 0 })), still: { ms: 0, at: performance.now() }, from: this.pileAt, start: { ...p, t: e.timeStamp }, at: p, moved: false };
     this.stackDeck();
     playCardSound("pick");
     this.wake();
@@ -124,10 +125,9 @@ export class DealingScene extends CardScene {
   }
 
   /** Chips or a player's cards under the finger, once the cards are dealt. */
-  private grab(p: Vec): { what: "open" | "hand" | "chips" | "loose" | Scoop | PotPile; n: number; card?: Card3D; cards?: Card3D[]; share?: number } | null {
-    if (this.dealing) return null;
+  private grab(p: Vec): { what: "open" | "hand" | "chips" | Bunch | PotPile; n: number; card?: Card3D; cards?: Card3D[]; share?: number } | null {
     const bunch = this.bunchAt(p);
-    if (bunch) return { ...bunch, n: 0 };
+    if (bunch || this.dealing) return bunch;
     const all = takesAll(this.state);
     const pot = this.state.step === "push" || all !== null ? this.bank.potAt(p) : null;
     if (pot?.share !== undefined) this.bank.lift("share", pot.share);
@@ -176,9 +176,10 @@ export class DealingScene extends CardScene {
       if (p) h.samples = [...h.samples.slice(-24), { ...p, t: ev.timeStamp }];
     }
     h.at = h.samples[h.samples.length - 1];
+    h.moved ||= h.samples.some((q) => distance(h.start, q) >= TAP.cm);
     if (h.what === "pile") this.turnPile(this.reach(h));
     // Not before the bets are cut: the shortest all-in goes in alone.
-    const alone = this.loose === h.n || this.state.step === "take" || this.state.step === "muck" || (this.state.step === "pots" && !this.state.cut);
+    const alone = this.loose === h.n || this.state.step === "take" || (this.state.step === "muck" && !maySweep(this.state)) || (this.state.step === "pots" && !this.state.cut);
     if (h.what === "chips" && !alone) this.sweep(h);
     this.wake();
   };
@@ -193,6 +194,7 @@ export class DealingScene extends CardScene {
   }
 
   private dragged = (h: Held) => distance(h.start, h.at) >= TAP.cm;
+  private tapped = (h: Held, e: PointerEvent) => !h.moved && e.timeStamp - h.start.t < TAP.ms;
 
   /** How far the pile is turned: the hand moves sideways or away from the dealer. */
   private reach(h: Held) {
@@ -210,12 +212,13 @@ export class DealingScene extends CardScene {
     const v = releaseVelocity(h.samples, e.timeStamp);
     if (h.what === "pile") this.finishPile(this.reach(h) + Math.hypot(v.x, v.z) * 0.06);
     else if (h.what === "front") this.finishFront(h.card!, v);
-    else if (h.what === "card") this.letGo(h.card!, v);
+    else if (h.what === "card") this.letGo(h.card!, v, this.tapped(h, e));
     else if (h.what === "open") this.dropOpen(h);
     else if (this.dragged(h)) this.dropLoose(h, v);
     else {
       this.putBack(h);
-      if (!isPot(h.what) && !isBunch(h.what) && e.timeStamp - h.samples[0].t < TAP.ms) this.tapSeat(h.n, h.what === "chips");
+      const seat = !isBunch(h.what) ? h.n : this.state.step === "draw" ? seatAt(this.layout, h.at) : null;
+      if (seat !== null && !isPot(h.what) && this.tapped(h, e)) this.tapSeat(seat, h.what === "chips");
     }
   };
 
@@ -276,7 +279,15 @@ export class DealingScene extends CardScene {
     const flicked = Math.hypot(v.x, v.z) >= PITCH_SPEED;
     const lands = <P>(targets: readonly Target<P>[]) => placeAt(h.at, targets) ?? (flicked ? aimAt(h.at, v, targets) : null);
     if (h.what === "hand" && lands([muckTarget(this.layout)])) return this.muck(h.n);
-    if (h.what === "loose" && lands([muckTarget(this.layout)]) && this.clearLoose()) return;
+    if (h.what === "laid") {
+      const to = lands(seatTargets(this.layout));
+      if (to && this.give(to.place as number)) return;
+    }
+    if (h.what === "loose") {
+      const to = lands<"muck" | "apart">([muckTarget(this.layout), apartTarget(this.layout)]);
+      if (to && this.takeIn(h.n, to.place === "muck")) return;
+    }
+    if (h.what === "apart" && lands([muckTarget(this.layout)]) && this.merge()) return;
     if ((h.what === "burns" || h.what === "muck") && lands([{ ...this.layout.deck, place: "deck", radius: 12 }]) && this.scoop(h.what)) return;
     if (h.what === "chips") {
       if (this.loose === h.n && (distance(h.at, this.layout.seats[h.n]) < 9 || lands([{ ...stackSpot(this.layout, h.n), place: h.n, radius: 9 }]) !== null)) return this.giveBack(h.n);
@@ -453,8 +464,16 @@ export class DealingScene extends CardScene {
     return this.state.step === "turn" || this.state.step === "river";
   }
 
-  private letGo(card: Card3D, v: Vec) {
+  private letGo(card: Card3D, v: Vec, tapped: boolean) {
     const from = { x: card.position.x, z: card.position.z };
+    if (this.drawing && tapped && this.state.step === "burn") {
+      this.scene.remove(card);
+      card.dispose();
+      this.stackDeck();
+      return this.spreadStub();
+    }
+    // On a draw the deck is tapped once for each new card, or the card is put down in front of the dealer.
+    if (this.drawing && (tapped || distance(from, this.layout.front) <= FRONT_RADIUS)) return this.lay(card);
     const speed = Math.hypot(v.x, v.z);
     // A flick goes to seats while hole cards are out, then to the burn pile or the board; a card set down goes where it lies.
     const thrown = this.dealing ? seatTargets(this.layout) : this.middle();
@@ -536,9 +555,17 @@ export class DealingScene extends CardScene {
     });
   }
 
+  /** The deck is needed at once: nobody waits for the cards to come together. */
+  private tidyStub() {
+    if (this.stub.length === 0) return;
+    this.gatherStub();
+    this.finishMotions();
+  }
+
   /** The app makes the right move for the dealer; false while it has to wait. */
   auto(): boolean {
     const a = expectedAction(this.state);
+    this.tidyStub();
     if (!a || this.held || (!this.stage && !["card", "tap", "point"].includes(a.type) && this.motions.length > 0)) return false;
     if (this.stage) return this.stage.auto(a);
     this.make(a);
@@ -548,6 +575,7 @@ export class DealingScene extends CardScene {
   /** The dealer's move from the keyboard, right or wrong. */
   act(a: DealAction) {
     if (this.held || this.waiting) return;
+    this.tidyStub();
     // Nobody has to wait for cards still on their way; the shuffle keeps its own time.
     if (this.state.prep === PREP.length) this.finishMotions();
     // A card in the wrong place is seen coming back; anything else only gets its answer.
@@ -570,7 +598,11 @@ export class DealingScene extends CardScene {
     if (a.type === "match") return this.match(a.seat);
     if (a.type === "pots") return this.allPots(a);
     if (a.type === "potSize") return this.answer(a);
-    if (a.type === "muck") return this.state.step === "discard" ? void this.clearLoose() : this.muck(a.seat);
+    if (a.type === "muck") return this.muck(a.seat);
+    if (a.type === "lay") return this.lay(this.takeTop());
+    if (a.type === "give") return void this.give(a.seat);
+    if (a.type === "apart") return void this.takeIn(a.seat, a.muck ?? false);
+    if (a.type === "merge") return void this.merge();
     if (a.type === "scoop") return void this.scoop(a.from);
     if (a.type === "return") {
       this.bank.lift("extra", a.seat);

@@ -34,6 +34,8 @@ export interface TableLayout {
   reach: number;
   /** Where dead cards go, at the dealer's right. */
   muck: Vec;
+  /** Draw games: the discards of this draw, beside the muck until the draw is over. */
+  apart: Vec;
   /** The first burn card: its far end is tucked under the pot. */
   burn: Vec;
   /** Open cloth in front of the dealer: where to tap, and where the turn may be opened first. */
@@ -101,6 +103,7 @@ export function tableLayout(players: number, tall: boolean, button = -1, boards 
     second: { x: pots[0].x + (tall ? 20.5 : 23), z: pots[0].z },
     reach: two && tall ? REACH.two : REACH.one,
     muck: { x: two && tall ? 21 : -pots[0].x, z: pots[0].z },
+    apart: { x: -pots[1].x, z: pots[0].z },
     burn: { x: pots[0].x, z: pots[0].z + 5 },
     front: { x: 0, z: tall ? (two ? 25 : 22) : 13 },
     work: { x: 0, z: tall ? 33 : 22.5 },
@@ -158,6 +161,19 @@ export function looseSpot(l: TableLayout, seat: number, k: number): Vec {
   return { x: at.x - o.z * (k - 1) * 1.3, z: at.z + o.x * (k - 1) * 1.3 };
 }
 
+/** New cards laid down in front of the dealer overlap, so they can be counted. */
+export const laidSpot = (l: TableLayout, k: number): Vec => ({ x: l.front.x + (k - 1.5) * 2.6, z: l.front.z });
+
+/** Draw games: the stub spread face down in front of the dealer, a gap after every five so it is counted at a glance. */
+export function stubSpot(l: TableLayout, k: number, n: number): Vec {
+  // The narrow table takes twenty in a row; on the wide one they move closer, off the buttons in the corner.
+  const row = l.rx < l.rz ? 20 : n;
+  const wide = (i: number) => i * 1.6 + Math.floor(i / 5) * 2.4;
+  const x = (i: number) => wide(i) * Math.min(1, 52 / wide(row));
+  const first = Math.floor(k / row) * row;
+  return { x: x(k - first) - x(Math.min(row, n - first) - 1) / 2, z: l.deck.z + (l.rx < l.rz ? 0 : 1.5) + (first / row) * 5.8 };
+}
+
 export const seatTargets = (l: TableLayout): Target<Place>[] => l.seats.map((s, place) => ({ ...s, place, radius: 10 }));
 export const burnTarget = (l: TableLayout): Target<Place> => ({ ...l.burn, place: "burn", radius: 8 });
 /** Burn cards lie apart, so they can be counted. */
@@ -169,6 +185,7 @@ export const boardTarget = (l: TableLayout, out = 0, place: BoardPlace = "board"
 export const FRONT_RADIUS = 6;
 export const potTarget = (l: TableLayout): Target<"pot"> => ({ ...l.pots[0], place: "pot", radius: 12 });
 export const muckTarget = (l: TableLayout): Target<"muck"> => ({ ...l.muck, place: "muck", radius: 11 });
+export const apartTarget = (l: TableLayout): Target<"apart"> => ({ ...l.apart, place: "apart", radius: 9 });
 /** An uncalled bet is set beside the called part; next to the button, in front of it. */
 export function extraSpot(l: TableLayout, seat: number): Vec {
   const [b, o] = [betSpot(l, seat), l.out[seat]];
