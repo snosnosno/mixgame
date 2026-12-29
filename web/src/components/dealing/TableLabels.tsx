@@ -3,14 +3,14 @@ import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/useI18n";
 import { prettyCard } from "@/poker/core/cards";
-import { handTitle, highName, type Lang } from "@/poker/eval/describe";
+import { handTitle, type Lang } from "@/poker/eval/describe";
 import { smallBlind } from "@/dealing/betting";
-import { tied } from "@/dealing/cut";
-import type { DealState } from "@/dealing/deal";
+import { halfName, tied } from "@/dealing/cut";
+import type { DealState, DealStep } from "@/dealing/deal";
 import { inMiddle } from "@/dealing/handSpots";
-import { faceUp } from "@/dealing/stud";
+import { faceUp, isStud } from "@/dealing/stud";
 import type { NLActionKind } from "@/poker/betting/noLimit";
-import { lowPile, secondPile, sideOf } from "@/dealing/showdown";
+import { highTitle, lowPile, rulesOf, secondPile, sideOf } from "@/dealing/showdown";
 import { wins } from "@/dealing/winners";
 import { PREP } from "@/dealing/shuffle";
 
@@ -20,6 +20,15 @@ const money = (n: number) => n.toLocaleString("en-US");
 /** Bets that are named with what the player has in front of them now. */
 const BETS: Partial<Record<NLActionKind, MessageKey>> = { check: "nlCheck", bet: "nlBet", raise: "nlRaise", bringIn: "dealBringIn", complete: "dealComplete" };
 
+/** Draw games: how many cards the seat changes, until it acts on the next round. */
+function drawing(s: DealState, seat: number, t: T): string {
+  const n = s.draw?.asked[seat] ?? null;
+  return n === null || cardsOver(s) ? "" : n === 0 ? t("drawPat") : fill(t("dsDraws"), { n });
+}
+const DRAWING: readonly DealStep[] = ["draw", "discard", "burn", "cards"];
+/** The hands are being shown or paid. */
+const cardsOver = (s: DealState) => s.shown.some(Boolean) || s.won.length > 0;
+
 /** What the seat last did on this round; a fold and an all-in stay for the whole hand. */
 function doing(s: DealState, seat: number, t: T): string {
   const won = s.won.reduce((n, w) => n + (w.seat === seat ? w.amount : 0), 0);
@@ -27,12 +36,16 @@ function doing(s: DealState, seat: number, t: T): string {
   const { folded, allIn, committed } = s.table.seats[seat];
   if (folded) return t("nlFold");
   if ((s.shown[seat] || s.laidOpen) && !allIn) return "";
+  const asked = drawing(s, seat, t);
+  // The bets of the last round are in: only the draw counts now.
+  if (s.draw && s.draw.round > 0 && (DRAWING.includes(s.step) || s.prep < PREP.length)) return [...(allIn ? [fill(t("dealAllIn"), { to: "" }).trim()] : []), ...(asked ? [asked] : [])].join(" · ");
   if (allIn) return fill(t("dealAllIn"), { to: committed > 0 && !(s.step === "count" && s.street.at(-1)!.seat === seat) ? money(committed) : "" }).trim();
   if (s.step === "potSize" && s.turn === seat) return t("dealPotBet");
   const last = s.street.findLast((a) => a.seat === seat);
   if (last) return last.kind === "call" ? `${t("nlCall")} ${money(committed)}` : fill(t(BETS[last.kind] ?? "nlRaise"), { to: money(committed) });
+  if (asked) return asked;
   if (s.front[seat] === 0) return "";
-  if (s.stakes) return fill(t("dealAnte"), { to: money(s.front[seat]) });
+  if (isStud(s.spec)) return fill(t("dealAnte"), { to: money(s.front[seat]) });
   return fill(t(seat === smallBlind(s.players, s.button) ? "dealSmall" : "dealBig"), { to: money(s.front[seat]) });
 }
 
@@ -41,11 +54,12 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
   const box = "absolute left-0 top-0 flex flex-col items-center whitespace-nowrap rounded-lg px-2 py-0.5 text-[13px] font-bold leading-tight tabular";
   const shuffling = s.prep < PREP.length;
   const won = wins(s);
+  const rules = rulesOf(s.spec);
   /** What a seat has won with so far: the high hand, the low, or both; on two boards, what won on each. */
   const wonWith = (seat: number) => {
     const mine = won.filter((w) => w.seat === seat).flatMap((w) => [w, ...(w.second ? [w.second] : [])]);
-    const highs = mine.flatMap(({ hand }) => (hand ? [highName(hand, lang)] : []));
-    const lows = mine.flatMap(({ low }) => (low ? [handTitle(s.spec.low!, low, lang)] : []));
+    const highs = mine.flatMap(({ hand }) => (hand ? [highTitle(s.spec, hand, lang)] : []));
+    const lows = mine.flatMap(({ low }) => (low ? [handTitle(rules.low!, low, lang)] : []));
     // Every side pot is won with the same hand: named once.
     return [...new Set([...highs, ...lows])].join(" · ");
   };
@@ -55,7 +69,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
   const cut = (pot: number): MessageKey | null => {
     if (pot !== now || (s.step === "halve" && s.boardOn === null)) return null;
     const { half, board } = sideOf(s, pot, "pot");
-    if (half && s.step !== "halve") return "dealHigh";
+    if (half && s.step !== "halve") return halfName(s.spec, "high");
     return board ? (board === 1 ? "dealTop" : "dealBottom") : null;
   };
   /** What lies beside a pot. */
@@ -63,7 +77,8 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
   const shares = tied(s);
   const cleared = s.step === "sweep" || s.step === "button" || s.step === "done";
   return [
-    ...s.stacks.map((_, seat) => {
+    // Closer up for a shuffle in the middle of the hand, the seats lie under the prompt and the buttons.
+    ...(shuffling && s.draw && s.draw.round > 0 ? [] : s.stacks).map((_, seat) => {
       const text = doing(s, seat, t);
       // Named only when the pot is with its winner: before, the dealer reads the hands.
       const open = inMiddle(s, seat) && !cleared;
@@ -71,7 +86,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
       const up = cleared ? [] : s.hands[seat].filter((_, k) => faceUp(s, seat, k));
       const hand = wonWith(seat);
       return (
-        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open || s.stakes ? "!flex-row gap-1.5" : ""} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
+        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open || isStud(s.spec) ? "!flex-row gap-1.5" : ""} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
           {up.length > 0 && <span className="sr-only">{up.map(prettyCard).join(" ")}</span>}
           {text && <span className="text-gold-300">{text}</span>}
@@ -91,7 +106,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
             </div>,
           ],
     ),
-    ...([["low", "dealLow", low], ["second", "dealBottom", second]] as const).flatMap(([at, name, amount]) =>
+    ...([["low", halfName(s.spec, "low"), low], ["second", "dealBottom", second]] as const).flatMap(([at, name, amount]) =>
       amount === 0
         ? []
         : [

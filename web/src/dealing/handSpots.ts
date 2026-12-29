@@ -31,7 +31,7 @@ export function readSpot(l: TableLayout, s: DealState, seat: number): Vec {
   const [i, per] = [seats.indexOf(seat), l.rz > l.rx ? 2 : 4];
   const [row, last] = [Math.floor(i / per), Math.ceil(seats.length / per) - 1];
   const inRow = row === last ? seats.length - row * per : per;
-  return { x: ((i % per) - (inRow - 1) / 2) * room(l), z: l.board[2].z - (l.stud ? 0 : READ.board) - (last - row) * READ.row };
+  return { x: ((i % per) - (inRow - 1) / 2) * room(l), z: l.board[2].z - (l.bare ? 0 : READ.board) - (last - row) * READ.row };
 }
 
 /** A shown hand leaves its seat: a bet still out moves back there as far as it has to, off the cards over the board. */

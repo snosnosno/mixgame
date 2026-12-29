@@ -1,17 +1,15 @@
-import type { HighHand } from "@/poker/eval/high";
-import type { LowHand } from "@/poker/eval/lowA5";
-import { bestHandFor } from "@/poker/showdown";
+import { bestHandFor, type AnyHand } from "@/poker/showdown";
 import { live } from "./betting";
 import { cardsOn, cardsOut, placeOf, type BoardNo } from "./boards";
 import type { DealState } from "./deal";
-import type { Payout } from "./showdown";
+import { rulesOf, type Half, type Payout } from "./showdown";
 
 /** What won: no hands at all when everybody else folded. */
 interface Hands {
-  /** The high hand; null for a low half. */
-  hand: HighHand | null;
-  /** The low that won the low half, or both halves together with the high hand. */
-  low: LowHand | null;
+  /** The high hand, in badeucey and badacey the 2-7 or A-5 one; null for a low half. */
+  hand: AnyHand | null;
+  /** The low that won the low half, or both halves together with the high hand; in badeucey and badacey the badugi. */
+  low: AnyHand | null;
   /** Hi/Lo, and nobody had a low: the high took it all. */
   noLow: boolean;
 }
@@ -22,13 +20,14 @@ export interface Win extends Payout, Hands {
 }
 
 const shownDown = (s: DealState) => live(s.table).length > 1 && cardsOut(s);
-/** The hand a seat has at the showdown, or null when there was none. */
-export const handOf = (s: DealState, seat: number, board: BoardNo = 1): HighHand | null => (s.spec.high && shownDown(s) ? (bestHandFor(s.spec.high, s.spec, s.hands[seat], cardsOn(s, placeOf(board))) as HighHand | null) : null);
-/** The low a seat has at the showdown: 8 or better in a Hi/Lo game, any in razz. */
-const lowOf = (s: DealState, seat: number, board: BoardNo): LowHand | null => (s.spec.low && shownDown(s) ? (bestHandFor(s.spec.low, s.spec, s.hands[seat], cardsOn(s, placeOf(board))) as LowHand | null) : null);
+/** What a seat has for a half at the showdown, or null when there was none, the hand does not qualify or the game has no such half. */
+export function handOf(s: DealState, seat: number, board: BoardNo = 1, half: Half = "high"): AnyHand | null {
+  const rule = rulesOf(s.spec)[half];
+  return rule && shownDown(s) ? bestHandFor(rule, s.spec, s.hands[seat], cardsOn(s, placeOf(board))) : null;
+}
 
 function handsOf(s: DealState, { seat, half }: Payout, board: BoardNo): Hands {
-  const low = half === "high" ? null : lowOf(s, seat, board);
+  const low = half === "high" ? null : handOf(s, seat, board, "low");
   return { hand: half === "low" ? null : handOf(s, seat, board), low, noLow: s.spec.low !== null && shownDown(s) && !half && !low };
 }
 

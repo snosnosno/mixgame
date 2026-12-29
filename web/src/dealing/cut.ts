@@ -1,7 +1,8 @@
 import { float, giveOdd, rounds, rowsOf, share, splitStacks, type Row } from "./chipWork";
 import { byBoard, type DealState } from "./deal";
 import type { TableLayout } from "./layout";
-import { halveShares, potParts, splitParts, type Payout } from "./showdown";
+import type { VariantSpec } from "@/poker/variants/spec";
+import { halveShares, potParts, splitParts, type Half, type Payout } from "./showdown";
 
 /** Chip work on the cloth in front of the dealer: change to give, or a pot to cut. */
 export const STACK_X = -8.5;
@@ -18,9 +19,12 @@ export const pileX = (n: number, k: number) => (n === 1 ? CHANGE_X : SHARE.x + k
 /** How far down the table row `i` of `rows` stands: the biggest chips are the furthest. */
 export const rowZ = (l: TableLayout, rows: number, i: number) => l.work.z + i * Math.min(ROW, ROOM / Math.max(rows - 1, 1));
 
-export type PartName = "dealHigh" | "dealLow" | "dealTop" | "dealBottom" | number;
+export type HalfName = "dealHigh" | "dealLow" | "deal27" | "dealA5" | "dealBadugi";
+/** What a half of the pot is called. */
+export const halfName = ({ badugi, low }: VariantSpec, half: Half): HalfName => (!badugi ? (half === "high" ? "dealHigh" : "dealLow") : half === "low" ? "dealBadugi" : low === "27" ? "deal27" : "dealA5");
+export type PartName = HalfName | "dealTop" | "dealBottom" | number;
 /** What a pot is cut into: the high and the low half, a part for each board, or one for each winner (their seats). */
-export const cutNames = (s: DealState): PartName[] => (s.step === "split" ? splitParts(s).map((p) => p.seat) : byBoard(s) ? ["dealTop", "dealBottom"] : ["dealHigh", "dealLow"]);
+export const cutNames = (s: DealState): PartName[] => (s.step === "split" ? splitParts(s).map((p) => p.seat) : byBoard(s) ? ["dealTop", "dealBottom"] : [halfName(s.spec, "high"), halfName(s.spec, "low")]);
 
 /** The stacks the dealer starts from. */
 export function workRows(s: DealState): Row[] {

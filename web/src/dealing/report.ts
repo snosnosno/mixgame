@@ -7,7 +7,8 @@ import { isStud, studRound } from "./stud";
 
 /** Stud streets are named by the cards each player has. */
 const STREETS = ["street3", "street4", "street5", "street6", "street7"] as const;
-export type Stage = "shuffle" | "ante" | "deal" | (typeof STREETS)[number] | "preflop" | "flop" | "turn" | "river" | "showdown" | "pot" | "cleanup";
+const DRAWS = ["draw1", "draw2", "draw3"] as const;
+export type Stage = "shuffle" | "ante" | "deal" | (typeof STREETS)[number] | "preflop" | "flop" | "turn" | "river" | "predraw" | (typeof DRAWS)[number] | "showdown" | "pot" | "cleanup";
 /** One thing the dealer did: at which stage, and whether it was wrong, done by the app, or skipped. */
 export interface Note {
   stage: Stage;
@@ -52,6 +53,8 @@ export function stageOf(s: DealState): Stage {
     case "tap":
     case "burn":
       if (isStud(s.spec)) return STREETS[studRound(s) + 1];
+      // Tapped for the next draw; the burn belongs to the one that is on.
+      if (s.draw) return DRAWS[s.draw.round - (s.step === "tap" ? 0 : 1)];
       return ROUNDS[s.board.length === 0 ? 1 : s.board.length - 1];
     case "turn":
       return "turn";
@@ -65,6 +68,7 @@ export function stageOf(s: DealState): Stage {
       // The hands were shown before the bets came in.
       if (cardsOut(s) && s.shown.some(Boolean)) return "showdown";
       if (isStud(s.spec)) return STREETS[studRound(s)];
+      if (s.draw) return s.draw.round === 0 ? "predraw" : DRAWS[s.draw.round - 1];
       return ROUNDS[s.board.length === 0 ? 0 : s.board.length - 2];
   }
 }
@@ -73,6 +77,9 @@ export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null
 
 /** The hand stage by stage, in the order it was dealt. */
 export function report(notes: readonly Note[]): StageReport[] {
+  const dealt = notes.findIndex((n) => n.stage !== "shuffle");
+  // Only the shuffle before the deal can be left out of the score, not a second one in the middle of a draw hand.
+  const skipped = (dealt < 0 ? notes : notes.slice(0, dealt)).some((n) => n.skipped);
   return [...new Set(notes.map((n) => n.stage))].map((stage) => {
     const here = notes.filter((n) => n.stage === stage);
     const spread = here.find((n) => n.spread)?.spread;
@@ -82,7 +89,7 @@ export function report(notes: readonly Note[]): StageReport[] {
       stage,
       mistakes: [...new Set(whys)].map((why) => ({ why, count: whys.filter((w) => w === why).length })),
       helped: here.some((n) => n.helped),
-      skipped: here.some((n) => n.skipped),
+      skipped: stage === "shuffle" && skipped,
       ...(spread && { spread }),
       ...(throws.length > 0 && { pitched: { all: throws.length, good: throws.filter((p) => p.how === "good").length } }),
     };

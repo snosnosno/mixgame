@@ -1,6 +1,7 @@
 import type { MessageKey } from "@/i18n/messages";
 import { live } from "./betting";
 import { cardsOut } from "./boards";
+import { muckCards } from "./draw";
 import { expectedAction, mayShow, owing, takesAll, type DealAction, type DealState } from "./deal";
 import { lowPile, secondPile, sideOf, type PotPile } from "./showdown";
 import { PREP } from "./shuffle";
@@ -21,9 +22,14 @@ const BOARD: readonly Choice[] = [
 ];
 /** A card to any seat, folded ones too: who is still in is for the dealer to see. */
 const toSeats = (s: DealState) => bySeat(s.hands.map((_, i) => i), "dealKey_seat", (to) => ({ type: "card", to }));
+/** Whether the stub is too short is for the dealer to count: the burns and the muck are always on offer. */
+function scoops(s: DealState): Choice[] {
+  if (!s.draw || s.step !== "burn") return [];
+  return [...(s.burns.length > 0 ? [{ action: { type: "scoop", from: "burns" }, key: "dealKey_scoopBurns" } as const] : []), ...(muckCards(s).length > 0 ? [{ action: { type: "scoop", from: "muck" }, key: "dealKey_scoopMuck" } as const] : [])];
+}
 /** Both boards are always on offer: which one is next is not given away. */
 const middle = (s: DealState): readonly Choice[] =>
-  isStud(s.spec) ? [BOARD[0], BOARD[1], ...toSeats(s)] : s.spec.boards === 2 ? [BOARD[0], BOARD[1], { ...BOARD[2], key: "dealKey_boardTop" }, { action: { type: "card", to: "board2" }, key: "dealKey_boardBottom" }] : BOARD;
+  s.spec.family !== "board" ? [BOARD[0], BOARD[1], ...scoops(s), ...toSeats(s)] : s.spec.boards === 2 ? [BOARD[0], BOARD[1], { ...BOARD[2], key: "dealKey_boardTop" }, { action: { type: "card", to: "board2" }, key: "dealKey_boardBottom" }] : BOARD;
 const SHUFFLES = ["riffle", "strip", "cut"] as const;
 
 const bySeat = (seats: readonly number[], key: MessageKey, action: (seat: number) => DealAction): Choice[] => seats.map((seat) => ({ action: action(seat), key, n: seat + 1 }));
@@ -32,6 +38,7 @@ const showing = (s: DealState) => bySeat(live(s.table).filter((i) => !s.shown[i]
 
 /** What a part of a pot is called. */
 const PART = { high: "dealKey_pushHigh", low: "dealKey_pushLow", 1: "dealKey_pushTop", 2: "dealKey_pushBottom" } as const;
+const DRAW_PART = { ...PART, high: "dealKey_pushHighDraw", low: "dealKey_pushLowDraw" } as const;
 /** Every pot to every player left; the one being pushed as the piles it is cut in. */
 function pushes(s: DealState): Choice[] {
   const now = s.payouts.at(-1);
@@ -43,7 +50,7 @@ function pushes(s: DealState): Choice[] {
     const piles: PotPile[] = [...(amount > low + second ? (["pot"] as const) : []), ...(low > 0 ? (["low"] as const) : []), ...(second > 0 ? (["second"] as const) : [])];
     return piles.flatMap((pile) => {
       const part = sideOf(s, pot, pile);
-      return bySeat(live(s.table), PART[part.half ?? part.board!], (seat) => ({ type: "push", pot, seat, ...part }));
+      return bySeat(live(s.table), (s.draw ? DRAW_PART : PART)[part.half ?? part.board!], (seat) => ({ type: "push", pot, seat, ...part }));
     });
   });
 }
@@ -113,7 +120,10 @@ export function choices(s: DealState): Choice[] {
     case "ante":
       return [{ action: expectedAction(s)!, key: "dealKey_ante" }, ...toSeats(s), BOARD[1]];
     case "deal":
-      return [...toSeats(s), BOARD[1], ...(isStud(s.spec) ? [] : [BOARD[2]])];
+      return [...toSeats(s), BOARD[1], ...(s.spec.family === "board" ? [BOARD[2]] : [])];
+    case "draw":
+    case "discard":
+      return [...(s.step === "discard" ? [{ action: expectedAction(s)!, key: "dealKey_discard", n: s.turn! + 1 } as const] : []), ...bySeat(live(s.table), "dealKey_draw", (seat) => ({ type: "point", seat })), BOARD[1]];
     case "bet":
     case "muck":
     case "take":

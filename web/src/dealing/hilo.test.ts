@@ -4,6 +4,8 @@ import { createRng } from "@/poker/core/rng";
 import { splitPot } from "@/poker/betting/payout";
 import { showdown } from "@/poker/showdown";
 import { getVariant } from "@/poker/variants/registry";
+import type { HighHand } from "@/poker/eval/high";
+import type { LowHand } from "@/poker/eval/lowA5";
 import { live } from "./betting";
 import { choices } from "./choices";
 import { expectedAction, perform, startDeal, type DealState } from "./deal";
@@ -80,8 +82,8 @@ describe("a pot with a high and a low half", () => {
   it("names the high hand of the one and the low of the other", () => {
     const s = shown(PLO8, [HIGH, LOW, THIRD], LOW_BOARD, [200, 200, 200]);
     const [high, low] = wins(playOut(s));
-    expect([high.seat, high.half, high.hand!.category, high.low]).toEqual([0, "high", 4, null]);
-    expect([low.seat, low.half, low.hand, low.low!.ranks]).toEqual([1, "low", null, [8, 5, 3, 2, 1]]);
+    expect([high.seat, high.half, (high.hand as HighHand).category, high.low]).toEqual([0, "high", 4, null]);
+    expect([low.seat, low.half, low.hand, (low.low as LowHand).ranks]).toEqual([1, "low", null, [8, 5, 3, 2, 1]]);
     expect([high.noLow, low.noLow]).toEqual([false, false]);
   });
 });
@@ -108,8 +110,8 @@ describe("a pot that is not cut in half", () => {
     expect(expectedAction(s)).toEqual({ type: "push", pot: 0, seat: 0 });
     const [win] = wins(playOut(s));
     expect(win).toMatchObject({ amount: 600, noLow: false });
-    expect(win.hand!.category).toBe(4);
-    expect(win.low!.ranks).toEqual([8, 5, 3, 2, 1]);
+    expect((win.hand as HighHand).category).toBe(4);
+    expect((win.low as LowHand).ranks).toEqual([8, 5, 3, 2, 1]);
   });
 });
 

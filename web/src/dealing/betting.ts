@@ -6,12 +6,12 @@ export const BLINDS = { small: 100, big: 200 };
 export const smallBlind = (players: number, button: number) => (players === 2 ? button : (button + 1) % players);
 
 /** The first round, with the blinds out if the game has any. Seats are the seats at the table. */
-export function openTable(players: number, button: number, blinds = true): NLTable {
+export function openTable(players: number, button: number, blinds: typeof BLINDS | null = BLINDS): NLTable {
   const small = smallBlind(players, button);
   const big = (small + 1) % players;
   return {
     round: preflopRound(BLINDS.big),
-    seats: Array.from({ length: players }, (_, i) => ({ committed: !blinds ? 0 : i === small ? BLINDS.small : i === big ? BLINDS.big : 0, actedAt: null, allIn: false, folded: false })),
+    seats: Array.from({ length: players }, (_, i) => ({ committed: !blinds ? 0 : i === small ? blinds.small : i === big ? blinds.big : 0, actedAt: null, allIn: false, folded: false })),
   };
 }
 

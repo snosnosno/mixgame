@@ -1,4 +1,5 @@
 import { deckFor, shuffle } from "@/poker/core/cards";
+import { MIN_CHIP } from "@/poker/core/chips";
 import { createRng, randomInt, type Rng } from "@/poker/core/rng";
 import { compareScore } from "@/poker/eval/score";
 import { bestHandFor } from "@/poker/showdown";
@@ -6,15 +7,16 @@ import type { HighRule, LowRule, VariantSpec } from "@/poker/variants/spec";
 import { live } from "./betting";
 import { boardCards } from "./boards";
 import { expectedAction, perform, startDeal, type DealState } from "./deal";
+import { drawSplit } from "./drawSplit";
 import { potsOf } from "./showdown";
-import { isStud, STRUCTURES, type StudStakes } from "./stud";
+import { isStud, STRUCTURES, type LimitStakes } from "./stud";
 import { startSplit } from "./studSplit";
 
 export const SCENARIOS = ["showdown", "allFold", "allIn", "sidePot", "split"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
-/** Longer rounds of betting than this only tire. Stud has a round more. */
-const MAX_TURNS = { board: 30, stud: 38 };
+/** Longer rounds of betting than this only tire. Stud has a round more, and limit bets are small. */
+const MAX_TURNS = { board: 30, limit: 38 };
 const MAX_POTS = 3;
 const TRIES = 20_000;
 
@@ -30,7 +32,7 @@ export function kindOf(end: DealState): Scenario | null {
   if (end.step !== "done") return null;
   const pots = potsOf(end);
   const stud = isStud(end.spec);
-  if (end.turns > (stud ? MAX_TURNS.stud : MAX_TURNS.board) || pots.length > MAX_POTS) return null;
+  if (end.turns > (end.stakes ? MAX_TURNS.limit : MAX_TURNS.board) || pots.length > MAX_POTS) return null;
   const { seats } = end.table;
   const left = live(end.table);
   // Fewer turns than players: everybody folded to the big blind, and there was nothing to deal. The bring-in is a turn of its own.
@@ -50,15 +52,19 @@ function stacksFor(kind: Scenario, players: number, rng: Rng): number[] {
 }
 
 /** Limit: nobody can lose more than 20 big bets and the ante in a hand, short stacks up to five. */
-function studStacks(kind: Scenario, players: number, { ante, small }: StudStakes, rng: Rng): number[] {
+function limitStacks(kind: Scenario, players: number, { ante, small }: LimitStakes, rng: Rng): number[] {
   const short = kind === "allIn" || kind === "sidePot";
-  return Array.from({ length: players }, () => ante + (short && rng() < 0.7 ? small + 100 * randomInt(rng, (small * 9) / 100) : small * 40 + 100 * randomInt(rng, (small * 40) / 100)));
+  // The big blind of a draw game is a small bet: a chip more, or it is all in before the cards.
+  return Array.from({ length: players }, () => Math.max(ante, MIN_CHIP) + (short && rng() < 0.7 ? small + 100 * randomInt(rng, (small * 9) / 100) : small * 40 + 100 * randomInt(rng, (small * 40) / 100)));
 }
 
-function startStud(spec: VariantSpec, players: number, kind: Scenario, rng: Rng): DealState | null {
-  const stakes = STRUCTURES[randomInt(rng, STRUCTURES.length)];
-  const start = startDeal(spec, players, rng, { stakes, stacks: studStacks(kind, players, stakes, rng), deck: shuffle(deckFor(spec.deck), rng) });
-  return kind === "split" ? startSplit(start, rng) : start;
+/** Stud, and draws with limit bets. */
+function startLimit(spec: VariantSpec, players: number, kind: Scenario, rng: Rng, button?: number): DealState | null {
+  const level = STRUCTURES[randomInt(rng, STRUCTURES.length)];
+  // A draw game has blinds instead of an ante and a bring-in.
+  const stakes = isStud(spec) ? level : { ...level, ante: 0, bringIn: 0 };
+  const start = startDeal(spec, players, rng, { button, stakes, stacks: limitStacks(kind, players, stakes, rng), deck: shuffle(deckFor(spec.deck), rng) });
+  return kind !== "split" ? start : isStud(spec) ? startSplit(start, rng) : drawSplit(start, rng);
 }
 
 /** Whether any two hands tie on a board to come, for the high or for the low. Without a tie no pot is shared, and the hand need not be played out to know it. */
@@ -80,12 +86,17 @@ function* tries(spec: VariantSpec, players: number, kind: Scenario, seed: string
   const want = kind === "sidePot" && players < 3 ? "allIn" : kind;
   for (let i = 0; i < TRIES; i++) {
     const rng = createRng(`${seed}:${i}`);
-    if (isStud(spec)) {
-      const start = startStud(spec, players, want, rng);
+    if (spec.betting === "FL") {
+      const start = startLimit(spec, players, want, rng, button);
       yield start && kindOf(playOut(start)) === want ? start : null;
       continue;
     }
     const start = startDeal(spec, players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(deckFor(spec.deck), rng) });
+    if (want === "split" && start.draw) {
+      const tied = drawSplit(start, rng);
+      yield tied && kindOf(playOut(tied)) === want ? tied : null;
+      continue;
+    }
     yield (want !== "split" || anyTie(start)) && kindOf(playOut(start)) === want ? start : null;
   }
   throw new Error(`No ${want} hand for ${players} players from seed ${seed}`);

@@ -32,9 +32,10 @@ export interface PrepSpots {
   wash: Vec & { rx: number; rz: number };
 }
 
-export function prepSpots(l: TableLayout): PrepSpots {
+/** `again`: in the middle of a hand without a board, clear of the pot and the muck. */
+export function prepSpots(l: TableLayout, again = false): PrepSpots {
   const tall = l.rz > l.rx;
-  const base = { x: 0, z: tall ? 26 : 17 };
+  const base = { x: 0, z: again ? (tall ? 10 : 1) : tall ? 26 : 17 };
   return {
     base,
     cut: { x: 0, z: base.z - 12 },
@@ -54,7 +55,7 @@ export const cutPose = (s: PrepSpots, rank: number) => pilePose(s.cut, rank, CUT
  * `fallen` cards have dropped, from the bottom, left and right in turn. `rank` is the place in the deck before.
  */
 export function rifflePose(at: Vec, rank: number, topSide: 1 | -1, raised: number, fallen: number, cards = FULL): Pose {
-  const half = cards / 2;
+  const half = Math.ceil(cards / 2);
   const top = rank >= half;
   const j = top ? rank - half : rank;
   const side = top ? topSide : -topSide;
@@ -67,7 +68,7 @@ export function rifflePose(at: Vec, rank: number, topSide: 1 | -1, raised: numbe
 }
 
 /** The deck, bottom card first, after a riffle, and after packets from the top were dropped one on another. */
-export const riffled = (deck: readonly number[]) => deck.map((_, m) => deck[((m % 2) * deck.length) / 2 + Math.floor(m / 2)]);
+export const riffled = (deck: readonly number[]) => deck.map((_, m) => deck[(m % 2) * Math.ceil(deck.length / 2) + Math.floor(m / 2)]);
 export const stripped = (packets: readonly (readonly number[])[]) => packets.flat();
 
 export interface Rub {

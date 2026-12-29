@@ -4,6 +4,7 @@ import { live } from "@/dealing/betting";
 import { allIn, byBoard, takesAll } from "@/dealing/deal";
 import { cardsOut, lastBoard, nextBoard, type BoardNo } from "@/dealing/boards";
 import type { Stage } from "@/dealing/report";
+import { isDraw } from "@/dealing/draw";
 import { directionOf, isStud, studRound } from "@/dealing/stud";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { nextParts } from "@/dealing/showdown";
@@ -34,10 +35,12 @@ export function stepBoard(s: DealState): BoardNo | null {
 
 /** Mistakes that are explained by the button or the board elsewhere. */
 const STUD_WHY: readonly DealMistake[] = ["wrongShow", "wrongSeat", "wrongOdd", "alreadyBurned"];
+const DRAW_WHY: readonly DealMistake[] = ["alreadyBurned", "wrongOddHalf", "notHalfWinner"];
 const RAZZ_WHY: readonly DealMistake[] = ["wrongBringIn", "wrongFirst"];
 /** Why a move was wrong, in the words of the game. */
 export function mistakeKey(why: DealMistake, spec: VariantSpec): MessageKey {
   if (isStud(spec) && STUD_WHY.includes(why)) return `dealMistake_${why}Stud` as MessageKey;
+  if (isDraw(spec) && DRAW_WHY.includes(why)) return `dealMistake_${why}Draw` as MessageKey;
   return `dealMistake_${why}${RAZZ_WHY.includes(why) && directionOf(spec) === "low" ? "Razz" : ""}` as MessageKey;
 }
 
@@ -65,14 +68,16 @@ export function dealStepKey(s: DealState): MessageKey {
     case "show":
       if (s.laidOpen) return "dealStep_showLast";
       return allIn(s) ? "dealStep_showAll" : s.shown.some(Boolean) ? "dealStep_showNext" : "dealStep_show";
+    case "burn":
+      return !s.draw ? "dealStep_burn" : s.burns.length > 0 ? "dealStep_burnDraw" : "dealStep_burnDrawMuck";
     case "halve":
-      return byBoard(s) ? "dealStep_halveBoards" : "dealStep_halve";
+      return byBoard(s) ? "dealStep_halveBoards" : s.draw ? "dealStep_halveDraw" : "dealStep_halve";
     case "split":
-      return s.half ? (s.half === "high" ? "dealStep_splitHigh" : "dealStep_splitLow") : "dealStep_split";
+      return s.half ? (`dealStep_split${s.half === "high" ? "High" : "Low"}${s.draw ? "Draw" : ""}` as const) : "dealStep_split";
     case "push":
       if (s.sole !== null) return live(s.table).length === 1 ? "dealStep_awardAlone" : "dealStep_award";
       if (live(s.table).length === 1) return "dealStep_pushAlone";
-      if (nextParts(s.payouts)[0].half) return "dealStep_pushHalves";
+      if (nextParts(s.payouts)[0].half) return s.draw ? "dealStep_pushHalvesDraw" : "dealStep_pushHalves";
       if (both(s)) return "dealStep_pushBoards";
       return s.payouts[s.payouts.length - 1].pot > 0 ? "dealStep_pushSide" : "dealStep_push";
     default:
