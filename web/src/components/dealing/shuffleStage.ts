@@ -10,11 +10,13 @@ import type { Stage } from "./sceneTypes";
 
 interface Options {
   layout: TableLayout;
-  /** Every card of the game's deck. */
+  /** Every card of the game's deck, or what is shuffled again. */
   deck: readonly string[];
   back: Texture;
   /** The first step still to do. */
   at: number;
+  /** In the middle of a hand: what lies on the table stays there. */
+  again: boolean;
   /** `real`: the time is the hand's own, not a motion that may be left out. */
   move: (ms: number, step: (u: number) => void, end?: () => void, real?: boolean) => void;
   /** Tells the hand what was done; true when it was the right move. */
@@ -77,7 +79,7 @@ export class ShuffleStage extends Group implements Stage {
     this.allDown = this.ids.length + 2;
     this.at = opt.at;
     this.l = opt.layout;
-    this.spots = prepSpots(opt.layout);
+    this.spots = prepSpots(opt.layout, opt.again);
     this.path = startPath(this.start);
     this.cards = new DeckCards(opt.back, opt.deck);
     this.cutCard.receiveShadow = true;
@@ -100,7 +102,7 @@ export class ShuffleStage extends Group implements Stage {
   /** The table changed shape: the step starts again on the new one; washed cards stay as mixed as they were. */
   place(layout: TableLayout) {
     const { wash: old, arc } = this.spots;
-    this.spots = prepSpots(layout);
+    this.spots = prepSpots(layout, this.opt.again);
     this.path = movePath(this.path, arc, this.spots.arc, layout);
     this.l = layout;
     const w = this.spots.wash;
@@ -409,7 +411,7 @@ export class ShuffleStage extends Group implements Stage {
 
   /** Takes a packet off the top: about a fifth for a strip, about half for the cut. */
   private lift() {
-    const of = (n: number) => Math.round((n * this.ids.length) / FULL);
+    const of = (n: number) => Math.max(Math.round((n * this.ids.length) / FULL), 1);
     const left = this.rest.length;
     const strip = this.now === "strip";
     const n = strip ? of(9 + Math.floor(Math.random() * 5)) : of(23 + Math.floor(Math.random() * 7));

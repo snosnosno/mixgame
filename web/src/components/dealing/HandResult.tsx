@@ -5,8 +5,10 @@ import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { clock, type StageReport } from "@/dealing/report";
+import { halfName } from "@/dealing/cut";
+import { highCards, highTitle, rulesOf } from "@/dealing/showdown";
 import type { Win } from "@/dealing/winners";
-import { cardsInOrder, handTitle, highName, readingOrder } from "@/poker/eval/describe";
+import { cardsInOrder, handTitle } from "@/poker/eval/describe";
 import { IconCheck, IconPlay } from "../Icons";
 import { formatAmount } from "../NumPad";
 import { PlayingCard } from "../PlayingCard";
@@ -43,6 +45,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
   const { t, lang } = useI18n();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
+  const rules = rulesOf(result.spec);
   const mistakes = result.stages.flatMap((s) => s.mistakes).reduce((n, m) => n + m.count, 0);
   const pots = [...new Set(result.wins.map((w) => w.pot))];
   const facts = [
@@ -74,8 +77,8 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
                     const on = board ? [t(board === 1 ? "dealTop" : "dealBottom")] : [];
                     return (
                       <Fragment key={i}>
-                        {h.hand && <WonWith tag={[...on, ...(w.half || h.low ? [t("dealHigh")] : [])].join(" · ")} name={highName(h.hand, lang)} cards={readingOrder(h.hand)} />}
-                        {h.low && <WonWith tag={[...on, ...(result.spec.high ? [t("dealLow")] : [])].join(" · ")} name={handTitle(result.spec.low!, h.low, lang)} cards={cardsInOrder(result.spec.low!, h.low)} />}
+                        {h.hand && <WonWith tag={[...on, ...(w.half || h.low ? [t(halfName(result.spec, "high"))] : [])].join(" · ")} name={highTitle(result.spec, h.hand, lang)} cards={highCards(result.spec, h.hand)} />}
+                        {h.low && <WonWith tag={[...on, ...(rules.high ? [t(halfName(result.spec, "low"))] : [])].join(" · ")} name={handTitle(rules.low!, h.low, lang)} cards={cardsInOrder(rules.low!, h.low)} />}
                         {h.noLow && <span className="w-full text-white/75">{t("dealNoLow")}</span>}
                       </Fragment>
                     );
@@ -101,7 +104,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
             <ul className="space-y-1">
               {s.mistakes.map((m) => (
                 <li key={m.why} className="break-keep text-red-200">
-                  {t(mistakeKey(m.why, result.spec))}
+                  {fill(t(mistakeKey(m.why, result.spec)), { a: t(halfName(result.spec, "high")) })}
                   {m.count > 1 && <span className="tabular ml-1.5 whitespace-nowrap font-bold">{fill(t("dealTimes"), { n: m.count })}</span>}
                 </li>
               ))}

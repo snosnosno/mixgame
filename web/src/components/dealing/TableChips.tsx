@@ -69,12 +69,12 @@ export function TableChips({ s, rows, row, act }: { s: DealState; rows: readonly
   const how = change
     ? fill(t("chipHow_change"), { n: s.over!.seat + 1 })
     : s.step === "halve"
-      ? t(boards ? (onlyOdd ? "chipHow_oddBoard" : "chipHow_boards") : onlyOdd ? "chipHow_oddHalf" : "chipHow_halve")
+      ? t(boards ? (onlyOdd ? "chipHow_oddBoard" : "chipHow_boards") : onlyOdd ? "chipHow_oddHalf" : s.draw ? "chipHow_halveDraw" : "chipHow_halve")
       : t(onlyOdd ? "chipHow_odd" : "chipHow_split");
   const now = rows[row];
 
   return (
-    <section aria-label={t(boards ? "chipTitle_boards" : `chipTitle_${s.step as "change" | "halve" | "split"}`)} className="absolute inset-x-3 bottom-[4.25rem] mx-auto flex max-w-sm animate-fade-up flex-col gap-2 rounded-2xl bg-black/55 p-2.5 flat:bottom-1.5">
+    <section aria-label={fill(t(boards ? "chipTitle_boards" : s.step === "halve" && s.draw ? "chipTitle_halveDraw" : `chipTitle_${s.step as "change" | "halve" | "split"}`), { a: names[0] })} className="absolute inset-x-3 bottom-[4.25rem] mx-auto flex max-w-sm animate-fade-up flex-col gap-2 rounded-2xl bg-black/55 p-2.5 flat:bottom-1.5">
       {odd ? (
         <fieldset className="flex flex-wrap items-center justify-center gap-2">
           <legend className="mb-2 w-full break-keep text-center text-sm font-bold">{fill(t(boards ? "chipOddBoard" : s.step === "halve" ? "chipOddHalf" : "chipOdd"), { n: left - odd.length })}</legend>

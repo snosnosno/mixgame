@@ -50,6 +50,8 @@ export interface TableLayout {
   seats: Vec[];
   /** Unit vector from the middle of the table towards each seat. */
   out: Vec[];
+  /** There is no board: stud and draw games. */
+  bare: boolean;
   /** Stud: every hand is a row of cards across, so chips keep further off its ends. */
   stud: boolean;
 }
@@ -75,7 +77,7 @@ function around(n: number, rx: number, rz: number, from: number): Vec[] {
   });
 }
 
-/** A long table on a wide screen; a deeper, narrower one on a phone held upright. */
+/** A long table on a wide screen; a deeper, narrower one on a phone held upright. `boards`: 0 without a board. */
 export function tableLayout(players: number, tall: boolean, button = -1, boards = 1): TableLayout {
   const rx = tall ? 37 : 84;
   const rz = tall ? 64 : 47;
@@ -107,6 +109,7 @@ export function tableLayout(players: number, tall: boolean, button = -1, boards 
     board2: two ? line(boardZ + BOARD_ROW) : [],
     seats,
     out,
+    bare: boards === 0,
     stud: false,
   };
 }
@@ -118,7 +121,7 @@ const BESIDE = 11.8;
  * since next to each other round the end of the table they would cover one another.
  */
 export function studLayout(players: number, tall: boolean): TableLayout {
-  const l = { ...tableLayout(players, tall), stud: true };
+  const l = { ...tableLayout(players, tall, -1, 0), stud: true };
   if (!tall) return l;
   const left = Math.ceil(players / 2);
   const step = Math.min(22, 44 / Math.max(left - 1, 1));
@@ -146,6 +149,13 @@ function aside(l: TableLayout, seat: number, p: Vec, d: number): Vec {
 export function betSpot(l: TableLayout, seat: number): Vec {
   const p = before(l, seat, off(l, seat, l.reach));
   return seat === l.button ? aside(l, seat, p, BUTTON_R + CHIP.r + 0.3) : p;
+}
+
+/** Cards thrown in lie in front of the hand, beside the button where that lies. */
+export function looseSpot(l: TableLayout, seat: number, k: number): Vec {
+  const [o, p] = [l.out[seat], before(l, seat, l.reach + 0.8)];
+  const at = seat === l.button ? aside(l, seat, p, BUTTON_R + CARD.w / 2 + 2) : p;
+  return { x: at.x - o.z * (k - 1) * 1.3, z: at.z + o.x * (k - 1) * 1.3 };
 }
 
 export const seatTargets = (l: TableLayout): Target<Place>[] => l.seats.map((s, place) => ({ ...s, place, radius: 10 }));

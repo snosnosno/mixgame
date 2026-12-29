@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { cardsOn, nextBoard } from "@/dealing/boards";
+import { halfName } from "@/dealing/cut";
 import type { Row } from "@/dealing/chipWork";
 import { choices, type Choice } from "@/dealing/choices";
 import { maySum, nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState, type DealStep } from "@/dealing/deal";
@@ -115,7 +116,9 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     return () => clearTimeout(id);
   }, [done]);
 
-  const name = (c: Choice) => fill(t(c.key), { n: c.n ?? "", pot: c.pot ?? "" });
+  /** Badeucey and badacey: what the half that is not the badugi is called. */
+  const half = t(halfName(start.spec, "high"));
+  const name = (c: Choice) => fill(t(c.key), { n: c.n ?? "", pot: c.pot ?? "", a: half });
   const list = state ? choices(state) : [];
   const at = list.findIndex((c) => name(c) === picked);
 
@@ -163,9 +166,16 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   }, [toCut, cutOpen]);
   const atChips = state && chips?.for === chipWork && (state.step === "change" || cutOpen) ? chips : null;
 
-  const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.step === "pots" ? state.pots.length - 1 : cardsOn(state, nextBoard(state) ?? "board").length + 1 }) : t("dealLoading");
+  const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), a: half, all: start.spec.draws ?? "", k: state.step === "pots" ? state.pots.length - 1 : state.draw ? state.draw.round : cardsOn(state, nextBoard(state) ?? "board").length + 1 }) : t("dealLoading");
 
   const board = state && stepBoard(state);
+  /** What is played for, and at a draw how many cards are left: whether they are enough is for the dealer to see. */
+  const { stakes } = start;
+  const facts = [
+    // Not over the hands while they are read.
+    ...(stakes && state?.prep === PREP.length && !state.shown.some(Boolean) ? [fill(t(state.draw ? "dealLimits" : "dealStakes"), { ante: money(stakes.ante), bringIn: money(stakes.bringIn), sb: money(stakes.sb), bb: money(stakes.small), small: money(stakes.small), big: money(stakes.big) })] : []),
+    ...(state?.draw && state.step === "burn" ? [fill(t("dealStub"), { n: state.stub.length })] : []),
+  ].join(" · ");
 
   return (
     <div className="relative -mx-3 -mb-8 -mt-4 min-h-[420px] flex-1 overflow-hidden bg-[#0a0605] sm:mx-0 sm:mb-0 sm:rounded-3xl flat:-mb-8 flat:-mt-1 flat:min-h-0 flat:rounded-none">
@@ -198,13 +208,13 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         <p aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight">
           {failed ? t("dealNo3d") : board ? `${t(board === 1 ? "dealTop" : "dealBottom")}: ${step}` : step}
         </p>
-        {state?.stakes && state.prep === PREP.length && (
+        {state && facts && (
           <p className="tabular -mt-1 rounded-full bg-black/55 px-3 py-0.5 text-[13px] font-bold text-gold-300">
-            {fill(t("dealStakes"), { ante: money(state.stakes.ante), bringIn: money(state.stakes.bringIn), small: money(state.stakes.small), big: money(state.stakes.big) })}
+            {facts}
           </p>
         )}
         <p role="status" key={mistake?.id} className={mistake ? "animate-fade-up break-keep text-balance rounded-2xl bg-[#7f1d1d]/90 px-4 py-2 text-[15px] font-bold text-white" : "sr-only"}>
-          {mistake && t(mistakeKey(mistake.why, start.spec))}
+          {mistake && fill(t(mistakeKey(mistake.why, start.spec)), { a: half })}
         </p>
         <p aria-live="polite" data-thrown key={`throw${thrown?.id}`} className={thrown ? "animate-fade-up rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
           {thrown && t(`dealThrow_${thrown.how}` as MessageKey)}
@@ -263,7 +273,7 @@ function stepNumber(s: DealState): string {
   if (s.step === "turnover") return String(deckFor(s.spec.deck).length);
   if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
   if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
-  if (s.step === "potSize") return String(s.turn! + 1);
+  if (s.step === "potSize" || s.step === "discard") return String(s.turn! + 1);
   if (s.step === "pots") return Math.max(0, ...(s.cut ?? [])).toLocaleString("en-US");
   if (s.step === "change") return String(s.over!.seat + 1);
   if (s.step === "push") return String(s.payouts.at(-1)?.pot ?? "");

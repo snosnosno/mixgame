@@ -2,7 +2,7 @@ import { cardsOn, isBoard, lastBoard } from "./boards";
 import { standing } from "./cut";
 import { expectedAction, type DealAction, type DealState, type Place } from "./deal";
 import { betPlace, inMiddle, readSpot } from "./handSpots";
-import { betSpot, buttonSpot, extraSpot, type TableLayout } from "./layout";
+import { betSpot, buttonSpot, extraSpot, looseSpot, type TableLayout } from "./layout";
 import type { Vec } from "./pitch";
 import { secondPile, type Side } from "./showdown";
 
@@ -26,7 +26,9 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
     case "show":
       return same(l.seats[a.seat]);
     case "muck":
-      return { from: l.seats[a.seat], to: l.muck };
+      return { from: s.step === "discard" ? looseSpot(l, a.seat, 0) : l.seats[a.seat], to: l.muck };
+    case "scoop":
+      return { from: a.from === "burns" ? l.burn : l.muck, to: l.deck };
     case "return":
       return { from: extraSpot(l, a.seat), to: l.seats[a.seat] };
     case "match":

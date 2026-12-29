@@ -9,6 +9,7 @@ import { withPrep, type DealState } from "@/dealing/deal";
 import { countReport, type CountNote } from "@/dealing/chipWork";
 import { handScore } from "@/dealing/report";
 import { DEALT, isDealt, type Dealt } from "@/dealing/games";
+import { isDraw } from "@/dealing/draw";
 import { isStud } from "@/dealing/stud";
 import { getVariant } from "@/poker/variants/registry";
 import { anyKind, dealHandSoon, SCENARIOS, type Scenario } from "@/dealing/scenario";
@@ -154,7 +155,7 @@ export function DealingPractice() {
           icon={<IconDealing className="h-9 w-9" />}
           title={t("dealing")}
           steps={t("steps_dealing").split("|")}
-          note={t(kind === "chips" ? "chipIntro" : isStud(getVariant(game)) ? "dealIntroStud" : "dealIntro")}
+          note={t(kind === "chips" ? "chipIntro" : isStud(getVariant(game)) ? "dealIntroStud" : isDraw(getVariant(game)) ? "dealIntroDraw" : "dealIntro")}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
               <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={busy} onClick={() => void deal()}>

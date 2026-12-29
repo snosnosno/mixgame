@@ -9,6 +9,8 @@ import type { VariantSpec } from "@/poker/variants/spec";
 import { canRaise, minRaiseTo, toCall, type NLAction } from "@/poker/betting/noLimit";
 import { BLINDS, canBet } from "./betting";
 import type { DealState } from "./deal";
+import { isDraw } from "./draw";
+import { decideDraw, drawStrength } from "./drawPlayers";
 import { isStud } from "./stud";
 import { decideStud } from "./studPlayers";
 
@@ -105,7 +107,7 @@ function postflop(s: DealState, seat: number): number {
 }
 
 /** How good a seat's hand looks to its player: 0 (worst) to 1. */
-export const strengthOf = (s: DealState, seat: number) => (s.board.length < 3 ? preflop(s.spec, s.hands[seat]) : postflop(s, seat));
+export const strengthOf = (s: DealState, seat: number) => (isDraw(s.spec) ? drawStrength(s, seat) : s.board.length < 3 ? preflop(s.spec, s.hands[seat]) : postflop(s, seat));
 
 /** How this spot looks to the player: `price` is the call as a share of the pot after it. */
 interface Spot {
@@ -150,6 +152,7 @@ export const saysPot = (s: DealState, a: NLAction) => (a.kind === "bet" || a.kin
 /** What the player does when the dealer points at them: always the same for the same hand and turn. */
 export function decide(s: DealState, seat: number): NLAction {
   if (isStud(s.spec)) return decideStud(s, seat);
+  if (s.stakes) return decideDraw(s, seat);
   const rng = createRng(`${s.seed}:${s.turns}`);
   const [raiseMood, size, callMood] = [rng(), rng(), rng()];
   const { currentBet } = s.table.round;
@@ -157,7 +160,7 @@ export function decide(s: DealState, seat: number): NLAction {
   const most = s.table.seats[seat].committed + s.stacks[seat];
   const pot = inPot(s);
   const cost = Math.min(owed, s.stacks[seat]);
-  const early = s.board.length < 3;
+  const early = s.draw ? s.draw.round === 0 : s.board.length < 3;
   const spot: Spot = {
     early,
     strength: strengthOf(s, seat),

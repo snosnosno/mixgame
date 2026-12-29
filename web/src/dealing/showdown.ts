@@ -1,14 +1,24 @@
 import { MIN_CHIP } from "@/poker/core/chips";
 import { buildPots, type Pot, type PotPart } from "@/poker/betting/sidePots";
-import { splitPot } from "@/poker/betting/payout";
-import { showdown } from "@/poker/showdown";
+import { splitPot, type SidePayout } from "@/poker/betting/payout";
+import { cardsInOrder, handTitle, highName, readingOrder, type Lang } from "@/poker/eval/describe";
+import type { HighHand } from "@/poker/eval/high";
+import { showdown, type AnyHand, type EvalRule } from "@/poker/showdown";
+import type { VariantSpec } from "@/poker/variants/spec";
 import { firstToShow, leftOfButtonOrder, type SOStep } from "@/drills/showdownOrder/showdownOrder";
 import type { BoardNo } from "./boards";
 import type { DealState } from "./deal";
 import { directionOf, isStud, showing } from "./stud";
 import { studOddChipOrder } from "@/poker/stud";
 
+/** Badeucey and badacey have no high: their 2-7 or A-5 half takes its place, and the badugi half that of the low. */
 export type Half = "high" | "low";
+/** What each half is judged by. */
+export const rulesOf = (spec: VariantSpec): Record<Half, EvalRule | null> => (spec.badugi ? { high: spec.low, low: spec.badugi } : { high: spec.high, low: spec.low });
+
+/** A high hand by its plain name (full house); the first half of a draw game is a low hand and needs its cards (9-8 low). */
+export const highTitle = (spec: VariantSpec, hand: AnyHand, lang: Lang) => (spec.high ? highName(hand as HighHand, lang) : handTitle(spec.low!, hand, lang));
+export const highCards = (spec: VariantSpec, hand: AnyHand) => (spec.high ? readingOrder(hand as HighHand) : cardsInOrder(spec.low!, hand));
 /** The part of a pot a hand wins. */
 export interface Side {
   /** The half it is won with, when the pot is cut in two. Without a low, or with one player best both ways, it is not. */
@@ -21,6 +31,8 @@ export interface Payout extends Side {
   seat: number;
   amount: number;
 }
+
+const halfOf = (half: SidePayout["half"], split: boolean): Half => (split ? (half === "badugi" ? "low" : "high") : half === "high" ? "high" : "low");
 
 const contributions = (s: DealState, amounts: readonly number[]) => amounts.map((amount, i) => ({ amount, folded: s.table.seats[i].folded }));
 
@@ -41,7 +53,7 @@ export function nextToShow(s: DealState): number | null {
 
 /**
  * Who gets what from each pot, main pot first; the odd chip goes to the winner nearest the button's left, in stud by the suit of the highest card.
- * Hi/Lo: the high half, then the low half; the odd chip between them goes to the high.
+ * Hi/Lo: the high half, then the low half; the odd chip between them goes to the high, in badeucey and badacey to the 2-7 or A-5.
  * Double board: the top board's part, then the bottom one's.
  */
 export function payouts(s: DealState): Payout[] {
@@ -57,7 +69,7 @@ export function payouts(s: DealState): Payout[] {
         const scooped = here.length > 1 && here.every(({ winners }) => winners.length === 1 && winners[0] === here[0].winners[0]);
         if (scooped) return [{ pot, seat: eligible[here[0].winners[0]], amount: here.reduce((n, x) => n + x.amount, 0), board }];
         return here.flatMap(({ half, winners, each }) =>
-          winners.map((k, i) => ({ pot, seat: eligible[k], amount: each[i], ...(here.length > 1 && { half: half as Half }), ...(board && { board }) })).sort((a, b) => a.seat - b.seat),
+          winners.map((k, i) => ({ pot, seat: eligible[k], amount: each[i], ...(here.length > 1 && { half: halfOf(half, s.spec.badugi !== undefined) }), ...(board && { board }) })).sort((a, b) => a.seat - b.seat),
         );
       });
     return amounts.flatMap((n, k) => (n > 0 ? [{ pot, seat: eligible[k], amount: n }] : []));

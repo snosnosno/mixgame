@@ -3,6 +3,7 @@ import { expectedAction, maySum, mayShow, owing, perform, rightPots, takesAll, t
 import { nextParts } from "../src/dealing/showdown";
 import { betChips, potWork } from "../src/dealing/potWork";
 import { dealHand, type Scenario } from "../src/dealing/scenario";
+import { missing } from "../src/dealing/draw";
 import { getVariant } from "../src/poker/variants/registry";
 
 const HOLDEM = getVariant("nlhe");
@@ -1188,4 +1189,97 @@ test("3D dealing: a stud hand for two is dealt with the keyboard only", async ({
     }
     await expect(result).toBeVisible({ timeout: 100 });
   }).toPass({ timeout: 180_000, intervals: [50] });
+});
+
+/** A digit whose hand of a draw game comes to a state like that, and which burn it is at (counting those before it). */
+const drawHand = (game: string, players: number, kind: Scenario, ok: (s: DealState) => boolean) => {
+  for (let digit = 0; digit < 36; digit++) {
+    let s = dealHand(getVariant(game), players, kind, digit.toString(36).repeat(8));
+    let burns = 0;
+    for (let a = expectedAction(s); a; a = expectedAction(s)) {
+      if (ok(s)) return { digit, burns, s };
+      if (s.step === "burn" && a.type === "card") burns += 1;
+      s = perform(s, a).state;
+    }
+  }
+  throw new Error(`no such hand of ${game}`);
+};
+
+test("3D dealing: a draw is dealt by hand: asked, mucked, burned and replaced; short of cards, the burns are shuffled in", async ({ page }) => {
+  test.setTimeout(480_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // The burns are not enough either: the muck goes in too.
+  const { digit, burns, s: short } = drawHand("badeucey", 6, "showdown", (s) => s.step === "burn" && missing(s) === "muck");
+  const { table, at, spot, drag, autoUntil } = await open(page, "showdown", 6, digit, "badeucey");
+  const helpOnce = () => page.getByRole("button", { name: "대신 해 주기" }).click();
+
+  await autoUntil(/^draw$/);
+  await page.mouse.click(...(await at("grab")));
+  await autoUntil(/^discard$/);
+  // The cards the player keeps are not for the muck.
+  const player = Number((await page.getByText(/^\d번이 버린 카드를/).textContent())![0]) - 1;
+  await drag(await spot("seats", player), await at("aim"));
+  await says(page, "아직 살아 있는 패입니다");
+  await drag(await at("grab"), await at("aim"));
+  await expect(page.locator(`[data-at="seat:${player}"]`)).toContainText("장 교체");
+  await expect(table).not.toHaveAttribute("data-step", "discard");
+
+  await autoUntil(/^burn$/);
+  await drag(await at("grab"), await at("aim"));
+  await expect(table).toHaveAttribute("data-step", "cards");
+  await drag(await at("grab"), await at("aim"));
+
+  for (let k = 1; k < burns; k++) {
+    await autoUntil(/^burn$/);
+    await helpOnce();
+    await expect(table).toHaveAttribute("data-step", "cards");
+  }
+  await autoUntil(/^burn$/);
+  const left = Number((await page.getByText(/남은 덱 \d+장/).textContent())!.match(/남은 덱 (\d+)장/)![1]);
+  expect(left).toBe(short.stub.length - burns);
+  // Burning now would leave somebody without a card.
+  const deck = await at("deck");
+  const pot = await spot("pots", 0);
+  await drag(deck, pot);
+  await says(page, "덱이 모자랍니다");
+  await drag(await at("grab"), await at("aim"));
+  await expect(page.getByText(`남은 덱 ${short.stub.length}장`)).toBeVisible();
+  await expect(table).toHaveAttribute("data-step", "burn");
+  await drag(await at("grab"), await at("aim"));
+  await expect(table).toHaveAttribute("data-step", "riffle", { timeout: 15_000 });
+  await autoUntil(/^cut$/);
+  await autoUntil(/^burn$/);
+  await autoUntil(/^cards$/);
+  await autoUntil(/^done$/);
+  await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("드로우 3", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("3D dealing: a single draw hand for two is dealt with the keyboard only", async ({ page }) => {
+  test.setTimeout(480_000);
+  const { digit, s } = drawHand("27sd", 2, "showdown", (h) => h.step === "burn");
+  const { table } = await open(page, "showdown", 2, digit, "27sd");
+  const texts = { point: "번 액션", muck: "버린 카드 먹으로" };
+  const pick = async (name: string) => {
+    for (let i = 0; i < 12 && !(await page.locator("[data-pick]").textContent())!.includes(name); i++) await page.keyboard.press("ArrowRight");
+    await expect(page.locator("[data-pick]")).toContainText(name);
+    await page.keyboard.press("Enter");
+  };
+  await expect(table).toBeFocused();
+  let now = dealHand(getVariant("27sd"), 2, "showdown", digit.toString(36).repeat(8));
+  while (now.step !== "cards") {
+    const a = expectedAction(now)!;
+    await expect(table).toHaveAttribute("data-step", now.step);
+    if (a.type === "card") await pick(a.to === "burn" ? "번" : `${Number(a.to) + 1}번에게 카드`);
+    else if (a.type === "point") await pick(now.step === "draw" ? `${a.seat + 1}번에게 교체 묻기` : `${a.seat + 1}${texts.point}`);
+    else if (a.type === "muck") await pick(now.step === "discard" ? texts.muck : "카드 먹으로");
+    else if (a.type === "collect") await pick("벳을 팟으로");
+    else if (a.type === "tap") await pick("테이블 두드리기");
+    else throw new Error(`${a.type} is not made here`);
+    now = perform(now, a).state;
+  }
+  expect(now.draw!.asked).toEqual(s.draw!.asked);
+  await expect(table).toHaveAttribute("data-step", "cards");
 });

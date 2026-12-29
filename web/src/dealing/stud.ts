@@ -10,26 +10,28 @@ import type { DealState } from "./deal";
  * What is different at a stud table (plan/2026-12-29-dealing-stud-design.md): antes instead of blinds, no board and no button,
  * cards face down and face up, and the cards showing decide who acts first. Seat 0 is at the dealer's left.
  */
-export interface StudStakes extends Stakes {
+export interface LimitStakes extends Stakes {
   ante: number;
   bringIn: number;
+  /** Draw games: the small blind. The big one is a small bet. */
+  sb: number;
 }
 
-/** Levels 1 to 12 of a real tournament for stud and razz (ARIA Poker Classic, $800 H.O.R.S.E.), the repeated ones once. */
-export const STRUCTURES: readonly StudStakes[] = (
+/** Levels 1 to 12 of a real tournament (ARIA Poker Classic, $800 H.O.R.S.E.), the repeated ones once. Stud takes the ante and the bring-in, draw games the blinds. */
+export const STRUCTURES: readonly LimitStakes[] = (
   [
-    [100, 100, 400],
-    [100, 200, 500],
-    [200, 200, 600],
-    [200, 200, 800],
-    [200, 300, 1000],
-    [300, 300, 1200],
-    [500, 500, 1500],
-    [500, 500, 2000],
-    [500, 1000, 2500],
-    [1000, 1000, 3000],
+    [100, 100, 200, 400],
+    [100, 200, 300, 500],
+    [200, 200, 300, 600],
+    [200, 200, 400, 800],
+    [200, 300, 500, 1000],
+    [300, 300, 600, 1200],
+    [500, 500, 1000, 1500],
+    [500, 500, 1000, 2000],
+    [500, 1000, 1500, 2500],
+    [1000, 1000, 1500, 3000],
   ] as const
-).map(([ante, bringIn, small]) => ({ ante, bringIn, small, big: small * 2 }));
+).map(([ante, bringIn, sb, small]) => ({ ante, bringIn, sb, small, big: small * 2 }));
 
 export const isStud = (spec: VariantSpec) => spec.family === "stud";
 

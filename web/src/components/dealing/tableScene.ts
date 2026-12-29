@@ -2,9 +2,10 @@ import { Group, Raycaster, Scene, Vector3, type Mesh, type MeshBasicMaterial, ty
 import { betPlace, handSpot, inMiddle, readSpot } from "@/dealing/handSpots";
 import { boardCards, isBoard, type BoardPlace } from "@/dealing/boards";
 import { owing, reachable, type DealAction, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { isDraw } from "@/dealing/draw";
 import { guide } from "@/dealing/guide";
 import { standing } from "@/dealing/cut";
-import { boardSpot, burnSpot, CARD, studLayout, tableLayout, type TableLayout } from "@/dealing/layout";
+import { boardSpot, burnSpot, CARD, looseSpot, studLayout, tableLayout, type TableLayout } from "@/dealing/layout";
 import { lowPile, secondPile } from "@/dealing/showdown";
 import { PREP } from "@/dealing/shuffle";
 import { isStud } from "@/dealing/stud";
@@ -26,6 +27,9 @@ import { cardBack } from "./textures";
 
 /** Steps where the dealer works in the middle of the table: the camera leans in. */
 const CLOSE: readonly DealStep[] = ["tap", "burn", "flop", "flip", "spread", "turn", "river", "place"];
+
+/** Where a card can lie: "loose" is thrown in by a player and still in front of them. */
+export type Spot = Place | "muck" | "loose";
 
 /** The table and what lies on it: the camera, the frames, and where everything is. The hands are in scene.ts. */
 export abstract class TableScene {
@@ -63,7 +67,7 @@ export abstract class TableScene {
   protected pile: Card3D[] = [];
   protected pileOn: BoardPlace = "board";
   protected pileAt = 0;
-  protected placed = new Map<Card3D, Place | "muck">();
+  protected placed = new Map<Card3D, Spot>();
   protected motions: Motion[] = [];
   protected hint = false;
   /** The move picked with the keyboard: its place is lit. */
@@ -95,7 +99,7 @@ export abstract class TableScene {
     this.resize();
   }
 
-  protected layFor = (tall: boolean) => isStud(this.state.spec) ? studLayout(this.state.players, tall) : tableLayout(this.state.players, tall, this.state.button, this.state.spec.boards);
+  protected layFor = (tall: boolean) => isStud(this.state.spec) ? studLayout(this.state.players, tall) : tableLayout(this.state.players, tall, this.state.button, isDraw(this.state.spec) ? 0 : this.state.spec.boards);
 
   protected resize() {
     const box = (this.opt.canvas.parentElement ?? this.opt.canvas).getBoundingClientRect();
@@ -128,7 +132,7 @@ export abstract class TableScene {
 
   /** The table changed shape (the phone was turned): cards on it go to their new places. */
   protected relay() {
-    const count = new Map<Place | "muck", number>();
+    const count = new Map<Spot, number>();
     for (const [card, place] of this.placed) {
       const k = count.get(place) ?? 0;
       count.set(place, k + 1);
@@ -162,8 +166,9 @@ export abstract class TableScene {
     this.deckTop.position.set(this.deck.position.x, height + CARD.t / 2, this.deck.position.z);
   }
 
-  protected spot(place: Place | "muck", k: number): Vec {
+  protected spot(place: Spot, k: number): Vec {
     if (place === "muck") return { x: this.layout.muck.x + ((k * 5) % 7) * 0.35 - 1, z: this.layout.muck.z + ((k * 3) % 5) * 0.4 - 0.8 };
+    if (place === "loose") return looseSpot(this.layout, this.state.turn!, k);
     if (place === "burn") return burnSpot(this.layout, k);
     if (isBoard(place)) return boardSpot(this.layout, k, place);
     return handSpot(this.layout, place, k, this.look(place));
@@ -171,7 +176,7 @@ export abstract class TableScene {
 
   protected look = (seat: number) => ({ cards: this.state.spec.holeCards, shown: inMiddle(this.state, seat) ? readSpot(this.layout, this.state, seat) : null, open: this.state.shown[seat] || this.state.laidOpen, folded: this.state.table.seats[seat].folded });
 
-  protected cardsAt = (place: Place | "muck") => [...this.placed].flatMap(([card, p]) => (p === place ? [card] : []));
+  protected cardsAt = (place: Spot) => [...this.placed].flatMap(([card, p]) => (p === place ? [card] : []));
 
   /** The button lies where its seat's cards were, off the shown hands. */
   protected clearButton(ms = 280) {
@@ -180,13 +185,19 @@ export abstract class TableScene {
     this.move(ms, slide(this.button, this.layout.seats[button]));
   }
 
+  /** Draw games: the deck ran short and is shuffled again in the middle of the hand. */
+  protected get reshuffle() {
+    return this.state.prep < PREP.length && this.state.draw !== null && this.state.draw.round > 0;
+  }
+
   /** What the dealer looks at now. */
   protected get sight(): keyof Views {
     if (this.working) return "chips";
     const { prep, step, shown } = this.state;
+    if (this.reshuffle) return "board";
     if (prep < PREP.length) return "prep";
-    // Stud has nothing there: the cards showing stay in sight.
-    if (CLOSE.includes(step) && !this.layout.stud) return "board";
+    // Without a board there is nothing there: the players stay in sight.
+    if (CLOSE.includes(step) && !this.layout.bare) return "board";
     if (step === "potSize") return "pad";
     return (step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
   }
