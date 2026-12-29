@@ -109,5 +109,11 @@ export async function dealHandSoon(...wanted: Parameters<typeof tries>): Promise
   throw new Error("Out of hands");
 }
 
-/** Any kind of hand, each as often as the others. */
-export const anyKind = (rng: Rng): Scenario => SCENARIOS[randomInt(rng, SCENARIOS.length)];
+/** How often each kind comes up when any will do, in percent. Ties are rare at a real table: one showdown in 14 to 20 in hold'em and Omaha (user decision 2026-12-29). */
+const OFTEN: Record<Scenario, number> = { showdown: 42, allFold: 20, allIn: 18, sidePot: 15, split: 5 };
+
+/** Any kind of hand. */
+export function anyKind(rng: Rng): Scenario {
+  let left = randomInt(rng, 100);
+  return SCENARIOS.find((kind) => (left -= OFTEN[kind]) < 0)!;
+}

@@ -1,4 +1,5 @@
 import { cardsOn, isBoard, lastBoard } from "./boards";
+import { standing } from "./cut";
 import { expectedAction, type DealAction, type DealState, type Place } from "./deal";
 import { betPlace, inMiddle, readSpot } from "./handSpots";
 import { betSpot, buttonSpot, extraSpot, type TableLayout } from "./layout";
@@ -32,8 +33,10 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
       return same(betPlace(l, s, a.seat));
     case "collect":
       return { from: betPlace(l, s, a.seats[0] ?? 0), to: l.pots[s.step === "pots" ? s.pots.length - 1 : 0] };
-    case "push":
-      return { from: pileOf(s, l, a.pot, a), to: inMiddle(s, a.seat) ? readSpot(l, s, a.seat) : l.seats[a.seat] };
+    case "push": {
+      const own = standing(s, l).find((p) => p.seat === a.seat);
+      return { from: own ? { x: own.x, z: own.stacks[0].z } : pileOf(s, l, a.pot, a), to: inMiddle(s, a.seat) ? readSpot(l, s, a.seat) : l.seats[a.seat] };
+    }
     case "award":
       return { from: betPlace(l, s, a.seats[0]), to: inMiddle(s, a.seat) ? readSpot(l, s, a.seat) : l.seats[a.seat] };
     case "count":

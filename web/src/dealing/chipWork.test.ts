@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { countReport, countTask, cutOff, cutRight, float, giveOdd, groupOf, handful, lay, leftOver, MAX_PILES, notch, oddLeft, pull, ROUND, rounds, type Row, rowsOf, share, shares, splitStacks, sum, undo, undoFrom } from "./chipWork";
+import { countReport, countTask, cutOff, cutRight, float, giveOdd, groupOf, handful, lay, leftOver, MAX_PILES, notch, oddLeft, pull, ROUND, rounds, type Row, rowsOf, share, shares, splitStacks, sum, undoFrom } from "./chipWork";
 import { nextParts } from "./showdown";
 import { expectedAction, perform, type DealState, type DealStep } from "./deal";
 import { dealHand, SCENARIOS } from "./scenario";
@@ -26,7 +26,6 @@ describe("cutting chips", () => {
     expect(cutRight(cut)).toBe(false);
     expect(cutRight(pull(cut, 5))).toBe(true);
     expect(cutRight(pull(pull(pull(row, 4), 5), 3))).toBe(false);
-    expect(undo(cut, 0)).toEqual({ value: 1000, left: 7, piles: [5] });
     expect(pull(row, 0)).toBe(row);
   });
 
@@ -64,6 +63,14 @@ describe("cutting chips", () => {
         for (const { value, count } of float(chip)) left -= Math.min(Math.floor(left / value), count) * value;
         expect(left).toBe(0);
       }
+  });
+
+  it("has no chips bigger than those on the table, however big the pot", () => {
+    for (const winners of [2, 3, 4]) {
+      const stacks = splitStacks(1_234_500, winners);
+      expect(sum(stacks)).toBe(1_234_500);
+      expect(Math.max(...stacks.map((s) => s.value))).toBeLessThanOrEqual(25_000);
+    }
   });
 
   it("a pot is split a chip at a time for every winner, so the piles are always level; odd chips stay", () => {

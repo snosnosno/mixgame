@@ -84,7 +84,7 @@ export function halveShares(s: DealState): number[] {
   return [1, 2].map((board) => parts.reduce((n, p) => n + (p.board === board ? p.amount : 0), 0));
 }
 const sameSide = (a: Side, b: Side) => a.half === b.half && a.board === b.board;
-/** The parts being cut on the desk: of one half or one board, or of the whole pot. */
+/** The parts being cut: of one half or one board, or of the whole pot. */
 export const splitParts = (s: DealState) => nextParts(s.payouts).filter((p) => sameSide(p, { half: s.half ?? undefined, board: s.boardOn ?? undefined }));
 
 /** The next pot, or what is left of it: cut in a part for each board, or on to its halves and shares. */

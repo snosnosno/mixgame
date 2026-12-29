@@ -38,6 +38,10 @@ export interface TableLayout {
   burn: Vec;
   /** Open cloth in front of the dealer: where to tap, and where the turn may be opened first. */
   front: Vec;
+  /** Chip work in front of the dealer: the middle of its first row. */
+  work: Vec;
+  /** Where the deck waits meanwhile. */
+  aside: Vec;
   /** Five board places, left to right; in a double board game those of the top board. */
   board: Vec[];
   /** The bottom board, nearer the dealer. Empty in other games. */
@@ -50,22 +54,35 @@ export interface TableLayout {
   stud: boolean;
 }
 
+/** Steps the ring of seats is measured in. */
+const FINE = 720;
+/** Room left at either end of the ring, in gaps between seats. */
+const END = 0.25;
+/** `n` seats round the far side of a ring, from the angle `from` (degrees) on the left to the same on the right, equally far apart along it. */
+function around(n: number, rx: number, rz: number, from: number): Vec[] {
+  const ring = Array.from({ length: FINE + 1 }, (_, i) => {
+    const a = ((from - ((from - 90) * 2 * i) / FINE) * Math.PI) / 180;
+    return { x: Math.cos(a) * rx, z: -Math.sin(a) * rz };
+  });
+  let length = 0;
+  const way = ring.map((p, i) => (length += i === 0 ? 0 : distance(p, ring[i - 1])));
+  const gap = length / (n - 1 + 2 * END);
+  return Array.from({ length: n }, (_, i) => {
+    const at = (i + END) * gap;
+    const k = way.findIndex((w) => w >= at);
+    const u = (at - way[k - 1]) / (way[k] - way[k - 1]);
+    return { x: ring[k - 1].x + (ring[k].x - ring[k - 1].x) * u, z: ring[k - 1].z + (ring[k].z - ring[k - 1].z) * u };
+  });
+}
+
 /** A long table on a wide screen; a deeper, narrower one on a phone held upright. */
 export function tableLayout(players: number, tall: boolean, button = -1, boards = 1): TableLayout {
   const rx = tall ? 37 : 84;
   const rz = tall ? 64 : 47;
   const two = boards === 2;
-  // The narrow table with two boards: the lowest seats sit a little higher, so that the button there clears the top board.
-  const from = tall ? (two ? 186 : 198) : 192;
-  const seats: Vec[] = [];
-  const out: Vec[] = [];
-  for (let i = 0; i < players; i++) {
-    const a = ((from - ((from - 90) * 2 * (i + 0.5)) / players) * Math.PI) / 180;
-    const p = { x: Math.cos(a) * rx * 0.7, z: -Math.sin(a) * rz * 0.68 };
-    const len = Math.hypot(p.x, p.z) || 1;
-    seats.push(p);
-    out.push({ x: p.x / len, z: p.z / len });
-  }
+  // How far down the seats go on either side: a bet from any lower on the narrow table would lie on the board.
+  const seats = around(players, rx * (tall ? 0.7 : 0.74), rz * (tall ? 0.78 : 0.72), tall ? (two ? 178 : 190) : 192);
+  const out = seats.map(({ x, z }) => ({ x: x / Math.hypot(x, z), z: z / Math.hypot(x, z) }));
   // The narrow table has bets level with its middle: the board lies nearer the dealer there.
   const boardZ = two ? (tall ? 3.8 : -7.4) : tall ? 10 : -2;
   const line = (z: number): Vec[] => Array.from({ length: 5 }, (_, i) => ({ x: (i - 2) * BOARD_STEP, z }));
@@ -84,6 +101,8 @@ export function tableLayout(players: number, tall: boolean, button = -1, boards 
     muck: { x: two && tall ? 21 : -pots[0].x, z: pots[0].z },
     burn: { x: pots[0].x, z: pots[0].z + 5 },
     front: { x: 0, z: tall ? (two ? 25 : 22) : 13 },
+    work: { x: 0, z: tall ? 33 : 22.5 },
+    aside: { x: tall ? 20.5 : 30, z: rz * (tall ? 0.6 : 0.58) },
     board: line(boardZ),
     board2: two ? line(boardZ + BOARD_ROW) : [],
     seats,
@@ -102,7 +121,7 @@ export function studLayout(players: number, tall: boolean): TableLayout {
   const l = { ...tableLayout(players, tall), stud: true };
   if (!tall) return l;
   const left = Math.ceil(players / 2);
-  const step = Math.min(14.8, 44 / Math.max(left - 1, 1));
+  const step = Math.min(22, 44 / Math.max(left - 1, 1));
   const low = -20 + (step * (left - 1)) / 2;
   const seats = l.seats.map((_, i) => {
     const z = i < left ? low - i * step : low - (players - 1 - i + (players % 2) / 2) * step;

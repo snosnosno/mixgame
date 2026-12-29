@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { prettyCard } from "@/poker/core/cards";
 import { handTitle, highName, type Lang } from "@/poker/eval/describe";
 import { smallBlind } from "@/dealing/betting";
+import { tied } from "@/dealing/cut";
 import type { DealState } from "@/dealing/deal";
 import { inMiddle } from "@/dealing/handSpots";
 import { faceUp } from "@/dealing/stud";
@@ -59,6 +60,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
   };
   /** What lies beside a pot. */
   const beside = (pot: number) => (pot === now ? low + second : 0);
+  const shares = tied(s);
   const cleared = s.step === "sweep" || s.step === "button" || s.step === "done";
   return [
     ...s.stacks.map((_, seat) => {
@@ -79,7 +81,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
     }),
     // Named from the first card on; the shuffle needs that part of the cloth.
     ...(shuffling ? [] : [s.pots[0] ?? 0, ...s.pots.slice(1)]).flatMap((amount, k) =>
-      (amount === 0 && k > 0) || (cut(k) && amount === beside(k))
+      (amount === 0 && k > 0) || (cut(k) && amount === beside(k)) || (shares && k === now)
         ? []
         : [
             <div key={`pot${k}`} data-at={`pot:${k}`} className={`${box} !flex-row gap-1 bg-black/65 text-white`}>
@@ -99,6 +101,12 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
             </div>,
           ],
     ),
+    ...(shares?.left ?? []).map(({ seat, amount }) => (
+      <div key={`share${seat}`} data-at={`share:${seat}`} className={`${box} bg-black/65 text-white`}>
+        <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
+        <span className="text-gold-300">{money(amount)}</span>
+      </div>
+    )),
     ...(shuffling
       ? []
       : [

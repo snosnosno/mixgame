@@ -3,29 +3,23 @@
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
-import { shares, type Row } from "@/dealing/chipWork";
+import type { Row } from "@/dealing/chipWork";
 import type { DeskScene } from "./deskScene";
 
-/** Stacks of chips up close, to be cut by hand. `names`: the winners a pot is cut for. Other `start` rows are laid out afresh. `count`: piles are cut at the right number by themselves. */
-export function ChipDesk({ start, names, count = false, onRows }: { start: readonly Row[]; names?: readonly string[]; count?: boolean; onRows: (rows: readonly Row[]) => void }) {
+/** Stacks of chips up close, cut into even piles to be counted. Other `start` rows are laid out afresh. */
+export function ChipDesk({ start, onRows }: { start: readonly Row[]; onRows?: (rows: readonly Row[]) => void }) {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const scene = useRef<DeskScene | null>(null);
   const [hand, setHand] = useState("");
   const [failed, setFailed] = useState(false);
-  /** The stack just cut, or what each winner has now. */
-  const say = (rows: readonly Row[], row: number) => {
-    const { value, left, piles } = rows[row];
-    const cut = names ? shares(rows).map((n, k) => `${names[k]} ${n.toLocaleString("en-US")}`) : piles;
-    setHand(fill(t("chipCutNow"), { value: value.toLocaleString("en-US"), left, piles: cut.join(", ") || "0" }));
-  };
   const changed = useEffectEvent((rows: readonly Row[], row: number) => {
-    say(rows, row);
-    onRows(rows);
+    const { value, left, piles } = rows[row];
+    setHand(fill(t("chipCutNow"), { value: value.toLocaleString("en-US"), left, piles: piles.join(", ") || "0" }));
+    onRows?.(rows);
   });
-  const inHand = useEffectEvent((rows: readonly Row[], row: number, n: number) => (names ? say(rows, row) : setHand(fill(t("chipHand"), { value: rows[row].value.toLocaleString("en-US"), n }))));
-  const split = names !== undefined;
+  const inHand = useEffectEvent((rows: readonly Row[], row: number, n: number) => setHand(fill(t("chipHand"), { value: rows[row].value.toLocaleString("en-US"), n })));
 
   useEffect(() => {
     if (scene.current) {
@@ -38,9 +32,7 @@ export function ChipDesk({ start, names, count = false, onRows }: { start: reado
     import("./deskScene")
       .then(({ DeskScene }) => {
         if (gone || !canvas.current || !labels.current) return;
-        scene.current = new DeskScene({ canvas: canvas.current, labels: labels.current, rows: start, split, count, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches, onRows: (r, i) => changed(r, i), onHand: (r, i, n) => inHand(r, i, n) });
-        // A pot is cut on the desk alone; a count is typed.
-        if (split) canvas.current.focus({ preventScroll: true });
+        scene.current = new DeskScene({ canvas: canvas.current, labels: labels.current, rows: start, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches, onRows: (r, i) => changed(r, i), onHand: (r, i, n) => inHand(r, i, n) });
       })
       .catch((e: unknown) => {
         console.error("Chip desk failed to start:", e);
@@ -49,7 +41,7 @@ export function ChipDesk({ start, names, count = false, onRows }: { start: reado
     return () => {
       gone = true;
     };
-  }, [start, split, count]);
+  }, [start]);
 
   useEffect(
     () => () => {
@@ -62,19 +54,13 @@ export function ChipDesk({ start, names, count = false, onRows }: { start: reado
   const onKey = (e: KeyboardEvent) => {
     if (scene.current?.key(e.key)) e.preventDefault();
   };
-  const name = "absolute left-0 top-0 whitespace-nowrap rounded-md bg-black/60 px-1.5 text-xs font-bold leading-5 text-white tabular";
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
-      <canvas ref={canvas} tabIndex={0} role="application" aria-label={t(split ? "chipDeskSplitSr" : "chipDeskSr")} data-desk onKeyDown={onKey} className="absolute inset-0 h-full w-full cursor-grab touch-none select-none outline-none -outline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-300 active:cursor-grabbing" />
+      <canvas ref={canvas} tabIndex={0} role="application" aria-label={t("chipDeskSr")} data-desk onKeyDown={onKey} className="absolute inset-0 h-full w-full cursor-grab touch-none select-none outline-none -outline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-300 active:cursor-grabbing" />
       <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden">
         {start.map((r, i) => (
-          <span key={r.value} data-at={`row:${i}`} className={name}>
+          <span key={r.value} data-at={`row:${i}`} className={CHIP_NAME}>
             {r.value.toLocaleString("en-US")}
-          </span>
-        ))}
-        {names?.map((n, k) => (
-          <span key={k} data-at={`pile:${k}`} className={name}>
-            {n}
           </span>
         ))}
       </div>
@@ -85,3 +71,6 @@ export function ChipDesk({ start, names, count = false, onRows }: { start: reado
     </div>
   );
 }
+
+/** A name kept beside some chips by their scene. */
+export const CHIP_NAME = "absolute left-0 top-0 whitespace-nowrap rounded-md bg-black/60 px-1.5 text-xs font-bold leading-5 text-white tabular";
