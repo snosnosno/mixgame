@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { MessageKey } from "@/i18n/messages";
 import { cardsOn, nextBoard } from "@/dealing/boards";
+import type { Row } from "@/dealing/chipWork";
 import { choices, type Choice } from "@/dealing/choices";
 import { maySum, nextSeat, perform, type DealAction, type DealMistake, type DealOutcome, type DealState, type DealStep } from "@/dealing/deal";
 import { byHand, noteOf, report, stageOf, type Note } from "@/dealing/report";
@@ -18,6 +19,7 @@ import type { Result } from "./HandResult";
 import { PotSizeTask } from "./PotSizeTask";
 import { PotTask } from "./PotTask";
 import { dealStepKey, mistakeKey, stepBoard } from "./stepKey";
+import { chipLabels, TableChips } from "./TableChips";
 import { PotList, TableLabels } from "./TableLabels";
 import type { DealingScene } from "./scene";
 
@@ -26,7 +28,7 @@ const HINT_AFTER = 2;
 const NOTE_MS = 2600;
 /** The button slides into place before the result comes up. */
 const END_MS = 900;
-/** Steps done on a desk over the table. */
+/** Steps where chips are worked with: on a desk over the table, or in front of the dealer. */
 const DESK: readonly DealStep[] = ["count", "potSize", "change", "halve", "split"];
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
@@ -45,13 +47,20 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const [failed, setFailed] = useState(false);
   /** The move picked with the arrow keys. */
   const [picked, setPicked] = useState<string | null>(null);
-  /** The desk a pot is cut on (`for`: which one), or laid aside to see the cards again. */
+  /** The pot being cut in front of the dealer (`for`: which one), or left there to see the cards again. */
   const [cutting, setCutting] = useState({ for: "", open: false });
+  /** The chips in front of the dealer (`for`: which work), and the stack last touched. */
+  const [chips, setChips] = useState<{ for: string; rows: readonly Row[]; row: number } | null>(null);
   /** The pots are worked out on the desk instead (`turns`: in which round). */
   const [sums, setSums] = useState<number | null>(null);
 
+  const canSum = state !== null && maySum(state);
+  const sumOpen = canSum && sums === state.turns;
+  const chipWork = state && (sumOpen || DESK.includes(state.step)) ? `${state.step}${state.payouts.length}${state.half ?? ""}${state.boardOn ?? ""}` : "";
+
   // A tap on the pot does what the button does.
   const openCut = useEffectEvent(() => setCutting({ for: chipWork, open: true }));
+  const moved = useEffectEvent((rows: readonly Row[], row: number) => setChips({ for: chipWork, rows, row }));
 
   useEffect(() => {
     let gone = false;
@@ -75,7 +84,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     import("./scene")
       .then(({ DealingScene }) => {
         if (gone || !canvas.current || !labels.current) return;
-        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, onCut: () => openCut(), reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, onCut: () => openCut(), onChips: (rows, row) => moved(rows, row), reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
         began.current = performance.now();
         setState(current);
         canvas.current.focus({ preventScroll: true });
@@ -117,6 +126,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     setPicked(name(list[(i + list.length) % list.length]));
   };
   const onKey = (e: KeyboardEvent) => {
+    if (scene.current?.workKey(e.key)) return e.preventDefault();
     const step = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at < 0 ? -1 : at - 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
     if (list.length === 0 || (step === undefined && e.key !== "Enter" && e.key !== " ")) return;
     e.preventDefault();
@@ -140,9 +150,6 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   };
 
   // Chip work takes its focused button or number pad away with it: the keyboard goes on at the table.
-  const canSum = state !== null && maySum(state);
-  const sumOpen = canSum && sums === state.turns;
-  const chipWork = state && (sumOpen || DESK.includes(state.step)) ? `${state.step}${state.payouts.length}${state.half ?? ""}${state.boardOn ?? ""}` : "";
   useEffect(() => {
     if (document.activeElement !== document.body) return;
     canvas.current?.focus({ preventScroll: true });
@@ -150,8 +157,11 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const toCut = state?.step === "split" || state?.step === "halve";
   const cutOpen = toCut && cutting.for === chipWork && cutting.open;
   useEffect(() => {
-    if (cutOpen) canvas.current?.parentElement?.querySelector<HTMLElement>("canvas[data-desk]")?.focus({ preventScroll: true });
-  }, [cutOpen]);
+    if (!toCut) return;
+    scene.current?.workOn(cutOpen);
+    if (cutOpen) canvas.current?.focus({ preventScroll: true });
+  }, [toCut, cutOpen]);
+  const atChips = state && chips?.for === chipWork && (state.step === "change" || cutOpen) ? chips : null;
 
   const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), k: state.step === "pots" ? state.pots.length - 1 : cardsOn(state, nextBoard(state) ?? "board").length + 1 }) : t("dealLoading");
 
@@ -163,7 +173,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
         ref={canvas}
         tabIndex={0}
         role="application"
-        aria-label={t("dealTableSr")}
+        aria-label={t(atChips ? (state?.step === "change" ? "chipDeskChangeSr" : "chipDeskSplitSr") : "dealTableSr")}
         data-step={state?.step}
         data-board={state?.board.length}
         data-board2={state?.board2.length}
@@ -173,16 +183,13 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
       />
       <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden">
         {state && TableLabels({ s: state, t, lang })}
+        {state && atChips && chipLabels(state, atChips.rows, t)}
       </div>
-      {state && <PotList s={state} />}
+      {state && !atChips && <PotList s={state} />}
       {state?.step === "potSize" && <PotSizeTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} />}
       {sumOpen && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
-      {/* A shared pot is cut when the dealer has read the cards; the desk keeps its chips while it is aside. */}
-      {state && (state.step === "count" || state.step === "change" || (toCut && cutting.for === chipWork)) && (
-        <div className={toCut && !cutOpen ? "hidden" : undefined}>
-          <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />
-        </div>
-      )}
+      {state?.step === "count" && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
+      {state && atChips && <TableChips key={chipWork} s={state} rows={atChips.rows} row={atChips.row} act={(a) => scene.current?.act(a)} />}
       {state && state.board.length > 0 && <p className="sr-only">{`${t(state.spec.boards === 2 ? "dealTop" : "dealBoard")}: ${state.board.map(prettyCard).join(" ")}`}</p>}
       {state && state.board2.length > 0 && <p className="sr-only">{`${t("dealBottom")}: ${state.board2.map(prettyCard).join(" ")}`}</p>}
       {/* On its side, a split has two buttons up there: the notes go under them. */}

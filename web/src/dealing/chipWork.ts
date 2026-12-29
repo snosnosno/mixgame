@@ -37,9 +37,16 @@ export function handful(amount: number): Stack[] {
 export const float = (chip: number): Stack[] => [{ value: 1000, count: 6 }, { value: 500, count: 6 }, { value: 100, count: 12 }].filter((s) => s.value < chip);
 
 /** A pot already broken down so that every winner's share can be made up; odd chips are left over. */
+const BIGGEST = 25000;
+/** The fewest chips, without those the table has not got. */
+function onTable(amount: number): Stack[] {
+  const big = Math.floor(amount / BIGGEST);
+  return [...(big > 0 ? [{ value: BIGGEST, count: big }] : []), ...fewest(amount).filter((s) => s.value < BIGGEST)];
+}
+
 export function splitStacks(amount: number, winners: number): Stack[] {
   const share = Math.floor(amount / winners / MIN_CHIP) * MIN_CHIP;
-  const one = winners === 2 ? handful(share) : fewest(share);
+  const one = winners === 2 ? handful(share) : onTable(share);
   const odd = (amount - share * winners) / MIN_CHIP;
   const all = one.map((s) => ({ ...s, count: s.count * winners + (s.value === MIN_CHIP ? odd : 0) }));
   return odd > 0 && all.every((s) => s.value !== MIN_CHIP) ? [...all, { value: MIN_CHIP, count: odd }] : all;
@@ -58,9 +65,6 @@ export function pull(row: Row, n: number): Row {
   const piles = at < row.piles.length ? row.piles.map((p, i) => (i === at ? p + take : p)) : [...row.piles, take];
   return { ...row, left: row.left - take, piles };
 }
-
-/** Pile `i` goes back onto its stack. */
-export const undo = (row: Row, i: number): Row => ({ ...row, left: row.left + row.piles[i], piles: row.piles.filter((_, k) => k !== i) });
 
 /** How many chips each winner can still get from a stack. */
 export const rounds = (row: Row) => Math.floor(row.left / row.piles.length);

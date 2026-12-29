@@ -102,7 +102,7 @@ export function choices(s: DealState): Choice[] {
   }
   const seats = s.hands.map((_, i) => i);
   switch (s.step) {
-    // Chips are counted and cut on the desk, which has keys of its own.
+    // Chips are counted and cut with keys of their own.
     case "count":
     case "potSize":
     case "change":

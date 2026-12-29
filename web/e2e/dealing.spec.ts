@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectedAction, maySum, mayShow, owing, perform, rightPots, takesAll, type DealState } from "../src/dealing/deal";
 import { nextParts } from "../src/dealing/showdown";
 import { betChips, potWork } from "../src/dealing/potWork";
-import { dealHand } from "../src/dealing/scenario";
+import { dealHand, type Scenario } from "../src/dealing/scenario";
 import { getVariant } from "../src/poker/variants/registry";
 
 const HOLDEM = getVariant("nlhe");
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** A digit whose hand of `kind` comes to `step`. */
-const comesTo = (step: string, kind: "allIn" | "split" | "sidePot", ok: (s: DealState) => boolean = () => true) =>
+const comesTo = (step: string, kind: Scenario, ok: (s: DealState) => boolean = () => true) =>
   Array.from({ length: 36 }, (_, d) => d).find((d) => {
     let s = dealHand(HOLDEM, 6, kind, d.toString(36).repeat(8));
     for (let a = expectedAction(s); a && s.step !== step; a = expectedAction(s)) s = perform(s, a).state;
@@ -398,9 +398,9 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   expect(errors).toEqual([]);
 });
 
-/** The desk with the chips at rest: how many are in each stack, and pulling `n` off stack `row` by hand. */
-const chipDesk = (page: Page) => {
-  const desk = page.locator("canvas[data-desk]");
+/** The chips at rest, on the desk or (`table`) in front of the dealer: how many are in each stack, and pulling `n` off stack `row` by hand. */
+const chipDesk = (page: Page, table = false) => {
+  const desk = page.locator(table ? "canvas[data-left]" : "canvas[data-desk]");
   const left = async () => {
     await expect(desk).toHaveAttribute("data-busy", "false", { timeout: 20_000 });
     return (await desk.getAttribute("data-left"))!.split(",").map(Number);
@@ -503,7 +503,7 @@ test("3D dealing: a side pot pushed at once still leaves the shared pot to be cu
   await drag(await at("grab"), await at("aim"));
   await expect(table).toHaveAttribute("data-step", "split");
   await page.getByRole("button", { name: "팟 나누기" }).click();
-  await expect(page.locator("canvas[data-desk]")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("canvas[data-left]")).toBeVisible({ timeout: 10_000 });
 });
 
 /** A digit whose Omaha hand has a pot bet, how much the first one is, and how many players show. */
@@ -584,7 +584,7 @@ test("3D dealing: a PLO8 pot is cut into high and low by hand, the odd chip to t
   await autoUntil(/^halve$/);
   await expect(page.getByText("로우가 있습니다")).toBeVisible();
   await page.getByRole("button", { name: "팟 나누기" }).click();
-  const { desk, left, cut } = chipDesk(page);
+  const { desk, left, cut } = chipDesk(page, true);
   await expect(desk).toBeFocused({ timeout: 20_000 });
   await expect(page.locator("[data-at^=pile]")).toHaveText(["하이", "로우"]);
   for (const row of (await left()).keys()) await cut(row, 30);
@@ -692,17 +692,17 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
   test.setTimeout(120_000);
   const { table, at, autoUntil } = await open(page, "split", 6, comesTo("split", "split"));
   await autoUntil(/^split$/);
-  // The hands are read first; the desk comes when it is asked for.
+  // The hands are read first; the chips come when they are asked for.
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(page.locator("canvas[data-desk]")).toHaveCount(0);
+  const { desk, left, cut } = chipDesk(page, true);
+  await expect(desk).toHaveCount(0);
   await page.mouse.click(...(await at("aim")));
-  await expect(page.locator("canvas[data-desk]")).toBeFocused({ timeout: 20_000 });
-  const { desk, left, cut } = chipDesk(page);
+  await expect(desk).toBeFocused({ timeout: 20_000 });
   const counts = await left();
-  // Named once the desk is open.
+  // Named once the chips are there.
   const winners = await page.locator("[data-at^=pile]").count();
   expect(winners).toBeGreaterThan(1);
-  // Read again from the desk: that button lies on nothing else.
+  // The button to read the cards again lies on nothing else.
   const box = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!;
   const [read, ready] = [await box("카드 보기"), await box("다 나눴습니다")];
   expect(read.y >= ready.y + ready.height || read.y + read.height <= ready.y).toBe(true);
@@ -718,9 +718,9 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
   await level();
   expect((await left())[last]).toBeLessThan(counts[last]);
   await Promise.all([says(page, "나누지 않은 칩이 있습니다"), page.getByRole("button", { name: "다 나눴습니다" }).click()]);
-  // The cards seen again: the desk keeps its chips, and the keyboard goes on there. One back from everyone, one more for everyone.
+  // The cards seen again: the chips stay as they are, and the keyboard goes on there. One back from everyone, one more for everyone.
   await page.getByRole("button", { name: "카드 보기" }).click();
-  await expect(desk).toBeHidden();
+  await expect(page.locator("[data-at^=pile]")).toHaveCount(0);
   await page.getByRole("button", { name: "팟 나누기" }).click();
   await expect(desk).toBeFocused();
   const some = (await left())[last];
@@ -761,6 +761,10 @@ test("3D dealing: a shared pot is cut into equal stacks by hand, then pushed", a
     await autoUntil(/^push$/);
   }
   await expect(table).toHaveAttribute("data-step", "push");
+  // The deck had made room for the chips: it is back where the cards are swept to.
+  await autoUntil(/^sweep$/);
+  const [deck, aim] = [await at("deck"), await at("aim")];
+  expect(Math.hypot(deck[0] - aim[0], deck[1] - aim[1])).toBeLessThan(3);
 });
 
 test("chip counting: ten stacks, cut with the finger or the keyboard, then the result", async ({ page }) => {
@@ -821,6 +825,52 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
   await expect(page.getByText("9/10")).toBeVisible();
   await expect(page.getByText("2/10")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("3D dealing: change is made on the table by tapping the stacks, and pushed up to the player", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { table, autoUntil } = await open(page, "showdown", 6, comesTo("change", "showdown"));
+  await autoUntil(/^change$/);
+  const { desk, left, values } = chipDesk(page, true);
+  // It opens by itself, once the big chip has been seen.
+  await expect(desk).toHaveCount(1, { timeout: 20_000 });
+  const start = await left();
+  const [chip, bet] = (await page.locator("[data-at=paid]").innerText()).replaceAll(",", "").match(/\d+/g)!.map(Number);
+  const at = async (row: number) => {
+    await left();
+    const box = (await desk.boundingBox())!;
+    const [x, y] = (await desk.getAttribute("data-stacks"))!.split(";")[row].split(",").map(Number);
+    return [box.x + x, box.y + y] as const;
+  };
+  const pile = page.locator("[data-at='pile:0']");
+  const push = async (row: number) => {
+    const y = (await at(row))[1];
+    const box = (await pile.boundingBox())!;
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 130, { steps: 6 });
+    await page.mouse.up();
+  };
+  // One chip too few is pushed over: it comes back, and nothing is lost.
+  let rest = chip - bet;
+  const taps = (await values()).flatMap((v, row) => {
+    const n = Math.min(Math.floor(rest / v), start[row]);
+    rest -= n * v;
+    return Array.from({ length: n }, () => row);
+  });
+  expect(rest).toBe(0);
+  for (const row of taps.slice(0, -1)) await page.mouse.click(...(await at(row)));
+  if (taps.length > 1) {
+    await push(taps[0]);
+    await expect(page.locator("p[role=status]")).toHaveText(/./);
+    await expect(table).toHaveAttribute("data-step", "change");
+  }
+  await page.mouse.click(...(await at(taps.at(-1)!)));
+  await expect(pile).toContainText((chip - bet).toLocaleString("en-US"));
+  await push(taps[0]);
+  await expect(table).not.toHaveAttribute("data-step", "change");
+  await expect(desk).toHaveCount(0);
 });
 
 test("chip counting: the desk works out no reflections, which froze the page for seconds without a GPU", async ({ page }) => {
@@ -976,7 +1026,7 @@ test("3D dealing: the odd chip of a shared pot is dragged to the winner who gets
   const { table, autoUntil } = await open(page, "split", 6, digit);
   await autoUntil(/^split$/);
   await page.getByRole("button", { name: "팟 나누기" }).click();
-  const { desk, left, cut } = chipDesk(page);
+  const { desk, left, cut } = chipDesk(page, true);
   const counts = await left();
   for (const row of counts.keys()) await cut(row, 30);
   await expect(page.getByText("남은 칩은 받을 사람에게 끌어다 주세요")).toBeVisible();

@@ -3,6 +3,7 @@ import type { TableLayout } from "@/dealing/layout";
 import type { DealAction, DealOutcome, DealState } from "@/dealing/deal";
 import type { Sample, Vec } from "@/dealing/pitch";
 import type { PotPile } from "@/dealing/showdown";
+import type { Row } from "@/dealing/chipWork";
 import type { Card3D } from "./card";
 
 export interface Options {
@@ -14,6 +15,8 @@ export interface Options {
   perform: (a: DealAction) => DealOutcome;
   /** A pot that has to be cut was tapped. */
   onCut: () => void;
+  /** Chips were moved in front of the dealer; `row`: the stack they came from. */
+  onChips: (rows: readonly Row[], row: number) => void;
   reduced: boolean;
 }
 export interface Motion {
@@ -29,6 +32,8 @@ export interface Held {
   what: "open" | "card" | "front" | "pile" | "hand" | "chips" | PotPile;
   /** The seat of the hand or of the uncalled chips, or the number of the pot. */
   n: number;
+  /** Whose share of a cut pot it is. */
+  share?: number;
   card: Card3D | null;
   /** Where an open card was picked up. */
   home?: Vector3;
