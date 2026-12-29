@@ -35,3 +35,11 @@ ORACLE_SCALE=10 npm test   # 오라클 교차검증 판 수 10배
 - 사용자에게 보이는 문구는 `web/src/i18n/messages.ts`에 한/영을 함께 추가합니다. 예외: 핸드 이름(풀하우스, 7-5 로우, 3장 바두기 …)은 엔진이 만들므로 `web/src/poker/eval/describe.ts`에 한/영을 둡니다(엔진은 i18n에 의존하지 않음). 규칙 가이드(`/learn/`)의 긴 글은 `web/src/i18n/learn.ts`에 한/영을 함께 두고, 글 속 계산 예시는 `learn.test.ts`가 엔진으로 검증합니다. 약관·환불·개인정보 처리방침은 `web/src/i18n/legal.ts`, 보드 리딩 가이드는 `web/src/i18n/guides.ts`에 둡니다. 문구의 `{이름}` 자리는 `web/src/i18n/fill.ts`의 `fill`로 채웁니다.
 - UI를 바꿨다면 Playwright로 모바일 390px와 데스크톱 1280px 스크린샷을 찍어 확인합니다(Chromium 사전 설치됨).
 - 사용자와는 한국어로 대화합니다.
+
+## 정리 규칙
+- 작업 폴더(git worktree)는 저장소 폴더의 `.claude/worktrees/` 안에만 만듭니다. 바탕 화면이나 저장소 밖에는 만들지 않습니다.
+- PR이 병합되고 배포가 필요하면 배포 확인까지 끝난 뒤, 그 작업 폴더와 로컬 브랜치를 바로 지웁니다.
+- 스크린샷, 로그, 임시 스크립트는 임시 폴더에만 두고, 남길 것만 저장소에 넣습니다.
+- 지우기 전에 main 반영 여부, 커밋 안 된 수정, 다른 작업에서 쓰는지를 확인합니다. 하나라도 걸리면 지우지 않고 사용자에게 묻습니다.
+- 배포용으로 받은 빌드(`web-out`)는 배포를 확인한 뒤 지웁니다.
+- `gh-pages` 브랜치는 옛 주소를 dealermaster.site로 보내므로 지우지 않습니다. `archive/flutter-app`은 옛 Flutter 코드 보관용입니다.
