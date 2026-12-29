@@ -6,7 +6,7 @@ import { bestHandFor } from "@/poker/showdown";
 import type { HighRule, LowRule, VariantSpec } from "@/poker/variants/spec";
 import { live } from "./betting";
 import { boardCards } from "./boards";
-import { expectedAction, perform, startDeal, type DealState } from "./deal";
+import { expectedAction, perform, ranOut, startDeal, type DealState } from "./deal";
 import { drawSplit } from "./drawSplit";
 import { potsOf } from "./showdown";
 import { isStud, STRUCTURES, type LimitStakes } from "./stud";
@@ -20,10 +20,10 @@ const MAX_TURNS = { board: 30, limit: 38 };
 const MAX_POTS = 3;
 const TRIES = 20_000;
 
-/** Runs the hand to the end without a mistake. Seven stud players can run out of cards: it stops there. */
+/** Runs the hand to the end without a mistake. Seven stud players, or six who change nearly everything, can run out of cards: it stops there. */
 export function playOut(start: DealState): DealState {
   let s = start;
-  for (let a = expectedAction(s); a && (a.type !== "card" || s.stub.length > 0); a = expectedAction(s)) s = perform(s, a).state;
+  for (let a = expectedAction(s); a && !ranOut(s, a); a = expectedAction(s)) s = perform(s, a).state;
   return s;
 }
 

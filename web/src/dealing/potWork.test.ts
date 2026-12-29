@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectedAction, maySum, perform, rightPots, type DealState } from "./deal";
+import { expectedAction, mayShow, maySum, perform, rightPots, type DealState } from "./deal";
 import { betChips, chipsIn, moveChips, potWork, wrongPots, type BetChip } from "./potWork";
 import { dealHand } from "./scenario";
 import { getVariant } from "@/poker/variants/registry";
@@ -109,10 +109,11 @@ describe("making the pots on the table", () => {
       if (s.cut) continue;
       cuts++;
       const out = s.front.flatMap((f, i) => (f > 0 ? [i] : []));
-      const least = Math.min(...out.map((i) => s.front[i]));
+      // A fold that ended the betting leaves its chips out: they are cut too, but it is an all-in the others are matched to.
+      const least = Math.min(...out.filter((i) => !s.table.seats[i].folded).map((i) => s.front[i]));
       for (const seat of out) {
         const r = perform(s, { type: "match", seat });
-        expect(r.mistake).toBe(s.front[seat] === least ? null : "notShortest");
+        expect(r.mistake).toBe(s.front[seat] === least && !s.table.seats[seat].folded ? null : "notShortest");
         if (!r.mistake) expect(r.state.cut).toEqual(s.front.map((f) => Math.min(f, least)));
       }
       expect(perform(s, { type: "collect", seats: out })).toEqual({ state: s, mistake: "matchFirst" });
@@ -134,6 +135,46 @@ describe("making the pots on the table", () => {
       }
       expect(s.pots).toEqual([...start.pots.slice(0, -1), ...right(start)]);
     }
+  });
+
+  it("the shortest all-in pulled in, then the hands shown with the rest still out: the hand can always go on", () => {
+    let seen = 0;
+    for (const game of ["nlhe", "badugi", "27sd"] as const)
+      for (const players of [4, 5, 6])
+        for (let i = 0; i < 25; i++) {
+          let s = dealHand(getVariant(game), players, "sidePot", `rp${i}`);
+          for (let a = expectedAction(s); a && !(a.type === "match" && mayShow(s)); a = expectedAction(s)) s = perform(s, a).state;
+          const first = expectedAction(s);
+          if (first?.type !== "match") continue;
+          s = perform(s, { type: "collect", seats: [first.seat] }).state;
+          while (mayShow(s)) {
+            const seat = s.shown.findIndex((v, k) => !v && !perform(s, { type: "show", seat: k }).mistake);
+            if (seat < 0) break;
+            s = perform(s, { type: "show", seat }).state;
+          }
+          if (s.step === "pots") seen++;
+          for (let a = expectedAction(s); a; a = expectedAction(s)) {
+            const { state, mistake } = perform(s, a);
+            expect(mistake, `${game} ${players} ${i} ${JSON.stringify(a)}`).toBeNull();
+            s = state;
+          }
+          expect(s.step).toBe("done");
+        }
+    expect(seen).toBeGreaterThan(5);
+  });
+
+  it("folded chips pulled in alone do not cut the bets: the shortest all-in is still to be found", () => {
+    let seen = 0;
+    for (const first of all) {
+      const folded = first.front.flatMap((f, i) => (f > 0 && first.table.seats[i].folded ? [i] : []));
+      if (first.cut || folded.length === 0) continue;
+      const { state, mistake } = perform(first, { type: "collect", seats: [folded[0]] });
+      if (mistake) continue;
+      seen++;
+      expect(state.cut).toBeNull();
+      expect(expectedAction(state)).toEqual(expectedAction(first));
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it("once a pot is made the rest is not worked out any more", () => {

@@ -18,6 +18,8 @@ export interface Options {
   onCut: () => void;
   /** Chips were moved in front of the dealer; `row`: the stack they came from. */
   onChips: (rows: readonly Row[], row: number) => void;
+  /** Draw games: the stub was spread to be counted, or put together again. */
+  onStub: (spread: boolean) => void;
   reduced: boolean;
 }
 export interface Motion {
@@ -26,12 +28,14 @@ export interface Motion {
   step: (u: number) => void;
   end?: () => void;
 }
+/** Draw games: cards picked up together. */
+export type Bunch = "loose" | "laid" | "apart" | Scoop;
 export interface Held {
   pointer: number;
   samples: Sample[];
-  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, cards thrown in for new ones, the burns or the muck to be shuffled in, bets, a pot, or a part of one. */
-  what: "open" | "loose" | Scoop | "card" | "front" | "pile" | "hand" | "chips" | PotPile;
-  /** The seat of the hand or of the uncalled chips, or the number of the pot. */
+  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, a bunch, bets, a pot, or a part of one. */
+  what: "open" | Bunch | "card" | "front" | "pile" | "hand" | "chips" | PotPile;
+  /** The seat of the hand, of the cards thrown in or of the uncalled chips, or the number of the pot. */
   n: number;
   /** Whose share of a cut pot it is. */
   share?: number;
@@ -43,8 +47,10 @@ export interface Held {
   from: number;
   /** How long the finger has not moved, as of when. */
   still: { ms: number; at: number };
-  start: Vec;
+  start: Sample;
   at: Vec;
+  /** It has been away from where it was picked up: put back there, it is no tap. */
+  moved: boolean;
 }
 
 /** A part of the hand with its own way of handling the cards: it gets the fingers instead of the table. */

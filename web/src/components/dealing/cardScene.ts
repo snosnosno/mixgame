@@ -1,8 +1,8 @@
 import { Vector3 } from "three";
-import { muckCards, type Scoop } from "@/dealing/draw";
+import { DRAWING, muckCards, type Scoop } from "@/dealing/draw";
 import type { DealAction, DealOutcome, Place } from "@/dealing/deal";
 import { handSpot } from "@/dealing/handSpots";
-import { CARD } from "@/dealing/layout";
+import { CARD, stubSpot } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
 import { PREP } from "@/dealing/shuffle";
 import { faceUp } from "@/dealing/stud";
@@ -12,7 +12,7 @@ import { glide, pitch, takeBack, type Rest } from "./cardMoves";
 import { playCardSound } from "./cardSound";
 import { CleanupStage } from "./cleanupStage";
 import { rippling } from "./renderer";
-import type { Held } from "./sceneTypes";
+import type { Bunch, Held } from "./sceneTypes";
 import { ShuffleStage } from "./shuffleStage";
 import { TableScene } from "./tableScene";
 
@@ -82,20 +82,20 @@ export abstract class CardScene extends TableScene {
     this.move(420, rippling(this.ripple, p));
   }
 
-  private toMuck(cards: readonly Card3D[]) {
+  private toPile(cards: readonly Card3D[], pile: "muck" | "apart" = "muck") {
     playCardSound("spread");
     for (const card of cards) {
-      const k = this.cardsAt("muck").length;
-      this.placed.set(card, "muck");
-      this.glide(card, { to: this.spot("muck", k), y: CARD.t * (0.7 + k * 1.3), yaw: ((k * 7) % 11) * 0.28, roll: Math.PI }, 300);
+      const k = this.cardsAt(pile).length;
+      this.placed.set(card, pile);
+      this.glide(card, { to: this.spot(pile, k), y: CARD.t * (0.7 + k * 1.3), yaw: ((k * 7) % 11) * 0.28, roll: Math.PI }, 300);
     }
   }
 
   /** A folded hand is cleared away. */
   protected muck(seat: number) {
-    const { state, mistake } = this.run({ type: "muck", seat, hand: true });
+    const { state, mistake } = this.run({ type: "muck", seat });
     if (mistake) return this.settleHand(seat);
-    this.toMuck(this.cardsAt(seat));
+    this.toPile(this.cardsAt(seat));
     this.bank.show(state);
   }
 
@@ -103,38 +103,111 @@ export abstract class CardScene extends TableScene {
 
   /** The player asked throws in the cards they do not want, face down, or knocks to keep them all. */
   protected throwOut(seat: number) {
-    const { loose } = this.state.draw!;
+    const loose = this.state.draw!.loose[seat];
+    const place = `loose:${seat}` as const;
     const out = this.cardsAt(seat).filter((c) => loose.includes(c.code));
     if (out.length === 0) {
       playCardSound("knock");
       return this.ring(this.layout.seats[seat]);
     }
     playCardSound("pitch");
-    for (const card of out) this.placed.set(card, "loose");
-    out.forEach((card, k) => this.glide(card, { to: this.spot("loose", k), y: CARD.t * (0.7 + k * 1.3), yaw: card.rotation.y + (k - 1) * 0.08, roll: Math.PI }, 300));
+    for (const card of out) this.placed.set(card, place);
+    out.forEach((card, k) => this.glide(card, { to: this.spot(place, k), y: CARD.t * (0.7 + k * 1.3), yaw: card.rotation.y + (k - 1) * 0.08, roll: Math.PI }, 300));
     this.settleHand(seat);
   }
 
-  /** What was thrown in goes into the muck; false when it is not time for that. */
-  protected clearLoose(): boolean {
-    const cards = this.cardsAt("loose");
-    if (this.run({ type: "muck", seat: this.state.turn! }).mistake) return false;
-    this.toMuck(cards);
+  /** A new card is laid down in front of the dealer; when it is not time for that, it goes back. */
+  protected lay(card: Card3D) {
+    const k = this.cardsAt("laid").length;
+    if (this.run({ type: "lay" }).mistake) return this.takeBack(card);
+    this.placed.set(card, "laid");
+    this.stackDeck();
+    playCardSound("pitch");
+    navigator.vibrate?.(6);
+    this.glide(card, { to: this.spot("laid", k), y: CARD.t * (0.7 + k * 1.3), yaw: 0, roll: Math.PI }, 220);
+  }
+
+  /** The cards laid down are pushed to a player; false when that is wrong. */
+  protected give(seat: number): boolean {
+    const cards = this.cardsAt("laid");
+    if (this.run({ type: "give", seat }).mistake) return false;
+    playCardSound("spread");
+    for (const card of cards) this.placed.set(card, seat);
+    this.settleHand(seat, 320);
     return true;
   }
 
-  /** The cards that can be shuffled in from there. What was thrown in on this draw stays in the muck. */
+  /** What a player threw in is taken in, beside the muck; false when that is wrong. */
+  protected takeIn(seat: number, muck: boolean): boolean {
+    const cards = this.cardsAt(`loose:${seat}`);
+    if (this.run({ type: "apart", seat, ...(muck && { muck }) }).mistake) return false;
+    this.toPile(cards, "apart");
+    return true;
+  }
+
+  /** The draw is over: its discards go into the muck. */
+  protected merge(): boolean {
+    const cards = this.cardsAt("apart");
+    if (this.run({ type: "merge" }).mistake) return false;
+    this.toPile(cards);
+    return true;
+  }
+
+  /** The cards that can be shuffled in from there. */
   private spare(from: Scoop): Card3D[] {
     const codes = from === "burns" ? this.state.burns : muckCards(this.state);
     return this.cardsAt(from === "burns" ? "burn" : "muck").filter((c) => codes.includes(c.code));
   }
 
-  /** Draw games: cards under the finger that are picked up together. */
-  protected bunchAt(p: Vec): { what: "loose" | Scoop; cards: Card3D[] } | null {
-    const { step, draw } = this.state;
-    const near = (cards: readonly Card3D[]) => cards.some((c) => distance(c.position, p) < 5.5);
-    const bunches = step === "discard" ? [{ what: "loose" as const, cards: this.cardsAt("loose") }] : draw && step === "burn" ? (["burns", "muck"] as const).map((what) => ({ what, cards: this.spare(what) })) : [];
-    return bunches.find((b) => near(b.cards)) ?? null;
+  /** Before the burn of a draw the stub is spread face down, to see whether there are enough cards. Nothing is dealt by it. */
+  spreadStub() {
+    const { draw, step, stub, prep } = this.state;
+    if (!draw || step !== "burn" || prep < PREP.length || this.held || this.stub.length > 0) return;
+    this.finishMotions();
+    this.stub = stub.map(() => new Card3D("", this.back, this.back));
+    this.stub.forEach((card, k) => {
+      card.position.copy(this.deckTop.position);
+      this.scene.add(card);
+      this.glide(card, { to: stubSpot(this.layout, k, stub.length), y: CARD.t * (0.7 + k * 1.3), yaw: 0, roll: 0 }, 360);
+    });
+    this.deck.visible = this.deckTop.visible = false;
+    playCardSound("spread");
+    this.opt.onStub(true);
+  }
+
+  /** And put together again. */
+  gatherStub() {
+    const cards = this.stub;
+    if (cards.length === 0) return;
+    this.finishMotions();
+    this.stub = [];
+    for (const card of cards) this.glide(card, { to: this.deck.position, y: this.deckTop.position.y, yaw: 0, roll: 0 }, 240);
+    this.after(240, () => {
+      for (const card of cards) {
+        this.scene.remove(card);
+        card.dispose();
+      }
+    });
+    this.deck.visible = this.deckTop.visible = true;
+    playCardSound("square");
+    this.opt.onStub(false);
+  }
+
+  /** A draw is on, from asking the players to clearing up. */
+  protected get drawing() {
+    return this.state.draw !== null && DRAWING.includes(this.state.step);
+  }
+
+  /** Draw games: the cards under the finger that are picked up together. `n`: the seat that threw them in. */
+  protected bunchAt(p: Vec): { what: Bunch; n: number; cards: Card3D[] } | null {
+    if (!this.drawing) return null;
+    const bunches = [
+      ...(["laid", "apart"] as const).map((what) => ({ what, n: 0, cards: this.cardsAt(what) })),
+      ...this.state.hands.map((_, n) => ({ what: "loose" as const, n, cards: this.cardsAt(`loose:${n}`) })),
+      ...(this.state.step === "burn" ? (["burns", "muck"] as const).map((what) => ({ what, n: 0, cards: this.spare(what) })) : []),
+    ].map((b) => ({ ...b, off: Math.min(...b.cards.map((c) => distance(c.position, p))) }));
+    const near = bunches.reduce((a, b) => (b.off < a.off ? b : a));
+    return near.off < 5.5 ? near : null;
   }
 
   protected carryBunch(h: Held) {

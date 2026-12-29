@@ -55,6 +55,10 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   /** The pots are worked out on the desk instead (`turns`: in which round). */
   const [sums, setSums] = useState<number | null>(null);
 
+  /** Draw games: the stub lies spread to be counted. */
+  const [counting, setCounting] = useState(false);
+  const canCount = !!state?.draw && state.step === "burn";
+
   const canSum = state !== null && maySum(state);
   const sumOpen = canSum && sums === state.turns;
   const chipWork = state && (sumOpen || DESK.includes(state.step)) ? `${state.step}${state.payouts.length}${state.half ?? ""}${state.boardOn ?? ""}` : "";
@@ -85,7 +89,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
     import("./scene")
       .then(({ DealingScene }) => {
         if (gone || !canvas.current || !labels.current) return;
-        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, onCut: () => openCut(), onChips: (rows, row) => moved(rows, row), reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, perform: act, onCut: () => openCut(), onChips: (rows, row) => moved(rows, row), onStub: setCounting, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
         began.current = performance.now();
         setState(current);
         canvas.current.focus({ preventScroll: true });
@@ -156,7 +160,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   useEffect(() => {
     if (document.activeElement !== document.body) return;
     canvas.current?.focus({ preventScroll: true });
-  }, [chipWork]);
+  }, [chipWork, canCount]);
   const toCut = state?.step === "split" || state?.step === "halve";
   const cutOpen = toCut && cutting.for === chipWork && cutting.open;
   useEffect(() => {
@@ -169,13 +173,19 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
   const step = state ? fill(t(dealStepKey(state)), { n: stepNumber(state), a: half, all: start.spec.draws ?? "", k: state.step === "pots" ? state.pots.length - 1 : state.draw ? state.draw.round : cardsOn(state, nextBoard(state) ?? "board").length + 1 }) : t("dealLoading");
 
   const board = state && stepBoard(state);
-  /** What is played for, and at a draw how many cards are left: whether they are enough is for the dealer to see. */
+  /** What is played for, and how many cards are left once the dealer has spread them: whether they are enough is for the dealer to see. */
   const { stakes } = start;
   const facts = [
     // Not over the hands while they are read.
     ...(stakes && state?.prep === PREP.length && !state.shown.some(Boolean) ? [fill(t(state.draw ? "dealLimits" : "dealStakes"), { ante: money(stakes.ante), bringIn: money(stakes.bringIn), sb: money(stakes.sb), bb: money(stakes.small), small: money(stakes.small), big: money(stakes.big) })] : []),
-    ...(state?.draw && state.step === "burn" ? [fill(t("dealStub"), { n: state.stub.length })] : []),
+    ...(canCount && counting ? [fill(t("dealStub"), { n: state.stub.length })] : []),
   ].join(" · ");
+
+  const stubButton = (place: string) => (
+    <button type="button" className={`btn-ghost bg-black/45 ${place}`} onClick={() => (counting ? scene.current?.gatherStub() : scene.current?.spreadStub())}>
+      {t(counting ? "dealStubGather" : "dealStubSpread")}
+    </button>
+  );
 
   return (
     <div className="relative -mx-3 -mb-8 -mt-4 min-h-[420px] flex-1 overflow-hidden bg-[#0a0605] sm:mx-0 sm:mb-0 sm:rounded-3xl flat:-mb-8 flat:-mt-1 flat:min-h-0 flat:rounded-none">
@@ -230,6 +240,10 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
           {t("potOnDesk")}
         </button>
       )}
+      {canCount && stubButton("absolute bottom-2 right-3 hidden flat:block")}
+      <p aria-live="polite" className="sr-only">
+        {state && canCount && counting && fill(t("dealStub"), { n: state.stub.length })}
+      </p>
       <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2 flat:bottom-auto flat:top-1">
         {state && state.prep < PREP.length && (
           <div className="absolute bottom-full right-0 mb-2 flat:bottom-auto flat:top-full flat:mb-0 flat:mt-2">
@@ -252,6 +266,7 @@ export function DealingTable({ start, onEnd }: { start: DealState; onEnd: (r: Re
             {t(sumOpen ? "potOnTable" : "potOnDesk")}
           </button>
         )}
+        {canCount && stubButton("ml-auto shrink-0 max-[379px]:px-3 flat:hidden")}
         <button type="button" className="btn-ghost shrink-0 bg-black/45 max-[379px]:px-3" disabled={!state || done} onClick={help}>
           {t("dealAuto")}
         </button>

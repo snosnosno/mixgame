@@ -5,7 +5,7 @@ import { owing, reachable, type DealAction, type DealState, type DealStep, type 
 import { isDraw } from "@/dealing/draw";
 import { guide } from "@/dealing/guide";
 import { standing } from "@/dealing/cut";
-import { boardSpot, burnSpot, CARD, looseSpot, studLayout, tableLayout, type TableLayout } from "@/dealing/layout";
+import { boardSpot, burnSpot, CARD, laidSpot, looseSpot, stubSpot, studLayout, tableLayout, type TableLayout } from "@/dealing/layout";
 import { lowPile, secondPile } from "@/dealing/showdown";
 import { PREP } from "@/dealing/shuffle";
 import { isStud } from "@/dealing/stud";
@@ -28,8 +28,8 @@ import { cardBack } from "./textures";
 /** Steps where the dealer works in the middle of the table: the camera leans in. */
 const CLOSE: readonly DealStep[] = ["tap", "burn", "flop", "flip", "spread", "turn", "river", "place"];
 
-/** Where a card can lie: "loose" is thrown in by a player and still in front of them. */
-export type Spot = Place | "muck" | "loose";
+/** Where a card can lie. Draw games: thrown in and still in front of a seat, laid down in front of the dealer for the next player, and the discards apart from the muck. */
+export type Spot = Place | "muck" | `loose:${number}` | "laid" | "apart";
 
 /** The table and what lies on it: the camera, the frames, and where everything is. The hands are in scene.ts. */
 export abstract class TableScene {
@@ -63,6 +63,8 @@ export abstract class TableScene {
   protected touch: (Vec & { pointer: number; t: number }) | null = null;
   /** The turn or river, opened in front of the dealer and not yet in line. */
   protected front: Card3D | null = null;
+  /** Draw games: the stub while it lies spread to be counted. */
+  protected stub: Card3D[] = [];
   /** The flop cards last laid down, and on which board. */
   protected pile: Card3D[] = [];
   protected pileOn: BoardPlace = "board";
@@ -141,6 +143,10 @@ export abstract class TableScene {
       card.position.set(p.x, card.position.y, p.z);
     }
     this.front?.position.set(this.layout.front.x, this.front.position.y, this.layout.front.z);
+    this.stub.forEach((card, k) => {
+      const p = stubSpot(this.layout, k, this.stub.length);
+      card.position.set(p.x, card.position.y, p.z);
+    });
     if (this.pile.length === 3) this.turnPile(this.pileAt);
     this.deck.position.set(this.deckHome.x, 0, this.deckHome.z);
     this.stackDeck();
@@ -167,11 +173,12 @@ export abstract class TableScene {
   }
 
   protected spot(place: Spot, k: number): Vec {
-    if (place === "muck") return { x: this.layout.muck.x + ((k * 5) % 7) * 0.35 - 1, z: this.layout.muck.z + ((k * 3) % 5) * 0.4 - 0.8 };
-    if (place === "loose") return looseSpot(this.layout, this.state.turn!, k);
+    if (place === "muck" || place === "apart") return { x: this.layout[place].x + ((k * 5) % 7) * 0.35 - 1, z: this.layout[place].z + ((k * 3) % 5) * 0.4 - 0.8 };
+    if (place === "laid") return laidSpot(this.layout, k);
+    if (typeof place === "string" && place.startsWith("loose:")) return looseSpot(this.layout, Number(place.slice(6)), k);
     if (place === "burn") return burnSpot(this.layout, k);
     if (isBoard(place)) return boardSpot(this.layout, k, place);
-    return handSpot(this.layout, place, k, this.look(place));
+    return handSpot(this.layout, place as number, k, this.look(place as number));
   }
 
   protected look = (seat: number) => ({ cards: this.state.spec.holeCards, shown: inMiddle(this.state, seat) ? readSpot(this.layout, this.state, seat) : null, open: this.state.shown[seat] || this.state.laidOpen, folded: this.state.table.seats[seat].folded });
@@ -310,7 +317,7 @@ export abstract class TableScene {
       const { x, y } = this.onScreen(v);
       return `${x.toFixed(4)},${y.toFixed(4)}`;
     };
-    Object.assign(this.opt.canvas.dataset, { deck: at(this.deck.position), front: at(this.layout.front), grab: g ? at(g.from) : "", aim: g ? at(g.to) : "", moving: String(this.motions.length), lifted: String(this.held?.all?.length ?? 0), open: this.openCards().map((c) => at(c.position)).join(" "), bets: this.state.front.flatMap((_, i) => (reachable(this.state, i) > 0 ? [`${i}:${at(betPlace(this.layout, this.state, i))}`] : [])).join(" "), pots: this.layout.pots.map(at).join(" "), seats: this.layout.seats.map((v, i) => at(inMiddle(this.state, i) ? readSpot(this.layout, this.state, i) : v)).join(" ") });
+    Object.assign(this.opt.canvas.dataset, { deck: at(this.deck.position), front: at(this.layout.front), grab: g ? at(g.from) : "", aim: g ? at(g.to) : "", moving: String(this.motions.length), stub: String(this.stub.length), lifted: String(this.held?.all?.length ?? 0), open: this.openCards().map((c) => at(c.position)).join(" "), bets: this.state.front.flatMap((_, i) => (reachable(this.state, i) > 0 ? [`${i}:${at(betPlace(this.layout, this.state, i))}`] : [])).join(" "), pots: this.layout.pots.map(at).join(" "), seats: this.layout.seats.map((v, i) => at(inMiddle(this.state, i) ? readSpot(this.layout, this.state, i) : v)).join(" ") });
   }
 
   dispose() {

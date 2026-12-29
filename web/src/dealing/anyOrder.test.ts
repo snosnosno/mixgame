@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng, randomInt } from "@/poker/core/rng";
 import { getVariant } from "@/poker/variants/registry";
-import { live } from "./betting";
+import { live, nextToAct } from "./betting";
 import { choices } from "./choices";
 import { expectedAction, mayShow, owing, perform, takesAll, type DealAction, type DealState } from "./deal";
 import { betPlace, handSpot, readSpot } from "./handSpots";
@@ -59,6 +59,31 @@ describe("a folded player", () => {
   });
 });
 
+describe("a fold that ends the betting", () => {
+  const last = (h: DealState) => h.step === "muck" && h.front[h.street.at(-1)!.seat] > 0 && nextToAct(h.table, h.street.at(-1)!.seat) === null;
+  const s = find("showdown", (h) => last(h) && perform(h, { type: "muck", seat: h.street.at(-1)!.seat }).state.step === "collect");
+  const { seat } = s.street.at(-1)!;
+  const all = s.front.flatMap((f, i) => (f > 0 ? [i] : []));
+
+  it("its chips come in with all the others, before the cards are mucked or after, or alone first", () => {
+    const muck: DealAction = { type: "muck", seat };
+    const sweep: DealAction = { type: "collect", seats: all };
+    const mucked = does(s, muck);
+    expect(expectedAction(mucked)).toEqual(sweep);
+    const end = does(mucked, sweep);
+    expect(does(does(s, sweep), muck)).toEqual(end);
+    const others = all.filter((i) => i !== seat);
+    for (const way of [[{ type: "collect", seats: [seat] }, muck], [muck, { type: "collect", seats: [seat] }]] as DealAction[][]) expect(does(way.reduce(does, s), { type: "collect", seats: others })).toEqual(end);
+  });
+
+  it("with an uncalled bet out the folded chips may still go in first", () => {
+    const h = find("allFold", (x) => x.step === "return" && x.front.some((f, i) => f > 0 && x.table.seats[i].folded));
+    const folded = h.front.flatMap((f, i) => (f > 0 && h.table.seats[i].folded ? [i] : []));
+    expect(does(h, { type: "collect", seats: folded }).step).toBe("return");
+    expect(perform(h, { type: "collect", seats: h.front.map((_, i) => i) }).mistake).toBe("returnFirst");
+  });
+});
+
 describe("everybody folded", () => {
   it("the pot goes to the last player at once; what they had bet goes back by itself", () => {
     for (const step of ["return", "collect"] as const) {
@@ -66,16 +91,18 @@ describe("everybody folded", () => {
       const seat = takesAll(s)!;
       const loser = s.table.seats.findIndex((t) => t.folded);
       expect(perform(s, { type: "push", pot: 0, seat: loser })).toEqual({ state: s, mistake: "notWinner" });
-      const after = does(s, { type: "push", pot: 0, seat });
+      const pushed = does(s, { type: "push", pot: 0, seat });
+      // Folded chips still out go to the winner as they lie.
+      const after = owing(pushed).length > 0 ? does(pushed, { type: "award", seats: owing(pushed), seat }) : pushed;
       expect(after.step).toBe("sweep");
       expect(ending(after)).toEqual(ending(until(s, (h) => h.step === "sweep")));
     }
   });
 
   it("the last folded chips go to the pot or straight to the player left, before or after the pot", () => {
-    const s = find("allFold", (h) => h.step === "take" && takesAll(h) !== null && sum(h.pots) > 0);
+    const s = find("allFold", (h) => h.step === "return" && takesAll(h) !== null && sum(h.pots) > 0 && h.front.filter((f, i) => f > 0 && i !== takesAll(h)).length === 1);
     const seat = takesAll(s)!;
-    const from = s.street.at(-1)!.seat;
+    const from = s.front.findIndex((f, i) => f > 0 && i !== seat);
     const push: DealAction = { type: "push", pot: 0, seat };
     const award: DealAction = { type: "award", seats: [from], seat };
     const into: DealAction = { type: "collect", seats: [from] };

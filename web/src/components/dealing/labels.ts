@@ -18,7 +18,7 @@ function besideSeat(l: TableLayout, n: number): Vec {
   return { x: stack.x + out.x * behind, z: stack.z + out.z * behind };
 }
 
-/** Names and amounts stay over their seats ("seat:2"), shown hands ("hand:2"), pots ("pot:0"), the low half ("low:0"), the bottom board's part ("second:0") and the muck as the camera moves. `close`: only the shown hands are in sight, or only the chips in front of the dealer; those have labels of their own (`ChipStage`). */
+/** Names and amounts stay over their seats ("seat:2"), shown hands ("hand:2"), pots ("pot:0"), the low half ("low:0"), the bottom board's part ("second:0"), the muck and the discards as the camera moves. `close`: only the shown hands are in sight, or only the chips in front of the dealer; those have labels of their own (`ChipStage`). */
 export function placeLabels(box: HTMLElement, l: TableLayout, onScreen: (v: Vec) => { x: number; y: number }, hand: (seat: number) => Vec, close: "hands" | "chips" | null, share: (seat: number) => Vec | null) {
   const { clientWidth: w, clientHeight: h } = box;
   for (const el of box.children as HTMLCollectionOf<HTMLElement>) {
@@ -33,7 +33,7 @@ export function placeLabels(box: HTMLElement, l: TableLayout, onScreen: (v: Vec)
       el.style.transform = `translate(${inside(p.x * w, half(el), w).toFixed(1)}px, ${(p.y * h - 1).toFixed(1)}px) translate(-50%, -100%)`;
       continue;
     }
-    const p = onScreen(kind === "share" ? (share(n) ?? l.work) : kind === "seat" ? besideSeat(l, n) : kind === "muck" ? { x: l.muck.x, z: l.muck.z - 6 } : kind === "low" ? { x: l.low.x, z: l.low.z - 6 } : kind === "second" ? { x: l.second.x, z: l.second.z - 6 } : { x: l.pots[n].x, z: l.pots[n].z + (n === 2 ? 6 : -6) });
+    const p = onScreen(kind === "share" ? (share(n) ?? l.work) : kind === "seat" ? besideSeat(l, n) : kind === "muck" || kind === "apart" ? { x: l[kind].x, z: l[kind].z - 6 } : kind === "low" ? { x: l.low.x, z: l.low.z - 6 } : kind === "second" ? { x: l.second.x, z: l.second.z - 6 } : { x: l.pots[n].x, z: l.pots[n].z + (n === 2 ? 6 : -6) });
     el.style.transform = `translate(${inside(p.x * w, half(el), w).toFixed(1)}px, ${inside(p.y * h, 20, h).toFixed(1)}px) translate(-50%, -50%)`;
   }
 }
