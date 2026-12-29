@@ -1,4 +1,3 @@
-import type { Texture } from "three";
 import { prettyCard } from "@/poker/core/cards";
 import { cardMaterial } from "./card";
 import { cardFace, jumboFace, plainFace } from "./textures";
@@ -7,7 +6,7 @@ type Face = ReturnType<typeof cardMaterial>;
 
 /** The faces of the cards that will be seen, made ready before they are turned over. */
 export class Faces {
-  private readonly maps = new Map<string, Texture>();
+  private readonly maps = new Map<string, Face>();
   private dead = false;
 
   /** `ready`: the face of a card came, maybe after the card itself. */
@@ -18,22 +17,27 @@ export class Faces {
 
   load(codes: readonly string[]) {
     for (const code of codes.filter((c) => !this.maps.has(c)))
-      void (this.jumbo ? Promise.resolve(jumboFace(code)) : cardFace(code))
+      void (this.jumbo ? Promise.resolve().then(() => jumboFace(code)) : cardFace(code))
         .catch(() => plainFace(prettyCard(code)))
         .then((map) => {
           if (this.dead) return map.dispose();
-          this.maps.set(code, map);
-          this.ready(code, cardMaterial(map));
-        });
+          const face = cardMaterial(map);
+          this.maps.set(code, face);
+          this.ready(code, face);
+        })
+        // Not even its name could be drawn: the card stays as it is and the hand goes on.
+        .catch(() => {});
   }
 
   of(code: string): Face | null {
-    const map = this.maps.get(code);
-    return map ? cardMaterial(map) : null;
+    return this.maps.get(code) ?? null;
   }
 
   dispose() {
     this.dead = true;
-    this.maps.forEach((t) => t.dispose());
+    this.maps.forEach((face) => {
+      face.map?.dispose();
+      face.dispose();
+    });
   }
 }

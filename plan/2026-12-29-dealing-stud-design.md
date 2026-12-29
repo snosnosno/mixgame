@@ -102,7 +102,7 @@
 - 액션 종류에 브링인과 컴플리트를 더하고 이름표도 붙인다. 지금의 `act`는 100에서 200으로 올리는 것을 거부하므로 리밋 종목은 `limitRound.ts`의 것을 쓴다. 금액은 이미 있는 `limitBetSize`와 `betsLeft`로 계산한다.
 - 새 실수: `anteFirst`(앤티를 모으기 전에 딜), `wrongBringIn`, `wrongFirst`(4번째 딜부터), `foldedSeat`(폴드한 사람에게 카드). 문구에는 까닭을 적는다. 예: "도어 카드가 가장 낮은 사람이 브링인합니다. 숫자가 같으면 무늬가 낮은 쪽입니다."
 - 지금 문구 가운데 버튼이나 보드로 설명하는 것(`wrongShow`, `wrongSeat`, `wrongOdd`, `alreadyBurned`, `dealIntro`)은 스터드용을 따로 쓴다. 한국어와 영어 모두다.
-- 앤티의 실수는 결과의 "딜", 브링인의 실수는 "3번째 딜"에 적는다.
+- 앤티의 실수는 결과의 "앤티"(구현하며 따로 둠), 브링인의 실수는 "3번째 딜"에 적는다.
 
 ### 판정과 팟
 - `showdown.ts`: `firstToShow`에 보이는 카드와 방향을 넘긴다. 홀수 칩 순서는 `splitPot`에 `studOddChipOrder`를 넘긴다(이미 있는 규칙).

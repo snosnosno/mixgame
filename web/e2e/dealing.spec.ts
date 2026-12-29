@@ -1080,14 +1080,33 @@ for (const { game, kind } of [{ game: "stud8", kind: "allIn" }, { game: "razz", 
     await page.mouse.click(...(await spot("seats", seat)));
     await expect(page.locator(`[data-at="seat:${seat}"]`)).toContainText("브링인");
 
-    // Fourth street: tap, burn, and a card to the first player left.
+    // Fourth street: tap, burn, and a card to the first player left. A card flicked at a player before that is named as the mistake it is.
     await autoUntil(/^tap$/);
+    const [[dx, dy], [tx, ty]] = [await at("deck"), await spot("seats", 3)];
+    await expect(async () => {
+      // Sent inside the page: from outside, the last move can come too long before the release for a flick.
+      await table.evaluate((el, [x, y, toX, toY]) => {
+        const event = (type: string, k: number, more = {}) => new PointerEvent(type, { bubbles: true, pointerId: 1, buttons: type === "pointerup" ? 0 : 1, clientX: x + (toX - x) * k, clientY: y + (toY - y) * k, ...more });
+        el.dispatchEvent(event("pointerdown", 0));
+        for (const k of [0.1, 0.2, 0.3, 0.4]) el.dispatchEvent(event("pointermove", k, { coalescedEvents: [event("pointermove", k)] }));
+        el.dispatchEvent(event("pointerup", 0.4));
+      }, [dx, dy, tx, ty]);
+      await expect(page.getByText("실수 3")).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: SLOW });
+    await expect(table).toHaveAttribute("data-step", "tap");
     await page.mouse.click(...(await at("aim")));
     await expect(table).toHaveAttribute("data-step", "burn");
     await drag(await at("deck"), await at("aim"));
     await expect(table).toHaveAttribute("data-step", "cards");
     await drag(await at("deck"), await at("aim"));
-    await expect(page.getByText("실수 2")).toBeVisible();
+    await expect(page.getByText("실수 3")).toBeVisible();
+
+    // A folded hand, its open cards included, goes to the muck by hand.
+    if (kind === "showdown") {
+      await autoUntil(/^muck$/);
+      await drag(await at("grab"), await at("aim"));
+      await expect(table).not.toHaveAttribute("data-step", "muck");
+    }
 
     // All in: the last card is dealt face down and opened by hand.
     await autoUntil(/^show$/);

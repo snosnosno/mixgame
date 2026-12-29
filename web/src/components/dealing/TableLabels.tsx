@@ -25,7 +25,7 @@ function doing(s: DealState, seat: number, t: T): string {
   if (won > 0) return `+${money(won)}`;
   const { folded, allIn, committed } = s.table.seats[seat];
   if (folded) return t("nlFold");
-  if (s.shown[seat] && !allIn) return "";
+  if ((s.shown[seat] || s.laidOpen) && !allIn) return "";
   if (allIn) return fill(t("dealAllIn"), { to: committed > 0 && !(s.step === "count" && s.street.at(-1)!.seat === seat) ? money(committed) : "" }).trim();
   if (s.step === "potSize" && s.turn === seat) return t("dealPotBet");
   const last = s.street.findLast((a) => a.seat === seat);

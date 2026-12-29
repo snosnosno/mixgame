@@ -39,9 +39,10 @@ export function canRaiseLimit(t: LimitTable, seat: number, rules?: HouseRules): 
 export function actLimit(t: LimitTable, a: NLAction): LimitTable {
   const seat = t.seats[a.seat];
   if (!seat || seat.folded || seat.allIn) throw new Error(`Seat ${a.seat} cannot act`);
+  // Before the first bet, a bring-in put in or called is no bet of the player's own: whatever is raised, they may raise it again.
   const done = (round: LimitRound, change: Partial<typeof seat>): LimitTable => ({
     round,
-    seats: t.seats.map((s, i) => (i === a.seat ? { ...s, actedAt: round.currentBet, ...change } : s)),
+    seats: t.seats.map((s, i) => (i === a.seat ? { ...s, actedAt: round.bets === 0 ? 0 : round.currentBet, ...change } : s)),
   });
   const raised = (to: number): LimitRound => ({ ...t.round, currentBet: to, level: to, bets: t.round.bets + 1 });
   switch (a.kind) {
@@ -56,8 +57,7 @@ export function actLimit(t: LimitTable, a: NLAction): LimitTable {
     case "bringIn": {
       const to = a.to ?? NaN;
       if (t.round.currentBet > 0 || !(to > 0 && to < t.round.unit)) throw new Error(`Bad bring-in ${to}`);
-      // Not a bet of the player's own: whatever is raised, they may raise again.
-      return done({ ...t.round, currentBet: to }, { committed: to, actedAt: 0 });
+      return done({ ...t.round, currentBet: to }, { committed: to });
     }
     case "bet":
     case "complete":

@@ -36,4 +36,9 @@ describe("a limit stud round", () => {
     const t = play(table(3, 400), { seat: 0, kind: "bringIn", to: 100 }, { seat: 1, kind: "allIn", to: 200 });
     expect([t.round.bets, canRaiseLimit(t, 0), limitRaiseTo(t)]).toEqual([1, true, 600]);
   });
+  it("lets who only called the bring-in raise it too, but not a smaller all-in", () => {
+    const called = play(table(4, 400), { seat: 0, kind: "bringIn", to: 100 }, { seat: 1, kind: "call" });
+    expect(canRaiseLimit(play(called, { seat: 2, kind: "allIn", to: 200 }), 1)).toBe(true);
+    expect(canRaiseLimit(play(called, { seat: 2, kind: "allIn", to: 150 }), 1)).toBe(false);
+  });
 });

@@ -435,7 +435,8 @@ export class DealingScene extends TableScene {
   private boardAim = (place: BoardPlace) => boardTarget(this.layout, cardsOn(this.state, place).length, place);
 
   private middle(): Target<Place>[] {
-    if (this.layout.stud) return [burnTarget(this.layout)];
+    // Stud: a card flicked at a player too early is that mistake, not a card let go by accident.
+    if (this.layout.stud) return this.state.step === "burn" ? [burnTarget(this.layout)] : this.targets();
     // Two boards lie one behind the other: a flick goes to the one that is next.
     return [burnTarget(this.layout), this.boardAim(nextBoard(this.state) ?? "board")];
   }
@@ -450,7 +451,7 @@ export class DealingScene extends TableScene {
     const speed = Math.hypot(v.x, v.z);
     // A flick goes to seats while hole cards are out, then to the burn pile or the board; a card set down goes where it lies.
     const thrown = this.dealing ? seatTargets(this.layout) : this.middle();
-    const target = speed >= PITCH_SPEED ? (placeAt(from, thrown) ?? aimAt(from, v, thrown)) : placeAt(from, this.targets());
+    const target = speed >= PITCH_SPEED ? (placeAt(from, thrown) ?? aimAt(from, v, thrown) ?? (this.layout.stud ? aimAt(from, v, this.targets()) : null)) : placeAt(from, this.targets());
     // Thrown from afar, not set down: how hard and how straight decides where it stops.
     const thrownAt = speed >= PITCH_SPEED && typeof target?.place === "number" && !placeAt(from, thrown) ? landing(from, v, target, this.tall) : undefined;
     if (target) return this.play(card, target.place, speed, false, thrownAt);
