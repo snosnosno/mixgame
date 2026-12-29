@@ -59,7 +59,7 @@ export class CleanupStage extends Group implements Stage {
     if (this.held) return false;
     // On a narrow table the button touches the next player's cards: those go first.
     const button = !this.opt.cards().some((c) => distance(c.position, p) < REACH);
-    if (button && distance(this.opt.button().position, p) >= 4) return false;
+    if (button && (this.l.stud || distance(this.opt.button().position, p) >= 4)) return false;
     this.held = { pointer, cards: [], button, start: p, at: p };
     playCardSound("pick");
     this.carry(p);

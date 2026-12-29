@@ -9,6 +9,8 @@ import type { VariantSpec } from "@/poker/variants/spec";
 import { canRaise, minRaiseTo, toCall, type NLAction } from "@/poker/betting/noLimit";
 import { BLINDS, canBet } from "./betting";
 import type { DealState } from "./deal";
+import { isStud } from "./stud";
+import { decideStud } from "./studPlayers";
 
 /**
  * What the players do. They see their own cards, the board and the betting, never each other's cards:
@@ -61,18 +63,19 @@ function preflop(spec: VariantSpec, hand: readonly string[]): number {
 }
 
 const RIVALS = 24;
-/** A hand on the board so far; `low` is null without a low, or in a game that has none. */
+/** A hand on the board so far; `low` is null without a low, or in a game that has none; `high` in one played for the low only. */
 interface Made {
-  high: Score;
+  high: Score | null;
   low: Score | null;
 }
-const made = (spec: VariantSpec, hand: readonly string[], board: readonly string[]): Made => ({
-  high: bestHandFor(spec.high!, spec, hand, board)!.score,
-  low: (spec.low && bestHandFor("a5-8", spec, hand, board)?.score) ?? null,
+export const made = (spec: VariantSpec, hand: readonly string[], board: readonly string[]): Made => ({
+  high: (spec.high && bestHandFor(spec.high, spec, hand, board)?.score) ?? null,
+  low: (spec.low && bestHandFor(spec.low, spec, hand, board)?.score) ?? null,
 });
 /** What the first of two hands gets of a pot between them: 1 for all, a half for a tie. */
 const wonOf = (a: Score, b: Score) => (Math.sign(compareScore(a, b)) + 1) / 2;
-function shareOf(mine: Made, other: Made): number {
+export function shareOf(mine: Made, other: Made): number {
+  if (!mine.high || !other.high) return mine.low && other.low ? wonOf(mine.low, other.low) : 0.5;
   const high = wonOf(mine.high, other.high);
   if (!mine.low && !other.low) return high;
   return (high + (!other.low ? 1 : !mine.low ? 0 : wonOf(mine.low, other.low))) / 2;
@@ -146,6 +149,7 @@ export const saysPot = (s: DealState, a: NLAction) => (a.kind === "bet" || a.kin
 
 /** What the player does when the dealer points at them: always the same for the same hand and turn. */
 export function decide(s: DealState, seat: number): NLAction {
+  if (isStud(s.spec)) return decideStud(s, seat);
   const rng = createRng(`${s.seed}:${s.turns}`);
   const [raiseMood, size, callMood] = [rng(), rng(), rng()];
   const { currentBet } = s.table.round;

@@ -1,6 +1,6 @@
 import { cardsOn, isBoard, lastBoard } from "./boards";
 import { expectedAction, type DealAction, type DealState, type Place } from "./deal";
-import { betPlace, readSpot } from "./handSpots";
+import { betPlace, inMiddle, readSpot } from "./handSpots";
 import { betSpot, buttonSpot, extraSpot, type TableLayout } from "./layout";
 import type { Vec } from "./pitch";
 import { secondPile, type Side } from "./showdown";
@@ -16,7 +16,7 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
     case "prep":
       return null;
     case "card":
-      return { from: l.deck, to: spot(a.to, isBoard(a.to) ? cardsOn(s, a.to).length : 0) };
+      return { from: l.deck, to: typeof a.to === "number" && l.stud ? l.seats[a.to] : spot(a.to, isBoard(a.to) ? cardsOn(s, a.to).length : 0) };
     case "tap":
       return same(l.front);
     case "place":
@@ -33,9 +33,9 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
     case "collect":
       return { from: betPlace(l, s, a.seats[0] ?? 0), to: l.pots[s.step === "pots" ? s.pots.length - 1 : 0] };
     case "push":
-      return { from: pileOf(s, l, a.pot, a), to: s.shown[a.seat] ? readSpot(l, s, a.seat) : l.seats[a.seat] };
+      return { from: pileOf(s, l, a.pot, a), to: inMiddle(s, a.seat) ? readSpot(l, s, a.seat) : l.seats[a.seat] };
     case "award":
-      return { from: betPlace(l, s, a.seats[0]), to: s.shown[a.seat] ? readSpot(l, s, a.seat) : l.seats[a.seat] };
+      return { from: betPlace(l, s, a.seats[0]), to: inMiddle(s, a.seat) ? readSpot(l, s, a.seat) : l.seats[a.seat] };
     case "count":
     case "potSize":
     case "change":

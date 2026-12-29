@@ -42,7 +42,7 @@ export function postflopRound(bigBlind: number): NoLimitRound {
 
 // ── A whole betting round, seat by seat ──
 
-export type NLActionKind = "bet" | "raise" | "call" | "check" | "fold" | "allIn";
+export type NLActionKind = "bet" | "raise" | "call" | "check" | "fold" | "allIn" | "bringIn" | "complete";
 
 export interface NLAction {
   seat: number;
@@ -144,6 +144,9 @@ export function act(t: NLTable, a: NLAction): NLTable {
       s.allIn = true;
       break;
     }
+    case "bringIn":
+    case "complete":
+      throw new Error("Only limit stud has a bring-in (limitRound.ts)");
   }
   s.actedAt = round.currentBet;
   return { round, seats };

@@ -1,8 +1,10 @@
 import type { MessageKey } from "@/i18n/messages";
 import { live } from "./betting";
+import { cardsOut } from "./boards";
 import { expectedAction, mayShow, owing, takesAll, type DealAction, type DealState } from "./deal";
 import { lowPile, secondPile, sideOf, type PotPile } from "./showdown";
 import { PREP } from "./shuffle";
+import { isStud } from "./stud";
 
 /** Something the dealer could do now, named by a message ({n}: a seat, {pot}: a side pot). */
 export interface Choice {
@@ -17,9 +19,11 @@ const BOARD: readonly Choice[] = [
   { action: { type: "card", to: "burn" }, key: "dealKey_burn" },
   { action: { type: "card", to: "board" }, key: "dealKey_board" },
 ];
+/** A card to any seat, folded ones too: who is still in is for the dealer to see. */
+const toSeats = (s: DealState) => bySeat(s.hands.map((_, i) => i), "dealKey_seat", (to) => ({ type: "card", to }));
 /** Both boards are always on offer: which one is next is not given away. */
 const middle = (s: DealState): readonly Choice[] =>
-  s.spec.boards === 2 ? [BOARD[0], BOARD[1], { ...BOARD[2], key: "dealKey_boardTop" }, { action: { type: "card", to: "board2" }, key: "dealKey_boardBottom" }] : BOARD;
+  isStud(s.spec) ? [BOARD[0], BOARD[1], ...toSeats(s)] : s.spec.boards === 2 ? [BOARD[0], BOARD[1], { ...BOARD[2], key: "dealKey_boardTop" }, { action: { type: "card", to: "board2" }, key: "dealKey_boardBottom" }] : BOARD;
 const SHUFFLES = ["riffle", "strip", "cut"] as const;
 
 const bySeat = (seats: readonly number[], key: MessageKey, action: (seat: number) => DealAction): Choice[] => seats.map((seat) => ({ action: action(seat), key, n: seat + 1 }));
@@ -71,7 +75,7 @@ function betting(s: DealState): Choice[] {
     ...bySeat(live(s.table), "dealKey_point", (seat) => ({ type: "point", seat })),
     ...giving(s),
     // On the river from the start, so that it does not say the betting is over.
-    ...(s.board.length === 5 && live(s.table).length > 1 && (s.step !== "collect" || mayShow(s)) ? showing(s) : []),
+    ...(cardsOut(s) && live(s.table).length > 1 && (s.step !== "collect" || mayShow(s)) ? showing(s) : []),
     { action: { type: "collect", seats: out }, key: "dealKey_collect" },
     { action: { type: "return", seat: most }, key: "dealKey_return", n: most + 1 },
     BOARD[1],
@@ -106,8 +110,10 @@ export function choices(s: DealState): Choice[] {
     case "split":
     case "done":
       return [];
+    case "ante":
+      return [{ action: expectedAction(s)!, key: "dealKey_ante" }, ...toSeats(s), BOARD[1]];
     case "deal":
-      return [...bySeat(seats, "dealKey_seat", (to) => ({ type: "card", to })), BOARD[1], BOARD[2]];
+      return [...toSeats(s), BOARD[1], ...(isStud(s.spec) ? [] : [BOARD[2]])];
     case "bet":
     case "muck":
     case "take":
@@ -121,7 +127,7 @@ export function choices(s: DealState): Choice[] {
     case "push":
       return s.sole === null ? pushes(s) : giving(s);
     case "sweep":
-      return [{ action: expectedAction(s)!, key: "dealKey_sweep" }, ...bySeat(seats, "dealKey_button", (seat) => ({ type: "button", seat }))];
+      return [{ action: expectedAction(s)!, key: "dealKey_sweep" }, ...bySeat(isStud(s.spec) ? [] : seats, "dealKey_button", (seat) => ({ type: "button", seat }))];
     case "button":
       return bySeat(seats, "dealKey_button", (seat) => ({ type: "button", seat }));
     case "flip":

@@ -6,6 +6,9 @@ import { prettyCard } from "@/poker/core/cards";
 import { handTitle, highName, type Lang } from "@/poker/eval/describe";
 import { smallBlind } from "@/dealing/betting";
 import type { DealState } from "@/dealing/deal";
+import { inMiddle } from "@/dealing/handSpots";
+import { faceUp } from "@/dealing/stud";
+import type { NLActionKind } from "@/poker/betting/noLimit";
 import { lowPile, secondPile, sideOf } from "@/dealing/showdown";
 import { wins } from "@/dealing/winners";
 import { PREP } from "@/dealing/shuffle";
@@ -13,18 +16,22 @@ import { PREP } from "@/dealing/shuffle";
 type T = (key: MessageKey) => string;
 const money = (n: number) => n.toLocaleString("en-US");
 
+/** Bets that are named with what the player has in front of them now. */
+const BETS: Partial<Record<NLActionKind, MessageKey>> = { check: "nlCheck", bet: "nlBet", raise: "nlRaise", bringIn: "dealBringIn", complete: "dealComplete" };
+
 /** What the seat last did on this round; a fold and an all-in stay for the whole hand. */
 function doing(s: DealState, seat: number, t: T): string {
   const won = s.won.reduce((n, w) => n + (w.seat === seat ? w.amount : 0), 0);
   if (won > 0) return `+${money(won)}`;
   const { folded, allIn, committed } = s.table.seats[seat];
   if (folded) return t("nlFold");
-  if (s.shown[seat] && !allIn) return "";
+  if ((s.shown[seat] || s.laidOpen) && !allIn) return "";
   if (allIn) return fill(t("dealAllIn"), { to: committed > 0 && !(s.step === "count" && s.street.at(-1)!.seat === seat) ? money(committed) : "" }).trim();
   if (s.step === "potSize" && s.turn === seat) return t("dealPotBet");
   const last = s.street.findLast((a) => a.seat === seat);
-  if (last) return last.kind === "call" ? `${t("nlCall")} ${money(committed)}` : fill(t(last.kind === "check" ? "nlCheck" : last.kind === "bet" ? "nlBet" : "nlRaise"), { to: money(committed) });
+  if (last) return last.kind === "call" ? `${t("nlCall")} ${money(committed)}` : fill(t(BETS[last.kind] ?? "nlRaise"), { to: money(committed) });
   if (s.front[seat] === 0) return "";
+  if (s.stakes) return fill(t("dealAnte"), { to: money(s.front[seat]) });
   return fill(t(seat === smallBlind(s.players, s.button) ? "dealSmall" : "dealBig"), { to: money(s.front[seat]) });
 }
 
@@ -37,7 +44,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
   const wonWith = (seat: number) => {
     const mine = won.filter((w) => w.seat === seat).flatMap((w) => [w, ...(w.second ? [w.second] : [])]);
     const highs = mine.flatMap(({ hand }) => (hand ? [highName(hand, lang)] : []));
-    const lows = mine.flatMap(({ low }) => (low ? [handTitle("a5-8", low, lang)] : []));
+    const lows = mine.flatMap(({ low }) => (low ? [handTitle(s.spec.low!, low, lang)] : []));
     // Every side pot is won with the same hand: named once.
     return [...new Set([...highs, ...lows])].join(" · ");
   };
@@ -57,12 +64,14 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
     ...s.stacks.map((_, seat) => {
       const text = doing(s, seat, t);
       // Named only when the pot is with its winner: before, the dealer reads the hands.
-      const open = s.shown[seat] && !cleared;
+      const open = inMiddle(s, seat) && !cleared;
+      // Whatever lies face up at a seat can be read out.
+      const up = cleared ? [] : s.hands[seat].filter((_, k) => faceUp(s, seat, k));
       const hand = wonWith(seat);
       return (
-        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open ? "!flex-row gap-1.5" : ""} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
+        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open || s.stakes ? "!flex-row gap-1.5" : ""} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
-          {open && <span className="sr-only">{s.hands[seat].map(prettyCard).join(" ")}</span>}
+          {up.length > 0 && <span className="sr-only">{up.map(prettyCard).join(" ")}</span>}
           {text && <span className="text-gold-300">{text}</span>}
           {hand && <span className="text-gold-300">{hand}</span>}
         </div>

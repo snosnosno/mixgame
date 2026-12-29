@@ -1,5 +1,6 @@
 import type { VariantSpec } from "@/poker/variants/spec";
 import type { DealState } from "./deal";
+import { isStud, studDone } from "./stud";
 
 /** The top board, or the only one, and the bottom board. */
 export type BoardNo = 1 | 2;
@@ -42,10 +43,12 @@ export function streetDone(s: Out): boolean {
   let left = out(s);
   return streets(s.spec).some((street) => (left -= street.length) === 0);
 }
-export const boardsDone = (s: Out) => nextBoard(s) === null;
+/** No more cards to come: the boards are full, or in stud everybody still in has seven. */
+export const cardsOut = (s: DealState) => (isStud(s.spec) ? studDone(s) : nextBoard(s) === null);
 
 /** The five cards that will make a board, in order. */
 export function boardCards(start: DealState, place: BoardPlace = "board"): string[] {
+  if (isStud(start.spec)) return [];
   let at = start.players * start.spec.holeCards;
   return streets(start.spec).flatMap((street) => {
     at += 1;

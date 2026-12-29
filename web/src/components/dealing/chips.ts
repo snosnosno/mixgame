@@ -2,7 +2,7 @@ import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 import { CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
 import { reachable, type DealState } from "@/dealing/deal";
-import { betPlace } from "@/dealing/handSpots";
+import { betPlace, inMiddle } from "@/dealing/handSpots";
 import { lowPile, secondPile, uncalled, type PotPile } from "@/dealing/showdown";
 import { handful } from "@/dealing/chipWork";
 import { CHIP_KINDS, chipLook, chipShape } from "./chipKinds";
@@ -143,7 +143,7 @@ export class ChipBank extends Group {
 
   /** Bring every pile that is not waiting for chips in line with the hand. */
   show(s: DealState) {
-    const opened = s.shown.flatMap((on, i) => (on && !this.s.shown[i] ? [i] : []));
+    const opened = s.shown.flatMap((_, i) => (inMiddle(s, i) && !inMiddle(this.s, i) ? [i] : []));
     this.s = s;
     const before = new Set(this.piles.keys());
     for (const [key, amount] of this.amounts()) {

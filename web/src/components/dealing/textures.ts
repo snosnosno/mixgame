@@ -1,5 +1,6 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
-import { CARD } from "@/dealing/layout";
+import { CARD, JUMBO } from "@/dealing/layout";
+import { parseCard, rankLabel, type Suit } from "@/poker/core/cards";
 
 /** Every surface is drawn here at start-up, so the table needs no image downloads beyond the card faces. */
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -47,6 +48,39 @@ export async function cardFace(code: string): Promise<Texture> {
     g.drawImage(img, 0, 0, w, h);
   });
 }
+
+/** Suits in a box of 100 by 100, in the colours of the app's cards. */
+const SUIT: Record<Suit, { path: string; colour: string }> = {
+  H: { path: "M50 92C16 62 4 46 4 29C4 14 15 6 27 6C37 6 46 12 50 22C54 12 63 6 73 6C85 6 96 14 96 29C96 46 84 62 50 92Z", colour: "#e8262b" },
+  D: { path: "M50 3L88 50L50 97L12 50Z", colour: "#1f2fd6" },
+  S: { path: "M50 4C80 32 95 46 95 62C95 75 86 82 75 82C66 82 58 78 54 70C55 82 59 91 67 96H33C41 91 45 82 46 70C42 78 34 82 25 82C14 82 5 75 5 62C5 46 20 32 50 4Z", colour: "#15171c" },
+  C: { path: "M50 4A22 22 0 0 1 66 41A22 22 0 1 1 55 66C56 80 60 90 68 96H32C40 90 44 80 45 66A22 22 0 1 1 34 41A22 22 0 0 1 50 4Z", colour: "#1b8a2f" },
+};
+/** Jumbo index, as in stud card rooms: of cards lying over each other only a strip is seen, and it has to be read from across the table. */
+export const jumboFace = (code: string): Texture =>
+  colour(CW, CH, (g, w, h) => {
+    stock(g, w, h);
+    const { path, colour: ink } = SUIT[parseCard(code).suit];
+    const suit = (x: number, y: number, size: number) => {
+      g.save();
+      g.translate(x, y);
+      g.scale(size / 100, size / 100);
+      g.fill(new Path2D(path));
+      g.restore();
+    };
+    g.fillStyle = ink;
+    const strip = (w * (JUMBO - 0.2)) / CARD.w;
+    g.font = `800 ${h * 0.5}px Arial, sans-serif`;
+    g.textBaseline = "alphabetic";
+    g.save();
+    g.translate(w * 0.025, h * 0.43);
+    const label = rankLabel(code);
+    g.scale(strip / g.measureText(label).width, 1);
+    g.fillText(label, 0, 0);
+    g.restore();
+    suit(w * 0.03, h * 0.52, strip * 0.95);
+    suit(w * 0.46, h * 0.46, w * 0.48);
+  });
 
 /** A casino back: wine red, white border, fine engraved lattice with a rosette. */
 export function cardBack(): Texture {
