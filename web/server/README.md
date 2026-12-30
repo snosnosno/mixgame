@@ -79,6 +79,7 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 - **정산이 끝난 결제**는 API로 취소되지 않습니다. "거절"이 나오면 페이앱 관리자에서 정산금을 반환하고 취소를 요청합니다. 취소되면 통보로 크레딧이 회수됩니다.
 
 ## 운영
+- **Supabase 정지 방지**: 무료 플랜은 7일 동안 DB 요청이 적으면 정지됩니다(로그인·구매가 멈춤). Worker가 4시간마다 `cases` 표를 한 번 읽습니다(`wrangler.jsonc`의 `triggers`, `keepSupabaseAwake`). `cases` 표나 anon 조회 권한을 없애면 다른 표로 바꿔야 합니다. 실패는 Cloudflare 대시보드의 Worker → Cron 이벤트에 남습니다. 확실한 보장은 Pro 플랜뿐입니다.
 - **방문 통계**: GoatCounter(`mixgame`)의 사용자 이름 → API에서 통계 읽기 권한만 켠 키를 만들고 `npx wrangler secret put GOATCOUNTER_TOKEN -c server/wrangler.jsonc`로 넣습니다. 날짜는 GoatCounter 계정의 시간대로 나뉘므로 설정에서 Asia/Seoul로 맞춥니다. 키가 없거나 GoatCounter가 멈춰도 나머지 운영자 기능은 그대로 됩니다.
 - **운영자 화면**: `https://<Worker 주소>/admin`을 열고 ADMIN_TOKEN을 넣습니다. 토큰은 그 탭을 닫으면 사라집니다.
 - **환불**: 문의 메일의 주문 번호(`dm_…`)로 찾아 "환불"을 누릅니다. 크레딧 팩은 남은 충전 크레딧만큼, 이용권은 환불 규정(ADR-0007 §8)의 금액만큼 계산해 페이앱 취소까지 한 번에 합니다.
