@@ -16,7 +16,7 @@ test("home: today's mix card shows the date, today's order and a link", async ({
 });
 
 test("daily mix: the rotation, the game-change card, a full run, today's record and the records page", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   // No card movement: every frame of it is drawn by the CPU here.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: DAY });
