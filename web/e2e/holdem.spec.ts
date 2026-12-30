@@ -158,6 +158,7 @@ test("hold'em showdown seats eight players (the table size)", async ({ page }) =
   await page.goto("/games/nlhe/showdown/");
   await page.getByRole("button", { name: "8", exact: true }).click();
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(page.getByRole("button", { name: /^8번/ })).toBeVisible();
   await expect(page).toHaveURL(/players=8/);
 });

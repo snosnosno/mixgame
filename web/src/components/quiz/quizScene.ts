@@ -1,4 +1,4 @@
-import { Scene, Vector3 } from "three";
+import { Color, HemisphereLight, Scene, Vector3 } from "three";
 import { CARD, tableLayout } from "@/dealing/layout";
 import type { Vec } from "@/dealing/pitch";
 import { spread, type QuizCards } from "@/dealing/quiz/spread";
@@ -7,7 +7,7 @@ import { Card3D, cardMaterial } from "../dealing/card";
 import { dispose } from "../dealing/dispose";
 import { Faces } from "../dealing/faces";
 import { buildLights, buildTable } from "../dealing/furniture";
-import { closeRenderer, darkRoom, FrameTuner, newRenderer } from "../dealing/renderer";
+import { closeRenderer, FrameTuner, newRenderer, ROOM_COLOR } from "../dealing/renderer";
 import { cardBack } from "../dealing/textures";
 
 /** A box on the canvas (px). */
@@ -33,6 +33,9 @@ const LIFT = 1.8;
 /** Time in which a card goes two thirds of the way that is left (ms). */
 const PACE = 70;
 const UNLIT = 0.34;
+const ROOM_LIGHT = 0.3;
+/** A slow machine draws few frames: the cards then go further in each, up to this long at once (ms). */
+const LONGEST = 400;
 
 /** The 3D table of a question: cards face up, read and picked, not dealt. It lasts from one question to the next. */
 export class QuizScene {
@@ -63,7 +66,10 @@ export class QuizScene {
     }, stud);
     this.renderer = newRenderer(canvas, () => this.wake());
     this.tuner = new FrameTuner(this.renderer);
-    darkRoom(this.scene, this.renderer);
+    // Without the table's reflections (`darkRoom`): cards and cloth hardly show them, and working them out
+    // stops the page for seconds on a machine without a fast GPU.
+    this.scene.background = new Color(ROOM_COLOR);
+    this.scene.add(new HemisphereLight("#ffffff", "#a0a0a0", ROOM_LIGHT));
     const table = tableLayout(6, false);
     this.scene.add(buildTable(table, []), buildLights(table));
   }
@@ -179,7 +185,7 @@ export class QuizScene {
   private draw = (now: number) => {
     this.frame = 0;
     this.tuner.frame(now);
-    const there = this.settle(this.last ? Math.min(now - this.last, 50) : 16);
+    const there = this.settle(this.last ? Math.min(now - this.last, LONGEST) : 16);
     this.last = now;
     this.renderer.render(this.scene, this.camera);
     if (!there) return this.wake();
@@ -192,7 +198,6 @@ export class QuizScene {
     this.leave();
     this.clear();
     dispose(this.scene);
-    this.scene.environment?.dispose();
     this.faces.dispose();
     this.back.map?.dispose();
     this.back.dispose();
