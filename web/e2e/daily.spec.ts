@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answerSomething } from "./helpers";
+import { answerSomething, holdClock } from "./helpers";
 
 // A fixed day: the rotation and every question are set by the date (local time).
 const DAY = new Date("2026-12-06T10:00:00");
@@ -34,6 +34,8 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
   await page.clock.runFor(900);
   await expect(page.getByText(/1 \/ 3 문제/)).toBeVisible();
 
+  // Time moves only below: otherwise the results could come between the check and the click, which then opens the review.
+  await holdClock(page);
   for (let k = 0; k < 300; k++) {
     if (await page.getByText(/^결과 · 2026-12-06/).count()) break;
     await answerSomething(page, k);

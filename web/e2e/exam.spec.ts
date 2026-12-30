@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answerSomething } from "./helpers";
+import { answerSomething, holdClock } from "./helpers";
 
 test("mock exam: home → start → 20 questions → result, review and the same exam again", async ({ page }) => {
   test.setTimeout(180_000);
@@ -17,6 +17,8 @@ test("mock exam: home → start → 20 questions → result, review and the same
   const seed = new URL(page.url()).searchParams.get("seed")!;
   await expect(page.getByText("1 / 20")).toBeVisible();
 
+  // Time moves only below: otherwise the result could come between the check and the click.
+  await holdClock(page);
   for (let k = 0; k < 400; k++) {
     if (await page.getByText(/^모의 시험 · 시험 번호/).count()) break;
     await answerSomething(page, k);

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { confirmPick, endGame, playerTile } from "./helpers";
+import { confirmPick, endGame, playerTile, tableUp } from "./helpers";
 
 // Phase 3 (hold'em pack): hand names, NL minimum raise, short-deck house rules, 9-handed table.
 
@@ -7,6 +7,7 @@ test("showdown: once answered every hand is named, and a tap on one spells it ou
   await page.clock.install();
   await page.goto("/games/nlhe/showdown/?seed=s1&players=8");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   // Seat 1 wins with a pair of eights: a miss keeps the verdict up.
   await playerTile(page, 2).click();
   await expect(playerTile(page, 2)).toHaveAttribute("aria-pressed", "true");

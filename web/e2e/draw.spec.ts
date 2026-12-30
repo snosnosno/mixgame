@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { confirmPick, endGame, playerTile, holdClock } from "./helpers";
+import { confirmPick, endGame, playerTile, holdClock, tableUp } from "./helpers";
 
 // Phase 6 (draw pack): draw table showdown (2-7, badugi), limit sizes on a draw game.
 
@@ -8,6 +8,7 @@ test("2-7 triple draw showdown: draw table, no board, explanation of the low", a
   await page.clock.install();
   await page.goto("/games/27td/showdown/?seed=draw&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(page.getByText("드로우 3회 · 교체 장수")).toBeVisible();
   await expect(page.getByRole("region", { name: "커뮤니티 카드" })).toHaveCount(0);
   // Five cards and three draw counts per seat.
@@ -28,6 +29,7 @@ test("2-7 triple draw showdown: draw table, no board, explanation of the low", a
 test("badugi showdown: four cards a seat, n-card badugi names", async ({ page }) => {
   await page.goto("/games/badugi/showdown/?seed=draw&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(playerTile(page, 1).getByRole("img")).toHaveCount(4);
   await playerTile(page, 1).click();
   await confirmPick(page);
@@ -64,6 +66,7 @@ test("badacey showdown: the A-5 half, then the badugi half; the odd chip goes to
   await page.clock.install();
   await page.goto("/games/badacey/showdown/?seed=e2e&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(playerTile(page, 1).getByRole("img")).toHaveCount(5);
   await expect(page.getByText("A-5 승자는? (스플릿이면 모두)")).toBeVisible();
   // No qualifier in A-5: no "no low" button.

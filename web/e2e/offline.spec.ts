@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { tableUp } from "./helpers";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -22,7 +23,7 @@ test("offline: after the first visit, other games and drills still open", async 
   await page.goto("/games/stud/showdown/?seed=offline&players=3");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   // The 3D table and its cards come from the cache too.
-  await expect(page.locator('[data-table3d="ready"]')).toBeVisible();
+  await tableUp(page);
   await expect(page.getByRole("button", { name: /^1번/ })).toBeVisible();
   // Client-side navigation (RSC payloads from the cache).
   await page.goto("/");
