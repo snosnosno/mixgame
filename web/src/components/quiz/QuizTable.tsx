@@ -188,8 +188,8 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {},
       ))}
       {bets?.map((n, seat) => {
         const b = boxes?.areas[`bet:${seat}`];
-        // Beside a seat at the side of the table, away from its name.
-        const side = cards.stud ? undefined : boxes?.names?.[seat];
+        // Beside a seat at the side of the table, away from its name, unless the board lies there.
+        const side = cards.stud || cards.boards.length > 0 ? undefined : boxes?.names?.[seat];
         return b && n > 0 && (
           <span key={seat} data-bet aria-hidden className={`tabular pointer-events-none absolute z-[11] whitespace-nowrap rounded-full bg-black/75 px-1.5 text-[11.5px] font-extrabold leading-4 text-gold-200 ${side === "left" ? "-translate-x-2.5" : side === "right" ? "-translate-x-[calc(100%-0.625rem)]" : "-translate-x-1/2"} ${cards.round?.dim?.includes(seat) ? "opacity-40" : ""}`} style={{ left: b.left + b.width / 2, top: b.top + b.height - 3 }}>
             {formatAmount(n)}

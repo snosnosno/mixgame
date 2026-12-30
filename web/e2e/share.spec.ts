@@ -49,10 +49,15 @@ test("limit drill before the draw: both blinds are up before anyone acts", async
   await page.goto("/games/27td/fixedLimit/?seed=share&players=4");
   await holdClock(page);
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  // The betting plays out once the table is up: the clock is moved until then and no further.
+  test.setTimeout(90_000);
+  const up = page.locator('[data-table3d="ready"]');
+  while (!(await up.count())) await page.clock.runFor(50);
   const table = page.getByRole("region", { name: "액션", exact: true });
   await expect(table.getByText("드로우 전")).toBeVisible();
-  await expect(table.getByText("블라인드 100", { exact: true })).toBeVisible();
-  await expect(table.getByText("블라인드 200", { exact: true })).toBeVisible();
+  const seat = (name: string) => table.locator("[data-seat]").filter({ hasText: new RegExp(`^${name}`) });
+  await expect(seat("SB")).toContainText("놓인 칩 100");
+  await expect(seat("BB")).toContainText("놓인 칩 200");
 });
 
 test("limit drill: the table posts the blinds (or stud's small bet), never the big bet", async ({ page }) => {

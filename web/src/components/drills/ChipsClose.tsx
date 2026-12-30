@@ -27,11 +27,14 @@ export function ChipsClose({ q, chips, draw }: { q: NLQuestion; chips: ChipQuest
   const { t } = useI18n();
   const cards = useMemo(() => chipCards(chips), [chips]);
   const bet = tableView(q).seats[q.target].bet;
+  const stayed = withoutChips(chips.prior, chips.pulled);
+  const note = sumChips(chips.prior) > bet && ` (${fill(t("nlChipsNoChange"), { bet })})`;
   const lines = [
-    { at: "prior", name: "nlChipsPrior", own: withoutChips(chips.prior, chips.pulled), tone: "text-white" },
-    { at: "pulled", name: "nlChipsPulled", own: chips.pulled, tone: "text-orange-300" },
-    { at: "added", name: "nlChipsAdded", own: chips.added, tone: "text-gold-300" },
-  ] as const;
+    { at: "prior", name: t("nlChipsPrior"), own: stayed, note, tone: "text-white" },
+    // All of them taken back: this is then the line of the chips that were out.
+    { at: "pulled", name: stayed.length > 0 ? t("nlChipsPulled") : `${t("nlChipsPrior")}: ${t("nlChipsPulled")}`, own: chips.pulled, note: stayed.length === 0 && note, tone: "text-orange-300" },
+    { at: "added", name: t("nlChipsAdded"), own: chips.added, note: false, tone: "text-gold-300" },
+  ];
   return (
     <div className="flex flex-1 flex-col" data-chips>
       <QuizTable
@@ -47,12 +50,12 @@ export function ChipsClose({ q, chips, draw }: { q: NLQuestion; chips: ChipQuest
         }
         asking={false}
         over={(areas) =>
-          lines.map(({ at, name, own, tone }) => {
+          lines.map(({ at, name, own, note, tone }) => {
             const b = areas[at];
             return own.length > 0 && b && (
-              <section key={at} aria-label={t(name)} className={`${WORD} ${tone}`} style={{ left: b.left + b.width / 2, top: b.top - 3 }}>
-                {t(name)}
-                {at === "prior" && sumChips(chips.prior) > bet && <span className="text-white/85"> ({fill(t("nlChipsNoChange"), { bet })})</span>}
+              <section key={at} aria-label={name} className={`${WORD} ${tone}`} style={{ left: b.left + b.width / 2, top: b.top - 3 }}>
+                {name}
+                {note && <span className="text-white/85">{note}</span>}
                 <span className="sr-only">{own.map(formatAmount).join(" + ")}</span>
               </section>
             );
