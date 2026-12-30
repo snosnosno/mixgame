@@ -1,10 +1,13 @@
 import { ACESFilmicToneMapping, Color, Fog, Mesh, MeshBasicMaterial, PMREMGenerator, RingGeometry, WebGLRenderer, type Scene } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
+/** Every pixel of a phone's screen: with fewer, the cards look blurred. */
+const sharpest = () => Math.min(window.devicePixelRatio, 3);
+
 /** `redraw`: a phone that took the 3D canvas away in the background gives it back empty. */
 export function newRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
   const r = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  r.setPixelRatio(sharpest());
   r.toneMapping = ACESFilmicToneMapping;
   r.shadowMap.enabled = true;
   canvas.addEventListener("webglcontextrestored", redraw);
@@ -32,22 +35,32 @@ export function darkRoom(scene: Scene, renderer: WebGLRenderer) {
   pmrem.dispose();
 }
 
-/** A phone that cannot keep up gets fewer pixels, once, instead of a stuttering card. */
+/** Pixel ratio while things move on a phone that cannot keep up. */
+const MOVING = 1.25;
+
+/** A phone that cannot keep up gets fewer pixels while things move, instead of a stuttering card; what lies still is always sharp. */
 export class FrameTuner {
   private slow = 0;
   private last = 0;
+  private weak = false;
   constructor(private readonly renderer: WebGLRenderer) {}
   frame(now: number) {
     const gap = now - this.last;
     if (this.last && gap < 200) this.slow = Math.max(0, this.slow + (gap > 26 ? 1 : -1));
+    // From its second frame on: a single new picture is no movement.
+    if (this.last && this.weak) this.ratio(MOVING);
     this.last = now;
-    if (this.slow < 24 || this.renderer.getPixelRatio() <= 1.25) return;
-    this.slow = 0;
-    this.renderer.setPixelRatio(1.25);
+    if (this.slow >= 24) this.weak = true;
   }
-  /** Nothing moves: the wait until the next frame is no slowness. */
-  rest() {
+  /** Nothing moves any more: `draw` it once with every pixel. The wait until the next frame is no slowness. */
+  rest(draw: () => void) {
     this.last = 0;
+    if (this.ratio(sharpest())) draw();
+  }
+  private ratio(to: number) {
+    if (Math.abs(this.renderer.getPixelRatio() - to) < 0.01 || sharpest() <= MOVING) return false;
+    this.renderer.setPixelRatio(to);
+    return true;
   }
 }
 

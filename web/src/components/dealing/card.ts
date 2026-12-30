@@ -1,12 +1,27 @@
-import { BufferAttribute, Group, Mesh, MeshPhysicalMaterial, PlaneGeometry, type Texture } from "three";
+import { BufferAttribute, Group, Mesh, MeshPhysicalMaterial, PlaneGeometry, ShaderChunk, type Texture } from "three";
 import { CARD } from "@/dealing/layout";
 
 const NX = 8;
 const NZ = 12;
 
-/** Plastic-coated paper: a soft sheen that slides over the card as it turns. */
-export const cardMaterial = (map: Texture) =>
-  new MeshPhysicalMaterial({ map, roughness: 0.58, specularIntensity: 0.5, clearcoat: 0.16, clearcoatRoughness: 0.45, alphaTest: 0.5, alphaToCoverage: true });
+/** Small on the screen, a card is drawn from a sharper copy of its picture than usual (steps of half the size). */
+const SHARPER = 0.7;
+
+/** Undoes the warm light of the lamp, which turned the paper yellow. */
+const WHITE = "vec3(1.0, 1.06, 1.4)";
+
+/**
+ * Card stock, made to be read: white paper and black pips keep the colours of the picture. So no gloss of
+ * the lamp lies over them (black turned grey), and the film look of the table (`toneMapping`) leaves them out.
+ */
+export function cardMaterial(map: Texture) {
+  const m = new MeshPhysicalMaterial({ map, roughness: 0.8, specularIntensity: 0.12, toneMapped: false, alphaTest: 0.5, alphaToCoverage: true });
+  m.onBeforeCompile = (shader) => {
+    const map = ShaderChunk.map_fragment.replace("texture2D( map, vMapUv )", `texture2D( map, vMapUv, -${SHARPER.toFixed(2)} )`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `${map}\ndiffuseColor.rgb *= ${WHITE};`);
+  };
+  return m;
+}
 
 /**
  * One card that can flex. Lies in the xz plane; `rotation.z` 0 is face up, π face down, then

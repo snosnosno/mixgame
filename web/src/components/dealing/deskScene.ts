@@ -357,7 +357,7 @@ export class DeskScene {
     if (far > 0.02) this.wake();
     else {
       this.drawn = 0;
-      this.tuner.rest();
+      this.tuner.rest(() => this.renderer.render(this.scene, this.camera));
     }
   };
 
