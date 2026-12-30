@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { DRAWING, muckCards, type Scoop } from "@/dealing/draw";
 import type { DealAction, DealOutcome, Place } from "@/dealing/deal";
+import { cardsForBoards, isBoard, lastBoard } from "@/dealing/boards";
 import { handSpot } from "@/dealing/handSpots";
 import { CARD, stubSpot } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
@@ -8,13 +9,13 @@ import { PREP } from "@/dealing/shuffle";
 import { faceUp } from "@/dealing/stud";
 import { deckFor } from "@/poker/core/cards";
 import { Card3D } from "./card";
-import { glide, pitch, takeBack, type Rest } from "./cardMoves";
+import { FLIP, glide, pitch, SPREAD, takeBack, type Rest } from "./cardMoves";
 import { playCardSound } from "./cardSound";
 import { CleanupStage } from "./cleanupStage";
 import { rippling } from "./renderer";
 import type { Bunch, Held } from "./sceneTypes";
 import { ShuffleStage } from "./shuffleStage";
-import { TableScene } from "./tableScene";
+import { TableScene, type Spot } from "./tableScene";
 
 /** Cards swept back onto the deck follow one another this closely, and the last one is down after `HOME_MS`. */
 const NEXT_MS = 14;
@@ -24,6 +25,50 @@ const HOME_MS = 420;
 export abstract class CardScene extends TableScene {
   /** Tells the hand what the dealer did. */
   protected abstract run(a: DealAction): DealOutcome;
+  /** Does what the dealer left lying before `a`. */
+  protected abstract tidy(a: DealAction): void;
+
+  /** A hand taken up again: every card is put where it lay. */
+  protected restore() {
+    const s = this.state;
+    const put = (codes: readonly string[], place: Spot, up = false) => {
+      for (const code of codes.filter((c) => !s.swept.includes(c))) {
+        const k = this.cardsAt(place).length;
+        const open = up || (typeof place === "number" && faceUp(s, place, k));
+        const card = new Card3D(code, this.back, this.back);
+        const p = typeof place === "number" ? handSpot(this.layout, place, k, this.look(place)) : { ...this.spot(place, k), y: CARD.t * (0.7 + k * 1.3), yaw: place === "muck" || place === "apart" ? ((k * 7) % 11) * 0.28 : 0 };
+        card.position.set(p.x, p.y, p.z);
+        card.rotation.set(0, p.yaw, open ? 0 : Math.PI);
+        this.scene.add(card);
+        this.placed.set(card, place);
+        if (open) this.faces.load([code]);
+      }
+    };
+    // The last fold may still lie in front of its player.
+    const folding = s.step === "muck" ? s.street[s.street.length - 1].seat : null;
+    const mucked = s.hands.map((_, i) => s.table.seats[i].folded && i !== folding);
+    put(s.draw?.dead ?? [], "muck");
+    s.hands.forEach((hand, i) => put(hand, mucked[i] ? "muck" : i));
+    put(s.burns, "burn");
+    s.draw?.loose.forEach((cards, i) => put(cards, `loose:${i}`));
+    put(s.draw?.laid ?? [], "laid");
+    put(s.draw?.out ?? [], "apart");
+    if (s.spec.family === "board") {
+      const flopping = s.step === "flop" || s.step === "flip" || s.step === "spread";
+      this.pileOn = s.board2.length > 0 ? "board2" : "board";
+      for (const place of ["board", "board2"] as const) put(s[place], place, !(flopping && s[place].length <= 3 && place === this.pileOn && (s.step !== "flop" || s[place].length < 3)));
+      this.pile = this.cardsAt(this.pileOn).slice(0, 3);
+      this.pileAt = s.step === "flop" || s.step === "flip" ? (this.pile.length === 3 && s.step === "flop" ? FLIP + SPREAD : 0) : s.step === "spread" ? FLIP : FLIP + SPREAD;
+      if (s.step === "place") this.front = this.cardsAt(lastBoard(s)).at(-1)!;
+      // The cards still to come to the middle, once everybody has their hand.
+      const left = Math.max(s.players * s.spec.holeCards - s.hands.reduce((n, h) => n + h.length, 0), 0);
+      this.faces.load([...s.stub.slice(left, left + cardsForBoards(s.spec)), ...[...this.placed].flatMap(([c, p]) => (isBoard(p) ? [c.code] : []))]);
+    } else this.faces.load(s.stub.slice(0, 3 * s.players));
+    this.relay();
+    this.clearButton(0);
+    this.eye.set(this.view());
+    if (s.prep === PREP.length && (s.step === "sweep" || s.step === "button")) this.openCleanup();
+  }
 
   protected takeTop(): Card3D {
     const code = this.state.stub[0];
@@ -118,6 +163,7 @@ export abstract class CardScene extends TableScene {
 
   /** A new card is laid down in front of the dealer; when it is not time for that, it goes back. */
   protected lay(card: Card3D) {
+    this.tidy({ type: "lay" });
     const k = this.cardsAt("laid").length;
     if (this.run({ type: "lay" }).mistake) return this.takeBack(card);
     this.placed.set(card, "laid");
@@ -147,6 +193,7 @@ export abstract class CardScene extends TableScene {
 
   /** The draw is over: its discards go into the muck. */
   protected merge(): boolean {
+    this.tidy({ type: "merge" });
     const cards = this.cardsAt("apart");
     if (this.run({ type: "merge" }).mistake) return false;
     this.toPile(cards);
@@ -250,7 +297,10 @@ export abstract class CardScene extends TableScene {
       button: () => this.button,
       state: () => this.state,
       move: (ms, step, end) => this.move(ms, step, end),
-      perform: (a) => this.run(a).mistake === null,
+      perform: (a) => {
+        this.tidy(a);
+        return this.run(a).mistake === null;
+      },
       home: (card, n) => this.home(card, n),
     });
     this.scene.add(this.stage);

@@ -41,6 +41,8 @@ function doing(s: DealState, seat: number, t: T): string {
   if (s.draw && s.draw.round > 0 && (DRAWING.includes(s.step) || s.prep < PREP.length)) return [...(allIn ? [fill(t("dealAllIn"), { to: "" }).trim()] : []), ...(asked ? [asked] : [])].join(" · ");
   if (allIn) return fill(t("dealAllIn"), { to: committed > 0 && !(s.step === "count" && s.street.at(-1)!.seat === seat) ? money(committed) : "" }).trim();
   if (s.step === "potSize" && s.turn === seat) return t("dealPotBet");
+  // The bets are in: what was bet to get there is over.
+  if (!s.draw && ["tap", "burn", "flop", "flip", "spread", "turn", "river", "place", "cards"].includes(s.step)) return "";
   const last = s.street.findLast((a) => a.seat === seat);
   if (last) return last.kind === "call" ? `${t("nlCall")} ${money(committed)}` : fill(t(BETS[last.kind] ?? "nlRaise"), { to: money(committed) });
   if (asked) return asked;
@@ -90,7 +92,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
           {up.length > 0 && <span className="sr-only">{up.map(prettyCard).join(" ")}</span>}
           {text && <span className="text-gold-300">{text}</span>}
-          {hand && <span className="text-gold-300">{hand}</span>}
+          {hand && <span className={`text-gold-300 ${open ? "" : "max-w-44 whitespace-normal break-keep text-center text-balance"}`}>{hand}</span>}
         </div>
       );
     }),

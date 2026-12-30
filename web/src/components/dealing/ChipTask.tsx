@@ -9,7 +9,7 @@ import { ChipDesk } from "./ChipDesk";
 import { DeskPanel } from "./DeskPanel";
 
 /** An all-in to be counted in the middle of a hand. */
-export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => void }) {
+export function ChipTask({ s, act, pass }: { s: DealState; act: (a: DealAction) => void; pass: () => void }) {
   const { t } = useI18n();
   const { seat } = s.street.at(-1)!;
   const [start] = useState(() => rowsOf(handful(s.front[seat])));
@@ -21,6 +21,9 @@ export function ChipTask({ s, act }: { s: DealState; act: (a: DealAction) => voi
         <ChipDesk start={start} />
         <div className="px-3 pb-3 pt-2.5 flat:w-72 flat:self-end lg:w-80 lg:self-end">
           <NumPad inline compact value={value} onChange={setValue} onSubmit={() => act({ type: "count", seat, amount: Number(value) })} label={t("chipTotal")} />
+          <button type="button" className="btn-ghost mt-2 w-full" onClick={pass}>
+            {t("dealPass")}
+          </button>
         </div>
       </div>
     </DeskPanel>

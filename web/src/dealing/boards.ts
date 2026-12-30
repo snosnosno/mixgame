@@ -9,7 +9,7 @@ export type BoardPlace = "board" | "board2";
 
 /** Which board each card goes to on the flop, the turn and the river. One card is burned before each street. */
 const ONE: readonly (readonly BoardNo[])[] = [[1, 1, 1], [1], [1]];
-/** Double board. An assumption (plan/2026-12-28-dealing-more-games-design.md §4.1): change the order only here. */
+/** Double board: top, then bottom, after one burn (confirmed by the user 2026-12-30, plan/2026-12-28-dealing-more-games-design.md §4.1). Change the order only here. */
 const TWO: readonly (readonly BoardNo[])[] = [[1, 1, 1, 2, 2, 2], [1, 2], [1, 2]];
 
 const STEPS = ["flop", "turn", "river"] as const;

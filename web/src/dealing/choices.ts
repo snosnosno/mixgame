@@ -70,9 +70,12 @@ function betting(s: DealState): Choice[] {
   const out = s.front.flatMap((f, i) => (f > 0 ? [i] : []));
   const { seat: last } = s.street[s.street.length - 1] ?? { seat: -1 };
   const take: Choice = { action: { type: "collect", seats: [last] }, key: "dealKey_take", n: last + 1 };
-  if (now.type === "muck") return [{ action: now, key: "dealKey_muck", n: now.seat + 1 }, ...(s.front[now.seat] > 0 ? [take] : []), ...(out.some((i) => i !== now.seat) ? [{ action: { type: "collect", seats: out }, key: "dealKey_collect" } as const] : []), BOARD[1]];
+  const point = bySeat(live(s.table), "dealKey_point", (seat) => ({ type: "point", seat }));
+  // Folded cards and chips may be left lying: the next player can be pointed at all the same.
+  if (now.type === "muck") return [...point, { action: now, key: "dealKey_muck", n: now.seat + 1 }, ...(s.front[now.seat] > 0 ? [take] : []), ...(out.some((i) => i !== now.seat) ? [{ action: { type: "collect", seats: out }, key: "dealKey_collect" } as const] : []), BOARD[1]];
   if (s.step === "take")
     return [
+      ...point,
       take,
       ...giving(s),
       { action: { type: "collect", seats: out }, key: "dealKey_collect" },
@@ -80,7 +83,7 @@ function betting(s: DealState): Choice[] {
     ];
   const most = s.front.indexOf(Math.max(...s.front));
   return [
-    ...bySeat(live(s.table), "dealKey_point", (seat) => ({ type: "point", seat })),
+    ...point,
     ...giving(s),
     // On the river from the start, so that it does not say the betting is over.
     ...(cardsOut(s) && live(s.table).length > 1 && (s.step !== "collect" || mayShow(s)) ? showing(s) : []),
@@ -130,7 +133,7 @@ export function choices(s: DealState): Choice[] {
       return [...bySeat(waiting, "dealKey_apart", (i) => ({ type: "apart", seat: i })), { action: { type: "apart", seat, muck: true }, key: "dealKey_discard", n: seat + 1 }, LAY];
     }
     case "merge":
-      return [{ action: { type: "merge" }, key: "dealKey_merge" }, LAY, BOARD[1]];
+      return [{ action: { type: "merge" }, key: "dealKey_merge" }, ...bySeat(live(s.table), "dealKey_point", (seat) => ({ type: "point", seat })), LAY, BOARD[1]];
     case "bet":
     case "muck":
     case "take":
@@ -151,9 +154,11 @@ export function choices(s: DealState): Choice[] {
     case "spread":
       return [...middle(s), { action: { type: "flip" }, key: "dealKey_flip" }, { action: { type: "spread" }, key: "dealKey_spread" }];
     case "place":
-      return [...middle(s), { action: { type: "place" }, key: "dealKey_place" }];
+      return [...middle(s), { action: { type: "place" }, key: "dealKey_place" }, ...bySeat(live(s.table), "dealKey_point", (seat) => ({ type: "point", seat }))];
     case "cards":
       return s.draw ? [LAY, ...bySeat(seats, "dealKey_give", (seat) => ({ type: "give", seat })), BOARD[1]] : [...middle(s)];
+    case "tap":
+      return [...middle(s), ...(s.draw ? bySeat(live(s.table), "dealKey_draw", (seat) => ({ type: "point", seat })) : [])];
     default:
       return [...middle(s)];
   }

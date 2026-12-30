@@ -1,5 +1,5 @@
 import type { MessageKey } from "@/i18n/messages";
-import type { DealMistake, DealState } from "@/dealing/deal";
+import type { Chore, DealMistake, DealState } from "@/dealing/deal";
 import { live } from "@/dealing/betting";
 import { allIn, byBoard, takesAll } from "@/dealing/deal";
 import { cardsOut, lastBoard, nextBoard, type BoardNo } from "@/dealing/boards";
@@ -43,6 +43,9 @@ export function mistakeKey(why: DealMistake, spec: VariantSpec): MessageKey {
   if (isDraw(spec) && DRAW_WHY.includes(why)) return `dealMistake_${why}Draw` as MessageKey;
   return `dealMistake_${why}${RAZZ_WHY.includes(why) && directionOf(spec) === "low" ? "Razz" : ""}` as MessageKey;
 }
+
+/** What the dealer is told off with for leaving a chore out. */
+export const choreKey = (chore: Chore): MessageKey => `dealWarn_${chore}`;
 
 const isStreet = (stage: Stage): stage is Extract<Stage, `street${number}`> => stage.startsWith("street");
 export const stageKey = (stage: Stage): MessageKey => (isStreet(stage) ? stage : `dealStage_${stage}`);

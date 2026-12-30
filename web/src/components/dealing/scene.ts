@@ -4,7 +4,7 @@ import { live } from "@/dealing/betting";
 import { cardsOn, isBoard, lastBoard, nextBoard, type BoardPlace } from "@/dealing/boards";
 import { cutOff } from "@/dealing/chipWork";
 import { standing, workRows } from "@/dealing/cut";
-import { expectedAction, maySweep, mayShow, perform, takesAll, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { choresBefore, choreNow, expectedAction, maySweep, perform, takesAllSoon, tapCounts, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { apartTarget, betSpot, boardTarget, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot } from "@/dealing/layout";
 import { secondPile, sideOf, type PotPile } from "@/dealing/showdown";
 import { PREP } from "@/dealing/shuffle";
@@ -37,7 +37,10 @@ const isPot = (what: Held["what"]): what is PotPile => what === "pot" || what ==
 export class DealingScene extends CardScene {
   constructor(opt: Options) {
     super(opt);
+    if (opt.resumed) this.restore();
     if (this.state.prep < PREP.length) this.openStage();
+    if (this.state.step === "change") this.after(CHANGE_MS, () => this.workOn(true));
+    this.preload();
     const c = opt.canvas;
     const { signal } = this.listening;
     c.addEventListener("pointerdown", this.onDown, { signal });
@@ -52,15 +55,46 @@ export class DealingScene extends CardScene {
   protected run(a: DealAction): DealOutcome {
     const from = this.sight;
     const { step } = this.state;
-    const r = this.opt.perform(a);
+    const r = this.opt.perform(a, this.leaving);
     this.state = r.state;
     this.clearButton();
     if (r.state.step === "change" && step !== "change") this.after(CHANGE_MS, () => this.workOn(true));
     if (this.sight !== from) this.move(800, this.eye.lean(this.view()));
     if (r.state.step === "sweep" && !this.stage) this.openCleanup();
     if (this.layout.stud) this.loadNext(step);
-    if (mayShow(r.state)) this.faces.load(live(r.state.table).flatMap((i) => r.state.hands[i]));
+    this.preload();
     return r;
+  }
+
+  /** The hands that are shown now, or as soon as the chores are left out. */
+  private preload() {
+    if (live(this.state.table).some((seat) => !this.state.shown[seat] && !perform(this.state, { type: "show", seat }).mistake)) this.faces.load(live(this.state.table).flatMap((i) => this.state.hands[i]));
+  }
+
+  /** What is being done now was left out by the dealer. */
+  private leaving = false;
+
+  /** The chores left out before `a` are seen being done, one after the other; chips in the hand go back first. */
+  protected tidy(a: DealAction) {
+    const before = choresBefore(this.state, a);
+    if (before.length === 0) return;
+    this.bank.putBack();
+    this.finishMotions();
+    before.forEach((chore) => this.leave(chore));
+  }
+
+  private leave(chore: DealAction) {
+    this.leaving = true;
+    if (this.stage) this.stage.auto(chore);
+    else this.make(chore);
+    this.leaving = false;
+  }
+
+  /** The dealer goes on without the chore they are at. */
+  pass() {
+    if (this.held || this.waiting || !choreNow(this.state)) return;
+    this.finishMotions();
+    this.leave(expectedAction(this.state)!);
   }
 
   /** Stud: the faces of the cards dealt face up next. */
@@ -128,7 +162,7 @@ export class DealingScene extends CardScene {
   private grab(p: Vec): { what: "open" | "hand" | "chips" | Bunch | PotPile; n: number; card?: Card3D; cards?: Card3D[]; share?: number } | null {
     const bunch = this.bunchAt(p);
     if (bunch || this.dealing) return bunch;
-    const all = takesAll(this.state);
+    const all = takesAllSoon(this.state);
     const pot = this.state.step === "push" || all !== null ? this.bank.potAt(p) : null;
     if (pot?.share !== undefined) this.bank.lift("share", pot.share);
     else if (pot) this.bank.lift(pot.what, pot.n);
@@ -291,7 +325,7 @@ export class DealingScene extends CardScene {
     if ((h.what === "burns" || h.what === "muck") && lands([{ ...this.layout.deck, place: "deck", radius: 12 }]) && this.scoop(h.what)) return;
     if (h.what === "chips") {
       if (this.loose === h.n && (distance(h.at, this.layout.seats[h.n]) < 9 || lands([{ ...stackSpot(this.layout, h.n), place: h.n, radius: 9 }]) !== null)) return this.giveBack(h.n);
-      const all = takesAll(this.state);
+      const all = takesAllSoon(this.state);
       const seats = this.bank.lifted();
       // Dropped at a player: only when somebody gets everything, and not their own chips.
       const winners = all === null || seats.every((i) => i === all) ? [] : [...this.openHands(), ...seatTargets(this.layout)];
@@ -318,13 +352,15 @@ export class DealingScene extends CardScene {
   /** `chips`: it was the bet that was touched. */
   private tapSeat(seat: number, chips = false) {
     // With the bets still out the right hand is shown; anybody else is pointed at.
-    if (this.state.step === "show" || (!chips && mayShow(this.state) && !perform(this.state, { type: "show", seat }).mistake)) return this.reveal(seat);
-    if (this.state.step === "pots") return this.state.cut ? undefined : this.match(seat);
+    if (this.state.step === "show" || (!chips && !perform(this.state, { type: "show", seat }).mistake)) return this.reveal(seat);
+    // Once cut, only the right next all-in: a touch beside the chips is no answer.
+    if (this.state.step === "pots") return this.state.cut && perform(this.state, { type: "match", seat }).mistake ? undefined : this.match(seat);
     this.answer({ type: "point", seat });
   }
 
   /** The player does something: when pointed at, or once the size of a pot bet was said. */
   private answer(a: Extract<DealAction, { seat: number }>) {
+    this.tidy(a);
     const { seat } = a;
     const { step } = this.state;
     const before = this.state.front[seat];
@@ -345,6 +381,7 @@ export class DealingScene extends CardScene {
 
   /** The bets are cut to the size of this one. */
   private match(seat: number) {
+    this.tidy({ type: "match", seat });
     const { state, mistake } = this.run({ type: "match", seat });
     if (mistake) return;
     playCardSound("cut");
@@ -353,6 +390,7 @@ export class DealingScene extends CardScene {
 
   private reveal(seat: number) {
     if (this.state.shown[seat]) return;
+    this.tidy({ type: "show", seat });
     const { state, mistake } = this.run({ type: "show", seat });
     if (mistake) return;
     this.bank.show(state);
@@ -363,6 +401,8 @@ export class DealingScene extends CardScene {
   }
 
   private collect(seats: readonly number[]) {
+    this.tidy({ type: "collect", seats });
+    for (const seat of seats) this.bank.lift("bet", seat);
     const into = Math.max(this.state.pots.length - 1, 0);
     const { state, mistake } = this.run({ type: "collect", seats });
     if (mistake) return this.bank.putBack();
@@ -382,6 +422,8 @@ export class DealingScene extends CardScene {
   }
 
   private giveBack(seat: number) {
+    this.tidy({ type: "return", seat });
+    this.bank.lift("extra", seat);
     const { state, mistake } = this.run({ type: "return", seat });
     if (mistake) return this.bank.putBack();
     playCardSound("chips");
@@ -389,6 +431,8 @@ export class DealingScene extends CardScene {
   }
 
   private push(a: DealAction & { type: "push" }) {
+    this.tidy(a);
+    this.liftPot(a);
     const { pot, seat, half, board } = a;
     const before = this.state;
     const amount = before.payouts.find((p) => p.pot === pot && p.seat === seat && p.half === half && p.board === board)?.amount ?? before.pots[pot];
@@ -402,6 +446,8 @@ export class DealingScene extends CardScene {
 
   /** Bets of the losers, straight to the winner. */
   private award(seats: readonly number[], seat: number) {
+    this.tidy({ type: "award", seats, seat });
+    for (const i of seats) this.bank.lift("bet", i);
     const before = this.state;
     const { state, mistake } = this.run({ type: "award", seats, seat });
     if (mistake) return this.bank.putBack();
@@ -436,7 +482,7 @@ export class DealingScene extends CardScene {
     playCardSound("knock");
     navigator.vibrate?.(12);
     this.ring(p);
-    if (this.state.step === "tap") this.run({ type: "tap" });
+    if (this.state.step === "tap" || tapCounts(this.state)) this.run({ type: "tap" });
   }
 
   /** Cards are on their way to the players: a finger on the table is about the deck. */
@@ -487,6 +533,7 @@ export class DealingScene extends CardScene {
 
   /** The hand's move is judged when the card leaves the fingers; where it slides is only for the eye. */
   private play(card: Card3D, place: Place, speed: number, front = false, stop?: Landing) {
+    this.tidy({ type: "card", to: place, front });
     const k = [...this.placed.values()].filter((p) => p === place).length;
     const { opening } = this;
     const { mistake } = this.run({ type: "card", to: place, front, landing: stop });
@@ -604,28 +651,22 @@ export class DealingScene extends CardScene {
     if (a.type === "apart") return void this.takeIn(a.seat, a.muck ?? false);
     if (a.type === "merge") return void this.merge();
     if (a.type === "scoop") return void this.scoop(a.from);
-    if (a.type === "return") {
-      this.bank.lift("extra", a.seat);
-      return this.giveBack(a.seat);
-    }
-    if (a.type === "collect") {
-      for (const seat of a.seats) this.bank.lift("bet", seat);
-      return this.collect(a.seats);
-    }
-    if (a.type === "award") {
-      for (const seat of a.seats) this.bank.lift("bet", seat);
-      return this.award(a.seats, a.seat);
-    }
-    if (a.type === "push") {
-      if (standing(this.state, this.layout).length > 0) this.bank.lift("share", a.seat);
-      else this.bank.lift(a.half === "low" ? "low" : a.board === 2 && secondPile(this.state) > 0 ? "second" : "pot", a.pot);
-      return this.push(a);
-    }
+    if (a.type === "return") return this.giveBack(a.seat);
+    if (a.type === "collect") return this.collect(a.seats);
+    if (a.type === "award") return this.award(a.seats, a.seat);
+    if (a.type === "push") return this.push(a);
     if (a.type === "count" || a.type === "change" || a.type === "halve" || a.type === "split") {
       playCardSound("chips");
       return this.endWork(a);
     }
     this.finishPile(a.type === "flip" ? FLIP : FLIP + SPREAD);
+  }
+
+  /** The pile that is pushed, if it is not in the hand yet. */
+  private liftPot(a: DealAction & { type: "push" }) {
+    if (this.bank.lifted().length > 0) return;
+    if (standing(this.state, this.layout).length > 0) this.bank.lift("share", a.seat);
+    else this.bank.lift(a.half === "low" ? "low" : a.board === 2 && secondPile(this.state) > 0 ? "second" : "pot", a.pot);
   }
 
   // ── Chips in front of the dealer ────────────────────────────────────────

@@ -39,7 +39,7 @@ export function chipLabels(s: DealState, rows: readonly Row[], t: T) {
 }
 
 /** What to do with the chips in front of the dealer: change to give, or a pot to cut in halves or shares. Keyed by the step. `row`: the stack last worked on. */
-export function TableChips({ s, rows, row, act }: { s: DealState; rows: readonly Row[]; row: number; act: (a: DealAction) => void }) {
+export function TableChips({ s, rows, row, act, pass }: { s: DealState; rows: readonly Row[]; row: number; act: (a: DealAction) => void; pass: () => void }) {
   const { t } = useI18n();
   /** Winners an odd chip was given to, for these rows: chips moved since take the question back. */
   const [asked, setAsked] = useState<{ rows: readonly Row[]; to: number[] } | null>(null);
@@ -90,6 +90,11 @@ export function TableChips({ s, rows, row, act }: { s: DealState; rows: readonly
           <button type="button" className="btn-primary w-full" disabled={cutOff(rows) === 0} onClick={() => (change ? act({ type: "change", seat: s.over!.seat, amount: cutOff(rows) }) : done())}>
             {t(change ? "chipGive" : "chipSplitDone")}
           </button>
+          {change && (
+            <button type="button" className="btn-ghost w-full" onClick={pass}>
+              {t("dealPass")}
+            </button>
+          )}
         </>
       )}
       {/* The stack just worked on, and what each pile has now. */}

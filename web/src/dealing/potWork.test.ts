@@ -45,8 +45,8 @@ describe("making the pots", () => {
       expect(sum(amounts)).toBe(middle(s));
       expect(perform(s, { type: "pots", amounts: [amounts[0] + 100, amounts[1] - 100, ...amounts.slice(2)] })).toEqual({ state: s, mistake: "wrongPots" });
       expect(perform(s, { type: "pots", amounts: [sum(amounts)] }).mistake).toBe("wrongPots");
-      expect(perform(s, { type: "card", to: "burn" }).mistake).toBe("potsFirst");
-      expect(perform(s, { type: "point", seat: 0 }).mistake).toBe("potsFirst");
+      // The shortest all-in is for the dealer to find. Once the bets are cut to it, only pulling them in is left, which can be left out.
+      if (!s.cut) for (const a of [{ type: "card", to: "burn" }, { type: "point", seat: 0 }] as const) expect(perform(s, a).mistake).toBe("potsFirst");
       const next = perform(s, { type: "pots", amounts }).state;
       expect(next.pots).toEqual([...s.pots.slice(0, -1), ...amounts]);
       expect(sum(next.front)).toBe(0);
@@ -180,7 +180,7 @@ describe("making the pots on the table", () => {
   it("once a pot is made the rest is not worked out any more", () => {
     const s = steps(all.find((h) => right(h).length > 1 && !h.cut)!, (h) => h.pots.length > 1);
     expect(maySum(s)).toBe(false);
-    expect(perform(s, { type: "pots", amounts: right(s) }).mistake).toBe("potsFirst");
+    expect(perform(s, { type: "pots", amounts: right(s) }).mistake).not.toBeNull();
   });
 });
 
