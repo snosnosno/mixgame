@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD, outness, stackSpot, studLayout, tableLayout } from "./layout";
+import { betSpot, burnSpot, CARD, CHIP, outness, stackSpot, studLayout, tableLayout } from "./layout";
 import { distance } from "./pitch";
 
 /** The least room between two neighbours while the phone had a tall table and nobody sat beside the dealer, for 2 to 8 players. */
@@ -46,5 +46,24 @@ describe("the seats", () => {
       const { seats } = studLayout(players, true);
       seats.forEach((a, i) => seats.slice(i + 1).forEach((b) => expect(Math.abs(a.x - b.x) > 18.5 || Math.abs(a.z - b.z) > CARD.h).toBe(true)));
     }
+  });
+
+  it("bets go from the cards straight to the middle of the table, clear of the cards", () => {
+    for (const tall of [true, false])
+      for (let players = 2; players <= 8; players++)
+        for (const l of [tableLayout(players, tall), tableLayout(players, tall, -1, 2), tableLayout(players, tall, -1, 0), ...(players < 8 ? [studLayout(players, tall)] : [])])
+          l.seats.forEach((p, i) => {
+            const [b, m, o] = [betSpot(l, i), l.board[2], l.out[i]];
+            const at = `${players} players, tall ${tall}, seat ${i}`;
+            // The burn cards and the dead cards lie clear of it.
+            const clear = (c: { x: number; z: number }, w: number, h: number) => Math.hypot(Math.max(Math.abs(b.x - c.x) - w / 2, 0), Math.max(Math.abs(b.z - c.z) - h / 2, 0));
+            for (const k of [0, 1, 2]) expect.soft(clear(burnSpot(l, k), CARD.w, CARD.h), `${at}, stud ${l.stud}, burn ${k}`).toBeGreaterThan(CHIP.r);
+            expect.soft(clear(l.muck, 11.5, 9.5), `${at}, stud ${l.stud}, muck`).toBeGreaterThan(CHIP.r);
+            if (l.stud && tall && p.z > 20) return;
+            // On the line between the two, nearer the middle than the cards.
+            expect((b.x - p.x) * (m.z - p.z) - (b.z - p.z) * (m.x - p.x), at).toBeCloseTo(0);
+            expect(distance(b, m), at).toBeLessThan(distance(p, m) - CHIP.r);
+            if (!l.stud) expect(-(b.x - p.x) * o.x - (b.z - p.z) * o.z, at).toBeGreaterThanOrEqual(CARD.h / 2 + CHIP.r);
+          });
   });
 });

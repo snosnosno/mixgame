@@ -15,8 +15,8 @@ const BOARD_ROW = CARD.h + 0.5;
 /** The dealer button. */
 export const BUTTON_R = 2.6;
 
-/** A bet stands this far in front of the seat's cards; closer where a second board needs the room. */
-const REACH = { one: 8.5, two: 6.5 };
+/** A bet stands this far in front of the seat's cards. */
+const REACH = 8.5;
 
 export interface TableLayout {
   rx: number;
@@ -124,7 +124,7 @@ export function tableLayout(players: number, tall: boolean, button = -1, boards 
     pots,
     low: { x: pots[0].x + 11.5, z: pots[0].z },
     second: { x: pots[0].x + (tall ? 20.5 : 23), z: pots[0].z },
-    reach: two && tall ? REACH.two : REACH.one,
+    reach: REACH,
     muck: { x: -pots[0].x, z: pots[0].z },
     apart: { x: -pots[1].x, z: pots[0].z },
     burn: { x: pots[0].x, z: pots[0].z + 5 },
@@ -154,17 +154,29 @@ const off = (l: TableLayout, seat: number, d: number) => (l.stud ? Math.abs(l.ou
 
 const before = (l: TableLayout, seat: number, reach: number): Vec => ({ x: l.seats[seat].x - l.out[seat].x * reach, z: l.seats[seat].z - l.out[seat].z * reach });
 
-/** `d` to the side of `p` as its seat sees it, on the side away from the board. */
-function aside(l: TableLayout, seat: number, p: Vec, d: number): Vec {
+/** `d` to the side of `p` as its seat sees it: both sides, the one nearer the middle of the board first. */
+function sides(l: TableLayout, seat: number, p: Vec, d: number): Vec[] {
   const o = l.out[seat];
-  const sides = [d, -d].map((k) => ({ x: p.x - o.z * k, z: p.z + o.x * k }));
-  return distance(sides[0], l.board[2]) > distance(sides[1], l.board[2]) ? sides[0] : sides[1];
+  return [d, -d].map((k) => ({ x: p.x - o.z * k, z: p.z + o.x * k })).sort((a, b) => distance(a, l.board[2]) - distance(b, l.board[2]));
 }
+const aside = (l: TableLayout, seat: number, p: Vec, d: number): Vec => sides(l, seat, p, d)[1];
 
-/** In front of the cards; beside the button where that lies. */
+/** The way from the cards of a seat to the middle of the board. */
+function inward(l: TableLayout, seat: number): Vec {
+  const [s, m] = [l.seats[seat], l.board[2]];
+  const d = distance(s, m);
+  return { x: (m.x - s.x) / d, z: (m.z - s.z) / d };
+}
+/** A row of stud cards is left over its long side, not past its end. Next to the dealer on the small table the pot and the muck lie there. */
+const overRow = (l: TableLayout, seat: number, way: Vec) => l.reach / Math.abs(way.z) < BESIDE / Math.abs(way.x) && !(l.tall && l.seats[seat].z > 20);
+
+/** Off the cards towards the middle of the table, as a player pushes chips in; beside the button where that lies. */
 export function betSpot(l: TableLayout, seat: number): Vec {
-  const p = before(l, seat, off(l, seat, l.reach));
-  return seat === l.button ? aside(l, seat, p, BUTTON_R + CHIP.r + 0.3) : p;
+  const [s, o, way] = [l.seats[seat], l.out[seat], inward(l, seat)];
+  if (seat === l.button) return sides(l, seat, before(l, seat, l.reach), BUTTON_R + CHIP.r + 0.3)[0];
+  if (l.stud && l.tall && s.z > 20) return before(l, seat, BESIDE);
+  const d = l.stud ? (overRow(l, seat, way) ? l.reach / Math.abs(way.z) : BESIDE / Math.abs(way.x)) : l.reach / -(way.x * o.x + way.z * o.z);
+  return { x: s.x + way.x * d, z: s.z + way.z * d };
 }
 
 /** Cards thrown in lie in front of the hand, beside the button where that lies. */
@@ -190,7 +202,7 @@ export function stubSpot(l: TableLayout, k: number, n: number): Vec {
 export const seatTargets = (l: TableLayout): Target<Place>[] => l.seats.map((s, place) => ({ ...s, place, radius: 10 }));
 export const burnTarget = (l: TableLayout): Target<Place> => ({ ...l.burn, place: "burn", radius: 8 });
 /** Burn cards lie apart, so they can be counted. */
-export const burnSpot = (l: TableLayout, k: number): Vec => ({ x: l.burn.x - k * 1.7, z: l.burn.z });
+export const burnSpot = (l: TableLayout, k: number): Vec => ({ x: l.burn.x - k * 1.5, z: l.burn.z });
 /** The flop is stacked on the first board place; the turn and river go to the fourth and fifth. */
 export const boardSpot = (l: TableLayout, k: number, place: BoardPlace = "board"): Vec => l[place][k < 3 ? 0 : Math.min(k, 4)];
 /** With `out` cards on the board, letting go anywhere near the next place counts. */
@@ -202,6 +214,8 @@ export const apartTarget = (l: TableLayout): Target<"apart"> => ({ ...l.apart, p
 /** An uncalled bet is set beside the called part; next to the button, in front of it. */
 export function extraSpot(l: TableLayout, seat: number): Vec {
   const [b, o] = [betSpot(l, seat), l.out[seat]];
+  // Along the row, off its cards.
+  if (l.stud && overRow(l, seat, inward(l, seat))) return { x: b.x + (Math.sign(l.seats[seat].x) || 1) * 4.4, z: b.z };
   return seat === l.button ? { x: b.x - o.x * 4.4, z: b.z - o.z * 4.4 } : aside(l, seat, b, 4.4);
 }
 /** The middle of a seat's chips, behind the cards. */
