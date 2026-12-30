@@ -73,7 +73,7 @@ const Cards = ({ codes }: { codes: readonly string[] }) => codes.filter((c) => c
 
 const WHERE = {
   /** Open cards are to be read: nothing lies on them. */
-  clear: "left-1/2 -translate-x-1/2 items-center bottom-[calc(100%-0.35rem)]",
+  clear: "left-1/2 -translate-x-1/2 items-center bottom-[calc(100%-0.05rem)]",
   above: "left-1/2 -translate-x-1/2 items-center bottom-[calc(100%-0.6rem)]",
   below: "left-1/2 -translate-x-1/2 items-center top-[calc(100%-0.6rem)]",
   left: "-left-1 top-1/2 -translate-y-1/2 items-start",
