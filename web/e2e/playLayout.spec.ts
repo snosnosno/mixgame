@@ -13,7 +13,7 @@ for (const size of SIZES) {
       // As on a phone: scrolled down to reach the start button.
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await page.getByRole("button", { name: "시작", exact: true }).click();
-      if (game.endsWith("/showdown")) await tableUp(page);
+      if (/showdown|drawShortage|bringIn/.test(game)) await tableUp(page);
       const ask = page.locator("[data-ask]");
       await expect(ask).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -45,7 +45,7 @@ for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "pl
       await page.setViewportSize(size);
       await page.goto(`/games/${game}/?seed=AUDIT1&players=6`);
       await page.getByRole("button", { name: "시작", exact: true }).click();
-      if (game.endsWith("/showdown")) await tableUp(page);
+      if (/showdown|drawShortage|bringIn/.test(game)) await tableUp(page);
       await expect(page.locator("[data-ask]")).toBeVisible();
       const skip = page.getByRole("button", { name: "건너뛰기" });
       if (await skip.count()) await skip.click();
@@ -58,12 +58,12 @@ for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "pl
   });
 }
 
-for (const game of ["plo/potLimit", "nlhe/showdown", "plo8db/showdown", "27td/fixedLimit", "shortdeck/noLimit"]) {
+for (const game of ["plo/potLimit", "nlhe/showdown", "plo8db/showdown", "27td/fixedLimit", "shortdeck/noLimit", "nlhe/showdownOrder", "stud/showdownOrder", "stud/bringIn", "27td/drawShortage"]) {
   test(`${game}: a phone held sideways shows the question and every answer button without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(`/games/${game}/?seed=AUDIT1&players=6`);
     await page.getByRole("button", { name: "시작", exact: true }).click();
-    if (game.endsWith("/showdown")) await tableUp(page);
+    if (/showdown|drawShortage|bringIn/.test(game)) await tableUp(page);
     const skip = page.getByRole("button", { name: "건너뛰기" });
     if (await skip.count()) await skip.click();
     await expect(page.locator("[data-ask]")).toBeInViewport({ ratio: 1 });

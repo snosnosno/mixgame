@@ -21,5 +21,8 @@ export function Dock({ children, tall, className = "", ref }: { children: ReactN
   );
 }
 
+/** Answered, or nothing to press: the room of the buttons, which "next question" takes after a miss, so that the table stays as it is. */
+export const DockRoom = () => <div data-dock-room className="h-[5.25rem] shrink-0" />;
+
 /** Wraps a question so its Dock can reach the bottom of the page. */
 export const PLAY_AREA = "flex flex-1 flex-col";

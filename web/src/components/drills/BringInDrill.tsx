@@ -1,25 +1,26 @@
 "use client";
 
+import { DockRoom } from "../Dock";
 import { useAutoExplain } from "@/lib/drillPause";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { useCardWidths } from "@/lib/useCardWidth";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { prettyCard } from "@/poker/core/cards";
 import { describeShowing } from "@/poker/eval/describe";
 import { compareShowing, showing } from "@/poker/stud";
 import { bringInPoints, startBringIn, type BringInAnswer, type BringInQuestion } from "@/drills/bringIn/bringIn";
-import { Feedback, PlayerTile, type TileState } from "../Table";
+import { bringInCards } from "@/dealing/quiz/drillCards";
+import { Feedback, type TileState } from "../Table";
+import { QuizTable } from "../quiz/QuizTable";
+import { InPlace } from "../quiz/InPlace";
 import { seatLabel } from "../PotBreakdown";
-import { rowUnits, StudCards } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
 import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
 const STREET_KEYS: Record<BringInQuestion["street"], MessageKey> = { 3: "street3", 4: "street4", 5: "street5", 6: "street6", 7: "street7" };
-const OVERLAP = 0.5;
 
 const fillText = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
@@ -34,27 +35,15 @@ function tileState(q: BringInQuestion, a: BringInAnswer, seat: number): TileStat
   return seat === q.result.seat ? "answer" : "idle";
 }
 
-/** The street's face-up cards round the table, folded seats greyed out. */
-function Seats({ q, a, onPick }: { q: BringInQuestion; a: BringInAnswer; onPick?: (seat: number) => void }) {
+/** The street on the table: each hand with its face-up cards, folded seats without any. */
+function Seats({ q, a, onPick, className }: { q: BringInQuestion; a: BringInAnswer; onPick?: (seat: number) => void; className: string }) {
   const { t } = useI18n();
-  const shown = 2 + (q.up.find((c) => c)?.length ?? 0) + (q.street === 7 ? 1 : 0);
-  const widths = useCardWidths(shown, 2, rowUnits(shown, OVERLAP, q.street === 7 ? 2 : 1));
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      {q.up.map((up, seat) => (
-        <PlayerTile
-          key={seat}
-          index={seat}
-          cards={[]}
-          width={widths.hand}
-          state={tileState(q, a, seat)}
-          disabled={!up}
-          hand={up ? <StudCards up={up} down7={q.street === 7} width={widths.hand} overlap={OVERLAP} /> : <span className="flex items-center text-sm font-bold text-white/60" style={{ height: widths.hand * 1.4 }}>{t("biFolded")}</span>}
-          onClick={onPick && up ? () => onPick(seat) : undefined}
-        />
-      ))}
-    </div>
-  );
+  const cards = useMemo(() => bringInCards(q), [q]);
+  const picked = useMemo(() => (a.pick === null ? [] : [a.pick]), [a.pick]);
+  // Answered: the cards of the first to act stay lit.
+  const lit = useMemo(() => (a.pick === null ? null : q.up[q.result.seat]), [q, a.pick]);
+  const seats = q.up.map((up, seat) => ({ state: tileState(q, a, seat), off: !up, badge: !up && <span className="text-xs font-bold text-white/80">{t("biFolded")}</span> }));
+  return <QuizTable cards={cards} seats={seats} lifted={picked} lit={lit} titles={[]} asking={!!onPick} onSeat={onPick} className={className} />;
 }
 
 function Ask({ q, done }: { q: BringInQuestion; done: boolean }) {
@@ -125,13 +114,9 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: BringInQuestion; a: Br
   const done = a.pick !== null;
   return (
     <>
-      <Ask q={q} done={a.pick !== null} />
-      <Seats q={q} a={a} onPick={done ? undefined : (seat) => onChange({ pick: seat })} />
-      {done && (
-        <div className="mt-3">
-          <Verdict q={q} a={a} />
-        </div>
-      )}
+      <InPlace done={done} ask={<Ask q={q} done={false} />} verdict={<Verdict q={q} a={a} />} />
+      <Seats q={q} a={a} onPick={done ? undefined : (seat) => onChange({ pick: seat })} className="min-h-56 flex-[1000] flat:min-h-44" />
+      <DockRoom />
     </>
   );
 }
@@ -142,7 +127,7 @@ function Review({ q, a }: { spec: VariantSpec; q: BringInQuestion; a: BringInAns
   return (
     <>
       <Ask q={q} done />
-      <Seats q={q} a={a} />
+      <Seats q={q} a={a} className="min-h-[min(54dvh,32rem)] flex-[1000] flat:min-h-44" />
       <div className="mt-3 space-y-2">
         <Verdict q={q} a={a} />
         <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
@@ -157,6 +142,7 @@ function Review({ q, a }: { spec: VariantSpec; q: BringInQuestion; a: BringInAns
 }
 
 export const bringInUI: DrillUI<BringInQuestion, BringInAnswer> = {
+  table3D: true,
   pointRule: "onePointEach",
   begin: startBringIn,
   isDone: (_q, a) => a.pick !== null,

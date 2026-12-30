@@ -122,7 +122,6 @@ export function BetTable({
   center,
   onSeatClick,
   tapOnRelease,
-  large,
   gather,
 }: {
   seats: BetTableSeat[];
@@ -135,8 +134,6 @@ export function BetTable({
   onSeatClick?: (seat: number) => void;
   /** Settle a tap when let go: right after chips were held or dragged, a touch screen sends no click. */
   tapOnRelease?: boolean;
-  /** A wider table on larger screens, for a drill with nothing pinned under it (e.g. cards to count). */
-  large?: boolean;
   /** The betting is over: the bets slide into the middle. */
   gather?: boolean;
 }) {
@@ -175,9 +172,7 @@ export function BetTable({
     <section
       ref={box}
       aria-label={label}
-      className={`relative mx-auto [container-type:size] aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] sm:aspect-[16/11] ${
-        large ? "max-w-2xl sm:max-h-[50dvh]" : "max-w-lg sm:max-h-[56dvh]"
-      }`}
+      className="relative mx-auto [container-type:size] aspect-[20/19] max-h-[41dvh] w-full [@media(max-height:760px)]:max-h-[36dvh] sm:aspect-[16/11] max-w-lg sm:max-h-[56dvh]"
     >
       {/* rail + felt */}
       <div className="absolute inset-[11%_7%] rounded-[50%] bg-gradient-to-b from-[#6b3f1f] via-[#4a2a13] to-[#2e190a] p-[2.5%] shadow-[0_20px_50px_-10px_rgb(0_0_0/0.7),inset_0_2px_0_rgb(255_255_255/0.15)]">

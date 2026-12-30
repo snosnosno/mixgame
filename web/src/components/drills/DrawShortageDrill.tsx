@@ -1,8 +1,8 @@
 "use client";
 
-import { Dock } from "../Dock";
+import { Dock, DockRoom } from "../Dock";
 import { useAutoExplain } from "@/lib/drillPause";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { VariantSpec } from "@/poker/variants/spec";
@@ -16,10 +16,9 @@ import {
   type DrawShortageAnswer,
   type DrawShortageQuestion,
 } from "@/drills/drawShortage/drawShortage";
-import { buttonSeat } from "@/drills/showdownOrder/showdownOrder";
-import { useSeatCardWidth } from "@/lib/useCardWidth";
-import { BetTable, type BetTableSeat } from "../BetTable";
-import { CardBack } from "../PlayingCard";
+import { drawShortageCards } from "@/dealing/quiz/drillCards";
+import { QuizTable, type QuizSeat } from "../quiz/QuizTable";
+import { InPlace } from "../quiz/InPlace";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
@@ -27,27 +26,8 @@ import { drawRoundName, fillAmounts as fill } from "./SceneTable";
 import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
+const NOBODY: readonly number[] = [];
 const ACTION_KEY: Record<DrawShortageAction, MessageKey> = { normal: "dsNormal", burns: "dsBurns", muck: "dsMuck" };
-
-/** A pile in the middle: name on top, the cards (spread in fives when they are to be counted), a count once known. */
-function Pile({ name, count, spread, show, width, children }: { name: string; count: number; spread?: boolean; show: boolean; width: number; children?: React.ReactNode }) {
-  const { t } = useI18n();
-  const scale = width / 15;
-  const step = (spread ? Math.max(3, Math.min(6, 110 / Math.max(1, count))) : 1.5) * scale;
-  const shown = spread ? count : Math.min(count, 6);
-  return (
-    <div className="flex flex-col items-center gap-0.5">
-      <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/75">{name}</span>
-      <span className="flex items-end" style={{ height: width * 1.4 }} aria-hidden>
-        {children ??
-          Array.from({ length: shown }, (_, k) => (
-            <CardBack key={k} width={width} style={{ marginLeft: k === 0 ? 0 : (spread && k % 5 === 0 ? step * 2.2 : step) - width, transform: spread ? undefined : `rotate(${(k % 3) * 9 - 9}deg)` }} />
-          ))}
-      </span>
-      <span className={`tabular text-[10px] font-bold ${show ? "text-gold-200" : "text-transparent"}`}>{fill(t("csCount"), { n: count })}</span>
-    </div>
-  );
-}
 
 function ShortageChoices<A extends string>({ actions, labels, answer, pick, onPick }: { actions: readonly A[]; labels: Record<A, MessageKey>; answer: A; pick: A | null; onPick?: (x: A) => void }) {
   const { t } = useI18n();
@@ -67,47 +47,35 @@ function ShortageChoices<A extends string>({ actions, labels, answer, pick, onPi
 }
 
 /** The table with this draw's discards already thrown away; once answered, after the draw is dealt. */
-function ShortageTable({ q, after }: { q: DrawShortageQuestion; after: boolean }) {
+function ShortageTable({ q, after, className }: { q: DrawShortageQuestion; after: boolean; className: string }) {
   const { t } = useI18n();
-  const cardWidth = useSeatCardWidth(true);
+  const cards = useMemo(() => drawShortageCards(q, after), [q, after]);
+  const { stub, burns, muck } = cards.round!;
   const names = seatPositions(q.seats.length);
-  const seats: BetTableSeat[] = q.seats.map((s, i) => {
+  const seats: QuizSeat[] = q.seats.map((s, i) => {
     const n = s.draws[q.draw - 1] ?? 0;
-    const held = after ? q.hold : q.hold - n;
-    return {
-      position: names[i],
-      bet: 0,
-      folded: s.folded,
-      cards: s.folded ? undefined : (
-        <span className="mt-0.5 flex justify-center" style={{ height: cardWidth * 1.4 }} aria-hidden>
-          {Array.from({ length: held }, (_, k) => (
-            <CardBack key={k} width={cardWidth} className={k >= q.hold - n ? "animate-pop" : ""} style={{ marginLeft: k === 0 ? 0 : -cardWidth * 0.45 }} />
-          ))}
-        </span>
-      ),
-      status: s.folded ? <span className="text-white/80">{t("dsFolded")}</span> : <span className="mt-0.5 block text-gold-200">{n === 0 ? t("drawPat") : fill(t("dsDraws"), { n })}</span>,
-    };
+    return { name: names[i], state: "idle", caption: s.folded ? <span className="text-white/70">{t("dsFolded")}</span> : <span className="text-gold-200">{n === 0 ? t("drawPat") : fill(t("dsDraws"), { n })}</span> };
   });
-  const width = Math.round(cardWidth * 0.8);
-  const scrambled = after && q.answer !== "normal";
+  const pile = (name: MessageKey, n: number) => (
+    <>
+      {t(name)} <span className="text-gold-200">{fill(t("csCount"), { n })}</span>
+    </>
+  );
   return (
-    <BetTable
-      seats={seats}
-      button={buttonSeat(q.seats.length)}
-      large
-      label={t("csHand")}
-      dealerLabel={t("dealer")}
-      center={
-        <div className="flex flex-col items-center gap-1">
-          <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{drawRoundName(t, q.draw)}</span>
-          <div className="flex items-end gap-2.5">
-            <Pile name={t("csStub")} count={after ? shortagePool(q) - 1 - q.need : q.stub} spread show={after} width={width} />
-            <Pile name={t("csBurns")} count={scrambled ? 1 : after ? q.burns + 1 : q.burns} show width={width} />
-            <Pile name={t("csMuckPile")} count={after && q.answer === "muck" ? 0 : q.muck} show width={width} />
-          </div>
-        </div>
-      }
-    />
+    <section aria-label={t("csHand")} className={`flex flex-col ${className}`}>
+      <QuizTable
+        cards={cards}
+        seats={seats}
+        lifted={NOBODY}
+        lit={null}
+        titles={[]}
+        note={drawRoundName(t, q.draw)}
+        // The stub is counted by the player: its number comes with the answer.
+        piles={{ stub: after ? pile("csStub", stub) : t("csStub"), burns: pile("csBurns", burns), muck: pile("csMuckPile", muck) }}
+        asking={false}
+        className="flex-1"
+      />
+    </section>
   );
 }
 
@@ -161,16 +129,15 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: DrawShortageQuestion; 
   const done = a.pick !== null;
   return (
     <>
-      <Ask q={q} done={a.pick !== null} />
-      <ShortageTable q={q} after={done} />
-      {done && (
-        <div className="mx-auto mt-3 w-full max-w-md">
-          <Verdict q={q} a={a} />
-        </div>
+      <InPlace done={done} ask={<Ask q={q} done={false} />} verdict={<Verdict q={q} a={a} />} />
+      <ShortageTable q={q} after={done} className="min-h-60 flex-[1000] flat:min-h-40" />
+      {done ? (
+        <DockRoom />
+      ) : (
+        <Dock>
+          <ShortageChoices actions={DRAW_SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} onPick={(pick) => onChange({ pick })} />
+        </Dock>
       )}
-      <Dock>
-        <ShortageChoices actions={DRAW_SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} onPick={done ? undefined : (pick) => onChange({ pick })} />
-      </Dock>
     </>
   );
 }
@@ -181,7 +148,7 @@ function Review({ q, a }: { spec: VariantSpec; q: DrawShortageQuestion; a: DrawS
   return (
     <>
       <Ask q={q} done />
-      <ShortageTable q={q} after={false} />
+      <ShortageTable q={q} after={false} className="mb-3 min-h-[min(48dvh,30rem)] flex-[1000] flat:min-h-44" />
       <ShortageChoices actions={DRAW_SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} />
       <div className="mx-auto mt-3 w-full max-w-md space-y-2">
         <Verdict q={q} a={a} />
@@ -197,6 +164,7 @@ function Review({ q, a }: { spec: VariantSpec; q: DrawShortageQuestion; a: DrawS
 }
 
 export const drawShortageUI: DrillUI<DrawShortageQuestion, DrawShortageAnswer> = {
+  table3D: true,
   pointRule: "onePointEach",
   begin: startDrawShortage,
   isDone: (_q, a) => a.pick !== null,

@@ -4,7 +4,7 @@ import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { Dock } from "../Dock";
+import { Dock, DockRoom } from "../Dock";
 import { showdownCards } from "@/dealing/quiz/showdownCards";
 import type { LowRule } from "@/poker/variants/spec";
 import { LowWhy } from "./LowWhy";
@@ -28,6 +28,7 @@ import {
 } from "@/drills/showdown/showdown";
 import { Badge, type TileState } from "../Table";
 import { QuizTable } from "../quiz/QuizTable";
+import { InPlace } from "../quiz/InPlace";
 import { seatLabel } from "../PotBreakdown";
 import { PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
@@ -338,21 +339,12 @@ function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
 
 function Play({ q, a, onChange }: { q: ShowdownQuestion; a: ShowdownAttempt; onChange: (a: ShowdownAttempt) => void }) {
   const done = isDone(q, a);
-  // The verdict comes in the place of the question, and the buttons leave their room, so the table stays as it is.
+  // The buttons leave their room, so the table stays as it is.
   return (
     <>
-      <div className="grid [&>*]:[grid-area:1/1]">
-        <div className={done ? "invisible" : undefined}>
-          <Ask q={q} a={a} />
-        </div>
-        {done && (
-          <div className="mb-3 grid [@media(max-height:760px)]:mb-2 flat:mb-1!">
-            <Result q={q} a={a} />
-          </div>
-        )}
-      </div>
+      <InPlace done={done} ask={<Ask q={q} a={a} />} verdict={<Result q={q} a={a} />} />
       <Table q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} className="min-h-56 flex-[1000] flat:min-h-44" />
-      {done ? <div data-dock-room className="h-[5.25rem] shrink-0" /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}
+      {done ? <DockRoom /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}
     </>
   );
 }

@@ -1,23 +1,25 @@
 "use client";
 
-import { Dock } from "../Dock";
+import { Dock, DockRoom } from "../Dock";
 import { useAutoExplain } from "@/lib/drillPause";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { VariantSpec } from "@/poker/variants/spec";
-import { parseCard, prettyCard, RANK_LABELS, SUIT_SYMBOLS } from "@/poker/core/cards";
+import { prettyCard } from "@/poker/core/cards";
 import { describeShowing } from "@/poker/eval/describe";
 import { compareShowing, showing } from "@/poker/stud";
 import { seatPositions } from "@/drills/noLimit/table";
 import { ALL_FACE_UP, liveSeats, showdownOrderPoints, showdownOrderTag, startShowdownOrder, type ShowdownOrderQuestion, type SOAnswer, type SOStep } from "@/drills/showdownOrder/showdownOrder";
-import { BetTable, type BetTableSeat } from "../BetTable";
+import { showdownOrderCards } from "@/dealing/quiz/drillCards";
+import { QuizTable, type QuizSeat } from "../quiz/QuizTable";
+import { InPlace } from "../quiz/InPlace";
 import { ExplainSheet } from "../ExplainSheet";
-import { Feedback } from "../Table";
+import { Feedback, type TileState } from "../Table";
 import { IconInfo } from "../Icons";
 import { Task } from "./Task";
 import type { DrillUI } from "./types";
-import { BoardCards, BurnCards, drawRoundName, fillAmounts as fill, SkipReplay, useReplay } from "./SceneTable";
+import { drawRoundName, fillAmounts as fill, REPLAY_MS, SkipReplay, useReplay } from "./SceneTable";
 
 type T = (key: MessageKey) => string;
 
@@ -58,83 +60,54 @@ function stepText(t: T, s: Pick<SOStep, "kind" | "to">) {
 
 const toneOf = (s: SOStep) => (s.kind === "fold" ? "text-white/50" : s.kind === "call" || s.kind === "check" ? "text-win" : "text-lose");
 
-const SUIT_TONE: Record<string, string> = { S: "text-suit-spade", H: "text-suit-heart", D: "text-suit-diamond", C: "text-suit-club" };
-
-/** Face-up stud cards as small ivory chips (the seat boxes are too small for card art). */
-function MiniCards({ cards }: { cards: string[] }) {
-  return (
-    <span className="mt-0.5 flex justify-center gap-px" aria-label={cards.map(prettyCard).join(" ")}>
-      {cards.map((c) => {
-        const { rank, suit } = parseCard(c);
-        return (
-          <span key={c} aria-hidden className={`tabular rounded-[3px] bg-ivory px-[2px] text-[10px] font-black leading-[14px] ${SUIT_TONE[suit]}`}>
-            {RANK_LABELS[rank]}
-            {SUIT_SYMBOLS[suit]}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-function markOf(q: ShowdownOrderQuestion, a: SOAnswer, seat: number): BetTableSeat["mark"] {
-  if (a.pick === null) return undefined;
+function markOf(q: ShowdownOrderQuestion, a: SOAnswer, seat: number): TileState {
+  if (a.pick === null) return "idle";
   if (seat === a.pick) return seat === q.result.seat ? "correct" : "wrong";
-  return seat === q.result.seat ? "answer" : undefined;
+  return seat === q.result.seat ? "answer" : "idle";
 }
 
-/** The final round on the table after the first `shown` actions; seats that folded earlier are greyed out. */
-function SOTable({ q, a, shown, onPick }: { q: ShowdownOrderQuestion; a: SOAnswer; shown: number; onPick?: (seat: number) => void }) {
+/** The final round on the table after the first `shown` actions; seats that folded have no cards. */
+function SOTable({ q, a, shown, onPick, onReady, className }: { q: ShowdownOrderQuestion; a: SOAnswer; shown: number; onPick?: (seat: number) => void; onReady?: () => void; className: string }) {
   const { t } = useI18n();
-  const seen = q.actions.slice(0, shown);
-  const done = shown >= q.actions.length;
+  const cards = useMemo(() => showdownOrderCards(q, shown), [q, shown]);
   const live = new Set(liveSeats(q));
-  const seats: BetTableSeat[] = Array.from({ length: q.players }, (_, seat) => {
-    const mine = seen.filter((s) => s.seat === seat);
-    const last = mine.at(-1);
-    const up = q.up?.[seat];
-    return {
-      position: soSeatName(t, q, seat),
-      bet: mine.filter((s) => s.to !== undefined).at(-1)?.to ?? 0,
-      // Until the replay ends only earlier folds are greyed; after it, everyone out of the showdown.
-      folded: q.foldedBefore[seat] || (done && !live.has(seat)) || last?.kind === "fold",
-      mark: markOf(q, a, seat),
-      allIn: q.allIn === seat,
-      status: (
-        <>
-          {q.foldedBefore[seat] ? (
-            <span className="text-white/50">{t("biFolded")}</span>
-          ) : q.allIn === seat ? (
-            <span className="text-orange-300">
-              {previousRoundName(t, q)} {t("soAllInSeat")}
-            </span>
-          ) : last ? (
-            <span className={toneOf(last)}>{stepText(t, last)}</span>
-          ) : q.actions.length === 0 ? (
-            <span className="text-white/55">{t("soNoAction")}</span>
-          ) : null}
-          {up && <MiniCards cards={up} />}
-        </>
-      ),
-    };
+  const done = shown >= q.actions.length;
+  const seats: QuizSeat[] = Array.from({ length: q.players }, (_, seat) => {
+    const last = q.actions.slice(0, shown).findLast((s) => s.seat === seat);
+    const action = q.foldedBefore[seat] ? (
+      <span className="text-white/70">{t("biFolded")}</span>
+    ) : q.allIn === seat ? (
+      <span className="text-orange-300">
+        {previousRoundName(t, q)} {t("soAllInSeat")}
+      </span>
+    ) : last ? (
+      <span className={toneOf(last)}>{stepText(t, last)}</span>
+    ) : q.actions.length === 0 ? (
+      <span className="text-white/70">{t("soNoAction")}</span>
+    ) : undefined;
+    return { name: soSeatName(t, q, seat), state: markOf(q, a, seat), off: !!onPick && !(done && live.has(seat)), ...(cards.round ? { caption: action } : { badge: action && <span className="rounded-md bg-black/80 px-1.5 text-xs font-bold leading-[1.45]">{action}</span> }) };
   });
+  const picked = useMemo(() => (a.pick === null || a.pick === ALL_FACE_UP ? [] : [a.pick]), [a.pick]);
   return (
-    <BetTable
-      seats={seats}
-      button={q.button ?? undefined}
-      label={t("nlActions")}
-      dealerLabel={t("dealer")}
-      gather={onPick !== undefined && done}
-      onSeatClick={onPick && done ? (seat) => live.has(seat) && onPick(seat) : undefined}
-      center={
-        <div className="table-middle">
-          <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{finalRoundName(t, q)}</span>
-          <BoardCards cards={q.board} />
-          {q.family === "draw" && <BurnCards count={q.draws ?? 1} />}
-          <span className="text-base font-black text-ivory">{t("soShowdown")}</span>
-        </div>
-      }
-    />
+    <section aria-label={t("nlActions")} className={`flex flex-col ${className}`}>
+      <QuizTable
+        cards={cards}
+        seats={seats}
+        lifted={picked}
+        lit={null}
+        titles={[t("communityCards")]}
+        note={
+          <>
+            <span className="block">{finalRoundName(t, q)}</span>
+            {cards.round && <span className="block text-gold-200">{t("soShowdown")}</span>}
+          </>
+        }
+        asking={!!onPick && done}
+        onSeat={onPick}
+        onReady={onReady}
+        className="flex-1"
+      />
+    </section>
   );
 }
 
@@ -248,24 +221,29 @@ function AllFaceUp({ q, a, ready, onPick }: { q: ShowdownOrderQuestion; a: SOAns
   );
 }
 
+/** A phone on its side has no height to spare: what is above and below a round table goes into its empty corners. */
+const ASIDE = "flat:[&>p]:absolute flat:[&>p]:left-2 flat:[&>p]:top-2 flat:[&>p]:z-20 flat:[&>p]:max-w-[24%] flat:[&>div]:absolute flat:[&>div]:bottom-1 flat:[&>div]:left-3 flat:[&>div]:z-20";
+
 function Play({ q, a, onChange }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAnswer; onChange: (a: SOAnswer) => void }) {
   const { t } = useI18n();
   const done = a.pick !== null;
-  const replay = useReplay(q.actions.length, done);
+  const [ready, setReady] = useState(false);
+  const replay = useReplay(q.actions.length, done, REPLAY_MS, 0, ready);
   return (
     <>
-      <Task ask={t("soAsk")} how={done ? undefined : t(replay.replaying ? "watchShowdown" : "soTapHint")} />
-      <SOTable q={q} a={a} shown={replay.shown} onPick={done ? undefined : (seat) => onChange({ pick: seat })} />
-      <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
+      <InPlace done={done} ask={<Task ask={t("soAsk")} how={t(replay.replaying ? "watchShowdown" : "soTapHint")} />} verdict={<Verdict q={q} a={a} />} />
+      <div className={`relative flex flex-[1000] flex-col ${q.up ? "" : ASIDE}`}>
       <Earlier q={q} />
-      {done && (
-        <div className="mt-2">
-          <Verdict q={q} a={a} />
-        </div>
+      <SOTable q={q} a={a} shown={replay.shown} onPick={done ? undefined : (seat) => onChange({ pick: seat })} onReady={() => setReady(true)} className="min-h-56 flex-[1000] flat:min-h-44" />
+      <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
+      </div>
+      {done ? (
+        <DockRoom />
+      ) : (
+        <Dock>
+          <AllFaceUp q={q} a={a} ready={!replay.replaying} onPick={() => onChange({ pick: ALL_FACE_UP })} />
+        </Dock>
       )}
-      <Dock>
-        <AllFaceUp q={q} a={a} ready={!replay.replaying} onPick={done ? undefined : () => onChange({ pick: ALL_FACE_UP })} />
-      </Dock>
     </>
   );
 }
@@ -276,10 +254,10 @@ function Review({ q, a }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAn
   return (
     <>
       <Task ask={t("soAsk")} />
-      <SOTable q={q} a={a} shown={q.actions.length} />
       <Earlier q={q} />
-      <AllFaceUp q={q} a={a} ready />
+      <SOTable q={q} a={a} shown={q.actions.length} className="min-h-[min(48dvh,30rem)] flex-[1000] flat:min-h-44" />
       <div className="mt-2 space-y-2">
+        <AllFaceUp q={q} a={a} ready />
         <Verdict q={q} a={a} />
         <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
           <IconInfo className="h-4 w-4" /> {t("explanation")}
@@ -293,6 +271,7 @@ function Review({ q, a }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAn
 }
 
 export const showdownOrderUI: DrillUI<ShowdownOrderQuestion, SOAnswer> = {
+  table3D: true,
   pointRule: "onePointEach",
   begin: startShowdownOrder,
   isDone: (_q, a) => a.pick !== null,
