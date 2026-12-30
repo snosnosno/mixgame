@@ -2,7 +2,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { live } from "./betting";
 import { cardsOut } from "./boards";
 import { muckCards } from "./draw";
-import { expectedAction, mayShow, owing, takesAll, type DealAction, type DealState } from "./deal";
+import { doing, expectedAction, mayShow, owing, takesAll, undone, type DealAction, type DealState } from "./deal";
 import { lowPile, secondPile, sideOf, type PotPile } from "./showdown";
 import { PREP } from "./shuffle";
 import { isStud } from "./stud";
@@ -106,6 +106,19 @@ function making(s: DealState): Choice[] {
 
 /** What a dealer at the keyboard can pick from: the right move and the likely wrong ones, always in the same order. */
 export function choices(s: DealState): Choice[] {
+  const here = atStep(s);
+  const has = here.map(({ action }) => JSON.stringify(action));
+  return [...here, ...late(s).filter(({ action }) => !has.includes(JSON.stringify(action)))];
+}
+
+const LATE = { muck: "dealKey_muck", take: "dealKey_take", return: "dealKey_return", place: "dealKey_place", discard: "dealKey_apart", merge: "dealKey_merge" } as const;
+/** What was put off can be done at any time; change is cut with keys of its own. */
+function late(s: DealState): Choice[] {
+  if (["count", "potSize", "change"].includes(s.step)) return [];
+  return undone(s).flatMap((u) => (u.chore in LATE ? [{ action: doing(u, s), key: LATE[u.chore as keyof typeof LATE], ...(u.seat !== undefined && { n: u.seat + 1 }) }] : []));
+}
+
+function atStep(s: DealState): Choice[] {
   if (s.prep < PREP.length) {
     const now = PREP[s.prep];
     const all = SHUFFLES.some((m) => m === now) ? SHUFFLES : [now];

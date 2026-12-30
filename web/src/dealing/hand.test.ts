@@ -124,7 +124,7 @@ describe("after the hand", () => {
   it("the button only goes to the next seat, with the cards cleared or not", () => {
     const seat = (end.button + 1) % 6;
     const clear = perform(end, { type: "sweep", cards: onTable(end) }).state;
-    expect(perform(end, { type: "button", seat })).toMatchObject({ mistake: null, skipped: ["sweep"], state: { step: "done", button: seat } });
+    expect(perform(end, { type: "button", seat })).toMatchObject({ mistake: null, skipped: ["sweep"], state: { step: "sweep", button: seat } });
     expect(perform(end, { type: "button", seat: (seat + 1) % 6 }).mistake).toBe("wrongButton");
     expect(perform(clear, { type: "button", seat: (seat + 1) % 6 })).toEqual({ state: clear, mistake: "wrongButton" });
     const tap = until(dealHand(HOLDEM, 6, "showdown", "end"), at("tap"));
@@ -149,7 +149,7 @@ describe("mistakes", () => {
       [muck, { type: "point", seat: other(muck, perform(muck, expectedAction(muck)!).state.turn ?? -1) }, "wrongTurn"],
       [muck, { type: "muck", seat: other(muck, -1) }, "stillIn"],
       [collect, { type: "point", seat: other(collect, -1) }, "roundOver"],
-      [collect, { type: "card", to: "board" }, "burnFirst"],
+      [collect, { type: "card", to: "board" }, "collectFirst"],
       [show, { type: "show", seat: other(show, nextToShow(show)!) }, "wrongShow"],
       [show, { type: "push", pot: 0, seat: 0 }, "showFirst"],
       [push, { type: "push", pot: 0, seat: other(push, push.payouts[0].seat) }, "notWinner"],

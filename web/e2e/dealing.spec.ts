@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectedAction, maySum, mayShow, owing, perform, rightPots, takesAll, type DealState } from "../src/dealing/deal";
+import { expectedAction, maySum, mayShow, owing, perform, putOff, rightPots, takesAll, type DealState } from "../src/dealing/deal";
 import { nextParts } from "../src/dealing/showdown";
 import { betChips, potWork } from "../src/dealing/potWork";
 import { dealHand, playOut, type Scenario } from "../src/dealing/scenario";
@@ -1376,32 +1376,42 @@ test("3D dealing: a single draw hand for two is dealt with the keyboard only", a
   await expect(table).toHaveAttribute("data-step", "bet");
 });
 
-test("3D dealing: chores can be left out, with a telling-off; the hand is taken up again after a reload, and is paid for once", async ({ page }) => {
+test("3D dealing: folded cards and chips can wait, which counts as a mistake, but not past the next card; the hand is taken up again after a reload, and is paid for once", async ({ page }) => {
   test.setTimeout(240_000);
-  const digit = comesTo("muck", "showdown", (s) => perform(s, expectedAction(s)!).state.step === "bet");
-  const { table, spot, autoUntil } = await open(page, "showdown", 6, digit);
-  // Someone folds: the next player is pointed at with the cards still lying there. They are cleared away all the same.
+  // The first to fold has chips in front, and the betting goes on past it to the flop.
+  const digit = comesTo("muck", "showdown", (h) => h.front[h.street.at(-1)!.seat] > 0 && putOff(h)!.step === "take" && putOff(putOff(h)!)!.step === "bet");
+  const { table, at, spot, drag, autoUntil } = await open(page, "showdown", 6, digit);
   await autoUntil(/^muck$/);
   let s = dealHand(HOLDEM, 6, "showdown", digit.toString(36).repeat(8));
   while (s.step !== "muck") s = perform(s, expectedAction(s)!).state;
-  const { turn } = perform(s, expectedAction(s)!).state;
-  await Promise.all([expect(page.locator("[data-scold]")).toContainText("폴드한 카드를 그냥 두면 어떡해요", { timeout: SLOW }), page.mouse.click(...(await spot("seats", turn!)))]);
-  await expect(page.getByText("경고 1", { exact: true })).toBeVisible();
-  await expect(page.getByText("실수 0", { exact: true })).toBeVisible();
+  const { seat } = s.street.at(-1)!;
+  const { turn } = putOff(putOff(s)!)!;
+  const left = page.locator("[data-left]");
+  await Promise.all([expect(page.locator("[data-scold]")).toContainText(/폴드한 카드를 그냥 두면[^]*폴드한 자리 칩이 그대로/, { timeout: SLOW }), page.mouse.click(...(await spot("seats", turn!)))]);
+  await expect(page.getByText("실수 2", { exact: true })).toBeVisible();
+  await expect(left).toHaveText(`남은 일: ${seat + 1}번 폴드 카드 · ${seat + 1}번 폴드 칩`);
 
-  // The bets are left out there, the table is not tapped, and a card is burned.
-  await autoUntil(/^collect$/);
+  // The chips are taken in while the others are betting; the cards stay.
+  const pot = await spot("pots", 0);
+  await drag(await spot("bets", seat), pot);
+  await expect(left).toHaveText(`남은 일: ${seat + 1}번 폴드 카드`);
+
+  // No card comes before the last of it is done.
+  await autoUntil(/^(tap|sweep)$/);
+  await expect(table).toHaveAttribute("data-step", "tap");
+  await expect(page.locator("p[aria-live=polite]").first()).toHaveText("여기서 멈추고 남은 일부터 모두 끝내세요");
   await table.focus();
   await expect(async () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.locator("[data-pick]")).toHaveText("번", { timeout: 100 });
   }).toPass({ timeout: SLOW, intervals: [20] });
-  await Promise.all([expect(page.locator("[data-scold]")).toContainText(/벳을 안 모았잖아요[^]*테이블 안 두드렸잖아요/, { timeout: SLOW }), page.keyboard.press("Enter")]);
-  await expect(table).toHaveAttribute("data-step", "flop");
-  await expect(page.getByText("경고 3", { exact: true })).toBeVisible();
+  await Promise.all([says(page, "폴드한 카드를 먼저 먹으로"), page.keyboard.press("Enter")]);
+  await expect(table).toHaveAttribute("data-step", "tap");
+  await drag(await at("grab"), await at("aim"));
+  await expect(left).toHaveCount(0);
   await autoUntil(/^turn$/);
 
-  const pot = await page.locator("[data-at='pot:0']").innerText();
+  const inPot = await page.locator("[data-at='pot:0']").innerText();
   const paid = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k !== "dealing-hand").map(([, v]) => v.match(/"delta"/g)?.length ?? 0).join());
   const before = await paid();
   await page.reload();
@@ -1409,12 +1419,12 @@ test("3D dealing: chores can be left out, with a telling-off; the hand is taken 
   await expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });
   await expect(table).toHaveAttribute("data-step", "turn");
   await expect(table).toHaveAttribute("data-board", "3");
-  await expect(page.locator("[data-at='pot:0']")).toHaveText(pot.replace(/\s+/g, ""), { useInnerText: false });
-  await expect(page.getByText("경고 3", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-at='pot:0']")).toHaveText(inPot.replace(/\s+/g, ""), { useInnerText: false });
+  await expect(page.getByText("실수 3", { exact: true })).toBeVisible();
   expect(await paid()).toBe(before);
   await autoUntil(/^done$/);
   await expect(page.getByRole("heading", { name: "핸드 결과" })).toBeVisible();
-  await expect(page.getByText("테이블 안 두드렸잖아요", { exact: false })).toBeVisible();
+  await expect(page.getByText("폴드한 자리 칩이 그대로", { exact: false })).toBeVisible();
   // It is over: nothing is left to go on with.
   await expect.poll(() => page.evaluate(() => Boolean(history.state?.backGuard))).toBe(false);
   await page.goto("/dealing/");

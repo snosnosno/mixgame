@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { VariantSpec } from "@/poker/variants/spec";
-import { clock, type StageReport } from "@/dealing/report";
+import { clock, mistakesIn, type StageReport } from "@/dealing/report";
 import { halfName } from "@/dealing/cut";
 import { highCards, highTitle, rulesOf } from "@/dealing/showdown";
 import type { Win } from "@/dealing/winners";
@@ -46,12 +46,10 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   const rules = rulesOf(result.spec);
-  const mistakes = result.stages.flatMap((s) => s.mistakes).reduce((n, m) => n + m.count, 0);
-  const left = result.stages.flatMap((s) => s.left ?? []).reduce((n, m) => n + m.count, 0);
+  const mistakes = result.stages.reduce((n, s) => n + mistakesIn(s), 0);
   const pots = [...new Set(result.wins.map((w) => w.pot))];
   const facts = [
     [t("dealResultMistakes"), String(mistakes)],
-    [t("dealResultWarnings"), String(left)],
     [t("dealResultHelped"), String(result.stages.filter((s) => s.helped).length)],
     [t("dealResultTime"), clock(result.ms)],
   ];
@@ -90,7 +88,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
           </div>
         ))}
       </dl>
-      <dl className="grid grid-cols-4 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
+      <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
         {facts.map(([name, value]) => (
           <div key={name} className="flex flex-col-reverse px-1">
             <dt className="break-keep text-xs text-white/70">{name}</dt>

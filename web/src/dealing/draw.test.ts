@@ -108,12 +108,12 @@ describe("a draw", () => {
     const waiting = find("27td", 4, ({ s }) => s.step === "discard" && s.draw!.loose.filter((l) => l.length > 0).length > 1).s;
     const seat = waiting.turn!;
     const later = waiting.draw!.loose.findIndex((l, i) => l.length > 0 && i !== seat);
-    // The discards may be left lying: the next player's cards are laid down all the same.
-    expect(perform(waiting, { type: "lay" })).toMatchObject({ mistake: null, skipped: ["discard"] });
-    expect(perform(waiting, { type: "merge" }).mistake).toBe("mergeLater");
+    // No card for the next player with the last one's discards still lying.
+    expect(perform(waiting, { type: "lay" })).toEqual({ state: waiting, mistake: "discardFirst" });
+    expect(perform(waiting, { type: "merge" }).mistake).toBe("discardFirst");
     const last = walk(dealHand(getVariant("27td"), 4, "showdown", "last")).find(({ s: h }) => h.step === "discard" && nextDrawSeat(h) === null)!.s;
     expect(perform(last, { type: "merge" })).toMatchObject({ mistake: null, skipped: ["discard"] });
-    expect(perform(waiting, { type: "card", to: "burn" }).mistake).toBe("alreadyBurned");
+    expect(perform(waiting, { type: "card", to: "burn" }).mistake).toBe("discardFirst");
     expect(perform(waiting, { type: "apart", seat: later }).mistake).toBe("wrongDiscard");
     expect(perform(waiting, { type: "apart", seat, muck: true }).mistake).toBe("keepApart");
     // What the player holds is still in play.

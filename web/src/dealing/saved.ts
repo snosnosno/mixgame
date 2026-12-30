@@ -1,6 +1,6 @@
 import { getVariant } from "@/poker/variants/registry";
 import { ROUND, type CountNote } from "./chipWork";
-import { expectedAction, type DealState } from "./deal";
+import { expectedAction, NOTHING_LEFT, type DealState } from "./deal";
 import { isDealt, type Dealt } from "./games";
 import type { Note } from "./report";
 import { playOut } from "./scenario";
@@ -38,7 +38,7 @@ export function unpack(text: string | null): Saved | null {
     if (raw?.v !== VERSION) return null;
     if (Array.isArray(raw.counted)) return raw.counted.length <= ROUND ? { counted: raw.counted } : null;
     if (!isDealt(raw.game) || !Array.isArray(raw.notes) || typeof raw.ms !== "number") return null;
-    let state: DealState = { ...raw.state, spec: getVariant(raw.game) };
+    let state: DealState = { ...NOTHING_LEFT, ...raw.state, spec: getVariant(raw.game) };
     // How washed cards lay is not kept: they are washed again.
     if (PREP[state.prep] === "gather") state = { ...state, prep: state.prep - 1, step: PREP[state.prep - 1] };
     // Whatever happened to it on the device, it has to come to an end.

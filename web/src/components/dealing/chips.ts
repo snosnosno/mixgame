@@ -138,6 +138,10 @@ export class ChipBank extends Group {
     const aside = (i: number) => (extra?.seat === i ? extra.amount : s.front[i] - reachable(s, i));
     // One big chip lies there for a smaller bet until the change is given.
     const more = (i: number) => (s.over?.seat === i ? s.over.chip - s.front[i] : 0);
+    // Put off: that chip went into the pot with the bet, and the uncalled chips are still out.
+    const owed = (i: number) => (s.late?.seat === i ? s.late.chip - s.late.bet : 0);
+    const back = (i: number) => (s.back?.seat === i ? s.back.amount : 0);
+    const inPot = s.late && s.front[s.late.seat] === 0 ? owed(s.late.seat) : 0;
     // The pot being pushed may lie in two: the high half in its place, the low half beside it; or in one part for each board.
     const now = s.payouts.at(-1)?.pot;
     const low = (k: number) => (k === now ? lowPile(s) : 0);
@@ -145,10 +149,10 @@ export class ChipBank extends Group {
     const shares = standing(s, this.l);
     const cut = (k: number) => (k === now ? shares.reduce((n, p) => n + p.amount, 0) : 0);
     const all: [Key, number][] = [
-      ...s.stacks.map((n, i): [Key, number] => [`stack:${i}`, n - more(i)]),
-      ...s.front.map((n, i): [Key, number] => [`bet:${i}`, n + more(i) - aside(i)]),
-      ...s.front.map((_, i): [Key, number] => [`extra:${i}`, aside(i)]),
-      ...this.l.pots.map((_, k): [Key, number] => [`pot:${k}`, (s.pots[k] ?? 0) - low(k) - second(k) - cut(k)]),
+      ...s.stacks.map((n, i): [Key, number] => [`stack:${i}`, n - more(i) - owed(i) - back(i)]),
+      ...s.front.map((n, i): [Key, number] => [`bet:${i}`, n + more(i) - aside(i) + (n > 0 ? owed(i) : 0)]),
+      ...s.front.map((_, i): [Key, number] => [`extra:${i}`, aside(i) + back(i)]),
+      ...this.l.pots.map((_, k): [Key, number] => [`pot:${k}`, (s.pots[k] ?? 0) - low(k) - second(k) - cut(k) + (k === Math.max(s.pots.length - 1, 0) ? inPot : 0)]),
       ...this.l.pots.map((_, k): [Key, number] => [`low:${k}`, low(k)]),
       ...this.l.pots.map((_, k): [Key, number] => [`second:${k}`, second(k)]),
       ...s.stacks.map((_, i): [Key, number] => [`share:${i}`, shares.find((p) => p.seat === i)?.amount ?? 0]),
@@ -293,10 +297,13 @@ export class ChipBank extends Group {
     const near = this.s.front.flatMap((f, i) => {
       const spots = this.piles.has(`extra:${i}`) ? [betPlace(this.l, this.s, i), extraSpot(this.l, i)] : [betPlace(this.l, this.s, i)];
       const d = Math.min(...spots.map((q) => distance(p, q)));
-      return f > 0 && reachable(this.s, i) > 0 && d < 4.6 && !this.waiting.includes(`bet:${i}`) ? [{ i, d }] : [];
+      return ((f > 0 && reachable(this.s, i) > 0) || this.s.back?.seat === i) && d < 4.6 && !this.waiting.includes(`bet:${i}`) ? [{ i, d }] : [];
     });
     return near.length > 0 ? near.reduce((a, b) => (a.d <= b.d ? a : b)).i : null;
   }
+
+  /** The chips beside the bet of `seat` are nearer to `p` than the bet. */
+  extraAt = (p: Vec, seat: number) => this.piles.has(`extra:${seat}`) && (!this.piles.has(`bet:${seat}`) || distance(p, extraSpot(this.l, seat)) < distance(p, betPlace(this.l, this.s, seat)));
 
   /** The pot, or a part of one, at `p`; `share`: the winner whose pile it is. */
   potAt(p: Vec): { what: PotPile; n: number; share?: number } | null {
@@ -319,6 +326,9 @@ export class ChipBank extends Group {
     const pile = this.piles.get(key);
     if (pile && !this.held.some((h) => h.key === key)) this.held = [...this.held, { pile, key }];
   }
+
+  /** What nobody called is in the hand. */
+  holdsExtra = () => this.held.some((h) => h.key.startsWith("extra"));
 
   /** The seats whose bets are in the hand. */
   lifted = () => this.held.map((h) => Number(h.key.split(":")[1]));
