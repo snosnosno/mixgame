@@ -34,6 +34,8 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   /** Supabase project URL (https://<ref>.supabase.co): members log in there (plan/adr/0008-member-login.md). Unset: no members, no purchases. */
   SUPABASE_URL?: string;
+  /** Supabase publishable (public) key, for keepSupabaseAwake. */
+  SUPABASE_PUBLISHABLE_KEY?: string;
   /** New accounts per address: each one gets free rounds. */
   LIMIT_ACCOUNTS?: RateLimiter;
   /** Calls with a token, per address, before the token is looked up. Wide: a class shares one address. */
@@ -273,5 +275,18 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   return error("notFound", 404);
 }
 
-const worker = { fetch: (req: Request, env: Env) => handle(req, env) };
+/** Reads one row through Supabase's REST API: only database queries count as activity, the public keys (JWKS) do not. Throws so a failed run shows in Cloudflare. */
+export async function keepSupabaseAwake(env: Env, fetcher: typeof fetch = fetch): Promise<void> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) throw new Error("supabase keep-alive: not configured");
+  const res = await fetcher(`${env.SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/cases?select=id&limit=1`, {
+    headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`supabase keep-alive: ${res.status}`);
+}
+
+const worker = {
+  fetch: (req: Request, env: Env) => handle(req, env),
+  scheduled: (_event: unknown, env: Env) => keepSupabaseAwake(env),
+};
 export default worker;
