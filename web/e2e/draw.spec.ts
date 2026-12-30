@@ -16,6 +16,7 @@ test("2-7 triple draw showdown: draw table, no board, explanation of the low", a
   await expect(playerTile(page, 1)).toContainText(/드로우 1: (\d장|팻)/);
   await expect(playerTile(page, 1)).toContainText(/드로우 3: (\d장|팻)/);
   await playerTile(page, 1).click();
+  await holdClock(page);
   await confirmPick(page);
   await expect(page.locator("[data-verdict]")).toBeVisible();
   await endGame(page);
@@ -27,11 +28,13 @@ test("2-7 triple draw showdown: draw table, no board, explanation of the low", a
 });
 
 test("badugi showdown: four cards a seat, n-card badugi names", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/games/badugi/showdown/?seed=draw&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await tableUp(page);
   await expect(playerTile(page, 1).getByRole("img")).toHaveCount(4);
   await playerTile(page, 1).click();
+  await holdClock(page);
   await confirmPick(page);
   await expect(page.getByText(/장 바두기/).first()).toBeVisible();
 });
