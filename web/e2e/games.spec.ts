@@ -91,16 +91,22 @@ test("POT! drill: with reduced motion the betting still plays out before the que
   await expect(page.getByRole("button", { name: "제출" })).toHaveCount(0);
 });
 
-test("POT! drill: each seat lists its actions in order, the blinds first", async ({ page }) => {
+test("POT! drill: the actions are listed in order over the keypad, and each seat shows its last one", async ({ page }) => {
   // Find a preflop round where some seat acted twice.
   for (let i = 0; i < 20; i++) {
     await page.goto(`/games/plo/potLimit/?seed=hist${i}&players=4`);
     await page.getByRole("button", { name: "시작", exact: true }).click();
+    await tableUp(page);
     const skip = page.getByRole("button", { name: "건너뛰기" });
     if (await skip.isVisible()) await skip.click();
     const table = page.getByRole("region", { name: "액션", exact: true });
     if ((await table.getByText("프리플랍").count()) === 0) continue;
-    await expect(table.getByText(/^블라인드 /)).toHaveCount(2);
+    const steps = (await page.getByRole("list", { name: "액션 순서" }).getByRole("listitem").allInnerTexts()).map((x) => x.replace(/[›\n]/g, " ").trim().split(/\s+/));
+    const last = new Map(steps.map(([seat, action]) => [seat, action]));
+    if (last.size === steps.length) continue;
+    // The seat that says POT! shows its chips behind instead.
+    const asked = await table.locator('[aria-current="true"]').innerText();
+    for (const [seat, action] of last) if (!asked.startsWith(seat)) await expect(table.locator("[data-seat]").filter({ hasText: new RegExp(`^${seat}`) })).toContainText(action);
     return;
   }
   throw new Error("no preflop round found");

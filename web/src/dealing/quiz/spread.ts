@@ -1,3 +1,4 @@
+import type { ChipStack } from "@/drills/payout/payout";
 import { BOARD_STEP, CARD, JUMBO } from "../layout";
 import type { Vec } from "../pitch";
 
@@ -6,8 +7,8 @@ export const DOWN = "";
 
 /** What lies on the table in a question about a betting round or a draw: the players sit round it. */
 export interface Round {
-  /** The seat with the dealer button. */
-  button: number;
+  /** The seat with the dealer button; none in stud. */
+  button?: number;
   /** Chips in front of each seat. */
   bets: readonly number[];
   /** Cards in a full hand of the game. */
@@ -16,6 +17,30 @@ export interface Round {
   stub: number;
   burns: number;
   muck: number;
+  /** What was bet in earlier rounds lies in the middle. */
+  pot?: number;
+  /** Seats whose chips are not part of the question now: they stand back. */
+  dim?: readonly number[];
+}
+
+/** A pot being cut into stacks and pushed to its winners: no cards, the players close round the chips. */
+export interface PotCut {
+  players: number;
+  button: number;
+  /** The colours the pot is made of, biggest first: each keeps its place when its chips are gone. */
+  colours: readonly number[];
+  pot: readonly ChipStack[];
+  /** The dealer's stacks in front of the pot. */
+  stacks: readonly (readonly ChipStack[])[];
+  /** What each seat has been pushed. */
+  paid: readonly (readonly ChipStack[])[];
+}
+
+/** Chips put out by a player, each to be read: those that were out, those taken back, and the new ones. */
+export interface ChipsClose {
+  prior: readonly number[];
+  pulled: readonly number[];
+  added: readonly number[];
 }
 
 /** The cards of a question: a hand for each seat (null: folded), and the boards. */
@@ -26,6 +51,8 @@ export interface QuizCards {
   stud: boolean;
   /** Without it the hands lie in rows, as big as they can be. */
   round?: Round;
+  potCut?: PotCut;
+  close?: ChipsClose;
 }
 
 /** Where the middle of each card lies on the cloth, in cm from the middle of the table (z grows towards the dealer). A folded seat keeps the room of a hand. */

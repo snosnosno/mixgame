@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { playSound } from "@/lib/sound";
 import { useI18n } from "@/i18n/useI18n";
 import { usePauseWhile } from "@/lib/drillPause";
 import { prettyCard } from "@/poker/core/cards";
 import { DOWN, type QuizCards } from "@/dealing/quiz/spread";
+import { formatAmount } from "../NumPad";
 import { seatLabel } from "../PotBreakdown";
 import type { TileState } from "../Table";
+import { usePress } from "./usePress";
+import type { Held } from "./chipFlock";
 import { leaveTable, tableNow, takeTable } from "./keeper";
 import type { Box, Boxes, QuizScene } from "./quizScene";
 
@@ -42,9 +46,20 @@ export interface QuizSeat {
   name?: string;
   /** This seat cannot be picked, though others can. */
   off?: boolean;
+  /** The question is about this seat. */
+  target?: boolean;
+  /** Can be picked together with others: whether this one is in. */
+  picked?: boolean;
+  /** Money in front of it, read out. */
+  chips?: number;
+  /** Chips can be dropped here (its `data-drop`), and they hang over it now. */
+  drop?: string;
+  hot?: boolean;
 }
+/** Chips in the hand over the table (px of the page). */
+export type HoldFn = (held: Held | null, x?: number, y?: number) => void;
 /** What is written at the piles in the middle of a round table. */
-export type PileNotes = Partial<Record<"stub" | "burns" | "muck", ReactNode>>;
+export type PileNotes = Partial<Record<"stub" | "burns" | "muck" | "pot", ReactNode>>;
 
 /** Round the table a hand is small: its button is at least this big (px), and its name and action lie over the cards. */
 const FINGER = 46;
@@ -57,17 +72,19 @@ const grown = (b: Box | undefined) => {
 const Cards = ({ codes }: { codes: readonly string[] }) => codes.filter((c) => c !== DOWN).map((c) => <span key={c} role="img" aria-label={prettyCard(c)} />);
 
 const WHERE = {
+  /** Open cards are to be read: nothing lies on them. */
+  clear: "left-1/2 -translate-x-1/2 items-center bottom-[calc(100%-0.35rem)]",
   above: "left-1/2 -translate-x-1/2 items-center bottom-[calc(100%-0.6rem)]",
   below: "left-1/2 -translate-x-1/2 items-center top-[calc(100%-0.6rem)]",
   left: "-left-1 top-1/2 -translate-y-1/2 items-start",
   right: "-right-1 top-1/2 -translate-y-1/2 items-end",
 };
 /** A seat's name and action. Round the table they stand together at the cards; else the one is above and the other over the cards. */
-const SeatText = ({ where, children }: { where: keyof typeof WHERE | null; children: ReactNode }) =>
-  where ? <span className={`absolute z-10 flex flex-col ${WHERE[where]}`}>{children}</span> : children;
+const SeatText = ({ where, out, children }: { where: keyof typeof WHERE | null; /** Off the chips beside it. */ out?: boolean; children: ReactNode }) =>
+  where ? <span className={`absolute z-10 flex flex-col ${WHERE[where]} ${out && where === "left" ? "-ml-5" : out && where === "right" ? "-mr-5" : ""}`}>{children}</span> : children;
 
 /** The cards of a question on the 3D table. Over each hand lies a button, for the finger, the keyboard and the screen reader. */
-export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {}, asking, onSeat, onReady, className = "" }: { cards: QuizCards; seats: readonly QuizSeat[]; lifted: readonly number[]; lit: readonly string[] | null; titles: readonly string[]; note?: ReactNode; piles?: PileNotes; /** Tapping a seat answers the question. */ asking: boolean; onSeat?: (seat: number) => void; /** The table has come up. */ onReady?: () => void; className?: string }) {
+export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {}, asking, onSeat, onReady, over, hold, className = "" }: { cards: QuizCards; seats: readonly QuizSeat[]; lifted: readonly number[]; lit: readonly string[] | null; titles: readonly string[]; note?: ReactNode; piles?: PileNotes; /** Tapping a seat answers the question. */ asking: boolean; onSeat?: (seat: number) => void; /** The table has come up. */ onReady?: () => void; /** What lies over the chips, at their places. */ over?: (areas: Boxes["areas"]) => ReactNode; hold?: Ref<HoldFn>; className?: string }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const table = useRef<QuizScene | null>(null);
@@ -109,22 +126,32 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {},
   const show = useEffectEvent(() => table.current?.show(cards));
   useEffect(() => show(), [cards]);
   useEffect(() => mark(), [lifted, lit]);
-  const round = !!cards.round;
+  useImperativeHandle(hold, (): HoldFn => (held, x, y) => table.current?.hold(held, x, y), []);
+  const press = usePress((seat) => onSeat?.(seat));
+  // Chips hitting the felt: whenever the bets on the table grow (not for those already there).
+  const bets = cards.round?.bets;
+  const total = bets?.reduce((a, b) => a + b, 0) ?? 0;
+  const heard = useRef(total);
+  useEffect(() => {
+    if (total > heard.current) playSound("chip");
+    heard.current = total;
+  }, [total]);
+  const round = !!cards.round || !!cards.potCut;
 
   return (
     <div ref={box} data-table3d={boxes ? "ready" : "loading"} className={`relative isolate overflow-hidden rounded-2xl bg-[#0a0605] ${className}`}>
       {failed && <p role="alert" className="absolute inset-x-4 top-1/2 text-center font-bold text-white">{t("dealNo3d")}</p>}
       {note && (round ? (
         <div className="pointer-events-none absolute whitespace-nowrap text-center text-[13px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]" style={boxes?.middle ?? { visibility: "hidden" }}>
-          <div className="w-max -translate-x-1/2 -translate-y-1/2">{note}</div>
+          <div data-note className="w-max -translate-x-1/2 -translate-y-1/2">{note}</div>
         </div>
       ) : (
         <p className="pointer-events-none absolute right-2 top-1.5 z-10 rounded-md bg-black/55 px-1.5 text-[11px] font-semibold text-white/80">{note}</p>
       ))}
-      {(["stub", "burns", "muck"] as const).map((k) => {
-        const b = boxes?.[k];
+      {(["stub", "burns", "muck", "pot"] as const).map((k) => {
+        const b = k === "pot" ? boxes?.areas.pot : boxes?.[k];
         return b && piles[k] && (
-          <p key={k} className="pointer-events-none absolute z-10 w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/75 px-1.5 text-xs font-extrabold leading-[1.4] text-white" style={{ left: b.left + b.width / 2, top: k === "stub" ? b.top + b.height + 9 : b.top + b.height / 2 }}>{piles[k]}</p>
+          <p key={k} className="pointer-events-none absolute z-10 w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/75 px-1.5 text-xs font-extrabold leading-[1.4] text-white" style={{ left: b.left + b.width / 2, top: k === "stub" || k === "pot" ? b.top + b.height + 9 : b.top + b.height / 2 }}>{piles[k]}</p>
         );
       })}
       {cards.boards.map((b, i) => (
@@ -138,14 +165,17 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {},
           key={seat}
           type="button"
           disabled={!onSeat || s.off}
-          onClick={() => onSeat?.(seat)}
-          aria-pressed={onSeat ? s.state === "picked" || s.state === "low" : undefined}
+          {...press(seat, !!onSeat && !s.off)}
+          data-seat
+          data-drop={s.drop}
+          aria-current={s.target || undefined}
+          aria-pressed={s.picked ?? (onSeat ? s.state === "picked" || s.state === "low" : undefined)}
           data-tap={(asking && !s.off && s.state === "idle") || undefined}
-          className={`absolute flex flex-col items-center ${round ? "justify-center" : "[container-type:size] justify-between"} rounded-xl border-2 transition-[border-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-gold-300 disabled:cursor-default ${FRAME[s.state]}`}
+          className={`absolute flex flex-col items-center ${round ? "justify-center" : "[container-type:size] justify-between"} rounded-xl border-2 transition-[border-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-gold-300 disabled:cursor-default ${s.hot ? "border-gold-200 bg-gold-400/30 ring-4 ring-gold-400/60" : FRAME[s.state]}`}
           style={round ? grown(boxes?.hands[seat]) : place(boxes?.hands[seat], HEAD)}
         >
-          <SeatText where={round ? (boxes?.names?.[seat] ?? "above") : null}>
-          <span className={`flex items-center gap-1 whitespace-nowrap ${round ? "" : "h-5"} ${cards.hands[seat] ? "" : "opacity-60"}`}>
+          <SeatText where={round ? (cards.stud ? "clear" : (boxes?.names?.[seat] ?? "above")) : null} out={!!cards.potCut}>
+          <span className={`flex items-center gap-1 whitespace-nowrap ${round ? "" : "h-5"} ${(cards.potCut ? !s.off : cards.hands[seat]) ? "" : "opacity-60"}`}>
             <span className={`rounded-md px-1.5 text-[13px] font-extrabold leading-[1.35] ${NAME[s.state]}`}>{s.name ?? seatLabel(t, seat)}</span>
             {s.badge}
           </span>
@@ -153,8 +183,20 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {},
           {/* Smaller over narrow hands (six in a row on a phone held sideways), so that a line stays a line. */}
           {s.caption && <span className={round ? "w-max whitespace-nowrap rounded-md bg-black/80 px-1.5 text-center text-xs font-bold leading-[1.3] text-white" : "w-full break-keep rounded-b-lg bg-black/80 px-1 py-0.5 text-center text-[clamp(9px,9.2cqw,12px)] font-semibold leading-tight text-white"}>{s.caption}</span>}
           </SeatText>
+          {(s.chips ?? bets?.[seat] ?? 0) > 0 && <span className="sr-only">{t("seatChipsSr").replace("{n}", formatAmount(s.chips ?? bets![seat]))}</span>}
         </button>
       ))}
+      {bets?.map((n, seat) => {
+        const b = boxes?.areas[`bet:${seat}`];
+        // Beside a seat at the side of the table, away from its name.
+        const side = cards.stud ? undefined : boxes?.names?.[seat];
+        return b && n > 0 && (
+          <span key={seat} data-bet aria-hidden className={`tabular pointer-events-none absolute z-[11] whitespace-nowrap rounded-full bg-black/75 px-1.5 text-[11.5px] font-extrabold leading-4 text-gold-200 ${side === "left" ? "-translate-x-2.5" : side === "right" ? "-translate-x-[calc(100%-0.625rem)]" : "-translate-x-1/2"} ${cards.round?.dim?.includes(seat) ? "opacity-40" : ""}`} style={{ left: b.left + b.width / 2, top: b.top + b.height - 3 }}>
+            {formatAmount(n)}
+          </span>
+        );
+      })}
+      {boxes && over?.(boxes.areas)}
     </div>
   );
 }

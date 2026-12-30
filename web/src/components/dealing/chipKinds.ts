@@ -8,6 +8,8 @@ export const CHIP_KINDS = [
   { value: 1000, base: "#c98a13", spot: "#fff3cf", label: "1K" },
   { value: 5000, base: "#a3222b", spot: "#ffe6dc", label: "5K" },
   { value: 25000, base: "#1c6b41", spot: "#d9ffe6", label: "25K" },
+  { value: 100_000, base: "#1479b0", spot: "#e2f5ff", label: "100K" },
+  { value: 500_000, base: "#b62a6b", spot: "#ffe1ee", label: "500K" },
 ] as const;
 
 export const chipShape = () => new CylinderGeometry(CHIP.r, CHIP.r, CHIP.h * 0.97, 32);

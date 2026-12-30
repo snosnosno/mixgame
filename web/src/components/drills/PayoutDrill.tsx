@@ -1,8 +1,13 @@
 "use client";
 
 import { useAutoExplain } from "@/lib/drillPause";
-import { useRef, useState, type ReactNode } from "react";
-import { Dock } from "../Dock";
+import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { payoutCards } from "@/dealing/quiz/drillCards";
+import { Beside } from "../quiz/Beside";
+import { QuizTable, type HoldFn, type QuizSeat } from "../quiz/QuizTable";
+import type { Box, Boxes } from "../quiz/quizScene";
+import { usePress } from "../quiz/usePress";
+import { Dock, DockRoom } from "../Dock";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { playSound } from "@/lib/sound";
@@ -10,14 +15,13 @@ import type { SidePayout } from "@/poker/betting/payout";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { amountLeft, breakChip, cutInto, cutting, denominations, isStack, moveAll, moveOnFelt, payoutMarks, payoutPoints, payoutPossible, pilesFor, stackAt, stacked, stackToPick, startPayout, typeAmount, worth, type ChipPiles, type ChipPlace, type ChipStack, type Cut, type Felt, type PayoutAnswer, type PayoutQuestion, type PayoutSideQ } from "@/drills/payout/payout";
 import { formatAmount, NumPad } from "../NumPad";
-import { BetTable, type BetTableSeat } from "../BetTable";
-import { ChipColumn, chipLabel, ChipPile } from "../Chips";
+import { chipLabel } from "../Chips";
 import { ExplainSheet } from "../ExplainSheet";
 import { Badge, Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import { fillText, seatLabel } from "../PotBreakdown";
 import { halfName, halfTag } from "./halves";
-import { Split, Task } from "./Task";
+import { Task } from "./Task";
 import { buzz, useChipDrag } from "./useChipDrag";
 import type { DrillUI } from "./types";
 
@@ -53,54 +57,62 @@ function SeatWins({ q, seat }: { q: PayoutQuestion; seat: number }) {
 const stacksText = (stacks: readonly ChipStack[]) => stacks.map((s) => `${formatAmount(s.denomination)}×${s.count}`).join(" · ");
 
 type Drag = ReturnType<typeof useChipDrag>;
-/** Chips drawn in one pot stack; a higher one would cover the seats. */
-const MAX_HIGH = 12;
+/** Where a button or a line of text lies over the table (px). */
+const at = (b: Box) => ({ left: b.left, top: b.top, width: b.width, height: b.height });
+/** A pot colour is at least this high for the finger (px). */
+const FINGER = 48;
+const fingerTop = (b: Box) => Math.min(b.top, b.top + b.height - FINGER);
 
 /**
- * The pot in the middle of the felt, one stack per colour: tap a stack to put a chip on the dealer's
+ * Over the pot in the middle, one button per colour: tap it to put a chip on the dealer's
  * stack, hold it for more, or drag the chips. A colour the pot has run out of must be made by breaking
  * a bigger chip (`breaking`: a tap breaks one chip into the next smaller colour).
  */
-function PotStacks({ q, stacks, drag, breaking, onBreak, now }: { q: PayoutQuestion; now?: boolean; stacks: readonly ChipStack[]; drag: Drag; breaking: boolean; onBreak: (d: number) => void }) {
+function PotColours({ q, stacks, areas, drag, breaking, onBreak, now }: { q: PayoutQuestion; now?: boolean; stacks: readonly ChipStack[]; areas: Boxes["areas"]; drag: Drag; breaking: boolean; onBreak: (d: number) => void }) {
   const { t } = useI18n();
   const colours = denominations(q);
-  return (
-    <span className="flex items-end justify-center gap-1">
-      {colours.map((d) => {
-        const count = stacks.find((s) => s.denomination === d)?.count ?? 0;
-        const off = breaking ? !breakChip(stacks, d, colours) : count === 0;
-        return (
-          <button
-            key={d}
-            type="button"
-            data-tap={!off || undefined}
-            disabled={off}
-            aria-label={fillText(t(breaking ? "poBreakChip" : "poGive"), { chip: formatAmount(d) })}
-            onPointerDown={(e) => !breaking && drag.grab(e, "pot", d, count * d)}
-            onContextMenu={(e) => e.preventDefault()}
-            onClick={(e) => (breaking ? onBreak(d) : drag.click(e, "pot", d))}
-            className={`flex min-h-14 w-11 select-none flex-col items-center justify-end rounded-xl pb-0.5 transition active:scale-95 disabled:cursor-default disabled:opacity-30 sm:w-13 ${breaking ? "cursor-pointer ring-1 ring-sky-300/50" : `cursor-grab touch-none ${now && !off ? "bg-gold-400/10 ring-1 ring-gold-400/70" : ""}`}`}
-          >
-            <ChipColumn d={d} count={Math.min(count, MAX_HIGH)} ghost={count === 0} size={38} />
-            <span className="tabular text-[11px] font-black leading-tight text-ivory">{chipLabel(d)}</span>
-          </button>
-        );
-      })}
-    </span>
-  );
+  return colours.map((d) => {
+    const b = areas[`pot:${d}`];
+    if (!b) return null;
+    const count = stacks.find((s) => s.denomination === d)?.count ?? 0;
+    const off = breaking ? !breakChip(stacks, d, colours) : count === 0;
+    const top = fingerTop(b);
+    return (
+      <button
+        key={d}
+        type="button"
+        data-tap={!off || undefined}
+        disabled={off}
+        aria-label={fillText(t(breaking ? "poBreakChip" : "poGive"), { chip: formatAmount(d) })}
+        onPointerDown={(e) => !breaking && drag.grab(e, "pot", d, count * d)}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={(e) => (breaking ? onBreak(d) : drag.click(e, "pot", d))}
+        className={`absolute z-10 flex select-none items-end justify-center rounded-xl border-2 transition-colors disabled:cursor-default ${breaking ? `cursor-pointer ${off ? "border-transparent" : "border-sky-300/70"}` : `cursor-grab touch-none ${now && !off ? "border-gold-400/70" : "border-transparent"}`}`}
+        style={{ ...at(b), top, height: b.top + b.height - top }}
+      >
+        <span className={`tabular translate-y-1/2 rounded-md bg-black/75 px-1 text-[11px] font-black leading-[1.35] ${off ? "text-white/45" : "text-ivory"}`}>{chipLabel(d)}</span>
+      </button>
+    );
+  });
 }
 
-function POTable({ q, a, stacks = q.stacks, drag, breaking = false, onBreak = () => {}, onPush, now }: { now?: boolean; q: PayoutQuestion; a: PayoutAnswer; stacks?: readonly ChipStack[]; drag?: Drag; breaking?: boolean; onBreak?: (d: number) => void; onPush?: (k: number) => void }) {
+function POTable({ q, a, piles, stacks = NO_STACKS, drag, breaking = false, onBreak = () => {}, onPush, now, hold, children }: { now?: boolean; q: PayoutQuestion; a: PayoutAnswer; piles: ChipPiles; stacks?: ChipPiles; drag?: Drag; breaking?: boolean; onBreak?: (d: number) => void; onPush?: (k: number) => void; hold?: Ref<HoldFn>; /** Over the dealer's stacks. */ children?: (areas: Boxes["areas"]) => ReactNode }) {
   const { t } = useI18n();
-  const seats: BetTableSeat[] = Array.from({ length: q.players }, (_, seat) => {
+  // The table is laid out again only when chips have moved.
+  const key = JSON.stringify([piles, stacks]);
+  const cards = useMemo(() => {
+    const [p, s] = JSON.parse(key) as [ChipPiles, ChipPiles];
+    return payoutCards(q, p, s);
+  }, [q, key]);
+  const seats: QuizSeat[] = Array.from({ length: q.players }, (_, seat) => {
     const k = q.winners.indexOf(seat);
     const drop = drag && k >= 0 ? String(k) : undefined;
+    const paid = k >= 0 ? Number(a.values[k]) : 0;
     return {
-      position: seatLabel(t, seat),
-      // What it has been paid lies in front of it; typed or answered, the rows below show it.
-      bet: onPush && k >= 0 ? Math.min(Number(a.values[k]), q.pot) : 0,
-      mark: k >= 0 ? "target" : undefined,
-      status: <SeatWins q={q} seat={seat} />,
+      state: "idle",
+      badge: <SeatWins q={q} seat={seat} />,
+      caption: paid > 0 && <span className="tabular text-gold-200">{formatAmount(paid)}</span>,
+      chips: paid,
       off: k < 0,
       drop,
       hot: drop !== undefined && drag?.over === drop,
@@ -109,38 +121,47 @@ function POTable({ q, a, stacks = q.stacks, drag, breaking = false, onBreak = ()
   const noLow = q.sides.some((s) => s.half === "low" && s.winners.length === 0) && twoHalves(q);
   const left = amountLeft(q, a);
   // The chips lying in the pot: the dealer's stack is out of it.
-  const inPot = worth(stacks);
+  const inPot = worth(piles[0]);
   return (
-    <div data-drop="pot">
-      <BetTable
+    <section aria-label={t("poTableLabel")} data-drop="pot" className="flex flex-1 flex-col">
+      <QuizTable
+        cards={cards}
         seats={seats}
-        button={q.button}
-        onSeatClick={onPush && ((seat) => onPush(q.winners.indexOf(seat)))}
-        tapOnRelease
-        label={t("poTableLabel")}
-        dealerLabel={t("dealer")}
-        center={
-          <div data-pot className="flex flex-col items-center gap-0.5">
-            {!drag && (
-              <span className="tabular text-[15px] font-black leading-tight text-ivory">
-                {t("poPot")} {formatAmount(q.pot)}
-              </span>
-            )}
-            {drag ? inPot > 0 && <PotStacks q={q} stacks={stacks} drag={drag} breaking={breaking} onBreak={onBreak} now={now} /> : <ChipPile stacks={q.stacks} size={24} />}
-            <span className={`tabular whitespace-nowrap text-[11px] font-bold ${left < 0 ? "text-lose" : "text-gold-200"}`}>
-              {!drag || (inPot === q.pot && left === q.pot) ? stacksText(q.stacks) : left < 0 ? fillText(t("poOver"), { amount: -left }) : inPot > 0 && fillText(t("poLeft"), { amount: inPot })}
-            </span>
-            {noLow && <span className="text-[11px] font-bold leading-tight text-sky-200">{t("poNoLow")}</span>}
-          </div>
-        }
+        lifted={NONE}
+        lit={null}
+        titles={[]}
+        asking={false}
+        onSeat={onPush && ((seat) => onPush(q.winners.indexOf(seat)))}
+        hold={hold}
+        over={(areas) => {
+          const own = denominations(q).flatMap((d) => areas[`pot:${d}`] ?? []);
+          const [l, r] = [Math.min(...own.map((b) => b.left)), Math.max(...own.map((b) => b.left + b.width))];
+          // Over the highest stack.
+          const top = Math.min(...own.map((b) => fingerTop(b))) - 1;
+          return (
+            <>
+              <div data-pot className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-full flex-col items-center" style={{ left: (l + r) / 2, top }}>
+                <span className={`tabular whitespace-nowrap rounded-md bg-black/60 px-1.5 text-xs font-bold leading-[1.4] ${left < 0 ? "text-lose" : "text-gold-200"}`}>
+                  {!drag || (inPot === q.pot && left === q.pot) ? stacksText(q.stacks) : left < 0 ? fillText(t("poOver"), { amount: -left }) : inPot > 0 && fillText(t("poLeft"), { amount: inPot })}
+                </span>
+                {noLow && <span className="text-[11px] font-bold leading-tight text-sky-200">{t("poNoLow")}</span>}
+              </div>
+              {drag && inPot > 0 && <PotColours q={q} stacks={piles[0]} areas={areas} drag={drag} breaking={breaking} onBreak={onBreak} now={now} />}
+              {children?.(areas)}
+            </>
+          );
+        }}
+        className="flex-1"
       />
-    </div>
+    </section>
   );
 }
+const NONE: readonly number[] = [];
+const NO_STACKS: ChipPiles = [];
 
-function Question({ q, how }: { q: PayoutQuestion; how?: string }) {
+function Question({ q, how, pad }: { q: PayoutQuestion; how?: string; pad?: boolean }) {
   const { t } = useI18n();
-  return <Task ask={fillText(t("poAsk"), { pot: q.pot })} how={how} />;
+  return <Task pad={pad} ask={fillText(t("poAsk"), { pot: q.pot })} how={how} />;
 }
 
 function Verdict({ q, a }: { q: PayoutQuestion; a: PayoutAnswer }) {
@@ -153,15 +174,14 @@ function Verdict({ q, a }: { q: PayoutQuestion; a: PayoutAnswer }) {
   );
 }
 
-/** Each winner's amount: tap to choose whose is typed; after answering, marked against the answer. */
-function Rows({ q, a, piles = pilesFor(q, a, []), active, onSelect, reveal }: { q: PayoutQuestion; a: PayoutAnswer; piles?: ChipPiles; active?: number; onSelect?: (k: number) => void; reveal?: boolean }) {
+/** Each winner's amount: tap to choose whose is typed; after answering, marked against the answer. The chips lie on the table. */
+function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: PayoutAnswer; active?: number; onSelect?: (k: number) => void; reveal?: boolean }) {
   const { t } = useI18n();
   const marks = payoutMarks(q, a);
   return (
-    <ol className={`grid gap-1.5 ${q.winners.length >= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+    <ol className={`mt-1.5 grid gap-1.5 ${q.winners.length >= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
       {q.winners.map((w, k) => {
         const amount = a.values[k] === "" ? 0 : Number(a.values[k]);
-        const pile = piles[k + 1];
         return (
           <li key={w}>
             <button
@@ -170,20 +190,16 @@ function Rows({ q, a, piles = pilesFor(q, a, []), active, onSelect, reveal }: { 
               onClick={() => onSelect?.(k)}
               aria-pressed={onSelect && active !== undefined ? active === k : undefined}
               aria-label={`${seatLabel(t, w)} ${formatAmount(amount)}`}
-              className={`flex min-h-28 w-full select-none [@media(max-height:760px)]:min-h-20 flex-col items-center justify-between gap-1 rounded-2xl border px-1.5 py-1.5 transition disabled:cursor-default ${
+              className={`flex min-h-12 w-full select-none flex-col items-center justify-center rounded-xl border px-1.5 py-1 leading-tight transition disabled:cursor-default ${
                 reveal ? (marks[k] ? "border-win/50 bg-win/10" : "border-lose/50 bg-lose/10") : active === k ? "border-gold-400 bg-gold-400/[0.09] ring-2 ring-gold-400/30" : "border-white/15 bg-white/[0.03]"
               }`}
             >
-              <span className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-sm font-extrabold">
-                {reveal && <span className={marks[k] ? "text-win" : "text-lose"}>{marks[k] ? "✓" : "✗"}</span>}
-                <span className="shrink-0 whitespace-nowrap">{seatLabel(t, w)}</span>
-                <SeatWins q={q} seat={w} />
+              <span className="whitespace-nowrap text-xs font-extrabold">
+                {reveal && <span className={marks[k] ? "text-win" : "text-lose"}>{marks[k] ? "✓" : "✗"} </span>}
+                {seatLabel(t, w)}
               </span>
-              <ChipPile stacks={pile} size={pile.length > 3 ? 21 : 26} />
-              <span className="tabular text-center leading-tight">
-                <span className={`block text-base font-black ${amount ? "text-gold-200" : "text-white/30"}`}>{amount ? formatAmount(amount) : "—"}</span>
-                {reveal && !marks[k] && <span className="block text-xs font-bold text-win">{formatAmount(q.split.amounts[w])}</span>}
-              </span>
+              <span className={`tabular text-base font-black ${amount ? "text-gold-200" : "text-white/30"}`}>{amount ? formatAmount(amount) : "—"}</span>
+              {reveal && !marks[k] && <span className="tabular text-xs font-bold text-win">{formatAmount(q.split.amounts[w])}</span>}
             </button>
           </li>
         );
@@ -230,9 +246,6 @@ function PushControls({ inPot, done, canUndo, onRest, onUndo, onSubmit }: { inPo
   );
 }
 
-const seatEl = (seat: number) => document.querySelectorAll("[data-seat]")[seat] ?? null;
-const stackEl = (i: number) => document.querySelector(`[data-stack="${i}"]`);
-
 /** Boards and halves are cut in two; at most four share a half. */
 const CUTS = [2, 3, 4];
 
@@ -243,8 +256,7 @@ const CUTS = [2, 3, 4];
 function CutBar({ label, count, now, can, onCut, breaking, onBreaking, onNumber }: { now: boolean; label: string; count?: number; can: (n: number) => boolean; onCut: (n: number) => void; breaking: boolean; onBreaking?: () => void; onNumber: () => void }) {
   const { t } = useI18n();
   return (
-    // On phones, clear of the seats that hang over the table's lower edge.
-    <div className="mb-1.5 flex items-center gap-1.5 max-md:mt-2">
+    <div className="mb-1.5 mt-2 flex items-center gap-1.5">
       {/* As wide for the pot as for a stack: the numbers stay where they are. */}
       <span className="min-w-[4.25rem] shrink-0 whitespace-nowrap text-xs font-bold text-white/80">{label}</span>
       <div role="group" aria-label={label} className="flex flex-1 gap-1">
@@ -266,59 +278,49 @@ function CutBar({ label, count, now, can, onCut, breaking, onBreaking, onNumber 
 }
 
 /**
- * The dealer's stacks side by side, to be compared and evened up: tap one to stack the pot's chips on it
+ * Over the dealer's stacks, which lie side by side to be compared and evened up: tap one to stack the pot's chips on it
  * and to push it, drag chips between stacks or back to the pot. A stack's chip dropped on a winner
- * pushes the whole stack. `cut`: the stacks being made now; the others wait, dimmed.
+ * pushes the whole stack. `cut`: the stacks being made now; the others wait.
  */
-function Stacks({ stacks, cur, cut, onSelect, drag, fresh }: { stacks: ChipPiles; cur: number; cut?: Cut; onSelect: (i: number) => void; drag: Drag; fresh?: { to: ChipPlace; d: number } }) {
+function Stacks({ stacks, cur, cut, onSelect, drag, areas }: { stacks: ChipPiles; cur: number; cut?: Cut; onSelect: (i: number) => void; drag: Drag; areas: Boxes["areas"] }) {
   const { t } = useI18n();
-  const press = useRef<{ i: number; x: number; y: number } | null>(null);
-  return (
-    <ol className={`mb-1.5 grid gap-1.5 ${stacks.length ? "rounded-2xl bg-felt-950/45 p-1.5" : ""} ${stacks.length >= 4 ? "grid-cols-4" : stacks.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
-      {stacks.map((pile, i) => {
-        const amount = worth(pile);
-        const place = stackAt(i);
-        const waits = cut !== undefined && (i < cut.at || i >= cut.at + cut.n);
-        return (
-          <li key={i}>
-            <button
-              type="button"
-              data-stack={i}
-              data-drop={place}
-              aria-pressed={cur === i}
-              aria-label={fillText(t("poStackGive"), { n: String(i + 1), amount: formatAmount(amount) })}
-              onPointerDown={(e) => {
-                const chip = (e.target as Element).closest<HTMLElement>("[data-chip]");
-                const d = Number(chip?.dataset.chip);
-                if (chip) drag.grab(e, place, d, d * (pile.find((s) => s.denomination === d)?.count ?? 0));
-                else press.current = { i, x: e.clientX, y: e.clientY };
-              }}
-              onPointerUp={(e) => {
-                const p = press.current;
-                press.current = null;
-                if (p?.i === i && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8) onSelect(i);
-              }}
-              onClick={(e) => e.detail === 0 && onSelect(i)}
-              onContextMenu={(e) => e.preventDefault()}
-              className={`flex min-h-20 w-full select-none [@media(max-height:760px)]:min-h-16 flex-col items-center justify-between gap-0.5 rounded-2xl border px-1 py-1 transition ${
-                drag.over === place ? "scale-[1.03] border-gold-200 bg-gold-400/25 ring-4 ring-gold-400/50" : cur === i ? "border-gold-400 bg-gold-400/[0.1] ring-2 ring-gold-400/40" : "border-dashed border-white/25 bg-white/[0.02]"
-              } ${waits && cur !== i ? "opacity-60" : ""}`}
-            >
-              <span className="text-xs font-bold text-white/70">{fillText(t("poStack"), { n: String(i + 1) })}</span>
-              <span className={amount ? "cursor-grab touch-none" : undefined}>
-                <ChipPile stacks={pile} size={pile.length > 3 || stacks.length > 3 ? 17 : 28} fresh={fresh?.to === place ? fresh.d : undefined} />
-              </span>
-              {!amount && cut && cur === i ? (
-                <span className="text-xs font-bold text-gold-200">{t("poHere")}</span>
-              ) : (
-                <span className={`tabular text-sm font-black ${amount ? "text-gold-200" : "text-white/30"}`}>{amount ? formatAmount(amount) : "—"}</span>
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
+  const press = usePress(onSelect);
+  return stacks.map((pile, i) => {
+    const b = areas[`s${i}`];
+    if (!b) return null;
+    const amount = worth(pile);
+    const place = stackAt(i);
+    const waits = cut !== undefined && (i < cut.at || i >= cut.at + cut.n);
+    const { onPointerDown, ...tap } = press(i, true);
+    return (
+      <button
+        key={i}
+        type="button"
+        data-stack={i}
+        data-drop={place}
+        aria-pressed={cur === i}
+        aria-label={fillText(t("poStackGive"), { n: String(i + 1), amount: formatAmount(amount) })}
+        onPointerDown={(e) => {
+          const d = Number((e.target as Element).closest<HTMLElement>("[data-chip]")?.dataset.chip);
+          if (d) drag.grab(e, place, d, d * (pile.find((s) => s.denomination === d)?.count ?? 0));
+          else onPointerDown(e);
+        }}
+        {...tap}
+        onContextMenu={(e) => e.preventDefault()}
+        className={`absolute z-10 flex select-none flex-col items-center justify-between rounded-xl border-2 transition-colors ${
+          drag.over === place ? "border-gold-200 bg-gold-400/25 ring-4 ring-gold-400/50" : cur === i ? "border-gold-400 bg-gold-400/10 ring-2 ring-gold-400/40" : `border-dashed ${waits ? "border-white/20" : "border-white/45"}`
+        }`}
+        style={at(b)}
+      >
+        <span className="-translate-y-1/2 whitespace-nowrap rounded-md bg-black/70 px-1 text-[11px] font-bold leading-[1.35] text-white/85">{fillText(t("poStack"), { n: String(i + 1) })}</span>
+        {pile.map((s) => {
+          const c = areas[`${place}:${s.denomination}`];
+          return c && <span key={s.denomination} data-chip={s.denomination} className="absolute cursor-grab touch-none" style={{ ...at(c), left: c.left - b.left - 2, top: c.top - b.top - 2 }} />;
+        })}
+        <span className={`tabular pointer-events-none relative translate-y-1/2 whitespace-nowrap rounded-md bg-black/80 px-1 text-[13px] font-black leading-[1.35] ${amount || (cut && cur === i) ? "text-gold-200" : "text-white/50"}`}>{!amount && cut && cur === i ? t("poHere") : amount ? formatAmount(amount) : "—"}</span>
+      </button>
+    );
+  });
 }
 
 function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswer; onChange: (a: PayoutAnswer) => void }) {
@@ -326,7 +328,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
   const [active, setActive] = useState(0);
   const [mode, setMode] = useState<Mode>("chips");
   const [breakOn, setBreaking] = useState(false);
-  const [fresh, setFresh] = useState<{ to: ChipPlace; d: number } | undefined>();
+  const hold = useRef<HoldFn>(null);
   // The chips as they were moved; amounts typed since then are coloured up from the number.
   const [moved, setMoved] = useState<ChipPiles>([q.stacks, ...q.winners.map(() => [])]);
   // None until the dealer says into how many to cut the pot.
@@ -349,10 +351,8 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
     show(next);
     return true;
   };
-  const landed = (to: ChipPlace, d: number) => {
-    setFresh({ to, d });
-    // Chips pushed to a seat are heard from the table.
-    if (typeof to !== "number") playSound("chip");
+  const landed = () => {
+    playSound("chip");
     buzz();
   };
   const move = (from: ChipPlace, to: ChipPlace, d: number, n: number) => {
@@ -361,14 +361,13 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
     const next = push ? moveAll(q, felt, from, to) : moveOnFelt(q, felt, from, to, d, n);
     if (!next || !change(next)) return false;
     if (push) setCur(stackToPick(next, cur));
-    landed(to, d);
+    landed();
     return true;
   };
   /** Pushes the stack picked to winner k. */
   const give = (k: number) => {
     const pile = stacks[cur] ?? [];
-    if (!pile.length || !move(stackAt(cur), k, pile[0].denomination, 0)) return;
-    drag.fly(pile[0].denomination, pile.reduce((n, s) => n + s.count, 0), stackEl(cur), seatEl(q.winners[k]));
+    if (pile.length) move(stackAt(cur), k, pile[0].denomination, 0);
   };
   const drag = useChipDrag(
     // Chips leave the pot only onto a stack: dropped on a winner, they go on the stack picked.
@@ -379,22 +378,24 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
     },
     // A tap on the pot stacks on the stack picked; a tap on a stack's chip picks that stack.
     (from, d, n) => {
-      if (isStack(from)) {
-        setCur(Number(from.slice(1)));
-        return null;
-      }
-      return from === "pot" && stacks.length && move("pot", stackAt(cur), d, n) ? stackEl(cur) : null;
+      if (isStack(from)) setCur(Number(from.slice(1)));
+      else if (from === "pot" && stacks.length) move("pot", stackAt(cur), d, n);
+      return null;
     },
+    // The chips themselves move on the table.
+    (hand) => hold.current?.(hand && { place: String(hand.from), value: hand.d, n: hand.n }, hand?.x, hand?.y),
   );
   if (a.submitted)
     return (
       <>
         <Question q={q} />
-        <POTable q={q} a={a} />
-        <Rows q={q} a={a} piles={felt.piles} reveal />
-        <div className="mt-2">
-          <Verdict q={q} a={a} />
-        </div>
+        <Beside done table={<POTable q={q} a={a} piles={felt.piles} />}>
+          <Rows q={q} a={a} reveal />
+          <div className="mt-2">
+            <Verdict q={q} a={a} />
+          </div>
+        </Beside>
+        <DockRoom />
       </>
     );
   const left = amountLeft(q, a);
@@ -403,17 +404,10 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
   const inPot = worth(felt.piles[0]);
   const breakOne = (d: number) => {
     if (!change({ ...felt, piles: [breakChip(felt.piles[0], d, denominations(q)) ?? felt.piles[0], ...felt.piles.slice(1)] })) return;
-    setFresh(undefined);
-    playSound("chip");
-    buzz();
+    landed();
   };
   const stackRest = () => {
-    const chips = felt.piles[0];
-    if (!change(moveAll(q, felt, "pot", stackAt(cur)))) return;
-    playSound("chip");
-    buzz();
-    const pot = document.querySelector("[data-pot]");
-    for (const s of chips) drag.fly(s.denomination, s.count, pot, stackEl(cur));
+    if (change(moveAll(q, felt, "pot", stackAt(cur)))) landed();
   };
   // Chips in the middle belong to the cut under way; with none left, a number cuts the stack picked.
   const midCut = cutting(felt);
@@ -426,19 +420,15 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
     const next = cutInto(q, felt, cur, n);
     if (!next || !change(next)) return;
     setCur(stackToPick(next, midCut ? cur : next.cut.at));
-    setFresh(undefined);
     if (midCut) return;
     setBreaking(false);
-    playSound("chip");
-    buzz();
-    for (const s of stacks[cur]) drag.fly(s.denomination, s.count, stackEl(cur), document.querySelector("[data-pot]"));
+    landed();
   };
   const undo = () => {
     const last = history[history.length - 1];
     show(last);
     setCur(stackToPick(last, cur));
     setHistory((h) => h.slice(0, -1));
-    setFresh(undefined);
   };
   // Typed amounts start from the pot: the stacks go back first.
   const toNumber = () => {
@@ -457,15 +447,16 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
   const hint = t(breaking ? "poBreakHint" : (["poCountHint", "poPickHint", "poStackHint", "poDone"] as const)[step]);
   return (
     <>
-      <Question q={q} how={mode === "chips" ? hint : t("poTypeHint")} />
-      <Split table={<POTable q={q} a={a} stacks={felt.piles[0]} drag={drag} breaking={breaking} onBreak={breakOne} now={step === 1} onPush={mode === "chips" ? give : undefined} />} fit={mode === "chips" ? "max-sm:[&_section]:max-h-[max(24dvh,calc(100dvh-29rem))]" : "max-sm:[&_section]:max-h-[max(24dvh,calc(100dvh-40rem))]"}>
-          {mode === "chips" && (
-            <>
-              <CutBar label={midCut || !stacks[cur]?.length ? t("poCutPot") : fillText(t("poCutStack"), { n: String(cur + 1) })} count={under} now={step === 0} can={(n) => cutInto(q, felt, cur, n) !== null} onCut={cutBy} breaking={breaking} onBreaking={midCut ? () => setBreaking(!breaking) : undefined} onNumber={toNumber} />
-              {step < 3 && <Stacks stacks={stacks} cur={cur} cut={midCut ? cut : undefined} onSelect={setCur} drag={drag} fresh={fresh} />}
-            </>
-          )}
-          {mode === "number" && <Rows q={q} a={a} piles={felt.piles} active={active} onSelect={setActive} />}
+      <Question q={q} pad={mode === "number"} how={mode === "chips" ? hint : t("poTypeHint")} />
+      <Beside
+        table={
+          <POTable q={q} a={a} piles={felt.piles} stacks={stacks} drag={drag} breaking={breaking} onBreak={breakOne} now={step === 1} onPush={mode === "chips" ? give : undefined} hold={hold}>
+            {(areas) => mode === "chips" && step < 3 && <Stacks stacks={stacks} cur={cur} cut={midCut ? cut : undefined} onSelect={setCur} drag={drag} areas={areas} />}
+          </POTable>
+        }
+      >
+          {mode === "chips" && <CutBar label={midCut || !stacks[cur]?.length ? t("poCutPot") : fillText(t("poCutStack"), { n: String(cur + 1) })} count={under} now={step === 0} can={(n) => cutInto(q, felt, cur, n) !== null} onCut={cutBy} breaking={breaking} onBreaking={midCut ? () => setBreaking(!breaking) : undefined} onNumber={toNumber} />}
+          {mode === "number" && <Rows q={q} a={a} active={active} onSelect={setActive} />}
           {mode === "chips" ? (
             <Dock>
               <PushControls
@@ -488,7 +479,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: PayoutQuestion; a: Pay
               top={<GiveLine q={q} a={a} active={active} onChips={toChips} />}
             />
           )}
-      </Split>
+      </Beside>
       {drag.layer}
     </>
   );
@@ -606,7 +597,9 @@ function Review({ q, a }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswe
   return (
     <>
       <Question q={q} />
-      <POTable q={q} a={a} />
+      <div className="flex min-h-[min(48dvh,30rem)] flex-[1000] flex-col flat:min-h-44">
+        <POTable q={q} a={a} piles={pilesFor(q, a, [])} />
+      </div>
       <div className="mt-2 space-y-2">
         <Rows q={q} a={a} reveal />
         <Verdict q={q} a={a} />
@@ -622,6 +615,7 @@ function Review({ q, a }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswe
 }
 
 export const payoutUI: DrillUI<PayoutQuestion, PayoutAnswer> = {
+  table3D: true,
   pointRule: "payoutPointRule",
   begin: startPayout,
   isDone: (_q, a) => a.submitted,

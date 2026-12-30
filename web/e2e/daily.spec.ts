@@ -22,9 +22,9 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
   await page.clock.install({ time: DAY });
   await page.goto("/daily/");
   const order = page.locator("ol li");
-  // Dealer's choice: eight games, one of them a POT! calculation.
+  // Dealer's choice: eight games, one of them about bet amounts.
   await expect(order).toHaveCount(8);
-  await expect(page.locator("ol")).toContainText("POT! 계산");
+  await expect(page.locator("ol")).toContainText("벳 금액");
   const first = await order.first().locator(".truncate").first().innerText();
 
   await page.getByRole("button", { name: "시작", exact: true }).click();

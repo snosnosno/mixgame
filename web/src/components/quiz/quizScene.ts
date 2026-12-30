@@ -1,17 +1,16 @@
-import { Color, Group, HemisphereLight, Scene, Vector3, type InstancedMesh } from "three";
+import { Color, Group, HemisphereLight, Scene, Vector3 } from "three";
 import { CARD, type TableLayout } from "@/dealing/layout";
-import type { Vec } from "@/dealing/pitch";
 import { arrange, type Arrangement, type CardSpot } from "@/dealing/quiz/arrange";
+import type { Area } from "@/dealing/quiz/lots";
 import { DOWN, type QuizCards } from "@/dealing/quiz/spread";
 import { fit, newCamera } from "../dealing/camera";
 import { Card3D, cardMaterial } from "../dealing/card";
-import { betColumns, columnMeshes } from "../dealing/chipColumns";
-import { CHIP_KINDS, chipLook, chipShape } from "../dealing/chipKinds";
 import { dispose } from "../dealing/dispose";
 import { Faces } from "../dealing/faces";
 import { buildButton, buildLights, buildTable } from "../dealing/furniture";
 import { closeRenderer, FrameTuner, newRenderer, ROOM_COLOR } from "../dealing/renderer";
 import { cardBack } from "../dealing/textures";
+import { ChipFlock, type Held } from "./chipFlock";
 
 /** A box on the canvas (px). */
 export interface Box {
@@ -30,6 +29,8 @@ export interface Boxes {
   burns?: Box;
   muck?: Box;
   middle?: Box;
+  /** The places of the chips ("bet:3", "pot", "s0"), also where none lie. */
+  areas: Record<string, Box>;
 }
 
 /** Steeper than when dealing: the cards are there to be read. */
@@ -44,8 +45,12 @@ const FLAT = 260;
 const CLOSE = 0.08;
 /** Seats that look this much away from the ends of the table are far or near ones. */
 const AWAY = 0.5;
-/** Chips are pushed in from this far behind the bet (cm). */
-const BEHIND = 9;
+/** Cutting a pot: low enough to compare the heights of the stacks. The names beside the seats take `side` px. */
+const CUT = { angle: 1.0, name: 38, side: 26 };
+/** Chips to be read one by one: the words over each line take this much (px). */
+const NEAR = { angle: 1.2, name: 24 };
+/** The hand is seen above the fingertip (px). */
+const TIP = 34;
 /** Cards come from here, at the dealer. */
 const FROM = new Vector3(0, 6, 44);
 /** A picked hand is lifted this far (cm). */
@@ -66,12 +71,6 @@ interface Wanted {
 }
 interface Placed extends Wanted {
   card: Card3D;
-}
-interface Bet {
-  seat: number;
-  amount: number;
-  chips: Group;
-  to: Vec;
 }
 
 const wantedCards = (cards: QuizCards, at: Arrangement): Wanted[] => {
@@ -96,12 +95,12 @@ export class QuizScene {
   private readonly observer = new ResizeObserver(() => this.lay());
   private cards: QuizCards | null = null;
   private placed: Placed[] = [];
-  private bets: Bet[] = [];
-  private chips: { shape: ReturnType<typeof chipShape>; looks: ReturnType<typeof chipLook>[] } | null = null;
+  private chips: ChipFlock | null = null;
   private furniture = new Group();
   private table: TableLayout | null = null;
   private button: ReturnType<typeof buildButton> | null = null;
   private size = "";
+  private looking: Arrangement["view"] = "rows";
   /** The shape of screen (width / height) the layout was chosen for. */
   private shape = 1;
   private lifted: readonly number[] = [];
@@ -163,34 +162,29 @@ export class QuizScene {
 
   private clear() {
     for (const { card } of this.placed) this.drop(card);
-    for (const { chips } of this.bets) this.pull(chips);
     this.placed = [];
-    this.bets = [];
   }
   private drop(card: Card3D) {
     this.scene.remove(card);
     card.dispose();
   }
-  private pull(chips: Group) {
-    this.scene.remove(chips);
-    for (const m of chips.children) (m as InstancedMesh).dispose();
-  }
 
   /** The table of this shape, and the button at its seat. */
   private dress(at: Arrangement) {
-    if (this.table?.rx !== at.table.rx) {
+    if (this.table?.rx !== at.table.rx || this.table.rz !== at.table.rz) {
       this.scene.remove(this.furniture);
       dispose(this.furniture);
       this.furniture = new Group().add(buildTable(at.table, []), buildLights(at.table));
       this.scene.add(this.furniture);
     }
-    const [now, before] = [at.round?.button, this.table?.button];
-    if (this.button && (this.table?.rx !== at.table.rx || this.table?.seats.length !== at.table.seats.length || now !== before)) {
+    const now = at.round?.button;
+    if (this.button && (!now || this.table?.rx !== at.table.rx)) {
       this.scene.remove(this.button);
       dispose(new Group().add(this.button));
       this.button = null;
     }
-    if (now !== undefined && !this.button) this.scene.add((this.button = buildButton(at.table, now)));
+    if (now && !this.button) this.scene.add((this.button = buildButton(at.table, 0)));
+    if (now) this.button!.position.set(now.x, this.button!.position.y, now.z);
     this.table = at.table;
   }
 
@@ -224,25 +218,27 @@ export class QuizScene {
     return card;
   }
 
-  /** The chips in front of the seats: a bet that grew is pushed in anew from its seat. */
-  private stake(at: Arrangement, amounts: readonly number[], turned: boolean) {
-    const old = this.bets;
-    this.bets = amounts.flatMap((amount, seat) => {
-      if (amount === 0) return [];
-      const to = at.round!.bets[seat];
-      const same = old.find((b) => b.seat === seat && b.amount === amount);
-      if (same) {
-        if (turned) same.chips.position.set(to.x, 0, to.z);
-        return [{ ...same, to }];
-      }
-      this.chips ??= { shape: chipShape(), looks: CHIP_KINDS.map(chipLook) };
-      const chips = new Group().add(...columnMeshes(betColumns(amount), this.chips.shape, this.chips.looks));
-      const out = at.table.out[seat];
-      chips.position.set(to.x + out.x * BEHIND, 0, to.z + out.z * BEHIND);
-      this.scene.add(chips);
-      return [{ seat, amount, chips, to }];
-    });
-    for (const { chips } of old) if (!this.bets.some((b) => b.chips === chips)) this.pull(chips);
+  /** Chips in the hand, and the finger over the canvas (px of the page). */
+  hold(held: Held | null, x = 0, y = 0) {
+    const box = this.canvas.getBoundingClientRect();
+    const ray = new Vector3(((x - box.left) / box.width) * 2 - 1, 1 - ((y - TIP - box.top) / box.height) * 2, 0.5).unproject(this.camera).sub(this.camera.position);
+    const far = -this.camera.position.y / ray.y;
+    this.chips?.hold(held, held ? { x: this.camera.position.x + ray.x * far, z: this.camera.position.z + ray.z * far } : undefined);
+    this.wake();
+  }
+
+  /** The closest look that shows all there is to see, with room for the words round it. */
+  private look(at: Arrangement, height: number, flat: boolean) {
+    const { aspect } = this.camera;
+    const room = (px: number): [number, number] => [(2 * px) / height - 1, 1 - (2 * px) / height];
+    if (at.view === "round") return fit([...at.seats.flat(), ...at.stub], aspect, at.table.tall ? ROUND.angle.tall : flat ? ROUND.angle.flat : ROUND.angle.wide, room(ROUND.name[flat ? "flat" : "usual"]));
+    if (at.view === "cut") {
+      const out = Math.max(...at.seats.flat().map((s) => Math.abs(s.x)));
+      const side = out / (1 - (2 * CUT.side) / (height * aspect)) - out;
+      return fit(at.seats.flat().flatMap((s) => [-1, 1].map((k) => ({ x: s.x + k * side, z: s.z }))), aspect, CUT.angle, room(CUT.name));
+    }
+    if (at.view === "close") return fit(Object.values(at.areas).filter((a) => at.chips.some((l) => l.chips.some((c) => c.z === a.z))).flatMap((a) => [-1, 1].map((k) => ({ x: a.x + (k * a.w) / 2, z: a.z }))), aspect, NEAR.angle, room(NEAR.name));
+    return fit([...at.seats.flat(), ...at.boards.flat()], aspect, ANGLE, BAND);
   }
 
   /** Everything is laid out for this shape of screen, and the camera sees all of it. */
@@ -261,32 +257,33 @@ export class QuizScene {
     const at = arrange(this.cards, this.shape);
     this.dress(at);
     this.bring(wantedCards(this.cards, at), turned);
-    this.stake(at, this.cards.round?.bets ?? [], turned);
+    if (at.chips.some((l) => l.chips.length > 0) && !this.chips) this.scene.add((this.chips = new ChipFlock()));
+    this.chips?.aim(at.chips, turned || at.view !== this.looking);
+    this.looking = at.view;
     const flat = box.height < FLAT;
-    const names = (2 * ROUND.name[flat ? "flat" : "usual"]) / box.height;
-    const view = at.round
-      ? fit([...at.seats.flat(), ...at.stub], this.camera.aspect, at.table.tall ? ROUND.angle.tall : flat ? ROUND.angle.flat : ROUND.angle.wide, [names - 1, 1 - names])
-      : fit([...at.seats.flat(), ...at.boards.flat()], this.camera.aspect, ANGLE, BAND);
+    const view = this.look(at, box.height, flat);
     this.camera.position.copy(view.position);
     this.camera.lookAt(view.target);
     this.camera.updateMatrixWorld();
-    const pixel = (x: number, z: number) => {
-      const v = new Vector3(x, 0, z).project(this.camera);
+    const pixel = (x: number, z: number, y = 0) => {
+      const v = new Vector3(x, y, z).project(this.camera);
       return { x: ((v.x + 1) / 2) * box.width, y: ((1 - v.y) / 2) * box.height };
     };
-    const over = (spots: readonly CardSpot[]): Box => {
-      const px = spots.flatMap(({ x, z, yaw }) =>
+    const round = (px: readonly { x: number; y: number }[]): Box => {
+      const [left, top] = [Math.min(...px.map((p) => p.x)), Math.min(...px.map((p) => p.y))];
+      return { left, top, width: Math.max(...px.map((p) => p.x)) - left, height: Math.max(...px.map((p) => p.y)) - top };
+    };
+    const over = (spots: readonly CardSpot[]): Box =>
+      round(spots.flatMap(({ x, z, yaw }) =>
         [-1, 1].flatMap((a) => [-1, 1].map((b) => {
           const [u, v] = [(a * CARD.w) / 2, (b * CARD.h) / 2];
           return pixel(x + u * Math.cos(yaw) + v * Math.sin(yaw), z - u * Math.sin(yaw) + v * Math.cos(yaw));
         })),
-      );
-      const [left, top] = [Math.min(...px.map((p) => p.x)), Math.min(...px.map((p) => p.y))];
-      return { left, top, width: Math.max(...px.map((p) => p.x)) - left, height: Math.max(...px.map((p) => p.y)) - top };
-    };
+      ));
+    const area = (a: Area): Box => round([0, a.h].flatMap((y) => [-1, 1].flatMap((i) => [-1, 1].map((j) => pixel(a.x + (i * a.w) / 2, a.z + (j * a.d) / 2, y)))));
     const pile = (spots: readonly CardSpot[]) => (spots.length > 0 ? over(spots) : undefined);
     const mid = at.round && pixel(at.round.middle.x, at.round.middle.z);
-    this.onBoxes({ hands: at.seats.map(over), boards: at.boards.map(over), names: at.table.out.map((o) => (o.z < -AWAY ? "above" : o.z > AWAY ? "below" : o.x < 0 ? "left" : "right")), stub: pile(at.stub), burns: pile(at.burns), muck: pile(at.muck), middle: mid ? { left: mid.x, top: mid.y, width: 0, height: 0 } : undefined });
+    this.onBoxes({ hands: at.seats.map(over), boards: at.boards.map(over), names: at.table.out.map((o) => (o.z < -AWAY ? "above" : o.z > AWAY ? "below" : o.x < 0 ? "left" : "right")), stub: pile(at.stub), burns: pile(at.burns), muck: pile(at.muck), areas: Object.fromEntries(Object.entries(at.areas).map(([k, a]) => [k, area(a)])), middle: mid ? { left: mid.x, top: mid.y, width: 0, height: 0 } : undefined });
     this.wake();
   }
 
@@ -294,7 +291,7 @@ export class QuizScene {
   private settle(ms: number): boolean {
     const u = this.reduced ? 1 : 1 - Math.exp(-ms / PACE);
     let there = true;
-    const go = (o: Card3D | Group, goal: Vector3) => {
+    const go = (o: Card3D, goal: Vector3) => {
       o.position.lerp(goal, u);
       if (o.position.distanceTo(goal) < 0.02) o.position.copy(goal);
       else there = false;
@@ -305,8 +302,8 @@ export class QuizScene {
       if (this.lifted.includes(seat)) goal.add(new Vector3(0, LIFT, LIFT / Math.tan(ANGLE)));
       go(card, goal);
     }
-    for (const { chips, to } of this.bets) go(chips, new Vector3(to.x, 0, to.z));
-    return there;
+    const chipsThere = this.chips?.step(u) ?? true;
+    return there && chipsThere;
   }
 
   private wake() {
@@ -328,11 +325,7 @@ export class QuizScene {
     cancelAnimationFrame(this.frame);
     this.leave();
     this.clear();
-    this.chips?.shape.dispose();
-    for (const m of this.chips?.looks.flat() ?? []) {
-      m.map?.dispose();
-      m.dispose();
-    }
+    this.chips?.dispose();
     dispose(this.scene);
     this.faces.dispose();
     this.back.map?.dispose();

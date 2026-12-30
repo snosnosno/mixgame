@@ -64,7 +64,7 @@ test("records page with nothing saved, then a weak drill from saved records", as
   );
   await page.reload();
   const weak = page.getByRole("region", { name: "약점" });
-  await expect(weak.getByRole("link").first()).toContainText("PLO · POT! 계산");
+  await expect(weak.getByRole("link").first()).toContainText("PLO · 벳 금액");
   await expect(weak).toContainText("4번째 딜부터 첫 액션");
   await expect(page.getByRole("region", { name: "오늘의 믹스", exact: true })).toContainText("기록 없음");
 });

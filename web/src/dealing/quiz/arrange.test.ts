@@ -6,10 +6,15 @@ import { drawShortageDrill, shortagePool } from "@/drills/drawShortage/drawShort
 import type { DrillDefinition } from "@/drills/types";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { showdownOrderDrill } from "@/drills/showdownOrder/showdownOrder";
-import { CARD, outness } from "../layout";
+import { fixedLimitDrill } from "@/drills/fixedLimit/fixedLimit";
+import { noLimitDrill } from "@/drills/noLimit/noLimit";
+import { payoutDrill } from "@/drills/payout/payout";
+import { potLimitDrill } from "@/drills/potLimit/potLimit";
+import { sidePotDrill } from "@/drills/sidePot/sidePot";
+import { CARD, CHIP, outness } from "../layout";
 import { distance } from "../pitch";
 import { arrange } from "./arrange";
-import { bringInCards, drawShortageCards, showdownOrderCards } from "./drillCards";
+import { betCards, bringInCards, chipCards, drawShortageCards, fixedLimitCards, payoutCards, showdownOrderCards, sidePotCards } from "./drillCards";
 import { DOWN, type QuizCards } from "./spread";
 
 /** Phone upright, desktop, phone on its side. */
@@ -89,5 +94,61 @@ describe("arrange", () => {
     const at = arrange({ hands: [["1", "2", "3"], null, ["4", "5", "6"]], boards: [], stud: true }, 1);
     expect(at.hands.map((h) => h.length)).toEqual([3, 0, 3]);
     expect(at.seats.map((h) => h.length)).toEqual([3, 3, 3]);
+  });
+});
+
+describe("chips", () => {
+  const sum = (lot: { chips: { value: number }[] } | undefined) => lot?.chips.reduce((n, c) => n + c.value, 0) ?? 0;
+  const lot = (at: ReturnType<typeof arrange>, place: string) => at.chips.find((l) => l.place === place);
+  const bets = [
+    ...questions(noLimitDrill).map(({ q, spec }) => betCards(q, spec, q.actions.length)),
+    ...questions(potLimitDrill).map(({ q, spec }) => betCards(q, spec, q.actions.length)),
+    ...questions(fixedLimitDrill).map(({ q }) => fixedLimitCards(q, q.actions.length)),
+    ...questions(sidePotDrill).map(({ q }) => sidePotCards(q)),
+  ];
+
+  it("lie in front of the seat that bet them, exactly the amount, on the cloth and off the cards", () => {
+    for (const cards of bets)
+      for (const aspect of SHAPES) {
+        const at = arrange(cards, aspect);
+        cards.round!.bets.forEach((bet, seat) => expect(sum(lot(at, `bet:${seat}`))).toBe(bet));
+        expect(sum(lot(at, "pot"))).toBe(cards.round!.pot ?? 0);
+        for (const c of at.chips.flatMap((l) => l.chips)) {
+          expect(outness(at.table, c)).toBeLessThan(1);
+          for (const p of at.boards.flat()) expect(distance(c, p)).toBeGreaterThan(CHIP.r);
+        }
+      }
+  });
+
+  it("a pot being cut: all of it on the table, a finger wide for each colour and stack, no two in one place", () => {
+    for (const { q } of questions(payoutDrill)) {
+      const half = q.stacks.map((s) => ({ ...s, count: Math.floor(s.count / 2) })).filter((s) => s.count > 0);
+      const cards = payoutCards(q, [half, q.stacks, ...q.winners.slice(1).map(() => [])], [half, [], half, []]);
+      for (const aspect of SHAPES) {
+        const at = arrange(cards, aspect);
+        expect(at.seats).toHaveLength(q.players);
+        const own = [...q.stacks.map((s) => at.areas[`pot:${s.denomination}`]), ...[0, 1, 2, 3].map((i) => at.areas[`s${i}`])];
+        own.forEach((a, i) => {
+          expect(outness(at.table, a)).toBeLessThan(1);
+          for (const b of own.slice(i + 1)) expect(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.01 || Math.abs(a.z - b.z) >= (a.d + b.d) / 2 - 0.01).toBe(true);
+        });
+        // At most twenty of a colour are drawn on each other.
+        if (q.stacks.every((s) => s.count <= 20)) expect(sum(lot(at, `paid:${q.winners[0]}`))).toBe(q.pot);
+      }
+    }
+  });
+
+  it("put out without a word: every chip is there to be read, and those taken back stand back", () => {
+    for (const { q } of questions(noLimitDrill)) {
+      if (!q.chips) continue;
+      for (const aspect of SHAPES) {
+        const at = arrange(chipCards(q.chips), aspect);
+        expect(sum(lot(at, "added"))).toBe(q.chips.added.reduce((a, b) => a + b, 0));
+        expect(sum(lot(at, "prior")) + sum(lot(at, "pulled"))).toBe(q.chips.prior.reduce((a, b) => a + b, 0));
+        expect(lot(at, "pulled")!.dim).toBe(true);
+        const flat = at.chips.flatMap((l) => l.chips);
+        flat.forEach((c, i) => flat.slice(i + 1).forEach((d) => expect(distance(c, d)).toBeGreaterThanOrEqual(CHIP.r * 2)));
+      }
+    }
   });
 });

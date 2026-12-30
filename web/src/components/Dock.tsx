@@ -3,7 +3,7 @@ import type { ReactNode, Ref } from "react";
 /**
  * The buttons that answer the question, always at the bottom of the screen (the thumb zone): the spacer
  * pushes them down when the page is short, sticky keeps them there when it is long. Place it straight in a
- * play area (PLAY_AREA) or a Split, never in a box of its own size: sticky cannot leave its parent.
+ * play area (PLAY_AREA) or `Beside`, never in a box of its own size: sticky cannot leave its parent.
  * tall: a keypad, too high to pin on a phone held sideways.
  */
 export function Dock({ children, tall, className = "", ref }: { children: ReactNode; tall?: boolean; className?: string; ref?: Ref<HTMLDivElement> }) {

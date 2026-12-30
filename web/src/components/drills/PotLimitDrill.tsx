@@ -6,60 +6,44 @@ import { useI18n } from "@/i18n/useI18n";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { tableView } from "@/drills/noLimit/table";
 import { potLimitPoints, startPotLimit, type PLAnswer, type PLQuestion } from "@/drills/potLimit/potLimit";
-import { chipBreakdown } from "@/poker/core/chips";
-import { ChipPile } from "../Chips";
+import { DockRoom } from "../Dock";
+import { Beside } from "../quiz/Beside";
+import { PadRoom } from "./PadRoom";
 import { formatAmount, NumPad } from "../NumPad";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
-import { Split, Task } from "./Task";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
-import { ActionLog, fillAmounts as fill, SceneCenter, SceneTable, seatName, SkipReplay, useReplay } from "./SceneTable";
+import { ActionLog, ActionTicker, fillAmounts as fill, SceneTable, seatName, useReplay } from "./SceneTable";
 
 /** One action a second, as in the original app: the dealer follows the betting as it happens. */
 const PL_REPLAY_MS = 1000;
 
-function PLTable({ q, shown, reveal, draw }: { q: PLQuestion; shown: number; reveal: boolean; draw?: boolean }) {
+function PLTable({ q, spec, shown, reveal, onReady }: { q: PLQuestion; spec: VariantSpec; shown: number; reveal: boolean; onReady?: () => void }) {
   const { t } = useI18n();
-  const done = shown >= q.actions.length;
   return (
     <SceneTable
       q={q}
+      spec={spec}
       shown={shown}
       reveal={reveal}
-      history
       targetText="POT!"
       // Chips behind matter only for the seat that says POT! (a short stack goes all-in for less).
-      extra={(seat) =>
-        seat === q.target && done ? (
-          <span className="block text-[10px] font-semibold text-white/60">
-            {t("plBehind")} {formatAmount(q.behind[seat])}
-          </span>
-        ) : null
-      }
-      center={
-        <SceneCenter street={q.street} board={q.board} draw={draw}>
-          {q.deadPot > 0 && (
-            <span className="tabular flex items-end gap-1.5 text-sm font-black text-ivory sm:text-base">
-              <span className="[@container(max-height:220px)]:hidden">
-                <ChipPile stacks={chipBreakdown(q.deadPot)} size={16} tight />
-              </span>
-              {t("plPot")} {formatAmount(q.deadPot)}
-            </span>
-          )}
-          <span className="tabular text-xs font-extrabold text-gold-200">
-            {formatAmount(q.blinds.small)}/{formatAmount(q.blinds.big)}
-          </span>
-        </SceneCenter>
-      }
+      extra={(seat) => (
+        <span className="tabular text-white/85">
+          {t("plBehind")} {formatAmount(q.behind[seat])}
+        </span>
+      )}
+      onReady={onReady}
     />
   );
 }
 
 function Question({ q, watching, done }: { q: PLQuestion; watching?: boolean; done?: boolean }) {
   const { t } = useI18n();
-  if (watching) return <Task ask={t("watchBetting")} how={t("watchPotLimit")} />;
-  return <Task ask={fill(t("plAsk"), { player: seatName(q, q.target) })} how={done ? undefined : t("howAmount")} />;
+  if (watching) return <Task pad ask={t("watchBetting")} how={t("watchPotLimit")} />;
+  return <Task pad ask={fill(t("plAsk"), { player: seatName(q, q.target) })} how={done ? undefined : t("howAmount")} />;
 }
 
 /** The count, step by step: call first, then raise by the pot (06-house-rules). */
@@ -127,22 +111,16 @@ function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: PLQuestion; a: P
   const { t } = useI18n();
   const [entry, setEntry] = useState("");
   const done = a.value !== null;
-  const replay = useReplay(q.actions.length, done, PL_REPLAY_MS);
-  const draw = spec.family === "draw";
+  const [ready, setReady] = useState(false);
+  const replay = useReplay(q.actions.length, done, PL_REPLAY_MS, 0, ready);
   return (
     <>
       <Question q={q} watching={replay.replaying} done={done} />
-      <Split table={<PLTable q={q} shown={replay.shown} reveal={done} draw={draw} />}>
-        {done ? (
-          <div className="mt-2">
-            <Verdict q={q} value={a.value} />
-          </div>
-        ) : replay.replaying ? (
-          <SkipReplay replaying onSkip={replay.skip} />
-        ) : (
-          <NumPad value={entry} onChange={setEntry} label={t("plAmountLabel")} onSubmit={() => onChange({ value: Number(entry) })} />
-        )}
-      </Split>
+      <Beside done={done} table={<PLTable q={q} spec={spec} shown={replay.shown} reveal={done} onReady={() => setReady(true)} />}>
+        {/* Who bet what in which order: the chips show only where each seat stands now. */}
+        {done ? <Verdict q={q} value={a.value} /> : replay.replaying ? <PadRoom onSkip={replay.skip} /> : <NumPad compact value={entry} onChange={setEntry} label={t("plAmountLabel")} onSubmit={() => onChange({ value: Number(entry) })} top={<ActionTicker q={q} className="mb-1.5 max-md:[@media(max-height:620px)_and_(orientation:portrait)]:hidden" />} />}
+      </Beside>
+      {done && <DockRoom />}
     </>
   );
 }
@@ -153,7 +131,9 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer 
   return (
     <>
       <Question q={q} done />
-      <PLTable q={q} shown={q.actions.length} reveal draw={spec.family === "draw"} />
+      <div className="flex min-h-[min(48dvh,30rem)] flex-[1000] flex-col flat:min-h-44">
+        <PLTable q={q} spec={spec} shown={q.actions.length} reveal />
+      </div>
       <div className="mt-2 space-y-2">
         <Verdict q={q} value={a.value} />
         <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
@@ -168,6 +148,7 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer 
 }
 
 export const potLimitUI: DrillUI<PLQuestion, PLAnswer> = {
+  table3D: true,
   pointRule: "onePointEach",
   begin: startPotLimit,
   isDone: (_q, a) => a.value !== null,

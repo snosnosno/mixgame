@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { playSound } from "@/lib/sound";
 import type { ChipPlace } from "@/drills/payout/payout";
 import { ChipColumn } from "../Chips";
 
 /** Chips between thumb and finger: n chips of one colour, picked up at `from`. */
-interface Hand {
+export interface Hand {
   d: number;
   n: number;
   from: ChipPlace;
@@ -48,8 +48,9 @@ const targetAt = (x: number, y: number) => document.elementFromPoint(x, y)?.clos
  * target, or let go without moving (`onTap`, which says where the
  * chips slide to). Both are settled on pointerup:
  * after a long press a touch screen sends no click. `click` is for the keyboard and screen readers.
+ * `carry`: the chips lie on a 3D table, which moves them itself; here only how many are in the hand is shown.
  */
-export function useChipDrag(onDrop: (from: ChipPlace, to: ChipPlace, d: number, n: number) => void, onTap: (from: ChipPlace, d: number, n: number) => Element | null) {
+export function useChipDrag(onDrop: (from: ChipPlace, to: ChipPlace, d: number, n: number) => void, onTap: (from: ChipPlace, d: number, n: number) => Element | null, carry?: (hand: Hand | null) => void) {
   const [hand, setHand] = useState<Hand | null>(null);
   const [flights, setFlights] = useState<Flight[]>([]);
   const on = useRef({ onDrop, onTap });
@@ -134,6 +135,8 @@ export function useChipDrag(onDrop: (from: ChipPlace, to: ChipPlace, d: number, 
   );
 
   const inHand = hand && (hand.moved || hand.n > 1) ? hand : null;
+  const carried = useEffectEvent((h: Hand | null) => carry?.(h));
+  useEffect(() => carried(inHand), [inHand]);
   const layer =
     (inHand || flights.length > 0) &&
     createPortal(
@@ -152,7 +155,7 @@ export function useChipDrag(onDrop: (from: ChipPlace, to: ChipPlace, d: number, 
           // Above the fingertip, so the chips stay visible on a phone.
           <span data-hand className="absolute flex -translate-x-1/2 -translate-y-[85%] flex-col items-center" style={{ left: inHand.x, top: inHand.y }}>
             {inHand.n > 1 && <b className="tabular mb-1 rounded-full bg-gold-300 px-2 text-sm font-black text-felt-950">×{inHand.n}</b>}
-            <ChipColumn d={inHand.d} count={Math.min(inHand.n, 10)} size={HAND_SIZE} />
+            {carry ? <span style={{ height: HAND_SIZE }} /> : <ChipColumn d={inHand.d} count={Math.min(inHand.n, 10)} size={HAND_SIZE} />}
           </span>
         )}
       </div>,
