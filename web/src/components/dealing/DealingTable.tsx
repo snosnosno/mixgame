@@ -293,9 +293,9 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
           {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen, all: spread.of })} · ${t(spreadTip(spread))}`}
         </p>
       </div>
-      {/* Upright the table is small: there is room below it to say what would help. Not in the way of the shuffle, the list of pots or the shown hands. */}
+      {/* Upright the table is small: there is room below it to say what would help, but not on a short screen. Not in the way of the shuffle, the list of pots or the shown hands. */}
       {state && !turned && state.prep === PREP.length && state.pots.length < 2 && !state.shown.some(Boolean) && !atChips && !sumOpen && !DESK.includes(state.step) && (
-        <div data-over data-turn className="absolute inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4rem))] mx-auto hidden w-fit max-w-full items-center gap-1 rounded-full bg-black/55 py-1 pl-4 pr-1 text-[13px] font-semibold text-white/85 max-sm:portrait:flex">
+        <div data-over data-turn className="absolute inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4rem))] mx-auto hidden w-fit max-w-full items-center gap-1 rounded-full bg-black/55 py-1 pl-4 pr-1 text-[13px] font-semibold text-white/85 max-sm:portrait:flex [@media(max-height:700px)]:!hidden">
           <span className="break-keep">{t("dealTurnPhone")}</span>
           <button type="button" aria-label={t("close")} className="grid size-9 shrink-0 place-items-center rounded-full text-lg leading-none text-white/70" onClick={() => setTurned(true)}>
             ×

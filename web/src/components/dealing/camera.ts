@@ -20,8 +20,8 @@ const WIDE = { width: 640, low: 380 };
 /** The table is never squeezed into less than this (px): then the bets can be read, and the pot may be covered. */
 const LEAST = 150;
 
-/** The closest dealer's-eye view (looking down at `angle`) that still shows all `spots`, between the heights `band` of the screen (-1 to 1). */
-export function fit(spots: readonly Vec[], aspect: number, angle: number, band: readonly [number, number] = [-FILL.y, FILL.y]): View {
+/** The closest dealer's-eye view (looking down at `angle`) that still shows all `spots`, between the heights `band` of the screen (-1 to 1). `high`: room that is left over goes below them, not on both sides. */
+export function fit(spots: readonly Vec[], aspect: number, angle: number, band: readonly [number, number] = [-FILL.y, FILL.y], high = false): View {
   const cam = new PerspectiveCamera(FOV, aspect, 1, 900);
   const dir = new Vector3(0, Math.sin(angle), Math.cos(angle));
   const corners = spots.flatMap((s) => [-1, 1].flatMap((a) => [-1, 1].map((b) => new Vector3(s.x + a * CARD.w * 0.7, 0, s.z + b * CARD.h * 0.6))));
@@ -37,7 +37,7 @@ export function fit(spots: readonly Vec[], aspect: number, angle: number, band: 
     const [left, right] = [Math.min(...seen.map((p) => p.x)), Math.max(...seen.map((p) => p.x))];
     const need = Math.max((right - left) / 2 / FILL.x, (top - bottom) / (band[1] - band[0]));
     target.x += ((left + right) / 2) * dist * 0.25 * aspect;
-    target.z -= ((top + bottom - band[0] - band[1]) / 2) * dist * 0.25;
+    target.z -= (high ? top - band[1] : (top + bottom - band[0] - band[1]) / 2) * dist * 0.25;
     dist *= 1 + (need - 1) * 0.6;
   }
   return { position: target.clone().addScaledVector(dir, dist), target };
@@ -48,6 +48,9 @@ export type Views = Record<"table" | "board" | "prep" | "hands" | "pad" | "chips
 /** A phone on its side is at most this high (px), and its buttons cover this much of the top. */
 const FLAT = 500;
 const UNDER = 58;
+
+/** Upright the table hangs right under the text and the far names (px), whoever sits there: the far seats are at `far` with any number of players but two. The near seats and their names stay over the buttons (px). */
+const HANG = { high: 150, low: 100, far: -37 };
 
 /** Working with chips: low enough to compare the heights of the piles. What to do is written above them, the button lies below (px). */
 const CHIPS = { angle: 0.86, tall: { low: 190, high: 100 }, flat: { low: 122, high: 44 } };
@@ -62,7 +65,7 @@ export function buildViews(l: TableLayout, aspect: number, height: number, tall:
   const seats = l.seats.map((s, i) => (l.stud && tall ? stackSpot(l, i) : { x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 }));
   const flat = height <= FLAT;
   // On its side, the far seats stay under the buttons in the upper corners.
-  const table = fit([...seats, l.deck], aspect, angle, flat ? [-0.92, 1 - (2 * UNDER) / height] : tall ? [-0.8, 0.56] : undefined);
+  const table = fit([...seats, l.deck, ...(tall ? [{ x: 0, z: HANG.far }] : [])], aspect, angle, tall ? [(2 * HANG.low) / height - 1, 1 - (2 * HANG.high) / height] : flat ? [-0.92, 1 - (2 * UNDER) / height] : undefined, tall);
   // The pad lies over the near half: every bet and the pot stay above it, to be added up. On a wide screen it lies beside the pot.
   const low = Math.min(height <= SHORT.height ? SHORT.low : aspect * height >= WIDE.width ? WIDE.low : PAD.low, height - PAD.high - LEAST);
   const pad = tall ? fit([...seats, ...hands, l.pots[0]], aspect, angle - 0.34, [(2 * low) / height - 1, 1 - (2 * PAD.high) / height]) : table;
