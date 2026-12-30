@@ -3,7 +3,7 @@ import { createRng } from "@/poker/core/rng";
 import { boardCards } from "./boards";
 import { expectedAction, nextSeat, perform, startDeal, type DealAction, type DealState } from "./deal";
 import { dealHand } from "./scenario";
-import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout } from "./layout";
+import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, outness, tableLayout } from "./layout";
 import { aimAt, distance, landing, PITCH_SPEED, pitchAt, placeAt, releaseVelocity, slide, slideTime } from "./pitch";
 import { getVariant } from "@/poker/variants/registry";
 
@@ -156,7 +156,7 @@ describe("pitching", () => {
           for (const t of [potTarget(l), muckTarget(l)]) expect(distance(p, t)).toBeGreaterThan(t.radius);
         });
         expect(seatAt(l, l.front)).toBeNull();
-        expect(l.pots.every((p) => Math.hypot(p.x / l.rx, p.z / l.rz) < 0.93 && p.x < 0)).toBe(true);
+        expect(l.pots.every((p) => outness(l, p) < 0.93 && p.x < 0)).toBe(true);
       }
   });
 

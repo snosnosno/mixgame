@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getVariant } from "@/poker/variants/registry";
 import { pileX, rowZ, STACK_X, standing, workRows } from "./cut";
 import { expectedAction, perform, type DealAction, type DealState } from "./deal";
-import { CARD, CHIP, studLayout, tableLayout } from "./layout";
+import { CARD, CHIP, studLayout, outness, tableLayout } from "./layout";
 import { distance } from "./pitch";
 import { dealHand } from "./scenario";
 import { potParts, splitParts } from "./showdown";
@@ -61,7 +61,7 @@ describe("the cloth in front of the dealer", () => {
           const chips = [2, 3, 4, 5].flatMap((rows) => [2, 3, 4].flatMap((n) => Array.from({ length: rows }, (_, i) => [STACK_X, ...Array.from({ length: n }, (_, k) => pileX(n, k))].map((x) => ({ x, z: rowZ(l, rows, i) }))).flat()));
           const cards = [...l.board, ...l.board2, l.muck, l.burn, l.aside, ...l.seats];
           for (const c of chips) {
-            expect(Math.hypot((Math.abs(c.x) + CHIP.r) / l.rx, (c.z + CHIP.r) / l.rz)).toBeLessThan(1);
+            expect(outness(l, { x: Math.abs(c.x) + CHIP.r, z: c.z + CHIP.r })).toBeLessThan(1);
             for (const q of cards) expect(Math.abs(c.x - q.x) > CARD.w / 2 + CHIP.r || Math.abs(c.z - q.z) > CARD.h / 2 + CHIP.r, `${tall} ${boards} ${players} ${JSON.stringify([c, q])}`).toBe(true);
             for (const q of l.pots) expect(distance(c, q)).toBeGreaterThan(8);
           }

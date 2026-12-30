@@ -5,7 +5,7 @@ import { cardsOn, isBoard, lastBoard, nextBoard, type BoardPlace } from "@/deali
 import { cutOff } from "@/dealing/chipWork";
 import { standing, workRows } from "@/dealing/cut";
 import { changing, expectedAction, maySweep, nextSeat, perform, takesAllSoon, tapCounts, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
-import { apartTarget, betSpot, boardTarget, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot } from "@/dealing/layout";
+import { apartTarget, betSpot, boardTarget, burnTarget, CARD, FRONT_RADIUS, muckTarget, outness, potTarget, seatAt, seatTargets, stackSpot } from "@/dealing/layout";
 import { secondPile, sideOf, type PotPile } from "@/dealing/showdown";
 import { PREP } from "@/dealing/shuffle";
 import { faceUp } from "@/dealing/stud";
@@ -270,7 +270,7 @@ export class DealingScene extends CardScene {
   /** Open cards lie where they are put, over the others; off the cloth they go back. */
   private dropOpen(h: Held) {
     const { x, z } = h.card!.position;
-    if (!this.dragged(h) || Math.hypot(x / this.layout.rx, z / this.layout.rz) > 0.85) return this.putBack(h);
+    if (!this.dragged(h) || outness(this.layout, { x, z }) > 0.9) return this.putBack(h);
     const cards = h.all?.map((c) => c.card) ?? [h.card!];
     const top = Math.max(0, ...this.openCards().flatMap((c) => (cards.includes(c) ? [] : [c.position.y])));
     cards.forEach((c, k) => c.position.setY(top + CARD.t * 1.3 * (k + 1)));

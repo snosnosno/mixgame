@@ -217,7 +217,7 @@ export abstract class TableScene {
     // Bets the winner still gets have to be in sight too.
     const bets = this.state.sole === null ? [] : owing(this.state).map((i) => betPlace(this.layout, this.state, i));
     this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : []), ...standing(this.state, this.layout).flatMap(({ x, stacks }) => stacks.map(({ z }) => ({ x, z })))], this.work?.spots() ?? []);
-    return this.sight === "board" ? between(this.views.table, this.views.board, 0.5) : this.views[this.sight];
+    return this.sight === "board" ? between(this.views.table, this.views.board, 0.3) : this.views[this.sight];
   }
 
   /** Cards the dealer may move aside to read the hands: the shown ones, and the board once it is out. */

@@ -5,17 +5,19 @@ import type { Vec } from "@/dealing/pitch";
 const half = (el: HTMLElement) => Math.max(46, el.offsetWidth / 2 + 4);
 const inside = (v: number, edge: number, size: number) => Math.min(Math.max(v, edge), size - edge);
 
-/** Behind the chips; at the ends of the table, where that is off the screen, clear of the cards on the open side. */
-function besideSeat(l: TableLayout, n: number): Vec {
+/** Where the name of a seat goes, off its cards and chips. `grows`: more lines go up (-1) or down (1) from there, so that they cover neither. */
+function besideSeat(l: TableLayout, n: number): Vec & { grows: 0 | 1 | -1 } {
   const [out, seat, stack] = [l.out[n], l.seats[n], stackSpot(l, n)];
-  const tall = l.tall;
-  // Over the row of a stud hand, off its cards and chips.
-  if (l.stud && Math.abs(out.x) > 0.6) return { x: seat.x, z: seat.z - (tall ? 7.4 : 8.4) };
-  // On a wide table with many seats only the two next to the dealer have an open side.
-  const open = tall || n === 0 || n === l.seats.length - 1;
-  if (Math.abs(out.x) > 0.95 && open) return { x: seat.x + out.x * 4, z: seat.z + (tall ? -10 : 9.5) };
-  const behind = tall ? 9 : 9;
-  return { x: stack.x + out.x * behind, z: stack.z + out.z * behind };
+  const { tall } = l;
+  const beside = seat.z > 20;
+  const side = Math.sign(out.x);
+  // Over the row of a stud hand; under it next to the dealer, off the pot and the muck.
+  if (l.stud && Math.abs(out.x) > 0.6 && (tall || !beside)) return beside ? { x: seat.x, z: seat.z + 7.4, grows: 1 } : { x: seat.x, z: seat.z - (tall ? 7.4 : 8.4), grows: -1 };
+  // Under the chips; on a wide table on the outer side of them, where the screen ends below.
+  if (beside) return tall ? { x: stack.x, z: stack.z + 9, grows: 1 } : { x: stack.x + side * 13, z: stack.z - 2, grows: 0 };
+  // At the sides there is no room behind the seats.
+  if (Math.abs(out.x) > 0.6) return tall ? { x: seat.x + out.x * 4, z: Math.min(seat.z - 10.5, stack.z - 7), grows: -1 } : { x: stack.x, z: stack.z - 11, grows: -1 };
+  return { x: stack.x + out.x * 9, z: stack.z + out.z * 9, grows: -1 };
 }
 
 /** A box on the screen (px): its middle, half its width and half its height. */
@@ -28,6 +30,8 @@ export interface Box {
   way?: 1 | -1;
 }
 const GAP = 2;
+/** Half the height of a label of one line (px). */
+const LINE = 10;
 const overlap = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h + b.h;
 
 /**
@@ -73,8 +77,9 @@ export function placeLabels(box: HTMLElement, l: TableLayout, onScreen: (v: Vec)
       labels.push({ el, kind, hidden, at: { ...size, x: inside(p.x * w, half(el), w), y: p.y * h - 1 - size.h } });
       continue;
     }
-    const p = onScreen(kind === "share" ? (share(n) ?? l.work) : kind === "seat" ? besideSeat(l, n) : kind === "muck" || kind === "apart" ? { x: l[kind].x, z: l[kind].z - 6 } : kind === "low" ? { x: l.low.x, z: l.low.z - 6 } : kind === "second" ? { x: l.second.x, z: l.second.z - 6 } : { x: l.pots[n].x, z: l.pots[n].z + (n === 2 ? 6 : -6) });
-    labels.push({ el, kind, hidden, at: { ...size, x: inside(p.x * w, half(el), w), y: inside(p.y * h, 20, h), ...(kind === "seat" && l.out[n].z < -0.9 && { way: -1 as const }) } });
+    const seat = kind === "seat" ? besideSeat(l, n) : null;
+    const p = onScreen(seat ? seat : kind === "share" ? (share(n) ?? l.work) : kind === "muck" || kind === "apart" ? { x: l[kind].x, z: l[kind].z - 6 } : kind === "low" ? { x: l.low.x, z: l.low.z - 6 } : kind === "second" ? { x: l.second.x, z: l.second.z - 6 } : { x: l.pots[n].x, z: l.pots[n].z + (n === 2 ? 6 : -6) });
+    labels.push({ el, kind, hidden, at: { ...size, x: inside(p.x * w, half(el), w), y: inside(p.y * h + (seat?.grows ?? 0) * Math.max(size.h - LINE, 0), Math.max(size.h, 20), h), ...(kind === "seat" && l.out[n].z < -0.9 && { way: -1 as const }) } });
   }
   const { left, top } = box.getBoundingClientRect();
   const fixed = [...over].map((el) => {

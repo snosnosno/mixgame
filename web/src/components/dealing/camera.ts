@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { CARD, type TableLayout } from "@/dealing/layout";
+import { CARD, stackSpot, type TableLayout } from "@/dealing/layout";
 import type { Vec } from "@/dealing/pitch";
 import { prepSpots } from "@/dealing/shuffle";
 
@@ -59,7 +59,7 @@ export function buildViews(l: TableLayout, aspect: number, height: number, tall:
   const prep = fit([{ x: -s.arc.r - 2, z: s.arc.z }, { x: s.arc.r + 2, z: s.arc.z }, { x: 0, z: s.arc.z - s.arc.r }, s.cut, s.base], aspect, angle + 0.05);
   // A phone on its side has buttons in the upper corners: the hands stay under them.
   const under = aspect > 1.7 && hands.length > 0 ? [{ x: 0, z: Math.min(...hands.map((h) => h.z)) - 4 }] : [];
-  const seats = l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 }));
+  const seats = l.seats.map((s, i) => (l.stud && tall ? stackSpot(l, i) : { x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 }));
   const flat = height <= FLAT;
   // On its side, the far seats stay under the buttons in the upper corners.
   const table = fit([...seats, l.deck], aspect, angle, flat ? [-0.92, 1 - (2 * UNDER) / height] : tall ? [-0.8, 0.56] : undefined);

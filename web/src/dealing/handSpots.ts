@@ -28,7 +28,7 @@ const room = (l: TableLayout) => (!l.stud ? READ.w : l.tall ? STUD_W.tall : STUD
 /** Shown hands lie over the board, big enough to read there: two in a row on a narrow table, four on a wide one. */
 export function readSpot(l: TableLayout, s: DealState, seat: number): Vec {
   const seats = live(s.table);
-  const [i, per] = [seats.indexOf(seat), l.tall && l.stud ? 2 : 4];
+  const [i, per] = [seats.indexOf(seat), l.tall ? 2 : 4];
   const [row, last] = [Math.floor(i / per), Math.ceil(seats.length / per) - 1];
   const inRow = row === last ? seats.length - row * per : per;
   return { x: ((i % per) - (inRow - 1) / 2) * room(l), z: l.board[2].z - (l.bare ? 0 : READ.board) - (last - row) * READ.row };
@@ -41,7 +41,8 @@ export function betPlace(l: TableLayout, s: DealState, seat: number): Vec {
   const hands = live(s.table).map((i) => readSpot(l, s, i));
   const covers = (p: Vec) => hands.some((h) => Math.abs(p.x - h.x) < room(l) / 2 + CHIP.r && Math.abs(p.z - h.z) < CARD.h / 2 + CHIP.r);
   // The button lies in the middle of its seat then.
-  const most = seat === l.button ? distance(bet, l.seats[seat]) - BUTTON_R - CHIP.r - 0.3 : l.reach;
+  // On the small table two rows of hands reach the far seats: their bets go where their cards were.
+  const most = l.tall ? l.reach + 3 : seat === l.button ? distance(bet, l.seats[seat]) - BUTTON_R - CHIP.r - 0.3 : l.reach;
   let back = 0;
   const at = () => ({ x: bet.x + l.out[seat].x * back, z: bet.z + l.out[seat].z * back });
   while (covers(at()) && back < most) back += 0.5;
