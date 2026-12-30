@@ -1,12 +1,12 @@
 "use client";
 
 import { useAutoExplain } from "@/lib/drillPause";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { Dock } from "../Dock";
-import { useCardWidths } from "@/lib/useCardWidth";
-import type { LowRule, VariantSpec } from "@/poker/variants/spec";
+import { showdownCards } from "@/dealing/quiz/showdownCards";
+import type { LowRule } from "@/poker/variants/spec";
 import { LowWhy } from "./LowWhy";
 import {
   canHaveNoWinner,
@@ -26,9 +26,10 @@ import {
   type ShowdownAttempt,
   type ShowdownQuestion,
 } from "@/drills/showdown/showdown";
-import { Badge, Board, PlayerTile, ROW_NAME_WIDTH, type TileState } from "../Table";
+import { Badge, type TileState } from "../Table";
+import { QuizTable } from "../quiz/QuizTable";
 import { seatLabel } from "../PotBreakdown";
-import { PlayingCard, rowUnits } from "../PlayingCard";
+import { PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
 import { Task } from "./Task";
@@ -64,65 +65,49 @@ function tileState(q: ShowdownQuestion, a: ShowdownAttempt, seat: number, reveal
   return state;
 }
 
-/** Two-card hands fit three across, so a nine-handed hold'em table stays on one phone screen. */
-export const tableColumns = (holeCards: number, players: number) => (holeCards <= 2 && players >= 5 ? 3 : 2);
+/** Above this many halves a hand names only those it won, and marks those it was wrongly picked for, so its cards stay in sight. */
+const FEW_SIDES = 2;
 
-/** Stud hands: cards 3–6 are face up, 1–2 and 7 face down. */
-const STUD_BREAKS = [2, 6] as const;
-const STUD_OVERLAP = 0.2;
-
-function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void }) {
+/** The 3D table: seats are picked on it, and once answered it shows who won with which cards. */
+function Table({ q, a, reveal, onPick, className }: { q: ShowdownQuestion; a: ShowdownAttempt; reveal: boolean; onPick?: (seat: number) => void; className: string }) {
   const { lang, t } = useI18n();
-  // Stud: down 2 · up 4 · down 1, set apart, one hand per line so the seven cards stay large.
-  const stud = spec.family === "stud";
-  const columns = stud ? 1 : tableColumns(spec.holeCards, q.hands.length);
-  const breaks = stud ? STUD_BREAKS : undefined;
-  const overlap = stud ? STUD_OVERLAP : 0.3;
-  const widths = useCardWidths(spec.holeCards, columns, stud ? rowUnits(spec.holeCards, overlap, STUD_BREAKS.length) : undefined, stud ? ROW_NAME_WIDTH : 0);
-  // Deal-in only when the question first appears (not again after a pick is taken back).
-  const [dealIn] = useState(!reveal);
+  const cards = useMemo(() => showdownCards(q), [q]);
+  // Answered: the winners' cards are lit, or those of the hand that is tapped.
+  const [asked, setAsked] = useState<number | null>(null);
   const explain = reveal ? explainShowdown(q, lang) : null;
+  const lit = explain && [...new Set(explain.flatMap((s) => (asked === null ? s.winners : [asked]).flatMap((seat) => s.perPlayerCards[seat] ?? [])))];
+  const picks = !reveal && a.stage < a.answers.length ? a.answers[a.stage].picks : asked === null ? [] : [asked];
+  const several = q.result.sides.length > 1;
+  const brief = (mark: HalfMark) => mark === "wrong" && q.result.sides.length > FEW_SIDES;
+  // "Two pair"; its five cards too, once the hand is tapped.
+  const named = (hand: string | null, seat: number) => (hand === null ? "-" : seat === asked ? hand : hand.split(" · ")[0]);
+  const seats = q.hands.map((_, seat) => {
+    const lines = explain?.map((s, half) => ({ s, mark: halfMark(q, a, seat, half) })).filter(({ mark }) => mark || seat === asked || explain.length <= FEW_SIDES);
+    return {
+      state: tileState(q, a, seat, reveal),
+      badge: q.draws && <DrawChips draws={q.draws[seat]} />,
+      caption: lines?.length ? lines.map(({ s, mark }) => (
+        <span key={`${s.board}${s.half}`} className={brief(mark) ? "mr-1.5 inline-block" : "block"}>
+          {several && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{halfTag(s, explain!)}</b>}
+          {/* The long BADUGI tag: wrap before the hand, not inside "5-4-2-A". */}
+          {!brief(mark) && <span className={s.half === "badugi" ? "inline-block" : undefined}>{named(s.perPlayer[seat], seat)}</span>}
+          {several && <Mark mark={mark} />}
+        </span>
+      )) : undefined,
+    };
+  });
   return (
-    // Wide play screens: the two boards side by side and one more hand across, so the table needs no scrolling.
-    <div className="@container">
-      <div className="@min-[60rem]:flex @min-[60rem]:justify-center @min-[60rem]:gap-6">
-        {q.board.length > 0 && <Board cards={q.board} width={widths.board} deal={dealIn && !reveal} title={q.board2 && t("boardNo").replace("{n}", "1")} />}
-        {q.board2 && <Board cards={q.board2} width={widths.board} deal={dealIn && !reveal} title={t("boardNo").replace("{n}", "2")} />}
-      </div>
-      {stud && <p className="eyebrow mb-2 text-center">{t("studHandOrder")}</p>}
-      {q.draws && <p className="eyebrow mb-2 text-center">{t("drawRounds").replace("{n}", String(q.draws[0]?.length ?? 0))}</p>}
-      <div className={`grid ${stud ? "grid-cols-1 gap-2 @min-[60rem]:grid-cols-2" : columns === 3 ? "grid-cols-3 gap-3" : "grid-cols-2 gap-3 @min-[60rem]:grid-cols-3"}`}>
-        {q.hands.map((hand, seat) => (
-          <PlayerTile
-            key={hand.join()}
-            index={seat}
-            row={stud}
-            cards={hand}
-            width={widths.hand}
-            overlap={overlap}
-            breaks={breaks}
-            state={tileState(q, a, seat, reveal)}
-            badge={explain && explain.map((s, k) => s.winners.includes(seat) && <span key={k}>{halfBadge(s, explain)}</span>)}
-            caption={
-              (q.draws || explain) && (
-                <>
-                  {q.draws && <DrawChips draws={q.draws[seat]} />}
-                  {explain?.map((s, half) => (
-                    <span key={half} className="block">
-                      {explain.length > 1 && <b className={`mr-1 ${s.half === "high" ? "text-gold-300" : "text-low"}`}>{halfTag(s, explain)}</b>}
-                      {/* The long BADUGI tag: wrap before the hand, not inside "5-4-2-A". */}
-                      <span className={s.half === "badugi" ? "inline-block" : undefined}>{s.perPlayer[seat] ?? "-"}</span>
-                      {explain.length > 1 && <Mark mark={halfMark(q, a, seat, half)} />}
-                    </span>
-                  ))}
-                </>
-              )
-            }
-            onClick={onPick ? () => onPick(seat) : undefined}
-          />
-        ))}
-      </div>
-    </div>
+    <QuizTable
+      cards={cards}
+      seats={seats}
+      lifted={picks}
+      lit={lit && lit.length > 0 ? lit : null}
+      titles={q.board2 ? [1, 2].map((n) => t("boardNo").replace("{n}", String(n))) : [t("communityCards")]}
+      note={cards.stud ? t("studHandOrder") : q.draws ? t("drawRounds").replace("{n}", String(q.draws[0]?.length ?? 0)) : undefined}
+      asking={!!onPick}
+      onSeat={onPick ?? ((seat) => setAsked(asked === seat ? null : seat))}
+      className={className}
+    />
   );
 }
 
@@ -130,14 +115,14 @@ function Table({ spec, q, a, reveal, onPick }: { spec: VariantSpec; q: ShowdownQ
 function DrawChips({ draws }: { draws: number[] }) {
   const { t } = useI18n();
   return (
-    <span className="mb-1 flex justify-center gap-1">
+    <span className="flex justify-center gap-1">
       {draws.map((n, k) => {
         const label = (n === 0 ? t("drawStepPat") : t("drawStep").replace("{n}", String(n))).replace("{k}", String(k + 1));
         return (
           <span
             key={k}
             title={label}
-            className={`min-w-6 rounded-md px-1.5 py-px text-center text-[11px] font-extrabold tabular ${n === 0 ? "bg-gold-400/20 text-gold-200" : "bg-white/10 text-white/85"}`}
+            className={`min-w-6 rounded-md px-1.5 py-px text-center text-[11px] font-extrabold tabular ${n === 0 ? "bg-[#5b4413] text-gold-200" : "bg-black/70 text-white/90"}`}
           >
             <span aria-hidden>{n === 0 ? t("drawPat") : n}</span>
             <span className="sr-only">{label}</span>
@@ -165,8 +150,9 @@ function Mark({ mark }: { mark: HalfMark }) {
 function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const { lang, t } = useI18n();
   const names = useNames();
+  const many = q.result.sides.length > FEW_SIDES;
   return (
-    <div data-verdict className="panel animate-fade-up space-y-1 px-4 py-3 text-center text-sm">
+    <div data-verdict className={`panel animate-fade-up content-center px-3 py-1.5 text-center leading-snug ${many ? "grid grid-cols-2 gap-x-3 text-sm" : "text-[15px] font-semibold"}`}>
       {explainShowdown(q, lang).map((s, i, all) => {
         const ok = a.answers[i].status === "correct";
         return (
@@ -175,7 +161,7 @@ function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
               {all.length > 1 || s.half === "low" ? `${halfTag(s, all)} ` : ""}
               {ok ? "✓" : "✗"}
             </b>
-            {s.best ? `${names(s.winners)}${s.winners.length > 1 ? ` (${t("split")})` : ""} · ${s.best}` : t("noLow")}
+            {s.best ? `${names(s.winners)}${s.winners.length > 1 ? ` (${t("split")})` : ""} · ${many ? s.best.split(" · ")[0] : s.best}` : t("noLow")}
           </p>
         );
       })}
@@ -204,7 +190,7 @@ function Ask({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
           {sides.length > 1 && halfBadge(side, sides)} <span className={side.half === "high" ? undefined : "text-low"}>{board}{question} {hint && <span className="text-[0.68em] font-bold">({hint}</span>}</span>
         </>
       }
-      how={a.stage >= sides.length ? undefined : t(noWinner ? "howShowdownLow" : "howShowdown")}
+      how={t(noWinner ? "howShowdownLow" : "howShowdown")}
     />
   );
 }
@@ -216,15 +202,16 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
   const ans = a.answers[a.stage];
   const prev = a.stage > 0 ? a.answers[a.stage - 1] : null;
   return (
-    <Dock className="space-y-2 text-center text-sm">
-      {prev && <p className={`font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>{halfTag(sides[a.stage - 1], sides)} {prev.status === "correct" ? "✓" : "✗"}</p>}
+    <Dock className="text-center text-sm">
       <div className="flex items-center justify-center gap-2">
+        {/* Beside the buttons: a line of its own would make the table jump. */}
+        {prev && <p className={`shrink-0 font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>{halfTag(sides[a.stage - 1], sides)} {prev.status === "correct" ? "✓" : "✗"}</p>}
         {canHaveNoWinner(side.rule) && (
           <button type="button" className="btn-ghost min-h-12 border-low/40 text-low" onClick={onNoWinner}>
             {t("noLow")}
           </button>
         )}
-        <button type="button" className="btn-primary min-h-12 min-w-40 flex-1 disabled:opacity-40 sm:max-w-64" disabled={ans.picks.length === 0} onClick={onConfirm}>
+        <button type="button" className="btn-primary min-h-12 min-w-32 flex-1 disabled:opacity-40 sm:max-w-64" disabled={ans.picks.length === 0} onClick={onConfirm}>
           {t("confirm")}
           {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>
@@ -349,32 +336,36 @@ function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
   );
 }
 
-function Play({ spec, q, a, onChange }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt; onChange: (a: ShowdownAttempt) => void }) {
+function Play({ q, a, onChange }: { q: ShowdownQuestion; a: ShowdownAttempt; onChange: (a: ShowdownAttempt) => void }) {
   const done = isDone(q, a);
+  // The verdict comes in the place of the question, and the buttons leave their room, so the table stays as it is.
   return (
     <>
-      <Ask q={q} a={a} />
-      <Table spec={spec} q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} />
-      {done ? (
-        <div className="mt-3">
-          <Result q={q} a={a} />
+      <div className="grid [&>*]:[grid-area:1/1]">
+        <div className={done ? "invisible" : undefined}>
+          <Ask q={q} a={a} />
         </div>
-      ) : (
-        <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />
-      )}
+        {done && (
+          <div className="mb-3 grid [@media(max-height:760px)]:mb-2 flat:mb-1!">
+            <Result q={q} a={a} />
+          </div>
+        )}
+      </div>
+      <Table q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} className="min-h-56 flex-[1000] flat:min-h-44" />
+      {done ? <div data-dock-room className="h-[5.25rem] shrink-0" /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}
     </>
   );
 }
 
-function Review({ spec, q, a }: { spec: VariantSpec; q: ShowdownQuestion; a: ShowdownAttempt }) {
+function Review({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(useAutoExplain());
   return (
     <>
-      <Table spec={spec} q={q} a={a} reveal />
-      <div className="mt-3 space-y-2">
+      <Table q={q} a={a} reveal className="min-h-[min(54dvh,32rem)] flex-[1000] flat:min-h-40" />
+      <div className="mt-3 flex flex-col gap-2 flat:mt-1 flat:flex-row flat:items-center flat:justify-center">
         <Result q={q} a={a} />
-        <button type="button" className="btn-gold mx-auto flex min-h-11" onClick={() => setOpen(true)}>
+        <button type="button" className="btn-gold mx-auto flex min-h-11 shrink-0 flat:mx-0" onClick={() => setOpen(true)}>
           <IconInfo className="h-4 w-4" /> {t("explanation")}
         </button>
       </div>
@@ -386,6 +377,7 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: ShowdownQuestion; a: Sho
 }
 
 export const showdownUI: DrillUI<ShowdownQuestion, ShowdownAttempt> = {
+  table3D: true,
   pointRule: "showdownPointRule",
   begin: startAttempt,
   isDone,

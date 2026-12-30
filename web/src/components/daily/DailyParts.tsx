@@ -41,10 +41,13 @@ export function OrderList({ plan }: { plan: DailyPlan }) {
 export function DailyStart({
   plan,
   best,
+  error,
   onStart,
 }: {
   plan: DailyPlan | null;
   best: { score: number; total: number; ms: number } | null;
+  /** Why it could not start. */
+  error: string;
   onStart: () => void;
 }) {
   const { t } = useI18n();
@@ -63,6 +66,11 @@ export function DailyStart({
       <button type="button" className="btn-primary text-lg" disabled={!plan} onClick={onStart}>
         <IconPlay className="h-4 w-4" /> {t("startGame")}
       </button>
+      {error && (
+        <p role="alert" className="text-sm font-bold text-red-200">
+          {error}
+        </p>
+      )}
       {plan && <OrderList plan={plan} />}
     </div>
   );

@@ -1,6 +1,12 @@
-import type { Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 export const playerTile = (page: Page, n: number) => page.getByRole("button", { name: new RegExp(`^${n}번`) });
+
+/** The 3D table shows the question. A CI machine draws it with its CPU: the first one can take longer than the usual 5 s, and the test gets more time. */
+export async function tableUp(page: Page) {
+  test.setTimeout(90_000);
+  await expect(page.locator('[data-table3d="ready"]')).toBeVisible({ timeout: 30_000 });
+}
 
 /** Award the current half to the picked seats (showdown drills pick, then confirm). */
 export const confirmPick = (page: Page) => page.getByRole("button", { name: /^확인/ }).click();
@@ -39,7 +45,7 @@ export async function answerSomething(page: Page, k: number) {
     await page.getByRole("button", { name: "분배 확인" }).click();
     return;
   }
-  const buttons = page.locator("main button:enabled").filter({ hasNotText: "바로 보기" });
+  const buttons = page.locator("main button:enabled").filter({ hasNotText: "바로 보기", visible: true });
   const n = await buttons.count();
   if (n > 0) await buttons.nth(k % n).click();
 }

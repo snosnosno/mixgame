@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { confirmPick, endGame, playerTile, holdClock } from "./helpers";
+import { confirmPick, endGame, playerTile, holdClock, tableUp } from "./helpers";
 
 // Phase 6 (draw pack): draw table showdown (2-7, badugi), limit sizes on a draw game.
 
@@ -8,6 +8,7 @@ test("2-7 triple draw showdown: draw table, no board, explanation of the low", a
   await page.clock.install();
   await page.goto("/games/27td/showdown/?seed=draw&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(page.getByText("드로우 3회 · 교체 장수")).toBeVisible();
   await expect(page.getByRole("region", { name: "커뮤니티 카드" })).toHaveCount(0);
   // Five cards and three draw counts per seat.
@@ -28,28 +29,14 @@ test("2-7 triple draw showdown: draw table, no board, explanation of the low", a
 test("badugi showdown: four cards a seat, n-card badugi names", async ({ page }) => {
   await page.goto("/games/badugi/showdown/?seed=draw&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(playerTile(page, 1).getByRole("img")).toHaveCount(4);
   await playerTile(page, 1).click();
   await confirmPick(page);
   await expect(page.getByText(/장 바두기/).first()).toBeVisible();
 });
 
-test("low compare (PLO8): 'neither qualifies' is an answer", async ({ page }) => {
-  await page.goto("/games/plo8/lowCompare/?seed=e2e");
-  await page.getByRole("button", { name: "시작", exact: true }).click();
-  await page.getByRole("button", { name: "로우 없음", exact: true }).click();
-  await expect(page.getByRole("button", { name: /로우 없음\s*[✓✗]/ })).toBeVisible();
-});
-
-test("low compare on the A-5 games only (2-7 and badugi showdowns already compare lows); 2-7 single draw keeps its NL drill", async ({ page }) => {
-  for (const v of ["razz", "stud8", "bigo"]) {
-    await page.goto(`/games/${v}/`);
-    await expect(page.getByRole("link", { name: /로우 비교/ })).toBeVisible();
-  }
-  for (const v of ["27td", "badugi"]) {
-    await page.goto(`/games/${v}/`);
-    await expect(page.getByRole("link", { name: /로우 비교/ })).toHaveCount(0);
-  }
+test("2-7 single draw keeps its NL drill", async ({ page }) => {
   // Its raise drill is hold'em's: the game page leads there.
   await page.goto("/games/27sd/");
   const raises = page.getByRole("link", { name: /NLH 연습과 같은 문제/ });
@@ -79,6 +66,7 @@ test("badacey showdown: the A-5 half, then the badugi half; the odd chip goes to
   await page.clock.install();
   await page.goto("/games/badacey/showdown/?seed=e2e&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(playerTile(page, 1).getByRole("img")).toHaveCount(5);
   await expect(page.getByText("A-5 승자는? (스플릿이면 모두)")).toBeVisible();
   // No qualifier in A-5: no "no low" button.
@@ -102,12 +90,11 @@ test("badacey showdown: the A-5 half, then the badugi half; the odd chip goes to
   await expect(sheet).toContainText("홀수 칩은 A-5 쪽이 받습니다.");
 });
 
-test("badeucey game page: grouped with badugi, 2-7 / BADUGI halves, no low compare", async ({ page }) => {
+test("badeucey game page: grouped with badugi, 2-7 / BADUGI halves", async ({ page }) => {
   await page.goto("/games/badeucey/");
   await expect(page.getByText("2-7 / BADUGI").first()).toBeVisible();
   await expect(page.getByText("2-7 반 + 바두기 반 · 홀수 칩은 2-7 쪽")).toBeVisible();
   await expect(page.getByRole("link", { name: /팟 분배/ })).toBeVisible();
-  await expect(page.locator('a[href*="lowCompare"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Badacey|바데시/ }).first()).toBeVisible();
 });
 

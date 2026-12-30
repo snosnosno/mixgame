@@ -8,13 +8,13 @@ import type { MessageKey } from "@/i18n/messages";
 import { PageShell } from "./Shell";
 
 /** Old URLs stay as static pages that forward to the new drill (no server redirects on a static host). */
-export function Moved({ to, body = "movedBody" }: { to: string; body?: MessageKey }) {
+export function Moved({ to, body = "movedBody", query = true }: { to: string; body?: MessageKey; query?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   useEffect(() => {
-    const id = setTimeout(() => router.replace(to + window.location.search), 1500);
+    const id = setTimeout(() => router.replace(to + (query ? window.location.search : "")), 1500);
     return () => clearTimeout(id);
-  }, [router, to]);
+  }, [router, to, query]);
   return (
     <PageShell title={t("movedTitle")}>
       <div className="panel mx-auto mt-6 flex w-full max-w-sm flex-col items-center gap-4 px-6 py-7 text-center">

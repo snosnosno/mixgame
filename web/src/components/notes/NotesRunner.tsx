@@ -79,7 +79,7 @@ export function NotesRunner() {
     clearTimeout(timerRef.current);
     const round = noteSession(useNotes.getState().notes);
     if (round.length === 0) return go("start");
-    const step = await begin();
+    const step = await begin(round.some((n) => uiOf(n).table3D));
     if (step === "busy") return;
     if (step !== "ok") return go("start");
     setQueue(round);
