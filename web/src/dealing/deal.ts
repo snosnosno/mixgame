@@ -1,5 +1,5 @@
 import { deckFor, shuffle, type Rng } from "@/poker/core/cards";
-import { createRng, randomSeed } from "@/poker/core/rng";
+import { randomSeed } from "@/poker/core/rng";
 import type { VariantSpec } from "@/poker/variants/spec";
 import type { NLAction, NLTable } from "@/poker/betting/noLimit";
 import { BLINDS, canBet, live, nextToAct, openStreet, openTable, smallBlind } from "./betting";
@@ -32,6 +32,8 @@ import { cutShares, halveShares, nextParts, nextToShow, openBoard, openPot, payo
  * Draw games (draw.ts): after each round of betting everybody says how many cards they change; one is burned, and player by player
  * the new cards are laid down and given and the old ones taken in. There is no board. Too few cards left: burns, then the muck, are shuffled in first.
  * A move out of order changes nothing and says why, so the hand goes on.
+ * Chores (CHORES below) do not hold the hand up: the next move goes ahead without them, they are done along the way as they should
+ * have been, so that no chip or card is ever out of place, and the dealer is told off (user decision 2026-12-30).
  */
 export type Place = number | "burn" | BoardPlace;
 export type DealStep = PrepMove | "ante" | "deal" | "cards" | "bet" | "potSize" | "muck" | "take" | "count" | "return" | "change" | "collect" | "pots" | "tap" | "draw" | "discard" | "merge" | "burn" | "flop" | "flip" | "spread" | "turn" | "river" | "place" | "show" | "halve" | "split" | "push" | "sweep" | "button" | "done";
@@ -78,6 +80,10 @@ export type DealMistake =
   | "halveFirst" | "wrongOddHalf" | "notHalfWinner" | "wrongOddBoard" | "notBoardWinner" | "topFirst"
   | "handNotOver" | "sweepFirst" | "wrongButton" | "buttonFirst";
 
+/** Steps that keep the table in order but settle nothing: whose turn it is, what is bet and who wins are the same without the dealer's hand. */
+const CHORES = ["ante", "muck", "take", "count", "return", "change", "collect", "pots", "tap", "place", "discard", "merge", "sweep"] as const satisfies readonly DealStep[];
+export type Chore = (typeof CHORES)[number];
+
 export interface DealState {
   /** The game: how many cards a player gets, and how hands and bets are judged. */
   readonly spec: VariantSpec;
@@ -119,8 +125,10 @@ export interface DealState {
   readonly turns: number;
   /** The all-in of this hand has been counted. */
   readonly counted: boolean;
-  /** Change has been given in this hand: once is enough. */
-  readonly changed: boolean;
+  /** The turn (`turns`) at which a player calls with one big chip, chosen with the hand (scenario.ts); null in most hands. */
+  readonly bigChip: number | null;
+  /** The table was tapped before the bets were in: that counts for the next cards. */
+  readonly tapped: boolean;
   /** Who called with one chip that is worth more than the bet. The bet in `front` is what was called. */
   readonly over: { readonly seat: number; readonly chip: number } | null;
   readonly shown: readonly boolean[];
@@ -143,6 +151,8 @@ export interface DealState {
 export interface DealOutcome {
   state: DealState;
   mistake: DealMistake | null;
+  /** The chores that were left out before this move, done by the app instead. Not set when there were none. */
+  skipped?: readonly Chore[];
 }
 
 export interface DealSetup {
@@ -188,7 +198,8 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
     street: [],
     turns: 0,
     counted: false,
-    changed: false,
+    bigChip: null,
+    tapped: false,
     over: null,
     shown: front.map(() => false),
     laidOpen: false,
@@ -576,11 +587,26 @@ function goOn(s: DealState): DealState {
   return uncalled(over) ? { ...over, step: "return" } : gather(over);
 }
 
-/** Now and then the last player to call does it with one big chip and says nothing: that is a call (TDA), with change to come. */
-function bigChip(s: DealState, seat: number, action: NLAction, put: number): DealState["over"] {
-  if (s.changed || action.kind !== "call" || s.front[seat] > 0 || createRng(`${s.seed}:chip:${s.turns}`)() > 0.35) return null;
+/** The one chip a player could call with instead of `put`. */
+function oneChip(s: DealState, seat: number, action: NLAction, put: number): DealState["over"] {
+  if (action.kind !== "call" || s.front[seat] > 0) return null;
   const chip = [1000, 5000].find((c) => c > put);
   return chip !== undefined && s.stacks[seat] >= chip ? { seat, chip } : null;
+}
+
+/** The turns of a hand dealt right at which the last player to call could do it with one big chip and say nothing: that is a call (TDA), with change to come. */
+export function bigChipTurns(start: DealState): number[] {
+  const turns: number[] = [];
+  let s = start;
+  for (let a = expectedAction(s); a && !ranOut(s, a); a = expectedAction(s)) {
+    const next = perform(s, a).state;
+    if (next.turns > s.turns && next.step !== "bet") {
+      const action = next.street[next.street.length - 1];
+      if (oneChip(s, action.seat, action, s.stacks[action.seat] - next.stacks[action.seat])) turns.push(s.turns);
+    }
+    s = next;
+  }
+  return turns;
 }
 
 /** A pot bet waits for the dealer to say how much it is; anything else is done at once. */
@@ -594,7 +620,7 @@ function played(s: DealState, action: NLAction): DealState {
   const table = playAt(s.table, action);
   const put = table.seats[seat].committed - s.table.seats[seat].committed;
   const add = (list: readonly number[], n: number) => list.map((v, i) => (i === seat ? v + n : v));
-  const next = { ...s, table, stacks: add(s.stacks, -put), front: add(s.front, put), street: [...s.street, action], turns: s.turns + 1, over: bigChip(s, seat, action, put) };
+  const next = { ...s, table, stacks: add(s.stacks, -put), front: add(s.front, put), street: [...s.street, action], turns: s.turns + 1, over: s.turns === s.bigChip ? oneChip(s, seat, action, put) : null };
   if (action.kind === "fold") return { ...next, step: "muck" };
   // With more betting to come the chip could be raised or folded before the change: only the call that ends the round.
   const on = goOn(next).step === "bet" ? goOn({ ...next, over: null }) : goOn(next);
@@ -702,7 +728,8 @@ function apply(s: DealState, a: DealAction): DealState {
       return { ...s, prep, step: PREP[prep] ?? firstStep(s) };
     }
     case "tap":
-      return s.step !== "tap" ? s : s.draw ? beginDraw(s) : { ...s, step: "burn" };
+      if (s.step !== "tap") return tapCounts(s) ? { ...s, tapped: true } : s;
+      return s.draw ? beginDraw({ ...s, tapped: false }) : { ...s, tapped: false, step: "burn" };
     case "scoop":
       return scoop(s, a.from);
     case "flip":
@@ -730,7 +757,7 @@ function apply(s: DealState, a: DealAction): DealState {
     case "count":
       return { ...s, step: "bet" };
     case "change":
-      return toCollect({ ...s, over: null, changed: true });
+      return toCollect({ ...s, over: null });
     case "halve":
       return byBoard(s) ? openBoard(s) : cutShares(s);
     case "split":
@@ -758,7 +785,63 @@ function apply(s: DealState, a: DealAction): DealState {
   }
 }
 
+/** The chore the hand is at. Bets still to be cut to an all-in are none: that decides the pots. */
+export const choreNow = (s: DealState): Chore | null => (s.prep < PREP.length || (s.step === "pots" && !s.cut) ? null : (CHORES.find((c) => c === s.step) ?? null));
+
+/** The hand with one chore after the other done, up to the next step that has to be done by the dealer. */
+function* withoutChores(s: DealState): Generator<{ chore: Chore; action: DealAction; state: DealState }> {
+  let now = s;
+  for (let chore = choreNow(now); chore; chore = choreNow(now)) {
+    const action = expectedAction(now)!;
+    now = apply(now, action);
+    yield { chore, action, state: now };
+  }
+}
+
+/** A tap now is the one before the next cards: only the bets are still to be pulled in. */
+export function tapCounts(s: DealState): boolean {
+  if (s.tapped || s.step === "tap") return false;
+  for (const { state } of withoutChores(s)) if (state.step === "tap") return true;
+  return false;
+}
+
+/** Who may be given everything now, or once the chores are done. */
+export function takesAllSoon(s: DealState): number | null {
+  const now = takesAll(s);
+  if (now !== null) return now;
+  for (const { state } of withoutChores(s)) if (takesAll(state) !== null) return takesAll(state);
+  return null;
+}
+
+/** The chores to be done before `a`, first to last; none when it is right as it is, or wrong even after them. */
+export function choresBefore(s: DealState, a: DealAction): DealAction[] {
+  if (!mistakeFor(s, a)) return [];
+  const before: DealAction[] = [];
+  for (const { action, state } of withoutChores(s)) {
+    before.push(action);
+    if (!mistakeFor(state, a)) return before;
+  }
+  return [];
+}
+
+/** Whether leaving this chore out is held against the dealer. */
+export const scolded = (s: DealState): Chore | null => (s.step === "tap" && s.tapped ? null : choreNow(s));
+
 export function perform(s: DealState, a: DealAction): DealOutcome {
-  const mistake = mistakeFor(s, a);
-  return { state: mistake ? s : apply(s, a), mistake };
+  const first = mistakeFor(s, a);
+  if (!first) return { state: apply(s, a), mistake: null };
+  let last = first;
+  let now = s;
+  const skipped: Chore[] = [];
+  for (const { state } of withoutChores(s)) {
+    const left = scolded(now);
+    if (left) skipped.push(left);
+    now = state;
+    const mistake = mistakeFor(now, a);
+    if (!mistake) return { state: apply(now, a), mistake: null, ...(skipped.length > 0 && { skipped }) };
+    last = mistake;
+  }
+  // Only a chore was in the way: what is wrong is what would be wrong without it.
+  const waits = first === UNFINISHED[s.step] || first === "tapFirst" || first === "placeFirst";
+  return { state: s, mistake: waits && (last !== "roundOver" || a.type === "point") ? last : first };
 }

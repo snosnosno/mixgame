@@ -239,6 +239,8 @@ export class ShuffleStage extends Group implements Stage {
     if (t.use === "fan") this.spreadOut(cancelled);
     if (t.use === "half") this.parted(t);
     if (t.use === "strip" || t.use === "cut") this.dropPacket(t);
+    // As long as a hand is on the cards they are washed (user decision 2026-12-30).
+    if (t.use === "wash" && this.now === "wash" && !cancelled && this.touches.size === 0 && washed(this.moved)) this.done();
   }
 
   /** What the hand is doing with the squared deck: sideways a riffle, or packet by packet a strip; away a cut. Towards the dealer is neither. */
@@ -319,7 +321,6 @@ export class ShuffleStage extends Group implements Stage {
     this.rubbed += distance(a, b);
     if (Math.floor(before / 14) !== Math.floor(this.rubbed / 14)) playCardSound("rub");
     this.show();
-    if (washed(this.moved)) this.done();
   }
 
   /** Cards near the hands come in first, the rest follow. */
@@ -479,14 +480,13 @@ export class ShuffleStage extends Group implements Stage {
       let k = 0;
       const hand = (n: number): Vec => ({ x: wash.x + Math.sin(n / 9) * wash.rx * 0.9, z: wash.z + Math.sin(n / 2.3) * wash.rz * 0.75 });
       const until = (n: number) => {
-        for (; k < n && this.now === "wash"; k++) this.rubTo(hand(k), hand(k + 1));
+        for (; k < n && (k < 110 || !washed(this.moved)); k++) this.rubTo(hand(k), hand(k + 1));
       };
       // The last step makes sure of it, however few frames there were.
       return this.play(
         1500,
         (u) => until(u < 1 ? u * 110 : 1000),
-        // Cards spread to the very edge may be out of reach.
-        () => this.now === "wash" && this.done(),
+        () => this.done(),
       );
     }
     if (this.now === "gather") {

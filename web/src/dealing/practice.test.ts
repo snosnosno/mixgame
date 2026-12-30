@@ -16,7 +16,7 @@ const states = (start: DealState) => {
 
 describe("dealing with the keyboard", () => {
   for (const kind of SCENARIOS)
-    it(`${kind}: the right move can always be picked, once, and every other pick is a mistake or a harmless tap`, () => {
+    it(`${kind}: the right move can always be picked, once, and every other pick is a mistake, a harmless tap or leaves a chore out`, () => {
       for (const players of [2, 3, 6, 8])
         for (const s of states(withPrep(dealHand(HOLDEM, players, kind, "keys")))) {
           const now = expectedAction(s);
@@ -33,7 +33,7 @@ describe("dealing with the keyboard", () => {
             const r = perform(s, action);
             // Shared pots, all-in hands, folded cards and chips, and what one winner gets go in any order, and two all-ins may be equally short (anyOrder.test.ts).
             const free = ["push", "show"].includes(s.step) || ["push", "award", "show", "match"].includes(action.type) || (s.step === "muck" && action.type === "collect");
-            if (r.state !== s && !free) expect(action).toEqual(now);
+            if (r.state !== s && !free && !r.skipped && action.type !== "tap") expect(action).toEqual(now);
             if (r.state === s && action.type !== "tap") expect(r.mistake).not.toBeNull();
           }
         }

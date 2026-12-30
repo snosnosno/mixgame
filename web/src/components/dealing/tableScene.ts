@@ -94,7 +94,7 @@ export abstract class TableScene {
     this.ripple = ring(0.86, 1, "#fff3d0");
     this.bank = new ChipBank((ms, step, end) => this.move(ms, step, end), this.layout, this.state);
     this.scene.add(this.deck, this.deckTop, this.glow, this.ripple, this.furniture, this.bank);
-    this.faces.load([...boardCards(this.state), ...boardCards(this.state, "board2")]);
+    this.faces.load([...boardCards(this.state), ...boardCards(this.state, "board2")].filter(Boolean));
 
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(opt.canvas.parentElement ?? opt.canvas);
@@ -285,7 +285,7 @@ export abstract class TableScene {
     placeLabels(this.opt.labels, this.layout, (v) => this.onScreen(v), (seat) => readSpot(this.layout, this.state, seat), this.sight === "hands" || this.sight === "chips" ? this.sight : null, (seat) => {
       const own = standing(this.state, this.layout).find((p) => p.seat === seat);
       return own ? { x: own.x, z: own.stacks[own.stacks.length - 1].z + 4 } : null;
-    });
+    }, this.opt.labels.parentElement!.querySelectorAll("[data-over]"));
     const busy = this.work?.step(now) ?? false;
     this.work?.label(this.opt.labels);
     this.renderer.render(this.scene, this.camera);

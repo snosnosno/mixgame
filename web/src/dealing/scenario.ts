@@ -6,7 +6,7 @@ import { bestHandFor } from "@/poker/showdown";
 import type { HighRule, LowRule, VariantSpec } from "@/poker/variants/spec";
 import { live } from "./betting";
 import { boardCards } from "./boards";
-import { expectedAction, perform, ranOut, startDeal, type DealState } from "./deal";
+import { bigChipTurns, expectedAction, perform, ranOut, startDeal, type DealState } from "./deal";
 import { drawSplit } from "./drawSplit";
 import { potsOf } from "./showdown";
 import { isStud, STRUCTURES, type LimitStakes } from "./stud";
@@ -102,16 +102,36 @@ function* tries(spec: VariantSpec, players: number, kind: Scenario, seed: string
   throw new Error(`No ${want} hand for ${players} players from seed ${seed}`);
 }
 
+/** In one hand out of ten a player calls with one big chip, whatever the game (user decision 2026-12-30). */
+const CHANGE = 0.1;
+/** Some kinds of hands hardly ever have such a call: after this many without one, the next hand goes without change. */
+const CHANGE_TRIES = 12;
+
+/** The same hands, some of them with change to be given. */
+function* hands(...wanted: Parameters<typeof tries>): Generator<DealState | null> {
+  const rng = createRng(`${wanted[3]}:change`);
+  const change = rng() < CHANGE;
+  let left = CHANGE_TRIES;
+  for (const start of tries(...wanted)) {
+    const turns = change && start && left > 0 ? bigChipTurns(start) : [];
+    if (turns.length > 0) yield { ...start!, bigChip: turns[randomInt(rng, turns.length)] };
+    else if (change && start && left > 0) {
+      left -= 1;
+      yield null;
+    } else yield start;
+  }
+}
+
 /** A hand that ends the wanted way when it is dealt right. The button is anywhere unless it is given. */
 export function dealHand(...wanted: Parameters<typeof tries>): DealState {
-  for (const start of tries(...wanted)) if (start) return start;
+  for (const start of hands(...wanted)) if (start) return start;
   throw new Error("Out of hands");
 }
 
 /** The same hand, looked for a frame's time at a go: a shared pot in Omaha can take a phone seconds. */
 export async function dealHandSoon(...wanted: Parameters<typeof tries>): Promise<DealState> {
   let since = performance.now();
-  for (const start of tries(...wanted)) {
+  for (const start of hands(...wanted)) {
     if (start) return start;
     if (performance.now() - since < 16) continue;
     await new Promise((go) => setTimeout(go));

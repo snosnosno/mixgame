@@ -13,7 +13,7 @@ import { IconCheck, IconPlay } from "../Icons";
 import { formatAmount } from "../NumPad";
 import { PlayingCard } from "../PlayingCard";
 import { ResultRewards, type Rewards } from "../Progress";
-import { mistakeKey, stageKey } from "./stepKey";
+import { choreKey, mistakeKey, stageKey } from "./stepKey";
 
 export interface Result {
   /** The game that was dealt. */
@@ -47,9 +47,11 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
   useEffect(() => title.current?.focus(), []);
   const rules = rulesOf(result.spec);
   const mistakes = result.stages.flatMap((s) => s.mistakes).reduce((n, m) => n + m.count, 0);
+  const left = result.stages.flatMap((s) => s.left ?? []).reduce((n, m) => n + m.count, 0);
   const pots = [...new Set(result.wins.map((w) => w.pot))];
   const facts = [
     [t("dealResultMistakes"), String(mistakes)],
+    [t("dealResultWarnings"), String(left)],
     [t("dealResultHelped"), String(result.stages.filter((s) => s.helped).length)],
     [t("dealResultTime"), clock(result.ms)],
   ];
@@ -88,7 +90,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
           </div>
         ))}
       </dl>
-      <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
+      <dl className="grid grid-cols-4 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
         {facts.map(([name, value]) => (
           <div key={name} className="flex flex-col-reverse px-1">
             <dt className="break-keep text-xs text-white/70">{name}</dt>
@@ -108,6 +110,12 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
                   {m.count > 1 && <span className="tabular ml-1.5 whitespace-nowrap font-bold">{fill(t("dealTimes"), { n: m.count })}</span>}
                 </li>
               ))}
+              {s.left?.map((m) => (
+                <li key={m.chore} className="break-keep text-[#fde68a]">
+                  {t(choreKey(m.chore))}
+                  {m.count > 1 && <span className="tabular ml-1.5 whitespace-nowrap font-bold">{fill(t("dealTimes"), { n: m.count })}</span>}
+                </li>
+              ))}
               {s.spread && (
                 <li className="tabular break-keep text-white/75">
                   {fill(t("dealSpread"), { score: s.spread.score, seen: s.spread.seen, all: s.spread.of })}
@@ -116,7 +124,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
               {s.pitched && <li className="tabular break-keep text-white/75">{fill(t("dealPitched"), s.pitched)}</li>}
               {s.helped && <li className="text-white/75">{t("dealHelped")}</li>}
               {s.skipped && <li className="text-white/75">{t("dealSkipped")}</li>}
-              {s.mistakes.length === 0 && !s.helped && !s.skipped && (
+              {s.mistakes.length === 0 && !s.left && !s.helped && !s.skipped && (
                 <li className="flex items-center gap-1.5 text-gold-300">
                   <IconCheck className="h-4 w-4" /> {t("dealClean")}
                 </li>

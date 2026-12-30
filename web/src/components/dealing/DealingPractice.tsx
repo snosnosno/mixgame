@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { useBackGuard } from "@/lib/useBackGuard";
 import { randomSeed } from "@/poker/core/rng";
 import { withPrep, type DealState } from "@/dealing/deal";
-import { countReport, type CountNote } from "@/dealing/chipWork";
-import { handScore } from "@/dealing/report";
+import { countReport, ROUND, type CountNote } from "@/dealing/chipWork";
+import { handScore, type Note } from "@/dealing/report";
+import { loadHand, saveHand, type Saved } from "@/dealing/saved";
 import { DEALT, isDealt, type Dealt } from "@/dealing/games";
 import { isDraw } from "@/dealing/draw";
 import { isStud } from "@/dealing/stud";
@@ -52,10 +54,14 @@ export function DealingPractice() {
   const [game, setGame] = useState<Dealt>("nlhe");
   const [players, setPlayers] = useState(6);
   const [kind, setKind] = useState<Kind>("any");
-  const [hand, setHand] = useState<{ n: number; start: DealState } | null>(null);
+  const [hand, setHand] = useState<{ n: number; start: DealState; resumed?: { notes: readonly Note[]; ms: number } } | null>(null);
   const [button, setButton] = useState<number | undefined>();
   const [result, setResult] = useState<Result | null>(null);
   const [counted, setCounted] = useState<CountNote[]>([]);
+  /** Chips counted before the page was left. */
+  const [before, setBefore] = useState<readonly CountNote[]>([]);
+  /** A hand that was left before its end. */
+  const [saved, setSaved] = useState<Saved | null>(null);
   const [rewards, setRewards] = useState<Rewards | null>(null);
   const submitResult = useSettings((s) => s.submitResult);
   /** Counts the rounds, so each starts afresh. */
@@ -76,6 +82,7 @@ export function DealingPractice() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
     if (asked.get("kind") === "chips") setKind("chips");
     if (isDealt(id)) setGame(id);
+    setSaved(loadHand());
   }, []);
 
   const here = useRef(false);
@@ -105,15 +112,50 @@ export function DealingPractice() {
     if (step !== "ok") return setPhase("start");
     setRound(round + 1);
     track("dealing-start");
+    // From here on it is paid for.
+    saveHand(start ? { game, kind, state: start, notes: [], ms: 0 } : { counted: [] });
+    setSaved(null);
+    setBefore([]);
     if (start) setHand({ n: round + 1, start });
     setPhase("playing");
   };
 
+  /** Paid for already: it goes on where it was left. */
+  const resume = async () => {
+    if (loading || !saved) return;
+    setLoading(true);
+    const ready = await tableReady();
+    if (!here.current) return;
+    setLoading(false);
+    setNo3d(!ready);
+    if (!ready) return;
+    setSaved(null);
+    if ("counted" in saved) {
+      setKind("chips");
+      // All counted, and left before the result.
+      if (saved.counted.length === ROUND) return finishCount([...saved.counted]);
+      setBefore(saved.counted);
+    } else {
+      setGame(saved.game);
+      setPlayers(saved.state.players);
+      setKind(([...SCENARIOS, "any"] as const).find((k) => k === saved.kind) ?? "any");
+      setHand({ n: round + 1, start: saved.state, resumed: { notes: saved.notes, ms: saved.ms } });
+    }
+    setRound(round + 1);
+    setPhase("playing");
+  };
+  /** Back to the start screen; the hand waits there. */
+  const leave = () => {
+    setSaved(loadHand());
+    setPhase("start");
+  };
+
   const over = (drill: "dealing" | "chipCount", at: number, { score, total }: { score: number; total: number }) => {
-    const before = progressNow();
+    saveHand(null);
+    const old = progressNow();
     // Chips are counted the same way in every game.
     submitResult(drill === "chipCount" ? "nlhe" : game, drill, { players: at, score, total, questions: total });
-    setRewards({ score, total, before, after: progressNow() });
+    setRewards({ score, total, before: old, after: progressNow() });
     track("dealing-finish");
     setPhase("over");
   };
@@ -123,6 +165,7 @@ export function DealingPractice() {
     setResult(r);
     if (r.byHand) return over("dealing", players, handScore(r.stages));
     // Dealt by the app from end to end: nothing to keep, nothing earned.
+    saveHand(null);
     setRewards(null);
     track("dealing-finish");
     setPhase("over");
@@ -147,7 +190,18 @@ export function DealingPractice() {
   const busy = starting || loading;
 
   return (
-    <PageShell title={t("dealing")} wide={phase === "playing"} view={phase} onBack={phase === "playing" ? () => setPhase("start") : undefined}>
+    <PageShell title={t("dealing")} wide={phase === "playing"} view={phase} onBack={phase === "playing" ? leave : undefined}>
+      {phase === "start" && saved && (
+        <section aria-label={t("dealSaved")} className="panel mx-auto mb-4 flex w-full max-w-md flex-col items-center gap-2 p-4 text-center">
+          <p className="font-bold">
+            {t("dealSaved")}: {"counted" in saved ? `${t("dealKind_chips")} ${saved.counted.length}/${ROUND}` : `${getVariant(saved.game).name[lang]} · ${fill(t("dealSavedPlayers"), { n: saved.state.players })}`}
+          </p>
+          <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => void resume()}>
+            <IconPlay className="h-4 w-4" /> {t("dealResume")}
+          </button>
+          <p className="break-keep text-sm text-white/75">{t("dealSavedNote")}</p>
+        </section>
+      )}
       {phase === "start" && gate === "wait" && <StartWait />}
       {phase === "start" && gate === "locked" && <LockGate />}
       {phase === "start" && gate === "open" && (
@@ -198,8 +252,8 @@ export function DealingPractice() {
           </fieldset>
         </StartScreen>
       )}
-      {phase === "playing" && kind === "chips" && <ChipDrill key={round} onEnd={finishCount} />}
-      {phase === "playing" && kind !== "chips" && hand && <DealingTable key={hand.n} start={hand.start} onEnd={finish} />}
+      {phase === "playing" && kind === "chips" && <ChipDrill key={round} before={before} onMove={(notes) => saveHand({ counted: notes })} onEnd={finishCount} />}
+      {phase === "playing" && kind !== "chips" && hand && <DealingTable key={hand.n} start={hand.start} resumed={hand.resumed} onMove={(state, notes, ms) => saveHand({ game, kind, state, notes, ms })} onEnd={finish} />}
       <Modal
         open={leaving && phase === "playing"}
         title={t("dealLeaveTitle")}
@@ -211,7 +265,7 @@ export function DealingPractice() {
               className="h-11 rounded-2xl px-4 font-bold text-felt-950/75 hover:bg-felt-950/5"
               onClick={() => {
                 setLeaving(false);
-                setPhase("start");
+                leave();
               }}
             >
               {t("dealLeave")}

@@ -1,4 +1,4 @@
-import type { DealAction, DealMistake, DealState } from "./deal";
+import type { Chore, DealAction, DealMistake, DealState } from "./deal";
 import type { Landing } from "./pitch";
 import type { Spread } from "./ribbon";
 import { cardsOut } from "./boards";
@@ -13,6 +13,8 @@ export type Stage = "shuffle" | "ante" | "deal" | (typeof STREETS)[number] | "pr
 export interface Note {
   stage: Stage;
   why?: DealMistake;
+  /** A chore that was left out. It is no mistake and costs no point. */
+  left?: Chore;
   helped?: boolean;
   skipped?: boolean;
   spread?: Spread;
@@ -22,6 +24,8 @@ export interface StageReport {
   stage: Stage;
   /** Each kind of mistake once, with how often it was made. */
   mistakes: { why: DealMistake; count: number }[];
+  /** Each chore that was left out, with how often. */
+  left?: { chore: Chore; count: number }[];
   helped: boolean;
   skipped: boolean;
   /** How the deck was spread, when it was done by hand. */
@@ -85,9 +89,11 @@ export function report(notes: readonly Note[]): StageReport[] {
     const spread = here.find((n) => n.spread)?.spread;
     const throws = here.flatMap((n) => (n.landing ? [n.landing] : []));
     const whys = here.flatMap((n) => (n.why ? [n.why] : []));
+    const left = here.flatMap((n) => (n.left ? [n.left] : []));
     return {
       stage,
       mistakes: [...new Set(whys)].map((why) => ({ why, count: whys.filter((w) => w === why).length })),
+      ...(left.length > 0 && { left: [...new Set(left)].map((chore) => ({ chore, count: left.filter((c) => c === chore).length })) }),
       helped: here.some((n) => n.helped),
       skipped: stage === "shuffle" && skipped,
       ...(spread && { spread }),
@@ -106,7 +112,7 @@ export const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.f
 
 /** Whether the dealer made any right move of their own. A move of the app's in the shuffle is noted when it ends, besides the help: those are taken off. */
 export function byHand(notes: readonly Note[]): boolean {
-  const right = notes.filter((n) => !n.why && !n.helped && !n.skipped);
+  const right = notes.filter((n) => !n.why && !n.left && !n.helped && !n.skipped);
   const shuffled = right.filter((n) => n.stage === "shuffle").length;
   return right.length > shuffled || shuffled > notes.filter((n) => n.stage === "shuffle" && n.helped).length;
 }

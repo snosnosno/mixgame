@@ -18,22 +18,69 @@ function besideSeat(l: TableLayout, n: number): Vec {
   return { x: stack.x + out.x * behind, z: stack.z + out.z * behind };
 }
 
-/** Names and amounts stay over their seats ("seat:2"), shown hands ("hand:2"), pots ("pot:0"), the low half ("low:0"), the bottom board's part ("second:0"), the muck and the discards as the camera moves. `close`: only the shown hands are in sight, or only the chips in front of the dealer; those have labels of their own (`ChipStage`). */
-export function placeLabels(box: HTMLElement, l: TableLayout, onScreen: (v: Vec) => { x: number; y: number }, hand: (seat: number) => Vec, close: "hands" | "chips" | null, share: (seat: number) => Vec | null) {
+/** A box on the screen (px): its middle, half its width and half its height. */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const GAP = 2;
+const overlap = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h + b.h;
+
+/**
+ * Labels that would lie under the text and the buttons, or on one another, move up or down until they are free; those named first stay.
+ * `fixed`: what they keep off. `height`: of the screen.
+ */
+export function apart(labels: readonly Box[], fixed: readonly Box[], height: number): Box[] {
+  const done: Box[] = [];
+  for (const label of labels) {
+    let at = label;
+    let way = 0;
+    for (let i = 0; i < 12; i++) {
+      const wall = fixed.find((o) => overlap(at, o));
+      const other = wall ?? done.find((o) => overlap(at, o));
+      if (!other) break;
+      // Away from the edge a wall stands at; from another label the short way. Once under way it does not turn back.
+      way ||= (wall ? wall.y < height / 2 : at.y >= other.y) ? 1 : -1;
+      at = { ...at, y: other.y + way * (other.h + at.h + GAP) };
+    }
+    // No room: better covered than off the screen.
+    done.push(at.y - at.h < 0 || at.y + at.h > height ? label : at);
+  }
+  return done;
+}
+
+/** Pots keep their places before the hands and shares, and those before the seats. */
+const ORDER = ["pot", "low", "second", "muck", "apart", "hand", "share", "seat"];
+
+/** Names and amounts stay over their seats ("seat:2"), shown hands ("hand:2"), pots ("pot:0"), the low half ("low:0"), the bottom board's part ("second:0"), the muck and the discards as the camera moves. `close`: only the shown hands are in sight, or only the chips in front of the dealer; those have labels of their own (`ChipStage`). `over`: the text and the buttons over the table. */
+export function placeLabels(box: HTMLElement, l: TableLayout, onScreen: (v: Vec) => { x: number; y: number }, hand: (seat: number) => Vec, close: "hands" | "chips" | null, share: (seat: number) => Vec | null, over: Iterable<Element>) {
   const { clientWidth: w, clientHeight: h } = box;
+  const labels: { el: HTMLElement; kind: string; hidden: boolean; at: Box }[] = [];
   for (const el of box.children as HTMLCollectionOf<HTMLElement>) {
     const [kind, id] = (el.dataset.at ?? "").split(":");
     const n = Number(id);
-    if (kind === "row" || kind === "pile" || kind === "paid") continue;
-    el.style.visibility = close === "chips" || (close && kind === "seat") ? "hidden" : "";
+    if (!ORDER.includes(kind)) continue;
+    const hidden = close === "chips" || (close !== null && kind === "seat");
+    const size = { w: el.offsetWidth / 2, h: el.offsetHeight / 2 };
     if (kind === "hand") {
       // On the far edge of its cards, off their numbers.
       const { x, z } = hand(n);
       const p = onScreen({ x, z: z - CARD.h / 2 });
-      el.style.transform = `translate(${inside(p.x * w, half(el), w).toFixed(1)}px, ${(p.y * h - 1).toFixed(1)}px) translate(-50%, -100%)`;
+      labels.push({ el, kind, hidden, at: { ...size, x: inside(p.x * w, half(el), w), y: p.y * h - 1 - size.h } });
       continue;
     }
     const p = onScreen(kind === "share" ? (share(n) ?? l.work) : kind === "seat" ? besideSeat(l, n) : kind === "muck" || kind === "apart" ? { x: l[kind].x, z: l[kind].z - 6 } : kind === "low" ? { x: l.low.x, z: l.low.z - 6 } : kind === "second" ? { x: l.second.x, z: l.second.z - 6 } : { x: l.pots[n].x, z: l.pots[n].z + (n === 2 ? 6 : -6) });
-    el.style.transform = `translate(${inside(p.x * w, half(el), w).toFixed(1)}px, ${inside(p.y * h, 20, h).toFixed(1)}px) translate(-50%, -50%)`;
+    labels.push({ el, kind, hidden, at: { ...size, x: inside(p.x * w, half(el), w), y: inside(p.y * h, 20, h) } });
   }
+  const { left, top } = box.getBoundingClientRect();
+  const fixed = [...over].map((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x - left + r.width / 2, y: r.y - top + r.height / 2, w: r.width / 2, h: r.height / 2 };
+  });
+  const seen = labels.filter((x) => !x.hidden).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  const free = apart(seen.map((x) => x.at), fixed.filter((o) => o.w > 0), h);
+  for (const { el, hidden } of labels) el.style.visibility = hidden ? "hidden" : "";
+  seen.forEach(({ el }, i) => (el.style.transform = `translate(${free[i].x.toFixed(1)}px, ${free[i].y.toFixed(1)}px) translate(-50%, -50%)`));
 }

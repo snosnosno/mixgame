@@ -37,6 +37,7 @@ const showAll = (start: DealState) => {
   while (mayShow(s)) s = does(s, { type: "show", seat: (expectedAction({ ...s, step: "show" }) as { seat: number }).seat });
   return s;
 };
+const expectedAfterMuck = (s: DealState, seat: number) => perform(s, { type: "muck", seat }).state.turn;
 const ending = (s: DealState) => ({ stacks: s.stacks, won: wins(s), paid: s.paid, pots: s.pots, front: s.front, board: s.board, committed: s.table.seats.map((t) => t.committed) });
 
 describe("a folded player", () => {
@@ -50,12 +51,13 @@ describe("a folded player", () => {
     expect(does(chipsIn, { type: "muck", seat })).toEqual(cardsFirst);
   });
 
-  it("only that player's chips, and only once; nobody acts before the cards are gone", () => {
+  it("only that player's chips, and only once; the betting has to go on first", () => {
     const other = s.front.findIndex((f, i) => f > 0 && i !== seat);
     expect(perform(s, { type: "collect", seats: [seat, other] })).toEqual({ state: s, mistake: "onlyFolded" });
     const chipsIn = does(s, { type: "collect", seats: [seat] });
-    expect(perform(chipsIn, { type: "collect", seats: [other] }).mistake).toBe("muckFirst");
-    expect(perform(chipsIn, { type: "point", seat: other }).mistake).toBe("muckFirst");
+    expect(perform(chipsIn, { type: "collect", seats: [other] }).mistake).toBe("notClosed");
+    const wrong = live(s.table).find((i) => i !== expectedAfterMuck(chipsIn, seat))!;
+    expect(perform(chipsIn, { type: "point", seat: wrong }).mistake).toBe("wrongTurn");
   });
 });
 
@@ -80,7 +82,7 @@ describe("a fold that ends the betting", () => {
     const h = find("allFold", (x) => x.step === "return" && x.front.some((f, i) => f > 0 && x.table.seats[i].folded));
     const folded = h.front.flatMap((f, i) => (f > 0 && h.table.seats[i].folded ? [i] : []));
     expect(does(h, { type: "collect", seats: folded }).step).toBe("return");
-    expect(perform(h, { type: "collect", seats: h.front.map((_, i) => i) }).mistake).toBe("returnFirst");
+    expect(perform(h, { type: "collect", seats: h.front.map((_, i) => i) })).toMatchObject({ mistake: null, skipped: ["return"] });
   });
 });
 
@@ -144,8 +146,8 @@ describe("the showdown with the bets still out", () => {
     const s = showAll(start);
     expect([s.step, takesAll(s)]).toEqual(["collect", null]);
     const seat = live(s.table)[0];
-    expect(perform(s, { type: "push", pot: 0, seat }).mistake).toBe("collectFirst");
-    expect(perform(s, { type: "award", seats: [seat], seat }).mistake).toBe("collectFirst");
+    expect(perform(s, { type: "push", pot: 0, seat }).mistake).toBe("splitFirst");
+    expect(perform(s, { type: "award", seats: [seat], seat }).mistake).toBe("splitFirst");
     expect(does(s, expectedAction(s)!).step).toBe("split");
     expect(ending(playOut(s))).toEqual(ending(playOut(start)));
   });
@@ -156,7 +158,7 @@ describe("the showdown with the bets still out", () => {
     const start = find("showdown", halved, PLO8);
     const s = showAll(start);
     expect([s.step, takesAll(s)]).toEqual(["collect", null]);
-    expect(perform(s, { type: "halve", pot: 0, shares: [0, 0] }).mistake).toBe("collectFirst");
+    expect(perform(s, { type: "halve", pot: 0, shares: [0, 0] }).mistake).toBe("wrongSplit");
     expect(does(s, expectedAction(s)!).step).toBe("halve");
     expect(ending(playOut(s))).toEqual(ending(playOut(start)));
 
@@ -175,7 +177,8 @@ describe("the showdown with the bets still out", () => {
     // From the first hand on it is the showdown, and the faces of the cards are fetched.
     expect(does(s, { type: "show", seat: first }).step).toBe("show");
     const back = [...Array(60).keys()].map((n) => until(dealHand(HOLDEM, 6, "sidePot", `back:${n}`), (h) => h.step === "return" && h.board.length === 5)).find((h) => h.step === "return")!;
-    expect(perform(back, { type: "show", seat: live(back.table)[0] }).mistake).toBe("returnFirst");
+    const open = (expectedAction({ ...back, step: "show" }) as { seat: number }).seat;
+    expect(perform(back, { type: "show", seat: open })).toMatchObject({ mistake: null, skipped: expect.arrayContaining(["return"]) });
   });
 
   it("bets make room for the shown cards, clear of the button, on both table shapes", () => {

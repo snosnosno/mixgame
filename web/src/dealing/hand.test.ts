@@ -78,16 +78,16 @@ describe("the order of a hand", () => {
     expect(perform(s, { type: "show", seat: last }).mistake).toBeNull();
   });
 
-  it("a player who folds behind a bet: the cards are mucked, then those chips alone go in before the next player acts", () => {
+  it("a player who folds behind a bet: the cards are mucked, then those chips alone go in; left lying, the next player may act all the same", () => {
     const hands = Array.from({ length: 20 }, (_, n) => until(dealHand(HOLDEM, 6, "showdown", `dead:${n}`), (h) => h.step === "take" || h.step === "done"));
     const s = hands.find(at("take"))!;
     const { seat, kind } = s.street.at(-1)!;
     expect(kind).toBe("fold");
     expect(s.front[seat]).toBeGreaterThan(0);
     const others = s.front.map((f, i) => (i === seat ? 0 : f));
-    const next = s.table.seats.findIndex((t, i) => i !== seat && !t.folded);
-    expect(perform(s, { type: "point", seat: next }).mistake).toBe("takeFirst");
-    expect(perform(s, { type: "card", to: "burn" }).mistake).toBe("takeFirst");
+    const { turn } = perform(s, expectedAction(s)!).state;
+    expect(perform(s, { type: "point", seat: turn! })).toMatchObject({ mistake: null, skipped: ["take"] });
+    expect(perform(s, { type: "card", to: "burn" }).mistake).toBe("notClosed");
     expect(perform(s, { type: "collect", seats: [0, 1, 2, 3, 4, 5] })).toEqual({ state: s, mistake: "onlyFolded" });
     const r = perform(s, { type: "collect", seats: [seat] }).state;
     expect(r.front).toEqual(others);
@@ -121,10 +121,11 @@ describe("after the hand", () => {
     expect([next.step, next.button]).toEqual(["done", (end.button + 1) % 6]);
   });
 
-  it("the button waits for the cards, and only goes to the next seat", () => {
+  it("the button only goes to the next seat, with the cards cleared or not", () => {
     const seat = (end.button + 1) % 6;
     const clear = perform(end, { type: "sweep", cards: onTable(end) }).state;
-    expect(perform(end, { type: "button", seat }).mistake).toBe("sweepFirst");
+    expect(perform(end, { type: "button", seat })).toMatchObject({ mistake: null, skipped: ["sweep"], state: { step: "done", button: seat } });
+    expect(perform(end, { type: "button", seat: (seat + 1) % 6 }).mistake).toBe("wrongButton");
     expect(perform(clear, { type: "button", seat: (seat + 1) % 6 })).toEqual({ state: clear, mistake: "wrongButton" });
     const tap = until(dealHand(HOLDEM, 6, "showdown", "end"), at("tap"));
     expect(perform(tap, { type: "sweep", cards: onTable(tap) }).mistake).toBe("handNotOver");
@@ -138,7 +139,6 @@ describe("mistakes", () => {
     const hand = dealHand(HOLDEM, 6, "showdown", "m");
     const [bet, muck, collect, show, push] = (["bet", "muck", "collect", "show", "push"] as const).map((step) => until(hand, at(step)));
     const side = until(dealHand(HOLDEM, 6, "sidePot", "m"), at("push"));
-    const back = until(dealHand(HOLDEM, 6, "allFold", "m"), at("return"));
     const all = [0, 1, 2, 3, 4, 5];
     const cases: [DealState, DealAction, string][] = [
       [hand, { type: "point", seat: 0 }, "dealFirst"],
@@ -146,11 +146,10 @@ describe("mistakes", () => {
       [bet, { type: "collect", seats: all }, "notClosed"],
       [bet, { type: "card", to: "burn" }, "notClosed"],
       [bet, { type: "muck", seat: bet.turn! }, "stillIn"],
-      [muck, { type: "point", seat: 0 }, "muckFirst"],
+      [muck, { type: "point", seat: other(muck, perform(muck, expectedAction(muck)!).state.turn ?? -1) }, "wrongTurn"],
       [muck, { type: "muck", seat: other(muck, -1) }, "stillIn"],
-      [back, { type: "collect", seats: all }, "returnFirst"],
       [collect, { type: "point", seat: other(collect, -1) }, "roundOver"],
-      [collect, { type: "card", to: "burn" }, "collectFirst"],
+      [collect, { type: "card", to: "board" }, "burnFirst"],
       [show, { type: "show", seat: other(show, nextToShow(show)!) }, "wrongShow"],
       [show, { type: "push", pot: 0, seat: 0 }, "showFirst"],
       [push, { type: "push", pot: 0, seat: other(push, push.payouts[0].seat) }, "notWinner"],
