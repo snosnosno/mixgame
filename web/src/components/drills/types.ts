@@ -5,6 +5,8 @@ import type { VariantSpec } from "@/poker/variants/spec";
 /** React side of a drill: how the runner starts, scores and shows one question. */
 export interface DrillUI<Q, A> {
   pointRule: MessageKey;
+  /** Its questions are on the 3D table: before a round is paid for, the browser has to be able to show it. */
+  table3D?: boolean;
   begin(q: Q): A;
   isDone(q: Q, a: A): boolean;
   points(q: Q, a: A): number;

@@ -27,7 +27,7 @@ describe("today's mix schedule", () => {
       const drills = dailyPlan(`2026-11-${String(d).padStart(2, "0")}`).segments.map((s) => s.drill);
       expect(drills.filter((x) => x === "potLimit").length).toBeGreaterThanOrEqual(1);
       expect(drills.filter((x) => x === "showdown").length).toBeGreaterThanOrEqual(1);
-      expect(new Set(drills).size).toBeGreaterThanOrEqual(drills.length - 2);
+      expect(new Set(drills).size).toBeGreaterThanOrEqual(drills.length - 3);
     }
   });
 
@@ -54,7 +54,7 @@ describe("today's mix schedule", () => {
   it("uses every drill of the app but the showdown order over a month", () => {
     const drills = new Set<string>();
     for (let d = 1; d <= 30; d++) dailyPlan(`2026-11-${String(d).padStart(2, "0")}`).segments.forEach((s) => drills.add(s.drill));
-    expect(drills.size).toBe(10);
+    expect(drills.size).toBe(8);
     expect(drills).not.toContain("showdownOrder");
   });
 
@@ -62,8 +62,8 @@ describe("today's mix schedule", () => {
     const plan = (date: string) => dailyPlan(date).segments.map((x) => `${x.variant}/${x.drill}`).join(" ");
     expect([plan("2026-12-25"), plan("2026-12-26")]).toMatchInlineSnapshot(`
       [
-        "27td/showdown badugi/drawShortage plo8/potLimit plodb/payout bigo/lowCompare plo8db/payout stud8/fixedLimit shortdeck/handName",
-        "stud8/bringIn 27td/showdown plo/potLimit plo8db/payout nlhedb/payout nlhe/handName badeucey/drawShortage 27sd/noLimit",
+        "27td/showdown badugi/drawShortage plo8/potLimit plodb/payout bigo/showdown plo8db/payout stud8/fixedLimit shortdeck/showdown",
+        "stud8/bringIn 27td/showdown plo/potLimit plo8db/payout nlhedb/payout nlhe/showdown badeucey/drawShortage 27sd/noLimit",
       ]
     `);
   });

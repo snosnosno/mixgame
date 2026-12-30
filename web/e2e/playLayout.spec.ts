@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { tableUp } from "./helpers";
 
 // What a phone shows with the browser's own bars on screen, not the bare 390x844.
 const SIZES = [{ width: 390, height: 670 }, { width: 360, height: 600 }];
@@ -12,6 +13,7 @@ for (const size of SIZES) {
       // As on a phone: scrolled down to reach the start button.
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await page.getByRole("button", { name: "시작", exact: true }).click();
+      if (game.endsWith("/showdown")) await tableUp(page);
       const ask = page.locator("[data-ask]");
       await expect(ask).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -37,12 +39,13 @@ for (const size of SIZES) {
 }
 
 // One of each kind of answer: keypad, choices, confirm, chips.
-for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "plo8db/showdown", "stud/showdown", "plo8/lowCompare", "nlhe/handName", "nlhe/payout", "nlhe/sidePot", "nlhe/showdownOrder", "27td/drawShortage"]) {
+for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "plo8db/showdown", "stud/showdown", "nlhe/payout", "nlhe/sidePot", "nlhe/showdownOrder", "27td/drawShortage"]) {
   test(`${game}: the answer buttons stay at the bottom of the screen, scrolled or not`, async ({ page }) => {
     for (const size of SIZES) {
       await page.setViewportSize(size);
       await page.goto(`/games/${game}/?seed=AUDIT1&players=6`);
       await page.getByRole("button", { name: "시작", exact: true }).click();
+      if (game.endsWith("/showdown")) await tableUp(page);
       await expect(page.locator("[data-ask]")).toBeVisible();
       const skip = page.getByRole("button", { name: "건너뛰기" });
       if (await skip.count()) await skip.click();
@@ -55,11 +58,12 @@ for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "pl
   });
 }
 
-for (const game of ["plo/potLimit", "nlhe/handName", "plo/handName", "27td/fixedLimit", "shortdeck/noLimit"]) {
+for (const game of ["plo/potLimit", "nlhe/showdown", "plo8db/showdown", "27td/fixedLimit", "shortdeck/noLimit"]) {
   test(`${game}: a phone held sideways shows the question and every answer button without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(`/games/${game}/?seed=AUDIT1&players=6`);
     await page.getByRole("button", { name: "시작", exact: true }).click();
+    if (game.endsWith("/showdown")) await tableUp(page);
     const skip = page.getByRole("button", { name: "건너뛰기" });
     if (await skip.count()) await skip.click();
     await expect(page.locator("[data-ask]")).toBeInViewport({ ratio: 1 });

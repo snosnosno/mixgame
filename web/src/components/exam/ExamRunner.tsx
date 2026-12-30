@@ -55,7 +55,7 @@ export function ExamRunner() {
 
   const start = async (seed?: string) => {
     clearTimeout(timerRef.current);
-    const step = await begin();
+    const step = await begin(true); // every exam has a showdown
     if (step === "busy") return;
     if (step !== "ok") return go("start");
     const s = seed ?? urlSeed.current ?? randomExamSeed();

@@ -424,7 +424,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
     },
     practice: [
       { href: "/games/plo8/payout/", label: { ko: "PLO8 팟 분배 연습", en: "PLO8 payout practice" } },
-      { href: "/games/plo8/lowCompare/", label: { ko: "로우 비교 연습", en: "Low comparison practice" } },
+      { href: "/games/plo8/showdown/", label: { ko: "PLO8 쇼다운 연습", en: "PLO8 showdown practice" } },
       { href: "/games/stud8/showdown/", label: { ko: "스터드 하이로 쇼다운 연습", en: "Stud hi-lo showdown practice" } },
     ],
   },
@@ -603,7 +603,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
       ],
     },
     practice: [
-      { href: "/games/razz/lowCompare/", label: { ko: "라즈 로우 비교 연습", en: "Razz low comparison practice" } },
+      { href: "/games/razz/showdown/", label: { ko: "라즈 쇼다운 연습", en: "Razz showdown practice" } },
       { href: "/games/27td/showdown/", label: { ko: "2-7 트리플 드로우 쇼다운 연습", en: "2-7 triple draw showdown practice" } },
       { href: "/games/badugi/showdown/", label: { ko: "바두기 쇼다운 연습", en: "Badugi showdown practice" } },
     ],

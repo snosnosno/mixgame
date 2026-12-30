@@ -1,7 +1,7 @@
 import { createRng, randomInt, type Rng } from "@/poker/core/rng";
 import { shuffle } from "@/poker/core/cards";
 import { GROUPS } from "@/lib/groups";
-import { getVariant, VARIANTS } from "@/poker/variants/registry";
+import { getVariant, mergedInto, VARIANTS } from "@/poker/variants/registry";
 import type { DrillId } from "@/poker/variants/spec";
 import { drillFor, playableDrills } from "../registry";
 
@@ -58,23 +58,34 @@ export function dealersChoiceGames(rng: Rng, count: number): string[] {
   return shuffle([...firsts, ...shuffle(rest, rng).slice(0, count - firsts.length)], rng);
 }
 
+/**
+ * What a game is drawn from, in the order it always was: a practice that was merged into another one is still drawn, and
+ * asked as that one. So exam numbers shared before keep their exam.
+ */
+function drawnFrom(variant: string): string[] {
+  const had = (d: string) => (mergedInto(variant, d) ? [d] : []);
+  return playableDrills(getVariant(variant))
+    .filter((d) => !DAILY_SKIPS.includes(d))
+    .flatMap((d) => (d === "showdown" ? [d, ...had("lowCompare")] : d === "payout" ? [...had("handName"), d] : [d]));
+}
+
 /** One drill per game: one POT! and one showdown for sure, the rest from drills not used yet today where possible. */
 export function pickDrills(games: readonly string[], rng: Rng): DrillId[] {
-  const options = games.map((id) => playableDrills(getVariant(id)).filter((d) => !DAILY_SKIPS.includes(d)));
-  const picked = new Map<number, DrillId>();
-  const open = (d: DrillId) => options.map((_, i) => i).filter((i) => !picked.has(i) && options[i].includes(d));
+  const options = games.map(drawnFrom);
+  const picked = new Map<number, string>();
+  const open = (d: string) => options.map((_, i) => i).filter((i) => !picked.has(i) && options[i].includes(d));
   for (const d of DAILY_MUSTS) {
     const seats = open(d);
     if (seats.length > 0) picked.set(seats[randomInt(rng, seats.length)], d);
   }
   options.forEach((own, i) => {
     if (picked.has(i)) return;
-    const used = (d: DrillId) => [...picked.values()].filter((x) => x === d).length;
+    const used = (d: string) => [...picked.values()].filter((x) => x === d).length;
     const least = Math.min(...own.map(used));
     const fresh = own.filter((d) => used(d) === least);
     picked.set(i, fresh[randomInt(rng, fresh.length)]);
   });
-  return options.map((_, i) => picked.get(i)!);
+  return games.map((id, i) => mergedInto(id, picked.get(i)!) ?? (picked.get(i) as DrillId));
 }
 
 /** The day's rotation: games in order, each with its drill, players and question seed. */

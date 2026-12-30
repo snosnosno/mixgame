@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { confirmPick, endGame, playerTile, holdClock } from "./helpers";
+import { confirmPick, endGame, playerTile, holdClock, tableUp } from "./helpers";
 
 
 const boardOf = (page: Page) => page.getByRole("region", { name: "커뮤니티 카드" }).getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
@@ -8,6 +8,7 @@ test("showdown drill: answer, time runs out, review and explanation", async ({ p
   await page.clock.install();
   await page.goto("/games/plo/showdown/?seed=e2e&players=3");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(page.getByText("승자는? (스플릿이면 모두)", { exact: true })).toBeVisible();
   // Seat 1 wins this deal: a miss keeps its verdict up, a right answer moves on after 0.9 s.
   await playerTile(page, 2).click();
@@ -24,10 +25,12 @@ test("showdown drill: answer, time runs out, review and explanation", async ({ p
 test("showdown drill: the same seed deals the same board", async ({ page }) => {
   await page.goto("/games/plo8/showdown/?seed=same&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   const first = await boardOf(page);
   expect(first).toHaveLength(5);
   await page.goto("/games/plo8/showdown/?seed=same&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   expect(await boardOf(page)).toEqual(first);
 });
 
@@ -35,6 +38,7 @@ test("PLO8 showdown: high first, then low or 'no low'", async ({ page }) => {
   await page.clock.install();
   await page.goto("/games/plo8/showdown/?seed=lo&players=2");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(page.getByText(/하이 승자는\?/)).toBeVisible();
   // Picking alone judges nothing; confirming the high moves on to the low.
   await playerTile(page, 1).click();
@@ -152,6 +156,7 @@ test("PLO8 review: each half marked on its own, payout with quartering in the ex
   await page.clock.install();
   await page.goto("/games/plo8/showdown/?seed=q19&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   // High split between 1번 and 3번 (right); low to 1번 (wrong: 3번 alone).
   await playerTile(page, 1).click();
   await playerTile(page, 3).click();
@@ -172,6 +177,7 @@ test("razz showdown: seven cards a hand, no board, low only", async ({ page }) =
   await page.clock.install();
   await page.goto("/games/razz/showdown/?seed=s1&players=7");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(page.getByText("다운 2장 · 업 4장 · 마지막 다운 1장")).toBeVisible();
   await expect(page.getByRole("region", { name: "커뮤니티 카드" })).toHaveCount(0);
   await expect(playerTile(page, 7).getByRole("img")).toHaveCount(7);
@@ -224,6 +230,7 @@ test("a miss stops the clock until 'next question', with the explanation one tap
   // PLO8 seed q19: the high is split between 1번 and 3번, so 1번 alone is a miss.
   await page.goto("/games/plo8/showdown/?seed=q19&players=4");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await playerTile(page, 1).click();
   await confirmPick(page);
   await playerTile(page, 3).click();
