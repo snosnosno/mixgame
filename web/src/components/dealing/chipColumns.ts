@@ -1,13 +1,11 @@
 import { InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
+import { CLUSTER, cut } from "@/dealing/columns";
 import { CHIP } from "@/dealing/layout";
 import type { Vec } from "@/dealing/pitch";
 import { CHIP_KINDS, type chipLook, type chipShape } from "./chipKinds";
 
 /** The table plays with the four small ones; a big pot may be cut in 25,000 chips. */
 export const KINDS = CHIP_KINDS.slice(0, 4);
-const GAP = 4.05;
-/** Columns of a pile stand close together, the first in the middle. */
-export const CLUSTER: readonly Vec[] = [[0, 0], [1, 0], [0.5, -0.87], [-0.5, -0.87], [-1, 0], [-0.5, 0.87], [0.5, 0.87], [1.5, -0.87]].map(([x, z]) => ({ x: x * GAP, z: z * GAP }));
 const UP = new Vector3(0, 1, 0);
 
 /** Chips on top of one another: their kinds, from the bottom. */
@@ -24,7 +22,6 @@ export function fewest(amount: number): number[] {
   });
 }
 
-export const cut = (kinds: number[], high: number) => Array.from({ length: Math.ceil(kinds.length / high) }, (_, i) => kinds.slice(i * high, (i + 1) * high));
 export const cluster = (columns: number[][]): Column[] => columns.map((kinds, i) => ({ kinds, at: CLUSTER[i % CLUSTER.length] }));
 export const betColumns = (amount: number) => cluster(cut(fewest(amount), 14));
 

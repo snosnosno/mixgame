@@ -38,6 +38,17 @@ describe("stats aggregation (S12)", () => {
     expect(statsGrid(records, specs, () => []).rows).toEqual([]);
   });
 
+  it("the bet amounts are one column, whatever the betting structure of the game", () => {
+    const specs = ["nlhe", "plo", "27td"].map(getVariant);
+    const g = statsGrid(records, specs, playableDrills);
+    const at = g.drills.findIndex((d) => d === "potLimit");
+    expect(g.drills).not.toContain("noLimit");
+    expect(g.drills).not.toContain("fixedLimit");
+    expect(g.rows.map((r) => r.cells[at]?.drill)).toEqual(["noLimit", "potLimit", "fixedLimit"]);
+    // No game has two of them: one of its records would be left out.
+    for (const v of VARIANTS) expect(playableDrills(v).filter((d) => ["noLimit", "potLimit", "fixedLimit"].includes(d)).length).toBeLessThanOrEqual(1);
+  });
+
   it("a removed drill keeps counting in the totals but is never listed or linked", () => {
     const all = { ...records, "stud/cardShortage": rec(1, 20, { lastPlayed: "2026-12-13T09:00:00.000Z" }) };
     const open = playableRecords(all, VARIANTS, playableDrills);

@@ -25,8 +25,13 @@ export interface StatCell {
   lastPlayed: string | null;
 }
 
+/** One drill to the player, asked by the betting structure of the game: each game has one of them. */
+const BET_DRILLS: readonly DrillId[] = ["potLimit", "noLimit", "fixedLimit"];
+/** Drills with the same column go by the same name. */
+export const columnOf = (drill: DrillId): DrillId => (BET_DRILLS.includes(drill) ? BET_DRILLS[0] : drill);
+
 export interface StatGrid {
-  /** Columns: every drill playable in at least one of the games, in the games' own order. */
+  /** Columns: every drill playable in at least one of the games (the bet amounts are one), in the games' own order. */
   drills: DrillId[];
   /** One row per game; a cell is null where the game has no such drill. */
   rows: { variant: string; cells: (StatCell | null)[] }[];
@@ -35,15 +40,16 @@ export interface StatGrid {
 /** Game × drill grid of accuracy, best score, plays and the last play. */
 export function statsGrid(records: Record<string, DrillRecord>, variants: readonly VariantSpec[], drillsOf: (spec: VariantSpec) => DrillId[]): StatGrid {
   const drills: DrillId[] = [];
-  for (const spec of variants) for (const d of drillsOf(spec)) if (!drills.includes(d)) drills.push(d);
+  for (const spec of variants) for (const d of drillsOf(spec).map(columnOf)) if (!drills.includes(d)) drills.push(d);
   const rows = variants
     .filter((spec) => drillsOf(spec).length > 0)
     .map((spec) => {
       const own = drillsOf(spec);
       return {
         variant: spec.id,
-        cells: drills.map((drill): StatCell | null => {
-          if (!own.includes(drill)) return null;
+        cells: drills.map((column): StatCell | null => {
+          const drill = own.find((d) => columnOf(d) === column);
+          if (!drill) return null;
           const r = records[recordKey(spec.id, drill)];
           return { variant: spec.id, drill, accuracy: accuracyOf(r), best: bestOf(r), plays: r?.plays ?? 0, lastPlayed: r?.lastPlayed ?? null };
         }),

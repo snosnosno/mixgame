@@ -79,6 +79,7 @@ test("NL drill: the keyboard types amounts", async ({ page }) => {
   for (let i = 0; i < 12; i++) {
     await page.goto(`/games/nlhe/noLimit/?seed=kb${i}&players=4`);
     await page.getByRole("button", { name: "시작", exact: true }).click();
+    await tableUp(page);
     // The keypad comes up once the betting has replayed.
     const skip = page.getByRole("button", { name: "건너뛰기" });
     if (await skip.isVisible()) await skip.click();
@@ -97,6 +98,7 @@ test("NL drill: silent chips are ruled a call or a raise, with the reasons in or
   for (let i = 0; i < 20; i++) {
     await page.goto(`/games/nlhe/noLimit/?seed=chip${i}&players=6`);
     await page.getByRole("button", { name: "시작", exact: true }).click();
+    await tableUp(page);
     const skip = page.getByRole("button", { name: "건너뛰기" });
     if (await skip.isVisible()) await skip.click();
     if (await panel.isVisible()) break;
@@ -119,15 +121,14 @@ test("bets leave the blinds and the board readable, on a small phone too", async
     for (const seed of ["ov1", "ov8"]) {
       await page.goto(`/games/nlhe/noLimit/?seed=${seed}&players=6`);
       await page.getByRole("button", { name: "시작", exact: true }).click();
+      await tableUp(page);
       const skip = page.getByRole("button", { name: "건너뛰기" });
       if (await skip.isVisible()) await skip.click();
       await expect(skip).toBeHidden();
       await expect(page.locator("[data-bet]").first()).toBeVisible();
-      const covered = await page.evaluate(async () => {
-        const table = document.querySelector("[data-bet]")!.closest("section")!;
-        // The bets slide out from their seats first: measure where they come to rest.
-        await Promise.all([...table.querySelectorAll("[data-bet]")].flatMap((e) => e.getAnimations()).map((a) => a.finished.catch(() => {})));
-        const middle = [...table.firstElementChild!.querySelectorAll("span, [role=img]")].filter((e) => e.matches("[role=img]") || !e.querySelector("*")).map((e) => e.getBoundingClientRect());
+      const covered = await page.evaluate(() => {
+        const table = document.querySelector("[data-bet]")!.closest("[data-table3d]")!;
+        const middle = [...table.querySelectorAll("[data-note], section")].map((e) => e.getBoundingClientRect());
         const bets = [...table.querySelectorAll("[data-bet]")].map((e) => e.getBoundingClientRect());
         const overlap = (a: DOMRect, b: DOMRect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
         return Math.max(...bets.flatMap((b) => middle.map((m) => overlap(b, m))));

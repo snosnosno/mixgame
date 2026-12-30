@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { tapSeats } from "./helpers";
+import { tableUp, tapSeats } from "./helpers";
 
 async function pad(page: Page, amount: string) {
   for (const d of amount) await page.getByRole("button", { name: d, exact: true }).click();
@@ -20,6 +20,7 @@ test("missed questions: a miss is noted, dealt again exactly, and stays until it
 
   await page.goto("/games/nlhe/sidePot/?seed=shot&players=5");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   const firstDeal = await page.locator("main").innerText();
   await missSidePot(page);
 
@@ -33,6 +34,7 @@ test("missed questions: a miss is noted, dealt again exactly, and stays until it
   await page.getByRole("button", { name: "1문제 다시 풀기" }).click();
   await expect(page.getByText("1 / 1")).toBeVisible();
   // The same deal: every stack and bet on the table reads the same as when it was missed.
+  await tableUp(page);
   const again = await page.locator("main").innerText();
   const amounts = (s: string) => s.match(/\d[\d,]{2,}/g)?.join(" ");
   expect(amounts(firstDeal)?.length).toBeGreaterThan(5);

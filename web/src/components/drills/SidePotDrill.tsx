@@ -1,18 +1,21 @@
 "use client";
 
 import { useAutoExplain } from "@/lib/drillPause";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { filledRows, matchRows, seatsWithChips, sidePotPoints, sidePotPossible, startSidePot, type SidePotAnswer, type SidePotQuestion, type SPRole, type SPRow } from "@/drills/sidePot/sidePot";
 import { formatAmount, NumPad } from "../NumPad";
-import { BetTable, type BetTableSeat } from "../BetTable";
+import { sidePotCards } from "@/dealing/quiz/drillCards";
+import { DockRoom } from "../Dock";
+import { Beside } from "../quiz/Beside";
+import { QuizTable, type QuizSeat } from "../quiz/QuizTable";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconClose, IconInfo, IconPlus } from "../Icons";
 import { fillText, PotBreakdown, potName, seatLabel } from "../PotBreakdown";
-import { Split, Task } from "./Task";
+import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
 type T = (key: MessageKey) => string;
@@ -33,38 +36,27 @@ const ROLE_TONE: Record<SPRole, string> = {
 const MAX_ROWS = 6;
 
 /**
- * S8 chip stacks: every seat's chips for the hand in front of it, all-ins in orange. While building a
- * pot (`rows`, `active`): its players are lit, seats with nothing left for it stand back, and tapping
+ * Every seat's chips for the hand in front of it, all-ins in orange. While building a
+ * pot (`rows`, `active`): its players are lit, the chips of seats with nothing left for it stand back, and tapping
  * a seat puts it in or out.
  */
 function SPTable({ q, rows, active = 0, onToggle }: { q: SidePotQuestion; rows?: SPRow[]; active?: number; onToggle?: (seat: number) => void }) {
   const { t } = useI18n();
   const total = q.seats.reduce((s, x) => s + x.amount, 0);
   const inPot = rows && seatsWithChips(q, rows, active);
-  const seats: BetTableSeat[] = q.seats.map((s, seat) => ({
-    position: seatLabel(t, seat),
-    bet: s.amount,
-    allIn: s.role === "allIn",
-    folded: s.role === "fold",
-    picked: rows?.[active].eligible.includes(seat),
-    dimBet: inPot && !inPot[seat],
-    status: <span className={ROLE_TONE[s.role]}>{t(ROLE[s.role])}</span>,
-  }));
+  const dim = q.seats.flatMap((_, seat) => (inPot && !inPot[seat] ? [seat] : [])).join();
+  const cards = useMemo(() => sidePotCards(q, dim ? dim.split(",").map(Number) : []), [q, dim]);
+  const seats: QuizSeat[] = q.seats.map((s, seat) => {
+    const picked = rows?.[active].eligible.includes(seat);
+    return { state: picked ? "picked" : "idle", picked, caption: <span className={ROLE_TONE[s.role]}>{t(ROLE[s.role])}</span> };
+  });
   return (
-      <BetTable
-        seats={seats}
-        onSeatClick={onToggle}
-        label={t("spTableLabel")}
-        dealerLabel={t("dealer")}
-        center={
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">{t("spTableLabel")}</span>
-            <span className="tabular text-base font-black text-ivory">{fillText(t("spTotal"), { total })}</span>
-          </div>
-        }
-      />
+    <section aria-label={t("spTableLabel")} className="flex flex-1 flex-col">
+      <QuizTable cards={cards} seats={seats} lifted={NONE} lit={null} titles={[]} note={<span className="tabular">{fillText(t("spTotal"), { total })}</span>} asking={false} onSeat={onToggle} className="flex-1" />
+    </section>
   );
 }
+const NONE: readonly number[] = [];
 
 /** The pots so far on one line: tap one to edit it (its amount on the keypad, its players on the table). */
 function PotTabs({ rows, cur, onSelect, onAdd, onRemove }: { rows: SPRow[]; cur: number; onSelect: (k: number) => void; onAdd: () => void; onRemove: (k: number) => void }) {
@@ -74,7 +66,7 @@ function PotTabs({ rows, cur, onSelect, onAdd, onRemove }: { rows: SPRow[]; cur:
     list.current?.children[cur]?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [cur, rows.length]);
   return (
-    <div className="flex shrink-0 gap-1.5">
+    <div className="mt-1.5 flex shrink-0 gap-1.5">
       <div ref={list} role="group" aria-label={t("spMyPots")} className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
         {rows.map((row, k) => {
           const name = potName(t, k);
@@ -131,9 +123,6 @@ function Verdict({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
   );
 }
 
-/** The table on a phone: what is left above the pinned keypad. */
-const FIT = "max-sm:[&_section]:max-h-[max(min(29dvh,calc(100dvh-29rem)),calc(100dvh-37.5rem))]";
-
 function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: SidePotAnswer; onChange: (a: SidePotAnswer) => void }) {
   const { t } = useI18n();
   const [active, setActive] = useState(0);
@@ -163,11 +152,13 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
     return (
       <>
         <Task ask={t("spAsk")} />
-        <SPTable q={q} />
-        <div className="mt-2 space-y-2">
-          <Verdict q={q} a={a} />
-          <Compare q={q} a={a} />
-        </div>
+        <Beside done table={<SPTable q={q} />}>
+          <div className="mt-2 space-y-2">
+            <Verdict q={q} a={a} />
+            <Compare q={q} a={a} />
+          </div>
+        </Beside>
+        <DockRoom />
       </>
     );
   // "Submit" checks the pots once each has an amount; before that it moves to the first empty one.
@@ -178,11 +169,8 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
   };
   return (
     <>
-      <Task still ask={t("spAsk")} how={t("spHint")} />
-      <Split
-        fit={FIT}
-        table={<SPTable q={q} rows={rows} active={cur} onToggle={(s) => toggle(cur, s)} />}
-      >
+      <Task still pad ask={t("spAsk")} how={t("spHint")} />
+      <Beside table={<SPTable q={q} rows={rows} active={cur} onToggle={(s) => toggle(cur, s)} />}>
         <PotTabs rows={rows} cur={cur} onSelect={setActive} onAdd={add} onRemove={remove} />
         <NumPad
           value={rows[cur].amount}
@@ -193,7 +181,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: SidePotQuestion; a: Si
           hideDisplay
           compact
         />
-      </Split>
+      </Beside>
     </>
   );
 }
@@ -205,8 +193,8 @@ function Compare({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
   const marks = matchRows(q, { ...a, rows: mine });
   const name = (s: number) => seatLabel(t as T, s);
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      <section className="panel p-3" aria-label={t("spMyPots")}>
+    <div className="grid grid-cols-2 gap-2 max-sm:[&_ol]:text-[13px]">
+      <section className="panel p-2.5" aria-label={t("spMyPots")}>
         <h3 className="eyebrow mb-1.5">{t("spMyPots")}</h3>
         <ol className="tabular space-y-1 text-sm">
           {mine.length === 0 && <li className="text-white/50">{t("spNone")}</li>}
@@ -217,7 +205,7 @@ function Compare({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
           ))}
         </ol>
       </section>
-      <section className="panel p-3" aria-label={t("spRightPots")}>
+      <section className="panel p-2.5" aria-label={t("spRightPots")}>
         <h3 className="eyebrow mb-1.5">{t("spRightPots")}</h3>
         <ol className="tabular space-y-1 text-sm text-white/85">
           {q.result.pots.map((p, k) => (
@@ -256,7 +244,9 @@ function Review({ q, a }: { spec: VariantSpec; q: SidePotQuestion; a: SidePotAns
   return (
     <>
       <Task ask={t("spAsk")} />
-      <SPTable q={q} />
+      <div className="flex min-h-[min(48dvh,30rem)] flex-[1000] flex-col flat:min-h-44">
+        <SPTable q={q} />
+      </div>
       <div className="mt-2 space-y-2">
         <Verdict q={q} a={a} />
         <Compare q={q} a={a} />
@@ -272,6 +262,7 @@ function Review({ q, a }: { spec: VariantSpec; q: SidePotQuestion; a: SidePotAns
 }
 
 export const sidePotUI: DrillUI<SidePotQuestion, SidePotAnswer> = {
+  table3D: true,
   pointRule: "sidePotPointRule",
   begin: startSidePot,
   isDone: (_q, a) => a.submitted,

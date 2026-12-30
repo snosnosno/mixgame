@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { columnOf } from "@/stats/stats";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { BUSINESS } from "@/lib/business";
@@ -10,7 +11,8 @@ import { PageShell } from "../Shell";
 import { IconCalendar, IconCheck, IconCrown, IconInfo } from "../Icons";
 
 /** Every drill the app has, in the order games list them. */
-const DRILLS = [...new Set(VARIANTS.flatMap((v) => playableDrills(v)))];
+/** The bet amounts go by one name. */
+const DRILLS = [...new Set(VARIANTS.flatMap((v) => playableDrills(v)).map(columnOf))];
 
 /** A page to send to card rooms and academies: what the app is, for whom, on what rules. */
 export function About() {

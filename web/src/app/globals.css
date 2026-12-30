@@ -53,8 +53,6 @@
   --animate-pulse-gold: pulse-gold 0.7s ease-in-out;
   --animate-deal: deal 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) both;
   --animate-shake: shake 0.4s ease-in-out;
-  --animate-bet-out: bet-out 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
-  --animate-chip-land: chip-land 0.22s cubic-bezier(0.3, 0, 0.6, 1.4);
   --animate-chip-fly: chip-fly 0.3s cubic-bezier(0.3, 0.1, 0.3, 1) both;
   --animate-combo: combo 1.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
 
@@ -73,14 +71,6 @@
   @keyframes deal {
     from { transform: translateY(-18px) rotate(-6deg) scale(0.9); opacity: 0; }
     to { transform: none; opacity: 1; }
-  }
-  /* A bet slides from its seat to the betting line (BetTable sets the two variables). */
-  @keyframes bet-out {
-    from { left: var(--seat-left); top: var(--seat-top); opacity: 0; }
-  }
-  @keyframes chip-land {
-    from { transform: translateY(-9px); }
-    to { transform: translateY(0); }
   }
   /* A chip on its way across the screen (--dx, --dy from where it left). */
   @keyframes chip-fly {

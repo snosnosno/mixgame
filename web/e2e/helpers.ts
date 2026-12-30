@@ -2,9 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 export const playerTile = (page: Page, n: number) => page.getByRole("button", { name: new RegExp(`^${n}번`) });
 
+/** At least this long for a test with a 3D table, more where the config or the test says so. */
+const moreTime = () => test.setTimeout(Math.max(test.info().timeout, 90_000));
+
 /** The 3D table shows the question. A CI machine draws it with its CPU: the first one can take longer than the usual 5 s, and the test gets more time. */
 export async function tableUp(page: Page) {
-  test.setTimeout(90_000);
+  moreTime();
   await expect(page.locator('[data-table3d="ready"]')).toBeVisible({ timeout: 30_000 });
 }
 
@@ -23,14 +26,24 @@ export const holdClock = async (page: Page) => page.clock.pauseAt(await page.eva
  * stop it too, so move on first and give it more than the 60 s.
  */
 export async function endGame(page: Page) {
+  moreTime();
   const next = page.getByRole("button", { name: /다음 문제/ });
   if (await next.waitFor({ timeout: 1500 }).then(() => true, () => false)) await next.click();
-  // In small steps: each replayed action schedules the next one only after React renders.
-  for (let i = 0; i < 200 && !(await page.getByText("시간 종료").count()); i++) await page.clock.runFor(500);
+  // In small steps: each replayed action schedules the next one only after React renders. Jumps, not runFor: that
+  // would draw every frame in between (30 a step), which takes a minute and more without a GPU.
+  for (let i = 0; i < 200 && !(await page.getByText("시간 종료").count()); i++) await page.clock.fastForward(500);
 }
 
 /** Answers whatever drill is on screen: a keypad gets "1", otherwise the k-th enabled button (cycling). */
 export async function answerSomething(page: Page, k: number) {
+  // A new 3D table comes up on a timer, which a stopped clock never fires.
+  const loading = page.locator('[data-table3d="loading"]');
+  if (await loading.count()) {
+    await expect(async () => {
+      await page.clock.runFor(50);
+      expect(await loading.count()).toBe(0);
+    }).toPass({ timeout: 30_000 });
+  }
   const submit = page.getByRole("button", { name: "제출" });
   if (await submit.count()) {
     await page.keyboard.type("1");

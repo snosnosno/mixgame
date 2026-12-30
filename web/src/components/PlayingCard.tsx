@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { FULL_DECK, prettyCard } from "@/poker/core/cards";
+import { FULL_DECK } from "@/poker/core/cards";
 import { useI18n } from "@/i18n/useI18n";
 
 /**
@@ -70,46 +70,5 @@ export function PlayingCard({ code, width = 56, highlight, dim, dealIndex, class
       {/* dimmed cards stay opaque so overlapping cards never show through */}
       {dim && <div className="absolute inset-0 bg-felt-950/50" />}
     </div>
-  );
-}
-
-export function CardBack({ width = 56, className = "", style }: { width?: number; className?: string; style?: React.CSSProperties }) {
-  return (
-    <div
-      aria-hidden
-      style={{ width, height: width * 1.4, fontSize: width, boxShadow: "var(--shadow-card)", ...style }}
-      className={`relative shrink-0 overflow-hidden rounded-[0.05em] bg-ivory p-[0.05em] ${className}`}
-    >
-      <div
-        className="h-full w-full rounded-[0.03em] border-[0.02em] border-gold-400/70"
-        style={{
-          backgroundColor: "var(--color-felt-700)",
-          backgroundImage:
-            "repeating-linear-gradient(45deg, rgb(233 185 73 / 0.28) 0 1px, transparent 1px 7px), repeating-linear-gradient(-45deg, rgb(233 185 73 / 0.28) 0 1px, transparent 1px 7px)",
-        }}
-      />
-    </div>
-  );
-}
-
-/**
- * A stud hand in front of a seat on a betting table: the two down cards tucked together, the
- * face-up cards overlapped so each one's index shows, and (7th street) one more down card.
- */
-export function SeatStudCards({ up, down7, width }: { up: readonly string[]; down7: boolean; width: number }) {
-  const { t } = useI18n();
-  const tuck = -width * 0.8;
-  const step = -width * 0.38;
-  return (
-    <span className="mt-0.5 flex justify-center" role="group" aria-label={t("upCardsSr").replace("{cards}", up.map(prettyCard).join(" "))}>
-      <CardBack width={width} />
-      <CardBack width={width} style={{ marginLeft: tuck }} />
-      {up.map((c, k) => (
-        <span key={c} style={{ marginLeft: k === 0 ? width * 0.1 : step }}>
-          <PlayingCard code={c} width={width} />
-        </span>
-      ))}
-      {down7 && <CardBack width={width} style={{ marginLeft: step }} />}
-    </span>
   );
 }

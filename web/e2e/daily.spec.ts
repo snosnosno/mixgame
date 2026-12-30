@@ -16,15 +16,15 @@ test("home: today's mix card shows the date, today's order and a link", async ({
 });
 
 test("daily mix: the rotation, the game-change card, a full run, today's record and the records page", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   // No card movement: every frame of it is drawn by the CPU here.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: DAY });
   await page.goto("/daily/");
   const order = page.locator("ol li");
-  // Dealer's choice: eight games, one of them a POT! calculation.
+  // Dealer's choice: eight games, one of them about bet amounts.
   await expect(order).toHaveCount(8);
-  await expect(page.locator("ol")).toContainText("POT! 계산");
+  await expect(page.locator("ol")).toContainText("벳 금액");
   const first = await order.first().locator(".truncate").first().innerText();
 
   await page.getByRole("button", { name: "시작", exact: true }).click();

@@ -1,4 +1,5 @@
 import { Group, Vector3, type InstancedMesh } from "three";
+import { CLUSTER, cut } from "@/dealing/columns";
 import { CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
 import { reachable, type DealState } from "@/dealing/deal";
@@ -7,7 +8,7 @@ import { lowPile, secondPile, uncalled, type PotPile } from "@/dealing/showdown"
 import { handful } from "@/dealing/chipWork";
 import { standing } from "@/dealing/cut";
 import { CHIP_KINDS, chipLook, chipShape } from "./chipKinds";
-import { betColumns, CLUSTER, cluster, columnMeshes, cut, fewest, KINDS, repeat, type Column } from "./chipColumns";
+import { betColumns, cluster, columnMeshes, fewest, KINDS, repeat, type Column } from "./chipColumns";
 
 /** The burn cards slide under the pot, so its chips stand a card's breadth above the cloth. */
 const POT_LIFT = 0.16;

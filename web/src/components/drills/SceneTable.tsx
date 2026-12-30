@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePauseWhile } from "@/lib/drillPause";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import type { NLStep } from "@/drills/noLimit/noLimit";
 import { seatPositions, tableView, type BettingScene } from "@/drills/noLimit/table";
 import { formatAmount } from "../NumPad";
-import { BetTable, type BetTableSeat } from "../BetTable";
-import { CardBack, PlayingCard } from "../PlayingCard";
+import type { VariantSpec } from "@/poker/variants/spec";
+import { betCards } from "@/dealing/quiz/drillCards";
+import type { QuizCards } from "@/dealing/quiz/spread";
+import { QuizTable, type QuizSeat } from "../quiz/QuizTable";
 
 type T = (key: MessageKey) => string;
 
@@ -34,6 +36,10 @@ export function actionText(t: T, s: NLStep) {
       return fillAmounts(t("nlAllIn"), { to: s.to! });
   }
 }
+
+const ACTION: Record<NLStep["kind"], MessageKey> = { complete: "actComplete", bringIn: "actBringIn", fold: "nlFold", check: "nlCheck", call: "nlCall", bet: "actBet", raise: "actRaise", allIn: "actAllIn" };
+/** Without the amount, which is written at the chips. */
+export const actionName = (t: T, s: Pick<NLStep, "kind">) => t(ACTION[s.kind]);
 
 /** Raises are marked full or short; an opening bet is not a raise, so it gets no mark. */
 const raiseBadge = (s: NLStep) => !!s.effect && s.effect !== "call" && !(s.kind === "bet" || s.increase === s.to);
@@ -75,80 +81,77 @@ const toneOf = (s: NLStep) =>
   s.kind === "fold" ? "text-white/50" : s.kind === "allIn" ? "text-orange-300" : s.kind === "call" || s.kind === "check" ? "text-win" : "text-lose";
 
 /**
- * A betting scene on a dealer's-view table: chips in front of each seat after the first `shown` actions.
+ * A betting scene on the 3D table: what each seat did last, its chips, and what earlier rounds put in the pot, after the first `shown` actions.
  * reveal: answered, so raises show whether they were full or short.
  * targetText: what the question's seat shows at the end ("?" by default, "POT!" in the pot-limit drill).
  * extra: more under a seat (e.g. chips behind).
- * history: each seat lists all its actions in order (the blind first), not just the last one.
  */
-export function SceneTable({
-  q,
-  shown,
-  reveal,
-  center,
-  targetText,
-  extra,
-  history,
-}: {
-  q: BettingScene;
-  shown: number;
-  reveal: boolean;
-  center: ReactNode;
-  targetText?: ReactNode;
-  extra?: (seat: number) => ReactNode;
-  history?: boolean;
-}) {
+export function SceneTable({ q, spec, shown, reveal, targetText = "?", extra, onReady }: { q: BettingScene & { board?: string[]; deadPot?: number }; spec: VariantSpec; shown: number; reveal: boolean; targetText?: string; extra?: (seat: number) => ReactNode; onReady?: () => void }) {
   const { t } = useI18n();
+  const cards = useMemo(() => betCards(q, spec, shown), [q, spec, shown]);
   const v = tableView(q, shown);
-  const done = shown >= q.actions.length;
-  const seats: BetTableSeat[] = v.seats.map((s, i) => {
-    const last = s.actions[s.actions.length - 1];
-    const isTarget = i === q.target && done;
-    const badge =
-      reveal && last && raiseBadge(last) ? (
-        <span className={`block ${last.effect === "full" ? "text-win" : "text-orange-300"}`}>{last.effect === "full" ? t("nlFullShort") : t("nlShortShort")}</span>
-      ) : null;
+  const over = shown >= q.actions.length;
+  const seats: QuizSeat[] = v.seats.map((s, i) => {
+    const last = s.actions.at(-1);
+    const asked = over && i === q.target;
     return {
-      position: s.position,
-      bet: s.bet,
-      folded: s.folded,
-      allIn: s.allIn,
-      mark: isTarget ? "target" : i === v.toAct && !done ? "turn" : undefined,
-      status: history ? (
-        <>
-          {q.out?.includes(i) && <span className="block text-white/50">{t("nlFold")}</span>}
-          {q.street === "preflop" && i < 2 && (
-            <span className="block text-white/80">{fillAmounts(t("flPost"), { to: i === 0 ? q.blinds.small : q.blinds.big })}</span>
-          )}
-          {s.actions.map((a) => (
-            <span key={a.order} className={`block ${toneOf(a)} ${a.order === shown ? "animate-pop" : ""}`}>
-              {actionText(t, a)}
-              {reveal && raiseBadge(a) && <span className={`ml-1 ${a.effect === "full" ? "text-win" : "text-orange-300"}`}>{a.effect === "full" ? t("nlFullShort") : t("nlShortShort")}</span>}
-            </span>
-          ))}
-          {isTarget && <span className="block animate-pop text-[16px] font-black leading-tight text-gold-300 drop-shadow sm:text-lg">{targetText ?? "?"}</span>}
-          {extra?.(i)}
-        </>
-      ) : (
-        <>
-          {isTarget ? (
-            <>
-              {last && <span className={`block ${toneOf(last)}`}>{actionText(t, last)}</span>}
-              <span className="text-gold-300">{targetText ?? "?"}</span>
-            </>
-          ) : last ? (
-            <span className={toneOf(last)}>
-              {actionText(t, last)}
-              {badge}
-            </span>
-          ) : null}
-          {extra?.(i)}
-        </>
-      ),
+      name: s.position,
+      state: asked ? "picked" : "idle",
+      target: asked,
+      badge: asked && <Asked>{targetText}</Asked>,
+      caption:
+        asked && extra ? (
+          extra(i)
+        ) : last ? (
+          <>
+            {(last.kind !== "raise" || !reveal) && <span className={toneOf(last)}>{actionName(t, last)} </span>}
+            {reveal && raiseBadge(last) && <span className={last.effect === "full" ? "text-win" : "text-orange-300"}>{t(last.effect === "full" ? "nlFullShort" : "nlShortShort")}</span>}
+          </>
+        ) : (
+          s.folded && <span className="text-white/70">{t("nlFold")}</span>
+        ),
     };
   });
-  return <BetTable seats={seats} button={v.button} label={t("nlActions")} dealerLabel={t("dealer")} center={center} />;
+  const note = (
+    <>
+      <span className="block">{t(sceneRound(q.street, q.board?.length ?? 0, spec.family === "draw"))}</span>
+      <span className="tabular block text-gold-200">
+        {formatAmount(q.blinds.small)}/{formatAmount(q.blinds.big)}
+      </span>
+    </>
+  );
+  return <TableOf cards={cards} seats={seats} note={note} pot={q.deadPot} onReady={onReady} />;
 }
+
+/** What is asked of a seat, beside its name. */
+export const Asked = ({ children }: { children: ReactNode }) => <span className="rounded-md bg-black/80 px-1.5 text-sm font-black leading-[1.25] text-gold-300">{children}</span>;
+
+/** The table of a betting question, with its board, its burn cards and its pot named. */
+export function TableOf({ cards, seats, note, pot, onReady }: { cards: QuizCards; seats: readonly QuizSeat[]; note: ReactNode; pot?: number; onReady?: () => void }) {
+  const { t } = useI18n();
+  const burns = cards.round!.burns;
+  return (
+    <section aria-label={t("nlActions")} className="flex flex-1 flex-col">
+      <QuizTable
+        cards={cards}
+        seats={seats}
+        lifted={NONE}
+        lit={null}
+        titles={[t("communityCards")]}
+        note={note}
+        piles={{
+          // Draw games have no board: the burn cards tell the round.
+          burns: cards.boards.length === 0 && burns > 0 && <span role="img" aria-label={t("burnCount").replace("{n}", String(burns))}>{t("burnCount").replace("{n}", String(burns))}</span>,
+          pot: !!pot && <span className="tabular">{t("plPot")} {formatAmount(pot)}</span>,
+        }}
+        asking={false}
+        onReady={onReady}
+        className="flex-1"
+      />
+    </section>
+  );
+}
+const NONE: readonly number[] = [];
 
 /** The betting so far in one compact line ("UTG 레이즈 3,000 › HJ 폴드 …"), the newest action last. */
 export function ActionTicker({ q, shown = q.actions.length, className = "" }: { q: BettingScene; shown?: number; className?: string }) {
@@ -203,65 +206,12 @@ export function ActionLog({ q }: { q: BettingScene }) {
   );
 }
 
-/**
- * Middle of a betting table: the street (with its board cards when there is a board), the blinds
- * and anything else the drill adds (the pot).
- */
-export function SceneCenter({ street, board, draw, children }: { street: "preflop" | "postflop"; board?: string[]; draw?: boolean; children?: ReactNode }) {
-  const { t } = useI18n();
-  const cards = board ?? [];
-  const name: MessageKey =
-    street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : cards.length === 3 ? "roundFlop" : cards.length === 4 ? "roundTurn" : cards.length === 5 ? "roundRiver" : "postflop";
-  return (
-    <div className="table-middle">
-      <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/85">{t(name)}</span>
-      <BoardCards cards={cards} />
-      {draw && <BurnCards count={street === "preflop" ? 0 : 1} />}
-      {children}
-    </div>
-  );
-}
-
-/** The board in the middle of a betting table (small cards, read out as community cards), fanned on a narrow table. */
-export function BoardCards({ cards }: { cards?: readonly string[] }) {
-  const { t } = useI18n();
-  if (!cards?.length) return null;
-  return (
-    <span
-      className="my-0.5 flex justify-center gap-0.5 [@container(max-height:220px)]:order-last [@container(max-height:220px)]:basis-full [@container(max-width:420px)]:gap-0 [@container(max-width:420px)]:[&>*+*]:-ml-2"
-      role="group"
-      aria-label={t("communityCards")}
-    >
-      {cards.map((c) => (
-        <PlayingCard key={c} code={c} width={26} />
-      ))}
-    </span>
-  );
-}
+/** The name of the betting round. */
+export const sceneRound = (street: "preflop" | "postflop", cards: number, draw: boolean): MessageKey =>
+  street === "preflop" ? (draw ? "roundPreDraw" : "preflop") : draw ? "roundPostDraw" : cards === 3 ? "roundFlop" : cards === 4 ? "roundTurn" : cards === 5 ? "roundRiver" : "postflop";
 
 /** "1st", "2nd", "3rd": draw rounds are called this way at the table, in both languages. */
 export const drawOrdinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
 /** The betting round after draw n ("1st 드로우"). */
 export const drawRoundName = (t: (key: MessageKey) => string, n: number) => t("roundAfterDraw").replace("{n}", drawOrdinal(n));
-
-/**
- * Draw games have no board, so the burn pile tells the round: the dealer burns one card before each
- * draw, so after the 2nd draw there are two burns on the table.
- */
-export function BurnCards({ count }: { count: number }) {
-  const { t } = useI18n();
-  if (count <= 0) return null;
-  return (
-    <span className="my-0.5 flex items-center gap-1.5" role="img" aria-label={t("burnCount").replace("{n}", String(count))}>
-      <span className="flex" aria-hidden>
-        {Array.from({ length: count }, (_, k) => (
-          <CardBack key={k} width={20} style={{ marginLeft: k === 0 ? 0 : -12, transform: `rotate(${(k - (count - 1) / 2) * 8}deg)` }} />
-        ))}
-      </span>
-      <span className="text-[10px] font-bold text-white/70" aria-hidden>
-        {t("burnCount").replace("{n}", String(count))}
-      </span>
-    </span>
-  );
-}
