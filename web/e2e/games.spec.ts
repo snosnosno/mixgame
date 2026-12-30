@@ -192,6 +192,7 @@ test("bring-in drill: pick the seat, the review explains the rule and the hands 
   await page.clock.install();
   await page.goto("/games/stud/bringIn/?seed=b1&players=7");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(page.getByText("4번째 딜", { exact: true })).toBeVisible();
   await expect(page.getByText("첫 액션은?")).toBeVisible();
   // Player 5 folded earlier: its seat cannot be picked.

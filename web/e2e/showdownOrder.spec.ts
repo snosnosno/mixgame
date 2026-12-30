@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { endGame, holdClock } from "./helpers";
+import { endGame, holdClock, playerTile, tableUp } from "./helpers";
 
 test("showdown order: the final round replays, a seat is tapped, review explains, records show it", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-06T10:00:00") });
   await page.goto("/games/nlhe/showdownOrder/?seed=e2e&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   const table = page.getByRole("region", { name: "액션", exact: true });
   await expect(table.getByText("리버")).toBeVisible();
   await page.getByRole("button", { name: "건너뛰기" }).click();
@@ -30,11 +31,13 @@ test("showdown order in stud: face-up cards on the seats, no button", async ({ p
   await page.clock.install();
   await page.goto("/games/stud/showdownOrder/?seed=e2e&players=5");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await page.getByRole("button", { name: "건너뛰기" }).click({ timeout: 2000 }).catch(() => {});
   const table = page.getByRole("region", { name: "액션", exact: true });
   await expect(table.getByText("7번째 딜", { exact: true })).toBeVisible();
-  await expect(table.getByText("D", { exact: true })).toHaveCount(0);
-  await expect(table.getByText("1번")).toBeVisible();
+  // Four open cards in a hand; those face down are not named.
+  await expect(table.getByRole("button", { disabled: false }).first().getByRole("img")).toHaveCount(4);
+  await expect(playerTile(page, 1)).toBeVisible();
   await table.getByRole("button", { disabled: false }).first().click();
   await expect(page.locator("[data-verdict]").filter({ hasText: /정답!|오답/ })).toBeVisible();
 });
@@ -66,10 +69,11 @@ test("records page with nothing saved, then a weak drill from saved records", as
   await expect(page.getByRole("region", { name: "오늘의 믹스", exact: true })).toContainText("기록 없음");
 });
 
-test("showdown order: an all-in means everyone shows at once; an earlier round's bet is shown but does not count", async ({ page }) => {
+test("showdown order: an all-in means everyone shows at once", async ({ page }) => {
   await page.clock.install();
   await page.goto("/games/nlhe/showdownOrder/?seed=s0&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await page.getByRole("button", { name: "건너뛰기" }).click();
   await expect(page.getByText("턴 올인", { exact: true })).toBeVisible();
   // The table says what happened: the all-in was called and the others bet on into a side pot.
@@ -77,8 +81,11 @@ test("showdown order: an all-in means everyone shows at once; an earlier round's
   await holdClock(page);
   await page.getByRole("button", { name: "모두 공개" }).click();
   await expect(page.locator("[data-verdict]")).toContainText("정답!");
+});
 
+test("showdown order: an earlier round's bet is shown but does not count", async ({ page }) => {
   await page.goto("/games/nlhe/showdownOrder/?seed=s1&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   await expect(page.getByText(/턴 마지막 공격: CO/)).toBeVisible();
 });

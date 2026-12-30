@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
+import { Group, Vector3, type InstancedMesh } from "three";
 import { CHIP, extraSpot, stackSpot, type TableLayout } from "@/dealing/layout";
 import { distance, type Vec } from "@/dealing/pitch";
 import { reachable, type DealState } from "@/dealing/deal";
@@ -7,32 +7,10 @@ import { lowPile, secondPile, uncalled, type PotPile } from "@/dealing/showdown"
 import { handful } from "@/dealing/chipWork";
 import { standing } from "@/dealing/cut";
 import { CHIP_KINDS, chipLook, chipShape } from "./chipKinds";
+import { betColumns, CLUSTER, cluster, columnMeshes, cut, fewest, KINDS, repeat, type Column } from "./chipColumns";
 
-/** The table plays with the four small ones; a big pot may be cut in 25,000 chips. */
-const KINDS = CHIP_KINDS.slice(0, 4);
 /** The burn cards slide under the pot, so its chips stand a card's breadth above the cloth. */
 const POT_LIFT = 0.16;
-const GAP = 4.05;
-/** Columns of a pile stand close together, the first in the middle. */
-const CLUSTER: readonly Vec[] = [[0, 0], [1, 0], [0.5, -0.87], [-0.5, -0.87], [-1, 0], [-0.5, 0.87], [0.5, 0.87], [1.5, -0.87]].map(([x, z]) => ({ x: x * GAP, z: z * GAP }));
-const UP = new Vector3(0, 1, 0);
-
-type Column = { at: Vec; kinds: number[] };
-const repeat = (kind: number, n: number) => Array.from({ length: n }, () => kind);
-
-/** The fewest chips, biggest first (the bottom of a stack). */
-function fewest(amount: number): number[] {
-  let left = amount;
-  return [3, 2, 1, 0].flatMap((k) => {
-    const n = Math.floor(left / KINDS[k].value);
-    left -= n * KINDS[k].value;
-    return repeat(k, n);
-  });
-}
-
-const cut = (kinds: number[], high: number) => Array.from({ length: Math.ceil(kinds.length / high) }, (_, i) => kinds.slice(i * high, (i + 1) * high));
-const cluster = (columns: number[][]): Column[] => columns.map((kinds, i) => ({ kinds, at: CLUSTER[i % CLUSTER.length] }));
-const betColumns = (amount: number) => cluster(cut(fewest(amount), 14));
 /** An all-in: all the player's small change with it, the same chips that lie on the desk when it is counted. */
 const allInColumns = (amount: number) => cluster(cut(handful(amount).flatMap((c) => repeat(KINDS.findIndex((k) => k.value === c.value), c.count)), 14));
 const potColumns = (amount: number) => cluster([3, 2, 1, 0].flatMap((k) => cut(fewest(amount).filter((x) => x === k), 12)));
@@ -106,22 +84,7 @@ export class ChipBank extends Group {
     this.show(this.s);
   }
 
-  private make(columns: Column[], amount: number): Pile {
-    const meshes = CHIP_KINDS.flatMap((_, k) => {
-      const spots = columns.flatMap(({ at, kinds }) => kinds.flatMap((kind, i) => (kind === k ? [{ at, i }] : [])));
-      if (spots.length === 0) return [];
-      const mesh = new InstancedMesh(this.shape, this.looks[k], spots.length);
-      spots.forEach(({ at, i }, n) => {
-        // Uneven like chips put down by hand, but the same every time it is drawn.
-        const wobble = (m: number) => (((i * 37 + k * 11 + m) % 9) / 9 - 0.5) * 0.16;
-        mesh.setMatrixAt(n, new Matrix4().compose(new Vector3(at.x + wobble(1), CHIP.h * (i + 0.5), at.z + wobble(5)), new Quaternion().setFromAxisAngle(UP, i * 1.7 + k), new Vector3(1, 1, 1)));
-      });
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      return [mesh];
-    });
-    return new Pile(amount, meshes);
-  }
+  private make = (columns: Column[], amount: number) => new Pile(amount, columnMeshes(columns, this.shape, this.looks));
 
   private home(key: Key): Vector3 {
     const [kind, n] = [key.split(":")[0], Number(key.split(":")[1])];

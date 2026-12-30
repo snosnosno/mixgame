@@ -106,6 +106,7 @@ test("draw card shortage: stub and burns are not enough, so the muck goes in", a
   // Seed d1: 2nd draw, stub 9 + burn 1, 11 cards asked for (2 + 1 + 3 + 3 + 2), muck 17.
   await page.goto("/games/27td/drawShortage/?seed=d1&players=6");
   await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
   const table = page.getByRole("region", { name: "이번 핸드" });
   await expect(table).toContainText("2nd 드로우");
   await expect(table).toContainText("17장");

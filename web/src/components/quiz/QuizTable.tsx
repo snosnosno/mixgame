@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Reac
 import { useI18n } from "@/i18n/useI18n";
 import { usePauseWhile } from "@/lib/drillPause";
 import { prettyCard } from "@/poker/core/cards";
-import type { QuizCards } from "@/dealing/quiz/spread";
+import { DOWN, type QuizCards } from "@/dealing/quiz/spread";
 import { seatLabel } from "../PotBreakdown";
 import type { TileState } from "../Table";
 import { leaveTable, tableNow, takeTable } from "./keeper";
@@ -38,12 +38,36 @@ export interface QuizSeat {
   badge?: ReactNode;
   /** Over the lower part of the cards. */
   caption?: ReactNode;
+  /** Its name, when it is not just a number. */
+  name?: string;
+  /** This seat cannot be picked, though others can. */
+  off?: boolean;
 }
+/** What is written at the piles in the middle of a round table. */
+export type PileNotes = Partial<Record<"stub" | "burns" | "muck", ReactNode>>;
 
-const Cards = ({ codes }: { codes: readonly string[] }) => codes.map((c) => <span key={c} role="img" aria-label={prettyCard(c)} />);
+/** Round the table a hand is small: its button is at least this big (px), and its name and action lie over the cards. */
+const FINGER = 46;
+const grown = (b: Box | undefined) => {
+  if (!b) return { visibility: "hidden" as const };
+  const [width, height] = [Math.max(b.width, FINGER), Math.max(b.height, FINGER)];
+  return { left: b.left - (width - b.width) / 2, top: b.top - (height - b.height) / 2, width, height };
+};
+
+const Cards = ({ codes }: { codes: readonly string[] }) => codes.filter((c) => c !== DOWN).map((c) => <span key={c} role="img" aria-label={prettyCard(c)} />);
+
+const WHERE = {
+  above: "left-1/2 -translate-x-1/2 items-center bottom-[calc(100%-0.6rem)]",
+  below: "left-1/2 -translate-x-1/2 items-center top-[calc(100%-0.6rem)]",
+  left: "-left-1 top-1/2 -translate-y-1/2 items-start",
+  right: "-right-1 top-1/2 -translate-y-1/2 items-end",
+};
+/** A seat's name and action. Round the table they stand together at the cards; else the one is above and the other over the cards. */
+const SeatText = ({ where, children }: { where: keyof typeof WHERE | null; children: ReactNode }) =>
+  where ? <span className={`absolute z-10 flex flex-col ${WHERE[where]}`}>{children}</span> : children;
 
 /** The cards of a question on the 3D table. Over each hand lies a button, for the finger, the keyboard and the screen reader. */
-export function QuizTable({ cards, seats, lifted, lit, titles, note, asking, onSeat, className = "" }: { cards: QuizCards; seats: readonly QuizSeat[]; lifted: readonly number[]; lit: readonly string[] | null; titles: readonly string[]; note?: ReactNode; /** Tapping a seat answers the question. */ asking: boolean; onSeat?: (seat: number) => void; className?: string }) {
+export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {}, asking, onSeat, onReady, className = "" }: { cards: QuizCards; seats: readonly QuizSeat[]; lifted: readonly number[]; lit: readonly string[] | null; titles: readonly string[]; note?: ReactNode; piles?: PileNotes; /** Tapping a seat answers the question. */ asking: boolean; onSeat?: (seat: number) => void; /** The table has come up. */ onReady?: () => void; className?: string }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const table = useRef<QuizScene | null>(null);
@@ -51,6 +75,11 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, asking, onS
   const [failed, setFailed] = useState(false);
   // The clock waits for the first table.
   usePauseWhile(!boxes && !failed);
+  const up = !!boxes || failed;
+  const ready = useEffectEvent(() => onReady?.());
+  useEffect(() => {
+    if (up) ready();
+  }, [up]);
 
   const mark = useEffectEvent(() => table.current?.mark(lifted, lit));
   const enter = useEffectEvent((scene: QuizScene) => {
@@ -76,12 +105,28 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, asking, onS
       table.current = null;
     };
   }, [cards.stud]);
+  // Before the marks: they are for these cards.
+  const show = useEffectEvent(() => table.current?.show(cards));
+  useEffect(() => show(), [cards]);
   useEffect(() => mark(), [lifted, lit]);
+  const round = !!cards.round;
 
   return (
     <div ref={box} data-table3d={boxes ? "ready" : "loading"} className={`relative isolate overflow-hidden rounded-2xl bg-[#0a0605] ${className}`}>
       {failed && <p role="alert" className="absolute inset-x-4 top-1/2 text-center font-bold text-white">{t("dealNo3d")}</p>}
-      {note && <p className="pointer-events-none absolute right-2 top-1.5 z-10 rounded-md bg-black/55 px-1.5 text-[11px] font-semibold text-white/80">{note}</p>}
+      {note && (round ? (
+        <div className="pointer-events-none absolute whitespace-nowrap text-center text-[13px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]" style={boxes?.middle ?? { visibility: "hidden" }}>
+          <div className="w-max -translate-x-1/2 -translate-y-1/2">{note}</div>
+        </div>
+      ) : (
+        <p className="pointer-events-none absolute right-2 top-1.5 z-10 rounded-md bg-black/55 px-1.5 text-[11px] font-semibold text-white/80">{note}</p>
+      ))}
+      {(["stub", "burns", "muck"] as const).map((k) => {
+        const b = boxes?.[k];
+        return b && piles[k] && (
+          <p key={k} className="pointer-events-none absolute z-10 w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/75 px-1.5 text-xs font-extrabold leading-[1.4] text-white" style={{ left: b.left + b.width / 2, top: k === "stub" ? b.top + b.height + 9 : b.top + b.height / 2 }}>{piles[k]}</p>
+        );
+      })}
       {cards.boards.map((b, i) => (
         <section key={b.join()} aria-label={titles[i]} className="pointer-events-none absolute" style={place(boxes?.boards[i], 0)}>
           <Cards codes={b} />
@@ -92,20 +137,22 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, asking, onS
         <button
           key={seat}
           type="button"
-          disabled={!onSeat}
+          disabled={!onSeat || s.off}
           onClick={() => onSeat?.(seat)}
           aria-pressed={onSeat ? s.state === "picked" || s.state === "low" : undefined}
-          data-tap={(asking && s.state === "idle") || undefined}
-          className={`absolute flex flex-col items-center [container-type:size] justify-between rounded-xl border-2 transition-[border-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-gold-300 disabled:cursor-default ${FRAME[s.state]}`}
-          style={place(boxes?.hands[seat], HEAD)}
+          data-tap={(asking && !s.off && s.state === "idle") || undefined}
+          className={`absolute flex flex-col items-center ${round ? "justify-center" : "[container-type:size] justify-between"} rounded-xl border-2 transition-[border-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-gold-300 disabled:cursor-default ${FRAME[s.state]}`}
+          style={round ? grown(boxes?.hands[seat]) : place(boxes?.hands[seat], HEAD)}
         >
-          <span className="flex h-5 items-center gap-1 whitespace-nowrap">
-            <span className={`rounded-md px-1.5 text-[13px] font-extrabold leading-[1.35] ${NAME[s.state]}`}>{seatLabel(t, seat)}</span>
+          <SeatText where={round ? (boxes?.names?.[seat] ?? "above") : null}>
+          <span className={`flex items-center gap-1 whitespace-nowrap ${round ? "" : "h-5"} ${cards.hands[seat] ? "" : "opacity-60"}`}>
+            <span className={`rounded-md px-1.5 text-[13px] font-extrabold leading-[1.35] ${NAME[s.state]}`}>{s.name ?? seatLabel(t, seat)}</span>
             {s.badge}
           </span>
-          <Cards codes={cards.hands[seat]} />
+          <Cards codes={cards.hands[seat] ?? []} />
           {/* Smaller over narrow hands (six in a row on a phone held sideways), so that a line stays a line. */}
-          {s.caption && <span className="w-full break-keep rounded-b-lg bg-black/80 px-1 py-0.5 text-center text-[clamp(9px,9.2cqw,12px)] font-semibold leading-tight text-white">{s.caption}</span>}
+          {s.caption && <span className={round ? "w-max whitespace-nowrap rounded-md bg-black/80 px-1.5 text-center text-xs font-bold leading-[1.3] text-white" : "w-full break-keep rounded-b-lg bg-black/80 px-1 py-0.5 text-center text-[clamp(9px,9.2cqw,12px)] font-semibold leading-tight text-white"}>{s.caption}</span>}
+          </SeatText>
         </button>
       ))}
     </div>

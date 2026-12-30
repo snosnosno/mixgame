@@ -1,15 +1,34 @@
 import { BOARD_STEP, CARD, JUMBO } from "../layout";
 import type { Vec } from "../pitch";
 
-/** The cards of a question, all face up: a hand for each seat, and the boards. */
+/** A card that lies face down. */
+export const DOWN = "";
+
+/** What lies on the table in a question about a betting round or a draw: the players sit round it. */
+export interface Round {
+  /** The seat with the dealer button. */
+  button: number;
+  /** Chips in front of each seat. */
+  bets: readonly number[];
+  /** Cards in a full hand of the game. */
+  holeCards: number;
+  /** The stub, spread face down to be counted. */
+  stub: number;
+  burns: number;
+  muck: number;
+}
+
+/** The cards of a question: a hand for each seat (null: folded), and the boards. */
 export interface QuizCards {
-  hands: readonly (readonly string[])[];
+  hands: readonly (readonly string[] | null)[];
   boards: readonly (readonly string[])[];
   /** Seven cards: down 2, up 4, down 1, a little apart. */
   stud: boolean;
+  /** Without it the hands lie in rows, as big as they can be. */
+  round?: Round;
 }
 
-/** Where the middle of each card lies on the cloth, in cm from the middle of the table (z grows towards the dealer). */
+/** Where the middle of each card lies on the cloth, in cm from the middle of the table (z grows towards the dealer). A folded seat keeps the room of a hand. */
 export interface Spread {
   hands: Vec[][];
   boards: Vec[][];
@@ -24,6 +43,8 @@ const BOARD_ROW = 10.4;
 const GAP = 1.6;
 /** Of a card under another at least its index stays in sight; at most the cards lie side by side. */
 const STEP = { min: JUMBO, max: CARD.w + 0.35 };
+/** How much it is worth to lay the cards side by side instead of bigger: less with the big indexes of stud, which stay in sight anyway. */
+const OPEN = { plain: 0.35, jumbo: 0.2 };
 /** Room between the down and up cards of a stud hand, and after which cards it comes. */
 const STUD = { gap: 0.9, after: [2, 6] };
 /** The far cards are seen at this slant: a cm of depth takes less of the screen than a cm of width. */
@@ -38,9 +59,10 @@ const line = (n: number, mid: number, z: number, step: number, stud = false): Ve
  * as many in a row, and as wide open, as makes the cards biggest on a screen of this shape (width / height).
  */
 export function spread({ hands, boards, stud }: QuizCards, aspect: number): Spread {
-  const cards = Math.max(...hands.map((h) => h.length));
+  const cards = Math.max(...hands.map((h) => h?.length ?? 0));
   const row = boards.length === 0 ? 0 : span(boards[0].length, BOARD_STEP, false);
   const least = span(cards, STEP.min, stud) + GAP;
+  const open = stud ? OPEN.jumbo : OPEN.plain;
   const plans = Array.from({ length: hands.length }, (_, i) => i + 1).flatMap((per) =>
     (boards.length === 2 ? [1, 2] : [1]).map((side) => {
       const rows = Math.ceil(hands.length / per);
@@ -51,7 +73,7 @@ export function spread({ hands, boards, stud }: QuizCards, aspect: number): Spre
       const step = Math.min(STEP.max, (room - CARD.w - breaks(stud, cards - 1)) / Math.max(cards - 1, 1));
       const width = Math.max(boardWidth, per * (span(cards, step, stud) + GAP));
       const scale = Math.min(aspect / width, 1 / (depth * SLANT));
-      return { per, side, rows, pitch, depth, step, score: scale * (0.65 + (0.35 * step) / STEP.max) };
+      return { per, side, rows, pitch, depth, step, score: scale * (1 - open + (open * step) / STEP.max) };
     }),
   );
   const best = plans.reduce((a, b) => (b.score > a.score + 1e-9 ? b : a));
@@ -61,7 +83,7 @@ export function spread({ hands, boards, stud }: QuizCards, aspect: number): Spre
     hands: hands.map((h, seat) => {
       const r = Math.floor(seat / best.per);
       const inRow = Math.min(best.per, hands.length - r * best.per);
-      return line(h.length, ((seat % best.per) - (inRow - 1) / 2) * cell, top + (r + 0.5) * best.pitch + (best.pitch - CARD.h) / 2, best.step, stud);
+      return line(h?.length ?? cards, ((seat % best.per) - (inRow - 1) / 2) * cell, top + (r + 0.5) * best.pitch + (best.pitch - CARD.h) / 2, best.step, stud);
     }),
     boards: boards.map((b, i) => {
       const mid = best.side === 2 ? (i - 0.5) * (row + GAP * 2) : 0;
