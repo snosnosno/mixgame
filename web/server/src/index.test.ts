@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { replay, type Entry } from "../../src/credits/ledger";
 import { koreaToday } from "../../src/credits/ledger";
-import { handle, type Env } from "./index";
+import { handle, keepSupabaseAwake, type Env } from "./index";
 import type { D1Like, D1Statement } from "./store";
 
 // node:sqlite (Node 22) runs the real migration, so the SQL is tested too. Typed loosely: @types/node 20 has no types for it.
@@ -136,6 +136,19 @@ beforeEach(() => {
   now = new Date("2026-12-12T03:00:00Z");
   calls = [];
   respond = () => reply({ state: "1", errorMessage: "", mul_no: "2000", payurl: "https://payapp.kr/L/abc" });
+});
+
+describe("supabase keep-alive", () => {
+  it("queries the database with the public key, and fails loudly", async () => {
+    await expect(keepSupabaseAwake(env, fetcher)).rejects.toThrow("not configured");
+    env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_x";
+    respond = () => new Response("[]");
+    await keepSupabaseAwake(env, fetcher);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ url: `${SUPABASE}/rest/v1/cases?select=id&limit=1`, headers: { apikey: "sb_publishable_x" } });
+    respond = () => new Response("", { status: 503 });
+    await expect(keepSupabaseAwake(env, fetcher)).rejects.toThrow("503");
+  });
 });
 
 describe("accounts", () => {
