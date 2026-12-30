@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { startGate } from "@/credits/startGate";
 import { newPlayId, useAccess, useCreditToday, useCredits } from "@/stores/credits";
+import { table3DReady } from "../quiz/keeper";
 import { useCreditError } from "./Credits";
 
 export type BeginResult = "ok" | "busy" | "locked" | "failed";
@@ -29,17 +30,23 @@ export function usePaidStart(free = false) {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState("");
 
-  const begin = async (): Promise<BeginResult> => {
+  /** `table3D`: the round has questions on the 3D table. Without one nothing is paid. */
+  const begin = async (table3D = false): Promise<BeginResult> => {
     if (startingRef.current) return "busy";
     if (paid && access === "locked") return "locked";
     setStartError("");
-    if (!paid) return "ok";
-    playIdRef.current ??= newPlayId();
     startingRef.current = true;
     setStarting(true);
-    const r = await play(playIdRef.current);
+    const ready = !table3D || (await table3DReady());
+    playIdRef.current ??= newPlayId();
+    const r = ready && paid ? await play(playIdRef.current) : null;
     startingRef.current = false;
     setStarting(false);
+    if (!ready) {
+      setStartError(t("dealNo3d"));
+      return "failed";
+    }
+    if (!r) return "ok";
     if (r.ok) {
       playIdRef.current = null; // the next round is a new one
       return "ok";

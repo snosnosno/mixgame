@@ -37,7 +37,7 @@ for (const size of SIZES) {
 }
 
 // One of each kind of answer: keypad, choices, confirm, chips.
-for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "plo8db/showdown", "stud/showdown", "plo8/lowCompare", "nlhe/handName", "nlhe/payout", "nlhe/sidePot", "nlhe/showdownOrder", "27td/drawShortage"]) {
+for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "plo8db/showdown", "stud/showdown", "nlhe/payout", "nlhe/sidePot", "nlhe/showdownOrder", "27td/drawShortage"]) {
   test(`${game}: the answer buttons stay at the bottom of the screen, scrolled or not`, async ({ page }) => {
     for (const size of SIZES) {
       await page.setViewportSize(size);
@@ -55,7 +55,7 @@ for (const game of ["shortdeck/noLimit", "plo8/potLimit", "stud/fixedLimit", "pl
   });
 }
 
-for (const game of ["plo/potLimit", "nlhe/handName", "plo/handName", "27td/fixedLimit", "shortdeck/noLimit"]) {
+for (const game of ["plo/potLimit", "nlhe/showdown", "plo8db/showdown", "27td/fixedLimit", "shortdeck/noLimit"]) {
   test(`${game}: a phone held sideways shows the question and every answer button without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(`/games/${game}/?seed=AUDIT1&players=6`);

@@ -146,7 +146,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
   const start = async () => {
     clearTimeout(nextRef.current);
-    const step = await begin();
+    const step = await begin(ui.table3D);
     if (step === "busy") return;
     if (step !== "ok") return go("start");
     const s = urlSeed.current ?? randomSeed();
@@ -288,7 +288,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          <div ref={questionRef} tabIndex={-1} data-first={current.n === 1 || undefined} className={`${PLAY_AREA} scroll-mb-28 outline-none ${waiting ? "[&_[data-dock]]:static" : ""}`}>
+          <div ref={questionRef} tabIndex={-1} data-first={current.n === 1 || undefined} className={`${PLAY_AREA} scroll-mb-28 outline-none ${waiting ? "[&_[data-dock]]:static [&_[data-dock-room]]:hidden" : ""}`}>
           {explain ? (
             <AutoExplain.Provider value>
               <ExplainNext.Provider value={nextQuestion}>

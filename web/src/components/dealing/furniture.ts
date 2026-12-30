@@ -17,6 +17,7 @@ import {
   Vector3,
 } from "three";
 import { BUTTON_R, buttonSpot, CARD, ZONE, zones, type TableLayout } from "@/dealing/layout";
+import type { Vec } from "@/dealing/pitch";
 import { chipFace, deckEdge, felt, grain } from "./textures";
 
 class Ring extends Curve<Vector3> {
@@ -38,8 +39,8 @@ function ellipse(rx: number, rz: number) {
   return s;
 }
 
-/** Felt, wooden racetrack, padded rail and the dark floor around it. */
-export function buildTable(l: TableLayout): Group {
+/** Felt, wooden racetrack, padded rail and the dark floor around it. `marks`: the places printed on the cloth. */
+export function buildTable(l: TableLayout, marks: readonly Vec[] = zones(l)): Group {
   const table = new Group();
   const cloth = new ShapeGeometry(ellipse(l.rx + 1, l.rz + 1), 96);
   const pos = cloth.getAttribute("position");
@@ -52,7 +53,7 @@ export function buildTable(l: TableLayout): Group {
   cloth.rotateX(-Math.PI / 2);
   const top = new Mesh(
     cloth,
-    new MeshPhysicalMaterial({ map: felt(l.rx, l.rz, zones(l), ZONE), bumpMap: grain("cloth", 26), bumpScale: 0.8, roughness: 1, sheen: 0.22, sheenRoughness: 0.5, sheenColor: new Color("#3f8f6a") }),
+    new MeshPhysicalMaterial({ map: felt(l.rx, l.rz, marks, ZONE), bumpMap: grain("cloth", 26), bumpScale: 0.8, roughness: 1, sheen: 0.22, sheenRoughness: 0.5, sheenColor: new Color("#3f8f6a") }),
   );
   top.receiveShadow = true;
 

@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { answerSomething } from "./helpers";
 
 test("mock exam: home → start → 20 questions → result, review and the same exam again", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
+  // No card movement: every frame of it is drawn by the CPU here.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: new Date("2026-12-21T10:00:00") });
   await page.goto("/");
   await page.getByRole("link", { name: /모의 시험/ }).click();
@@ -41,6 +43,8 @@ test("mock exam: an exam number replays the same questions", async ({ page }) =>
     await page.getByRole("button", { name: "시작", exact: true }).click();
     await expect(page).toHaveURL(/seed=K7MQ2XRA$/);
     await expect(page.getByText("1 / 20")).toBeVisible();
+    // The cards can be read once the 3D table is up.
+    await page.locator("main").getByRole("img").first().waitFor({ state: "attached" });
     return page.locator("main").getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   };
   const a = await firstQuestion();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
-import { drillHome, getVariant, VARIANTS } from "@/poker/variants/registry";
+import { drillHome, getVariant, VARIANTS, MERGED, mergedInto } from "@/poker/variants/registry";
 import { drillFor, drillPairs, drillRoutes, parseSeed, playableDrills } from "./registry";
 
 describe("drill registry (ADR-0002)", () => {
@@ -53,6 +53,16 @@ describe("drill registry (ADR-0002)", () => {
       };
       for (let n = 0; n < 20; n++) expect(ask(variant, n), `${variant}/${drill}`).toBe(ask(home, n));
     }
+  });
+
+  it("practices merged into the showdown are gone, and each game that had one has the showdown", () => {
+    const pairs = drillPairs().map((p) => `${p.variant}/${p.drill}`);
+    for (const { drill, variants } of MERGED)
+      for (const v of variants) {
+        expect(pairs).not.toContain(`${v}/${drill}`);
+        expect(pairs).toContain(`${v}/${mergedInto(v, drill)}`);
+      }
+    expect(mergedInto("nlhe", "lowCompare")).toBeNull();
   });
 
   it("lists no drill the variant does not name", () => {

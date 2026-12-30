@@ -1,17 +1,35 @@
 import { expect, test } from "@playwright/test";
-import { endGame } from "./helpers";
+import { confirmPick, endGame, playerTile } from "./helpers";
 
-// Phase 3 (hold'em pack): hand name, NL minimum raise, short-deck house rules, 9-handed table.
+// Phase 3 (hold'em pack): hand names, NL minimum raise, short-deck house rules, 9-handed table.
 
-test("hand name: four options, one answer, the right one is marked", async ({ page }) => {
-  await page.goto("/games/nlhe/handName/?seed=names");
+test("showdown: once answered every hand is named, and a tap on one spells it out", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/nlhe/showdown/?seed=s1&players=8");
   await page.getByRole("button", { name: "시작", exact: true }).click();
-  await expect(page.getByText("핸드는?")).toBeVisible();
-  const options = page.getByRole("group").getByRole("button");
-  await expect(options).toHaveCount(4);
-  await options.first().click();
-  await expect(page.getByRole("group").getByRole("button", { name: /✓/ })).toHaveCount(1);
-  await expect(options.first()).toBeDisabled();
+  // Seat 1 wins with a pair of eights: a miss keeps the verdict up.
+  await playerTile(page, 2).click();
+  await expect(playerTile(page, 2)).toHaveAttribute("aria-pressed", "true");
+  await confirmPick(page);
+  await expect(page.locator("[data-verdict]")).toContainText("1번 · 원페어");
+  await expect(playerTile(page, 7)).toContainText("하이카드");
+  await expect(playerTile(page, 7)).not.toContainText("A♣ K♦");
+  await playerTile(page, 7).click();
+  await expect(playerTile(page, 7)).toContainText("하이카드 · A♣ K♦ J♥ 8♦ 7♣");
+  // The next question comes to the same table: a new one each time would run a phone out of 3D canvases.
+  const canvas = page.locator("[data-table3d] canvas");
+  await canvas.evaluate((el) => (el.dataset.same = "yes"));
+  await page.getByRole("button", { name: /다음 문제/ }).click();
+  await expect(playerTile(page, 7)).not.toContainText("하이카드");
+  await expect(canvas).toHaveAttribute("data-same", "yes");
+});
+
+test("hand names and low comparison are part of the showdown: their old pages lead there", async ({ page }) => {
+  await page.goto("/games/nlhe/handName/?seed=names");
+  await expect(page.getByText("쇼다운 판정에 합쳤습니다", { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/\/games\/nlhe\/showdown\/$/);
+  await page.goto("/games/razz/lowCompare/");
+  await expect(page).toHaveURL(/\/games\/razz\/showdown\/$/);
 });
 
 test("NL drill: answer by keypad or by yes/no, then see the rule", async ({ page }) => {

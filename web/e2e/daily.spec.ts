@@ -16,7 +16,9 @@ test("home: today's mix card shows the date, today's order and a link", async ({
 });
 
 test("daily mix: the rotation, the game-change card, a full run, today's record and the records page", async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
+  // No card movement: every frame of it is drawn by the CPU here.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: DAY });
   await page.goto("/daily/");
   const order = page.locator("ol li");
@@ -64,6 +66,8 @@ test("daily mix: everyone gets the same first question on the same day", async (
     await page.goto("/daily/");
     await page.getByRole("button", { name: "시작", exact: true }).click();
     await page.clock.runFor(900);
+    // The cards can be read once the 3D table is up.
+    await page.locator("main").getByRole("img").first().waitFor({ state: "attached" });
     return page.locator("main").getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   };
   const a = await firstQuestion();

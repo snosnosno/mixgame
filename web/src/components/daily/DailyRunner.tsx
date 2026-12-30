@@ -8,6 +8,7 @@ import { useDailyRecord, useSettings } from "@/stores/settings";
 import { playSound } from "@/lib/sound";
 import { useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
+import { table3DReady } from "../quiz/keeper";
 import { DAILY_MIX, dailyPlan, type DailyPlan } from "@/drills/daily/daily";
 import { PageShell } from "../Shell";
 import { PLAY_AREA } from "../Dock";
@@ -58,6 +59,7 @@ export function DailyRunner() {
   const [creditsGained, setCreditsGained] = useState(0);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [announce, setAnnounce] = useState("");
+  const [no3D, setNo3D] = useState(false);
   const phaseRef = useRef<Phase>("start");
   const logRef = useRef<Played[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -83,9 +85,13 @@ export function DailyRunner() {
     }, INTERSTITIAL_MS);
   };
 
-  const start = () => {
+  const start = async () => {
     if (!today) return;
     clearTimeout(timerRef.current);
+    // Every day has a showdown, and that is on the 3D table.
+    const ready = await table3DReady();
+    setNo3D(!ready);
+    if (!ready) return go("start");
     const p = dailyPlan(today);
     setPlan(p);
     logRef.current = [];
@@ -157,7 +163,8 @@ export function DailyRunner() {
         <DailyStart
           plan={shownPlan}
           best={record ? { score: record.score, total: record.total, ms: record.ms } : null}
-          onStart={start}
+          error={no3D ? t("dealNo3d") : ""}
+          onStart={() => void start()}
         />
       )}
 
@@ -195,7 +202,7 @@ export function DailyRunner() {
             setReviewIndex(0);
             go("review");
           }}
-          onPlayAgain={start}
+          onPlayAgain={() => void start()}
         />
       )}
 
