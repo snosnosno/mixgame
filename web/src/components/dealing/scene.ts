@@ -4,13 +4,12 @@ import { live } from "@/dealing/betting";
 import { cardsOn, isBoard, lastBoard, nextBoard, type BoardPlace } from "@/dealing/boards";
 import { cutOff } from "@/dealing/chipWork";
 import { standing, workRows } from "@/dealing/cut";
-import { changing, expectedAction, maySweep, perform, takesAllSoon, tapCounts, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { changing, expectedAction, maySweep, nextSeat, perform, takesAllSoon, tapCounts, type DealAction, type DealOutcome, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { apartTarget, betSpot, boardTarget, burnTarget, CARD, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot } from "@/dealing/layout";
 import { secondPile, sideOf, type PotPile } from "@/dealing/showdown";
 import { PREP } from "@/dealing/shuffle";
 import { faceUp } from "@/dealing/stud";
-import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, type Landing, type Target, type Vec } from "@/dealing/pitch";
-import { onCloth } from "@/dealing/ribbon";
+import { aimAt, distance, PITCH_SPEED, pitchAt, placeAt, releaseVelocity, type Landing, type Target, type Vec } from "@/dealing/pitch";
 import type { Card3D } from "./card";
 import { FLIP, SPREAD, turnPile } from "./cardMoves";
 import { CardScene } from "./cardScene";
@@ -475,6 +474,9 @@ export class DealingScene extends CardScene {
     return [...seatTargets(this.layout), ...this.middle(), ...(this.layout.board2.length > 0 ? [this.boardAim(other)] : [])];
   }
 
+  /** Set down between two seats, a card goes to the one it is due at. */
+  private dueSeat = () => seatTargets(this.layout).filter((t) => t.place === nextSeat(this.state)).map((t) => ({ ...t, radius: 8.5 }));
+
   private boardAim = (place: BoardPlace) => boardTarget(this.layout, cardsOn(this.state, place).length, place);
 
   private middle(): Target<Place>[] {
@@ -502,10 +504,17 @@ export class DealingScene extends CardScene {
     const speed = Math.hypot(v.x, v.z);
     // A flick goes to seats while hole cards are out, then to the burn pile or the board; a card set down goes where it lies.
     const thrown = this.dealing ? seatTargets(this.layout) : this.middle();
-    const target = speed >= PITCH_SPEED ? (placeAt(from, thrown) ?? aimAt(from, v, thrown) ?? (this.layout.bare ? aimAt(from, v, this.targets()) : null)) : placeAt(from, this.targets());
-    // Thrown from afar, not set down: how hard and how straight decides where it stops.
-    const thrownAt = speed >= PITCH_SPEED && typeof target?.place === "number" && !placeAt(from, thrown) ? landing(from, v, target, this.tall) : undefined;
-    if (target) return this.play(card, target.place, speed, false, thrownAt);
+    const target = speed >= PITCH_SPEED ? (placeAt(from, thrown) ?? (this.dealing ? null : (aimAt(from, v, thrown) ?? (this.layout.bare ? aimAt(from, v, this.targets()) : null)))) : placeAt(from, this.targets());
+    if (target) return this.play(card, (this.dealing ? placeAt(from, this.dueSeat())?.place : undefined) ?? target.place, speed);
+    // Thrown from afar, not set down: how hard and how straight is said, and the card finds its seat. A hand on its way back to the deck has thought better of it.
+    const { deck } = this.layout;
+    const back = distance(from, deck) > CARD.h / 2 && v.x * (deck.x - from.x) + v.z * (deck.z - from.z) > 0;
+    if (this.dealing && speed >= PITCH_SPEED && !back) {
+      const due = nextSeat(this.state);
+      const p = pitchAt(from, v, seatTargets(this.layout), due, this.tall);
+      if ("landing" in p) return this.play(card, p.place, speed, false, p.landing);
+      this.run({ type: "card", to: due ?? 0, wild: true });
+    }
     if (this.opening && speed < PITCH_SPEED && distance(from, this.layout.front) <= FRONT_RADIUS) return this.play(card, nextBoard(this.state)!, speed, true);
     this.takeBack(card);
   }
@@ -528,11 +537,8 @@ export class DealingScene extends CardScene {
     }
     this.stackDeck();
     const to = front ? this.layout.front : this.spot(place, k);
-    const missed = !mistake && stop && stop.how !== "good";
-    this.pitch(card, place, { to: missed ? onCloth(this.layout, stop) : to, level: open && isBoard(place) ? 0 : k, open }, speed, () => {
+    this.pitch(card, place, { to, level: open && isBoard(place) ? 0 : k, open }, speed, () => {
       if (mistake) this.after(160, () => this.takeBack(card));
-      // The player reaches out for it.
-      else if (missed) this.after(260, () => this.placed.get(card) === place && this.settle(card, place as number, k, 280));
       // Stud cards are laid in a neat row: they have to be read.
       else if (seated && this.layout.stud && this.placed.get(card) === place) this.settle(card, place, k, 180);
     });

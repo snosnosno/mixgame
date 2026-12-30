@@ -34,18 +34,34 @@ export const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Where a card pitched from `from` is meant to go: the target closest to the line of the throw. */
 export function aimAt<P>(from: Vec, v: Vec, targets: readonly Target<P>[]): Target<P> | null {
-  const heading = Math.atan2(v.x, -v.z);
   let best: Target<P> | null = null;
   let off = MAX_AIM_OFF;
   for (const t of targets) {
-    const raw = Math.abs(Math.atan2(t.x - from.x, from.z - t.z) - heading);
-    const d = Math.min(raw, Math.PI * 2 - raw);
+    const d = offLine(from, v, t);
     if (d < off) {
       off = d;
       best = t;
     }
   }
   return best;
+}
+
+const offLine = (from: Vec, v: Vec, to: Vec) => {
+  const raw = Math.abs(Math.atan2(to.x - from.x, from.z - to.z) - Math.atan2(v.x, -v.z));
+  return Math.min(raw, Math.PI * 2 - raw);
+};
+/** The card still goes to the seat it is due at when that is up to this many times further off the line of the throw than another. */
+const HELP = 3;
+/** A card pitched at a seat: roughly right is helped to the seat it is due at, with a word about the throw; at another seat, or at none (`wild`), it is wrong. */
+export type Pitch = { place: number; landing: Landing } | { wild: true };
+
+export function pitchAt(from: Vec, v: Vec, seats: readonly Target<unknown>[], due: number | null, tall: boolean): Pitch {
+  const offs = seats.map((s) => offLine(from, v, s));
+  const near = offs.indexOf(Math.min(...offs));
+  if (offs[near] >= MAX_AIM_OFF) return { wild: true };
+  const place = due !== null && offs[due] < MAX_AIM_OFF && offs[due] <= offs[near] * HELP ? due : near;
+  const at = landing(from, v, seats[place], tall);
+  return { place, landing: place === near ? at : { ...at, how: "wide" } };
 }
 
 /** Where a card set down at `p` is placed, or null (back to the deck, not a mistake). */

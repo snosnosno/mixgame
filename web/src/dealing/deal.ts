@@ -40,7 +40,7 @@ export type DealStep = PrepMove | "ante" | "deal" | "cards" | "bet" | "potSize" 
 /** `front`: the turn or river is opened in front of the dealer first, then slid into line ("place"). Both ways are right. */
 export type DealAction =
   | { type: "prep"; move: PrepMove | "skip"; spread?: Spread }
-  | { type: "card"; to: Place; front?: boolean; landing?: Landing }
+  | { type: "card"; to: Place; front?: boolean; landing?: Landing; /** Thrown where nobody sits. */ wild?: boolean }
   | { type: "tap" | "flip" | "spread" | "place" }
   | { type: "point" | "return" | "show"; seat: number }
   | { type: "muck"; seat: number }
@@ -75,7 +75,7 @@ export type DealMistake =
   | "anteFirst" | "wrongBringIn" | "wrongFirst" | "foldedSeat"
   | "wrongDraw" | "wrongDrawSeat" | "drawFirst" | "discardFirst" | "shortFirst" | "enoughCards" | "burnsFirst"
   | "layFirst" | "tooFewLaid" | "enoughLaid" | "giveFirst" | "wrongDiscard" | "keepApart" | "mergeFirst" | "mergeLater"
-  | "wrongSeat" | "dealFirst" | "tapFirst" | "burnFirst" | "alreadyBurned" | "dealtAlready" | "boardFull" | "flopFirst" | "flipFirst" | "placeFirst" | "wrongBoard"
+  | "wrongSeat" | "wrongWay" | "dealFirst" | "tapFirst" | "burnFirst" | "alreadyBurned" | "dealtAlready" | "boardFull" | "flopFirst" | "flipFirst" | "placeFirst" | "wrongBoard"
   | "wrongTurn" | "roundOver" | "notClosed" | "muckFirst" | "takeFirst" | "onlyFolded" | "stillIn" | "returnFirst" | "collectFirst" | "showFirst" | "wrongShow" | "sideFirst" | "notWinner" | "pushFirst"
   | "shuffleFirst" | "riffleNow" | "stripNow" | "cutNow"
   | "potSizeFirst" | "wrongPotSize"
@@ -551,7 +551,7 @@ function ownMistake(s: DealState, a: DealAction): DealMistake | null {
     case "place":
       return s.step === "place" || s.unplaced ? null : "burnFirst";
     case "card":
-      return cardMistake(s, a.to);
+      return cardMistake(s, a.to) ?? (a.wild ? "wrongWay" : null);
     case "scoop":
       return scoopMistake(s, a.from);
     case "point":
