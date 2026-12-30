@@ -1,7 +1,7 @@
 import { Group, Raycaster, Scene, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
 import { betPlace, handSpot, inMiddle, readSpot } from "@/dealing/handSpots";
 import { boardCards, isBoard, type BoardPlace } from "@/dealing/boards";
-import { owing, reachable, type DealAction, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { heldUp, owing, reachable, type DealAction, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { isDraw } from "@/dealing/draw";
 import { guide } from "@/dealing/guide";
 import { standing } from "@/dealing/cut";
@@ -94,7 +94,7 @@ export abstract class TableScene {
     this.ripple = ring(0.86, 1, "#fff3d0");
     this.bank = new ChipBank((ms, step, end) => this.move(ms, step, end), this.layout, this.state);
     this.scene.add(this.deck, this.deckTop, this.glow, this.ripple, this.furniture, this.bank);
-    this.faces.load([...boardCards(this.state), ...boardCards(this.state, "board2")]);
+    this.faces.load([...boardCards(this.state), ...boardCards(this.state, "board2")].filter(Boolean));
 
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(opt.canvas.parentElement ?? opt.canvas);
@@ -203,8 +203,8 @@ export abstract class TableScene {
     const { prep, step, shown } = this.state;
     if (this.reshuffle) return "board";
     if (prep < PREP.length) return "prep";
-    // Without a board there is nothing there: the players stay in sight.
-    if (CLOSE.includes(step) && !this.layout.bare) return "board";
+    // Without a board there is nothing there: the players stay in sight. So do they while something of theirs is still to be done.
+    if (CLOSE.includes(step) && !this.layout.bare && heldUp(this.state).length === 0) return "board";
     if (step === "potSize") return "pad";
     return (step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
   }
@@ -285,7 +285,7 @@ export abstract class TableScene {
     placeLabels(this.opt.labels, this.layout, (v) => this.onScreen(v), (seat) => readSpot(this.layout, this.state, seat), this.sight === "hands" || this.sight === "chips" ? this.sight : null, (seat) => {
       const own = standing(this.state, this.layout).find((p) => p.seat === seat);
       return own ? { x: own.x, z: own.stacks[own.stacks.length - 1].z + 4 } : null;
-    });
+    }, this.opt.labels.parentElement!.querySelectorAll("[data-over]"));
     const busy = this.work?.step(now) ?? false;
     this.work?.label(this.opt.labels);
     this.renderer.render(this.scene, this.camera);

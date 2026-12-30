@@ -19,12 +19,12 @@ const draw = (n: number): Task => {
 };
 
 /** Ten stacks to cut and count, each with more chips than the last. */
-export function ChipDrill({ onEnd }: { onEnd: (notes: CountNote[]) => void }) {
+export function ChipDrill({ before = [], onMove, onEnd }: { before?: readonly CountNote[]; onMove: (notes: readonly CountNote[]) => void; onEnd: (notes: CountNote[]) => void }) {
   const { t } = useI18n();
-  const [task, setTask] = useState(() => draw(0));
+  const [task, setTask] = useState(() => draw(before.length));
   const [rows, setRows] = useState<readonly Row[]>(task.rows);
   const [value, setValue] = useState("");
-  const [notes, setNotes] = useState<CountNote[]>([]);
+  const [notes, setNotes] = useState<CountNote[]>([...before]);
   const [answered, setAnswered] = useState(false);
   const began = useRef(0);
   const next = useRef<HTMLButtonElement>(null);
@@ -37,7 +37,9 @@ export function ChipDrill({ onEnd }: { onEnd: (notes: CountNote[]) => void }) {
 
   const right = sum(task.stacks);
   const submit = () => {
-    setNotes([...notes, { right: Number(value) === right, cut: rows.every(cutRight), ms: performance.now() - began.current }]);
+    const all = [...notes, { right: Number(value) === right, cut: rows.every(cutRight), ms: performance.now() - began.current }];
+    setNotes(all);
+    onMove(all);
     setAnswered(true);
   };
   const goOn = () => {

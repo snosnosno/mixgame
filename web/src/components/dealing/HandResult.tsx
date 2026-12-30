@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import type { VariantSpec } from "@/poker/variants/spec";
-import { clock, type StageReport } from "@/dealing/report";
+import { clock, mistakesIn, type StageReport } from "@/dealing/report";
 import { halfName } from "@/dealing/cut";
 import { highCards, highTitle, rulesOf } from "@/dealing/showdown";
 import type { Win } from "@/dealing/winners";
@@ -13,7 +13,7 @@ import { IconCheck, IconPlay } from "../Icons";
 import { formatAmount } from "../NumPad";
 import { PlayingCard } from "../PlayingCard";
 import { ResultRewards, type Rewards } from "../Progress";
-import { mistakeKey, stageKey } from "./stepKey";
+import { choreKey, mistakeKey, stageKey } from "./stepKey";
 
 export interface Result {
   /** The game that was dealt. */
@@ -46,7 +46,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   const rules = rulesOf(result.spec);
-  const mistakes = result.stages.flatMap((s) => s.mistakes).reduce((n, m) => n + m.count, 0);
+  const mistakes = result.stages.reduce((n, s) => n + mistakesIn(s), 0);
   const pots = [...new Set(result.wins.map((w) => w.pot))];
   const facts = [
     [t("dealResultMistakes"), String(mistakes)],
@@ -108,6 +108,12 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
                   {m.count > 1 && <span className="tabular ml-1.5 whitespace-nowrap font-bold">{fill(t("dealTimes"), { n: m.count })}</span>}
                 </li>
               ))}
+              {s.left?.map((m) => (
+                <li key={m.chore} className="break-keep text-[#fde68a]">
+                  {t(choreKey(m.chore))}
+                  {m.count > 1 && <span className="tabular ml-1.5 whitespace-nowrap font-bold">{fill(t("dealTimes"), { n: m.count })}</span>}
+                </li>
+              ))}
               {s.spread && (
                 <li className="tabular break-keep text-white/75">
                   {fill(t("dealSpread"), { score: s.spread.score, seen: s.spread.seen, all: s.spread.of })}
@@ -116,7 +122,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
               {s.pitched && <li className="tabular break-keep text-white/75">{fill(t("dealPitched"), s.pitched)}</li>}
               {s.helped && <li className="text-white/75">{t("dealHelped")}</li>}
               {s.skipped && <li className="text-white/75">{t("dealSkipped")}</li>}
-              {s.mistakes.length === 0 && !s.helped && !s.skipped && (
+              {s.mistakes.length === 0 && !s.left && !s.helped && !s.skipped && (
                 <li className="flex items-center gap-1.5 text-gold-300">
                   <IconCheck className="h-4 w-4" /> {t("dealClean")}
                 </li>

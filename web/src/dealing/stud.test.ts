@@ -62,7 +62,7 @@ describe("a stud hand", () => {
   it("starts with the antes, also after the shuffle", () => {
     const s = hand(deck);
     expect(expectedAction(s)).toEqual({ type: "collect", seats: [0, 1, 2] });
-    expect(perform(s, { type: "card", to: 0 }).mistake).toBe("anteFirst");
+    expect(perform(s, { type: "card", to: 0 })).toEqual({ state: s, mistake: "anteFirst" });
     expect(perform(withPrep(s), { type: "prep", move: "skip" }).state.step).toBe("ante");
     const dealt = perform(s, expectedAction(s)!).state;
     expect([dealt.step, dealt.pots]).toEqual(["deal", [300]]);

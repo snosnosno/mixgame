@@ -12,6 +12,8 @@ export interface Options {
   /** Its children are kept over the place named in `data-at` ("seat:2", "pot:0"). */
   labels: HTMLElement;
   state: DealState;
+  /** The hand is under way already: it was left, or the page was loaded again. */
+  resumed?: boolean;
   /** Applies the dealer's move to the hand; the scene shows what came of it. */
   perform: (a: DealAction) => DealOutcome;
   /** A pot that has to be cut was tapped. */

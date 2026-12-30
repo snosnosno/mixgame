@@ -52,7 +52,11 @@ describe.each(GAMES)("%s on the dealing table", (game) => {
         const list = choices(s);
         expect(list.filter((c) => JSON.stringify(c.action) === JSON.stringify(a))).toHaveLength(1);
         expect(new Set(list.map((c) => `${c.key}:${c.n}:${c.pot}`)).size).toBe(list.length);
-        if (["draw", "discard", "burn", "cards", "merge", "tap"].includes(s.step)) for (const c of list) if (c.action.type !== "tap" && JSON.stringify(c.action) !== JSON.stringify(a)) expect(perform(s, c.action).mistake).not.toBeNull();
+        if (["draw", "discard", "burn", "cards", "merge", "tap"].includes(s.step))
+          for (const c of list) {
+            const r = perform(s, c.action);
+            if (c.action.type !== "tap" && JSON.stringify(c.action) !== JSON.stringify(a) && !r.skipped) expect(r.mistake).not.toBeNull();
+          }
       }
       const end = playOut(start);
       expect(kindOf(end)).toBe(kind === "sidePot" && players === 2 ? "allIn" : kind);
@@ -104,11 +108,11 @@ describe("a draw", () => {
     const waiting = find("27td", 4, ({ s }) => s.step === "discard" && s.draw!.loose.filter((l) => l.length > 0).length > 1).s;
     const seat = waiting.turn!;
     const later = waiting.draw!.loose.findIndex((l, i) => l.length > 0 && i !== seat);
-    expect(perform(waiting, { type: "lay" }).mistake).toBe("discardFirst");
-    // Also after the last player: only the discards in front of them are missing.
+    // No card for the next player with the last one's discards still lying.
+    expect(perform(waiting, { type: "lay" })).toEqual({ state: waiting, mistake: "discardFirst" });
     expect(perform(waiting, { type: "merge" }).mistake).toBe("discardFirst");
     const last = walk(dealHand(getVariant("27td"), 4, "showdown", "last")).find(({ s: h }) => h.step === "discard" && nextDrawSeat(h) === null)!.s;
-    expect(perform(last, { type: "merge" }).mistake).toBe("discardFirst");
+    expect(perform(last, { type: "merge" })).toMatchObject({ mistake: null, skipped: ["discard"] });
     expect(perform(waiting, { type: "card", to: "burn" }).mistake).toBe("discardFirst");
     expect(perform(waiting, { type: "apart", seat: later }).mistake).toBe("wrongDiscard");
     expect(perform(waiting, { type: "apart", seat, muck: true }).mistake).toBe("keepApart");
