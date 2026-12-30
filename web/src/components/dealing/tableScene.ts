@@ -293,7 +293,7 @@ export abstract class TableScene {
     this.renderer.render(this.scene, this.camera);
     this.work?.tell(this.opt.canvas.dataset, busy || this.motions.length > 0);
     if (busy || this.motions.length > 0 || this.held || this.glow.visible) this.wake();
-    else this.tuner.rest();
+    else this.tuner.rest(() => this.renderer.render(this.scene, this.camera));
   };
 
   /** Any point over the table on the canvas (px). */

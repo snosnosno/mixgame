@@ -35,11 +35,16 @@ function stock(g: CanvasRenderingContext2D, w: number, h: number) {
   g.fillRect(0, 0, w, h);
 }
 
+const RANK_STROKE = 112;
+
 /** The app's own card face. The SVG has no width/height, which some browsers need to draw it. */
 export async function cardFace(code: string): Promise<Texture> {
   const res = await fetch(`/cards/${code}.svg`);
   if (!res.ok) throw new Error(`Card ${code}: ${res.status}`);
-  const svg = (await res.text()).replace("<svg ", `<svg width="${CW}" height="${CH}" `);
+  const svg = (await res.text())
+    .replace("<svg ", `<svg width="${CW}" height="${CH}" `)
+    // The strokes of the rank in the corner: on the table a card is small, and thin ones fade.
+    .replace('stroke-width="80"', `stroke-width="${RANK_STROKE}"`);
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();

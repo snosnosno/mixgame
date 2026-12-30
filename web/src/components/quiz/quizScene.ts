@@ -190,7 +190,7 @@ export class QuizScene {
     this.renderer.render(this.scene, this.camera);
     if (!there) return this.wake();
     this.last = 0;
-    this.tuner.rest();
+    this.tuner.rest(() => this.renderer.render(this.scene, this.camera));
   };
 
   dispose() {
