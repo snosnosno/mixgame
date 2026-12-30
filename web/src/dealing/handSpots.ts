@@ -23,12 +23,12 @@ export const inMiddle = (s: DealState, seat: number) => s.shown[seat] && (!isStu
 const READ = { w: 18, row: 12.5, board: 10.2 };
 /** Seven cards need more room; with no board they lie further down. */
 const STUD_W = { tall: 20.5, wide: 24 };
-const room = (l: TableLayout) => (!l.stud ? READ.w : l.rz > l.rx ? STUD_W.tall : STUD_W.wide);
+const room = (l: TableLayout) => (!l.stud ? READ.w : l.tall ? STUD_W.tall : STUD_W.wide);
 
 /** Shown hands lie over the board, big enough to read there: two in a row on a narrow table, four on a wide one. */
 export function readSpot(l: TableLayout, s: DealState, seat: number): Vec {
   const seats = live(s.table);
-  const [i, per] = [seats.indexOf(seat), l.rz > l.rx ? 2 : 4];
+  const [i, per] = [seats.indexOf(seat), l.tall && l.stud ? 2 : 4];
   const [row, last] = [Math.floor(i / per), Math.ceil(seats.length / per) - 1];
   const inRow = row === last ? seats.length - row * per : per;
   return { x: ((i % per) - (inRow - 1) / 2) * room(l), z: l.board[2].z - (l.bare ? 0 : READ.board) - (last - row) * READ.row };

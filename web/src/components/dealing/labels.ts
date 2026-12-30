@@ -8,13 +8,13 @@ const inside = (v: number, edge: number, size: number) => Math.min(Math.max(v, e
 /** Behind the chips; at the ends of the table, where that is off the screen, clear of the cards on the open side. */
 function besideSeat(l: TableLayout, n: number): Vec {
   const [out, seat, stack] = [l.out[n], l.seats[n], stackSpot(l, n)];
-  const tall = l.rz > l.rx;
+  const tall = l.tall;
   // Over the row of a stud hand, off its cards and chips.
   if (l.stud && Math.abs(out.x) > 0.6) return { x: seat.x, z: seat.z - (tall ? 7.4 : 8.4) };
   // On a wide table with many seats only the two next to the dealer have an open side.
   const open = tall || n === 0 || n === l.seats.length - 1;
   if (Math.abs(out.x) > 0.95 && open) return { x: seat.x + out.x * 4, z: seat.z + (tall ? -10 : 9.5) };
-  const behind = tall ? 5 : 9;
+  const behind = tall ? 9 : 9;
   return { x: stack.x + out.x * behind, z: stack.z + out.z * behind };
 }
 
@@ -24,6 +24,8 @@ export interface Box {
   y: number;
   w: number;
   h: number;
+  /** It may only move this way: the names of the far seats go up, off their cards. */
+  way?: 1 | -1;
 }
 const GAP = 2;
 const overlap = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h + b.h;
@@ -36,7 +38,7 @@ export function apart(labels: readonly Box[], fixed: readonly Box[], height: num
   const done: Box[] = [];
   for (const label of labels) {
     let at = label;
-    let way = 0;
+    let way: number = label.way ?? 0;
     for (let i = 0; i < 12; i++) {
       const wall = fixed.find((o) => overlap(at, o));
       const other = wall ?? done.find((o) => overlap(at, o));
@@ -72,7 +74,7 @@ export function placeLabels(box: HTMLElement, l: TableLayout, onScreen: (v: Vec)
       continue;
     }
     const p = onScreen(kind === "share" ? (share(n) ?? l.work) : kind === "seat" ? besideSeat(l, n) : kind === "muck" || kind === "apart" ? { x: l[kind].x, z: l[kind].z - 6 } : kind === "low" ? { x: l.low.x, z: l.low.z - 6 } : kind === "second" ? { x: l.second.x, z: l.second.z - 6 } : { x: l.pots[n].x, z: l.pots[n].z + (n === 2 ? 6 : -6) });
-    labels.push({ el, kind, hidden, at: { ...size, x: inside(p.x * w, half(el), w), y: inside(p.y * h, 20, h) } });
+    labels.push({ el, kind, hidden, at: { ...size, x: inside(p.x * w, half(el), w), y: inside(p.y * h, 20, h), ...(kind === "seat" && l.out[n].z < -0.9 && { way: -1 as const }) } });
   }
   const { left, top } = box.getBoundingClientRect();
   const fixed = [...over].map((el) => {
@@ -83,4 +85,6 @@ export function placeLabels(box: HTMLElement, l: TableLayout, onScreen: (v: Vec)
   const free = apart(seen.map((x) => x.at), fixed.filter((o) => o.w > 0), h);
   for (const { el, hidden } of labels) el.style.visibility = hidden ? "hidden" : "";
   seen.forEach(({ el }, i) => (el.style.transform = `translate(${free[i].x.toFixed(1)}px, ${free[i].y.toFixed(1)}px) translate(-50%, -50%)`));
+  // A name that had to move up keeps a line down to its seat.
+  seen.forEach(({ el, at }, i) => el.style.setProperty("--stem", `${at.way ? Math.max(at.y - free[i].y, 0).toFixed(1) : 0}px`));
 }

@@ -56,64 +56,64 @@ export interface TableLayout {
   bare: boolean;
   /** Stud: every hand is a row of cards across, so chips keep further off its ends. */
   stud: boolean;
+  /** The smaller table of a phone held upright. */
+  tall: boolean;
 }
 
-/** Steps the ring of seats is measured in. */
-const FINE = 720;
-/** Room left at either end of the ring, in gaps between seats. */
-const END = 0.25;
-/** `n` seats round the far side of a ring, from the angle `from` (degrees) on the left to the same on the right, equally far apart along it. */
-function around(n: number, rx: number, rz: number, from: number): Vec[] {
-  const ring = Array.from({ length: FINE + 1 }, (_, i) => {
-    const a = ((from - ((from - 90) * 2 * i) / FINE) * Math.PI) / 180;
-    return { x: Math.cos(a) * rx, z: -Math.sin(a) * rz };
-  });
-  let length = 0;
-  const way = ring.map((p, i) => (length += i === 0 ? 0 : distance(p, ring[i - 1])));
-  const gap = length / (n - 1 + 2 * END);
-  return Array.from({ length: n }, (_, i) => {
-    const at = (i + END) * gap;
-    const k = way.findIndex((w) => w >= at);
-    const u = (at - way[k - 1]) / (way[k] - way[k - 1]);
-    return { x: ring[k - 1].x + (ring[k].x - ring[k - 1].x) * u, z: ring[k - 1].z + (ring[k].z - ring[k - 1].z) * u };
-  });
+/** The table is a rectangle with well rounded corners: how far `p` is out, 1 at the edge of the cloth. */
+const CORNER = 4;
+export const outness = (l: { rx: number; rz: number }, p: Vec) => (Math.abs(p.x / l.rx) ** CORNER + Math.abs(p.z / l.rz) ** CORNER) ** (1 / CORNER);
+/** The edge of such a rectangle at the angle `a`. */
+export function rim(rx: number, rz: number, a: number): Vec {
+  const round = (v: number) => Math.sign(v) * Math.abs(v) ** (2 / CORNER);
+  return { x: round(Math.cos(a)) * rx, z: round(Math.sin(a)) * rz };
+}
+
+/** One player at either end of the table and the others in a row facing the dealer, as far apart as there is room: `far` of them at most `most` off the middle. */
+function around(n: number, side: Vec, farZ: number, most: number): Vec[] {
+  const far = n - 2;
+  const room = (x: number) => Math.min((2 * x) / (far - 1), Math.hypot(side.x - x, side.z - farZ));
+  let x = 0;
+  for (let at = 0; far > 1 && at <= most; at += 0.1) if (room(at) >= room(x)) x = at;
+  const row = Array.from({ length: far }, (_, i) => ({ x: far === 1 ? 0 : -x + (2 * x * i) / (far - 1), z: farZ }));
+  return [{ x: -side.x, z: side.z }, ...row, { ...side }];
 }
 
 /** A long table on a wide screen; a deeper, narrower one on a phone held upright. `boards`: 0 without a board. */
 export function tableLayout(players: number, tall: boolean, button = -1, boards = 1): TableLayout {
-  const rx = tall ? 37 : 84;
-  const rz = tall ? 64 : 47;
   const two = boards === 2;
-  // How far down the seats go on either side: a bet from any lower on the narrow table would lie on the board.
-  const seats = around(players, rx * (tall ? 0.7 : 0.74), rz * (tall ? 0.78 : 0.72), tall ? (two ? 178 : 190) : 192);
-  const out = seats.map(({ x, z }) => ({ x: x / Math.hypot(x, z), z: z / Math.hypot(x, z) }));
+  // Fewer players sit closer on the small table, so all of it is seen bigger.
+  const side = { x: tall ? (players > 6 ? 40 : 37) : 62, z: tall ? -1 : -4 };
+  const rx = side.x + (tall ? 11 : 20);
+  const rz = tall ? 45 : 47;
+  const seats = around(players, side, tall ? -30 : -34, side.x - (tall ? 8.5 : 7));
+  const out = seats.map((_, i) => (i === 0 ? { x: -1, z: 0 } : i === players - 1 ? { x: 1, z: 0 } : { x: 0, z: -1 }));
   // The narrow table has bets level with its middle: the board lies nearer the dealer there.
-  const boardZ = two ? (tall ? 3.8 : -7.4) : tall ? 10 : -2;
+  const boardZ = two ? (tall ? -6 : -7.4) : -2;
   const line = (z: number): Vec[] => Array.from({ length: 5 }, (_, i) => ({ x: (i - 2) * BOARD_STEP, z }));
-  const pots = tall
-    ? [{ x: -14, z: two ? 25 : 23 }, { x: -25.5, z: 21 }, { x: -24, z: 32 }]
-    : [{ x: -18, z: 14 }, { x: -31, z: 14 }, { x: -44, z: 12 }];
+  const pots = tall ? [{ x: -14, z: 15.5 }, { x: -25.5, z: 15.5 }, { x: -37, z: 15.5 }] : [{ x: -18, z: 14 }, { x: -31, z: 14 }, { x: -44, z: 14 }];
   return {
     rx,
     rz,
     button,
-    deck: { x: 0, z: rz * (tall ? 0.6 : 0.58) },
+    deck: { x: 0, z: 27 },
     pots,
-    low: { x: pots[0].x + (two && tall ? 10.5 : 11.5), z: pots[0].z },
+    low: { x: pots[0].x + 11.5, z: pots[0].z },
     second: { x: pots[0].x + (tall ? 20.5 : 23), z: pots[0].z },
     reach: two && tall ? REACH.two : REACH.one,
-    muck: { x: two && tall ? 21 : -pots[0].x, z: pots[0].z },
+    muck: { x: -pots[0].x, z: pots[0].z },
     apart: { x: -pots[1].x, z: pots[0].z },
     burn: { x: pots[0].x, z: pots[0].z + 5 },
-    front: { x: 0, z: tall ? (two ? 25 : 22) : 13 },
-    work: { x: 0, z: tall ? 33 : 22.5 },
-    aside: { x: tall ? 20.5 : 30, z: rz * (tall ? 0.6 : 0.58) },
+    front: { x: 0, z: tall ? 14.5 : 13 },
+    work: { x: 0, z: 22.5 },
+    aside: { x: 30, z: 27 },
     board: line(boardZ),
     board2: two ? line(boardZ + BOARD_ROW) : [],
     seats,
     out,
     bare: boards === 0,
     stud: false,
+    tall,
   };
 }
 
@@ -167,11 +167,11 @@ export const laidSpot = (l: TableLayout, k: number): Vec => ({ x: l.front.x + (k
 /** Draw games: the stub spread face down in front of the dealer, a gap after every five so it is counted at a glance. */
 export function stubSpot(l: TableLayout, k: number, n: number): Vec {
   // The narrow table takes twenty in a row; on the wide one they move closer, off the buttons in the corner.
-  const row = l.rx < l.rz ? 20 : n;
+  const row = l.tall ? 20 : n;
   const wide = (i: number) => i * 1.6 + Math.floor(i / 5) * 2.4;
   const x = (i: number) => wide(i) * Math.min(1, 52 / wide(row));
   const first = Math.floor(k / row) * row;
-  return { x: x(k - first) - x(Math.min(row, n - first) - 1) / 2, z: l.deck.z + (l.rx < l.rz ? 0 : 1.5) + (first / row) * 5.8 };
+  return { x: x(k - first) - x(Math.min(row, n - first) - 1) / 2, z: l.deck.z + (l.tall ? 0 : 1.5) + (first / row) * 5.8 };
 }
 
 export const seatTargets = (l: TableLayout): Target<Place>[] => l.seats.map((s, place) => ({ ...s, place, radius: 10 }));
@@ -192,7 +192,7 @@ export function extraSpot(l: TableLayout, seat: number): Vec {
   return seat === l.button ? { x: b.x - o.x * 4.4, z: b.z - o.z * 4.4 } : aside(l, seat, b, 4.4);
 }
 /** The middle of a seat's chips, behind the cards. */
-export const stackSpot = (l: TableLayout, seat: number): Vec => before(l, seat, -off(l, seat, 8.2));
+export const stackSpot = (l: TableLayout, seat: number): Vec => before(l, seat, -off(l, seat, l.tall ? 9 : 8.2));
 
 /** The dealer button, in the middle of its seat, right in front of the cards. */
 export const buttonSpot = (l: TableLayout, seat: number): Vec => before(l, seat, CARD.h / 2 + BUTTON_R + 0.4);

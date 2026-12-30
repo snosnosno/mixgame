@@ -34,7 +34,7 @@ export interface PrepSpots {
 
 /** `again`: in the middle of a hand without a board, clear of the pot and the muck. */
 export function prepSpots(l: TableLayout, again = false): PrepSpots {
-  const tall = l.rz > l.rx;
+  const tall = l.tall;
   const base = { x: 0, z: again ? (tall ? 10 : 1) : tall ? 26 : 17 };
   return {
     base,

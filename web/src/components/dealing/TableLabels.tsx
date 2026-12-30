@@ -88,7 +88,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
       const up = cleared ? [] : s.hands[seat].filter((_, k) => faceUp(s, seat, k));
       const hand = wonWith(seat);
       return (
-        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open || isStud(s.spec) ? "!flex-row gap-1.5" : ""} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
+        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open || isStud(s.spec) ? "!flex-row gap-1.5" : ""} bg-black/65 after:absolute after:left-1/2 after:top-full after:h-[var(--stem,0px)] after:w-px after:bg-white/45 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
           {up.length > 0 && <span className="sr-only">{up.map(prettyCard).join(" ")}</span>}
           {text && <span className="text-gold-300">{text}</span>}

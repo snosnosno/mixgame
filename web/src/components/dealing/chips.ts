@@ -37,16 +37,17 @@ const betColumns = (amount: number) => cluster(cut(fewest(amount), 14));
 const allInColumns = (amount: number) => cluster(cut(handful(amount).flatMap((c) => repeat(KINDS.findIndex((k) => k.value === c.value), c.count)), 14));
 const potColumns = (amount: number) => cluster([3, 2, 1, 0].flatMap((k) => cut(fewest(amount).filter((x) => x === k), 12)));
 
-/** A player's stack keeps some small change: one column of each kind, side by side. */
-function stackColumns(amount: number, out: Vec): Column[] {
+/** A player's stack keeps some small change: one column of each kind, side by side, or two by two where the seats are close together. */
+function stackColumns(amount: number, out: Vec, tall: boolean): Column[] {
   let left = amount;
   return KINDS.map(({ value }, k) => {
     const next = KINDS[k + 1]?.value;
     const odd = next ? (left % next) / value : left / value;
     const n = next && left - odd * value >= next ? odd + next / value : odd;
     left -= n * value;
-    const side = (k - 1.5) * 4.2;
-    return { kinds: repeat(k, n), at: { x: -out.z * side, z: out.x * side } };
+    const side = tall ? ((k % 2) - 0.5) * 4.2 : (k - 1.5) * 4.2;
+    const back = tall ? (Math.floor(k / 2) - 0.5) * 4.1 : 0;
+    return { kinds: repeat(k, n), at: { x: -out.z * side + out.x * back, z: out.x * side + out.z * back } };
   });
 }
 
@@ -201,7 +202,7 @@ export class ChipBank extends Group {
   private columns(key: Key, amount: number): Column[] {
     const [kind, id] = key.split(":");
     const n = Number(id);
-    if (kind === "stack") return stackColumns(amount, this.l.out[n]);
+    if (kind === "stack") return stackColumns(amount, this.l.out[n], this.l.tall);
     if (kind === "bet" || kind === "extra") return this.betLook(n, amount);
     if (kind !== "share") return potColumns(amount);
     const own = standing(this.s, this.l).find((p) => p.seat === n)!;

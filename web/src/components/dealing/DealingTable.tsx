@@ -61,6 +61,9 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
   /** The pots are worked out on the desk instead (`turns`: in which round). */
   const [sums, setSums] = useState<number | null>(null);
 
+  /** The advice to turn the phone was put away. */
+  const [turned, setTurned] = useState(false);
+
   /** Draw games: the stub lies spread to be counted. */
   const [counting, setCounting] = useState(false);
   const canCount = !!state?.draw && state.step === "burn";
@@ -290,6 +293,15 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
           {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen, all: spread.of })} · ${t(spreadTip(spread))}`}
         </p>
       </div>
+      {/* Upright the table is small: there is room below it to say what would help. */}
+      {state && !turned && !atChips && !sumOpen && !DESK.includes(state.step) && (
+        <div data-over data-turn className="absolute inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4rem))] mx-auto hidden w-fit max-w-full items-center gap-1 rounded-full bg-black/55 py-1 pl-4 pr-1 text-[13px] font-semibold text-white/85 max-sm:portrait:flex">
+          <span className="break-keep">{t("dealTurnPhone")}</span>
+          <button type="button" aria-label={t("close")} className="grid size-9 shrink-0 place-items-center rounded-full text-lg leading-none text-white/70" onClick={() => setTurned(true)}>
+            ×
+          </button>
+        </div>
+      )}
       {/* On its side: down here, off the all-ins of the far seats. */}
       {canSum && !sumOpen && (
         <button type="button" data-over className="btn-ghost absolute bottom-2 right-3 hidden bg-black/45 flat:block" onClick={() => setSums(state.turns)}>

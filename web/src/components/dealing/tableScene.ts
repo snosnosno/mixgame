@@ -1,4 +1,4 @@
-import { Group, Raycaster, Scene, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
+import { Fog, Group, Raycaster, Scene, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
 import { betPlace, handSpot, inMiddle, readSpot } from "@/dealing/handSpots";
 import { boardCards, isBoard, type BoardPlace } from "@/dealing/boards";
 import { heldUp, owing, reachable, type DealAction, type DealState, type DealStep, type Place } from "@/dealing/deal";
@@ -111,6 +111,8 @@ export abstract class TableScene {
     this.renderer.setSize(box.width, box.height, false);
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+    // Upright the whole table is only in sight from further off: the haze begins behind it.
+    if (this.scene.fog instanceof Fog) [this.scene.fog.near, this.scene.fog.far] = tall ? [430, 760] : [230, 480];
     if (tall !== this.tall || this.furniture.children.length === 0) {
       this.finishMotions();
       // Chips and open cards are put back where they belong; the hand is empty.
