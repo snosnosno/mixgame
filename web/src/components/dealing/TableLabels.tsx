@@ -88,7 +88,7 @@ export function TableLabels({ s, t, lang }: { s: DealState; t: T; lang: Lang }) 
       const up = cleared ? [] : s.hands[seat].filter((_, k) => faceUp(s, seat, k));
       const hand = wonWith(seat);
       return (
-        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open || isStud(s.spec) ? "!flex-row gap-1.5" : ""} bg-black/65 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
+        <div key={`seat${seat}`} data-at={`${open ? "hand" : "seat"}:${seat}`} className={`${box} ${open || (isStud(s.spec) && !hand) ? "!flex-row gap-1.5" : ""} bg-black/65 after:absolute after:left-1/2 after:top-full after:h-[var(--stem,0px)] after:w-px after:bg-white/45 ${s.table.seats[seat].folded ? "text-white/65" : "text-white"}`}>
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
           {up.length > 0 && <span className="sr-only">{up.map(prettyCard).join(" ")}</span>}
           {text && <span className="text-gold-300">{text}</span>}
@@ -147,7 +147,7 @@ export function PotList({ s }: { s: DealState }) {
   const { t } = useI18n();
   if (s.pots.length < 2 || s.pots.every((p) => p === 0)) return null;
   return (
-    <dl className="pointer-events-none absolute bottom-[4.25rem] left-3 grid grid-cols-[auto_auto] gap-x-2 rounded-lg bg-black/65 px-2 py-1 text-[13px] font-bold leading-tight tabular text-white flat:bottom-2">
+    <dl data-over className="pointer-events-none absolute bottom-[4.25rem] left-3 grid grid-cols-[auto_auto] gap-x-2 rounded-lg bg-black/65 px-2 py-1 text-[13px] font-bold leading-tight tabular text-white flat:bottom-2">
       {s.pots.map((amount, k) =>
         amount === 0 ? null : (
           <Fragment key={k}>

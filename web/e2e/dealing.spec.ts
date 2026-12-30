@@ -819,6 +819,13 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
   await page.getByLabel("상황").selectOption("chips");
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const { desk, left, cut, values } = chipDesk(page);
+  const drag = async (x: number, y: number, way: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + way, y, { steps: 6 });
+    await page.mouse.up();
+  };
+  let apart = false;
   for (let n = 0; n < 10; n++) {
     await expect(page.getByText(`${n + 1}/10`, { exact: true })).toBeVisible();
     const counts = await left();
@@ -840,6 +847,13 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
       await page.mouse.click(x, y);
       await expect(desk).toHaveAttribute("data-open", "");
       await left();
+      // Pulled to the right it comes apart too, and to the left it is squared up first.
+      await drag(x, y, 60);
+      await expect(desk).toHaveAttribute("data-open", "0,0");
+      await left();
+      await drag(x, y, -60);
+      await expect(desk).toHaveAttribute("data-open", "");
+      await left();
       await page.mouse.move(x, y);
       await page.mouse.down();
       await page.mouse.move(x - 60, y, { steps: 4 });
@@ -854,6 +868,24 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
         await page.keyboard.press("ArrowRight");
       }
     }
+    // Every pile can lie spread at the same time.
+    const group = kinds[0] === 25000 ? 4 : 5;
+    if (!apart && n > 1 && counts[0] > 2 * group) {
+      apart = true;
+      const box = (await desk.boundingBox())!;
+      const x = box.x + Number((await desk.getAttribute("data-stacks"))!.split(";")[0].split(",")[0]);
+      const gap = Number(await desk.getAttribute("data-chip")) * 5;
+      await cut(0, 40);
+      await left();
+      const y = box.y + Number((await desk.getAttribute("data-stacks"))!.split(";")[0].split(",")[1]) - 4;
+      const last = Math.ceil(counts[0] / group) - 1;
+      // From the right: a spread pile moves those behind it.
+      for (let k = last - 1; k >= 0; k--) {
+        await drag(x + k * gap, y, 60);
+        await left();
+      }
+      await expect(desk).toHaveAttribute("data-open", Array.from({ length: last }, (_, k) => `0,${last - 1 - k}`).join(";"));
+    }
     const total = kinds.reduce((sum, v, i) => sum + v * counts[i], 0);
     // The third one is wrong.
     await page.keyboard.type(String(n === 2 ? total + 100 : total));
@@ -861,6 +893,7 @@ test("chip counting: ten stacks, cut with the finger or the keyboard, then the r
     await expect(page.locator("p[role=status]")).toContainText(n === 2 ? "정답" : "맞았습니다");
     await page.getByRole("button", { name: n === 9 ? "결과 보기" : "다음", exact: true }).click();
   }
+  expect(apart).toBe(true);
   await expect(page.getByRole("heading", { name: "칩 카운트 결과" })).toBeFocused();
   // Nine of ten: graded, and kept on the records page.
   await expect(page.getByLabel("등급 A")).toBeVisible();

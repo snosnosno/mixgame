@@ -14,9 +14,10 @@ import {
   ShapeGeometry,
   SpotLight,
   TubeGeometry,
+  Vector2,
   Vector3,
 } from "three";
-import { BUTTON_R, buttonSpot, CARD, ZONE, zones, type TableLayout } from "@/dealing/layout";
+import { BUTTON_R, rim, buttonSpot, CARD, ZONE, zones, type TableLayout } from "@/dealing/layout";
 import type { Vec } from "@/dealing/pitch";
 import { chipFace, deckEdge, felt, grain } from "./textures";
 
@@ -28,15 +29,13 @@ class Ring extends Curve<Vector3> {
     super();
   }
   getPoint(t: number, out = new Vector3()) {
-    const a = t * Math.PI * 2;
-    return out.set(Math.cos(a) * this.rx, 0, Math.sin(a) * this.rz);
+    const { x, z } = rim(this.rx, this.rz, t * Math.PI * 2);
+    return out.set(x, 0, z);
   }
 }
 
 function ellipse(rx: number, rz: number) {
-  const s = new Shape();
-  s.absellipse(0, 0, rx, rz, 0, Math.PI * 2, false);
-  return s;
+  return new Shape(Array.from({ length: 240 }, (_, i) => rim(rx, rz, (i / 240) * Math.PI * 2)).map(({ x, z }) => new Vector2(x, z)));
 }
 
 /** Felt, wooden racetrack, padded rail and the dark floor around it. `marks`: the places printed on the cloth. */
@@ -78,7 +77,7 @@ export function buildTable(l: TableLayout, marks: readonly Vec[] = zones(l)): Gr
 /** One shaded lamp low over the table, so cards and chips throw real shadows, and a little fill. */
 export function buildLights(l: TableLayout): Group {
   const lights = new Group();
-  const lamp = new SpotLight("#ffe6c4", 3.3, 0, l.rx > 60 ? 0.78 : 0.62, 1, 0);
+  const lamp = new SpotLight("#ffe6c4", 3.3, 0, 0.78, 1, 0);
   lamp.position.set(-l.rx * 0.22, 128, -l.rz * 0.25);
   lamp.target.position.set(0, 0, l.rz * 0.1);
   lamp.castShadow = true;

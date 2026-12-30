@@ -3,8 +3,8 @@ import { createRng } from "@/poker/core/rng";
 import { boardCards } from "./boards";
 import { expectedAction, nextSeat, perform, startDeal, type DealAction, type DealState } from "./deal";
 import { dealHand } from "./scenario";
-import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, tableLayout } from "./layout";
-import { aimAt, distance, landing, PITCH_SPEED, placeAt, releaseVelocity, slide, slideTime } from "./pitch";
+import { betSpot, boardSpot, boardTarget, burnSpot, burnTarget, BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, FRONT_RADIUS, muckTarget, potTarget, seatAt, seatTargets, stackSpot, outness, tableLayout } from "./layout";
+import { aimAt, distance, landing, PITCH_SPEED, pitchAt, placeAt, releaseVelocity, slide, slideTime } from "./pitch";
 import { getVariant } from "@/poker/variants/registry";
 
 const HOLDEM = getVariant("nlhe");
@@ -156,7 +156,7 @@ describe("pitching", () => {
           for (const t of [potTarget(l), muckTarget(l)]) expect(distance(p, t)).toBeGreaterThan(t.radius);
         });
         expect(seatAt(l, l.front)).toBeNull();
-        expect(l.pots.every((p) => Math.hypot(p.x / l.rx, p.z / l.rz) < 0.93 && p.x < 0)).toBe(true);
+        expect(l.pots.every((p) => outness(l, p) < 0.93 && p.x < 0)).toBe(true);
       }
   });
 
@@ -178,6 +178,34 @@ describe("pitching", () => {
         expect(at(1, 0.55).how).toBe("wide");
       }
     }
+  });
+
+  it("a throw roughly at the seat a card is due at goes there; at another seat or at nobody it is wrong", () => {
+    for (const tall of [true, false])
+      for (let players = 2; players <= 8; players++) {
+        const l = tableLayout(players, tall);
+        const line = l.seats.map((p) => Math.atan2(p.x - l.deck.x, l.deck.z - p.z));
+        const thrown = (a: number, due: number | null) => pitchAt(l.deck, { x: Math.sin(a) * 900, z: -Math.cos(a) * 900 }, seatTargets(l), due, tall);
+        for (let due = 0; due < players; due++) {
+          expect(thrown(line[due], due)).toMatchObject({ place: due });
+          for (const other of [due - 1, due + 1].filter((i) => i >= 0 && i < players)) {
+            // Straight at the neighbour: that is where it goes, and the rules call it a mistake.
+            expect(thrown(line[other], due)).toMatchObject({ place: other });
+            // Two thirds of the way over is helped back, but not called good.
+            if (Math.abs(line[other] - line[due]) < 0.8) expect(thrown(line[due] + (line[other] - line[due]) * 0.66, due)).toMatchObject({ place: due, landing: { how: "wide" } });
+          }
+        }
+        for (const a of [Math.PI, line[0] - 0.7, line[players - 1] + 0.7]) expect(thrown(a, 0)).toEqual({ wild: true });
+        expect(thrown(line[0], null)).toMatchObject({ place: 0 });
+      }
+  });
+
+  it("a card thrown where nobody sits is a mistake, and comes back", () => {
+    const s = until(dealHand(HOLDEM, 6, "showdown", "wild"), "deal");
+    const seat = (expectedAction(s) as { to: number }).to;
+    const r = perform(s, { type: "card", to: seat, wild: true });
+    expect(r.mistake).toBe("wrongWay");
+    expect(r.state.hands).toEqual(s.hands);
   });
 
   it("throwing back towards the dealer is aimed at nobody", () => {

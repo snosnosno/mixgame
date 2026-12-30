@@ -10,7 +10,7 @@ import { keep } from "./drawPlayers";
 import { byHand, noteOf, report } from "./report";
 import { dealHand, kindOf, playOut, SCENARIOS } from "./scenario";
 import { halfName } from "./cut";
-import { BUTTON_R, buttonSpot, CARD, laidSpot, looseSpot, stubSpot, tableLayout } from "./layout";
+import { BUTTON_R, buttonSpot, CARD, laidSpot, looseSpot, stubSpot, outness, tableLayout } from "./layout";
 import { distance } from "./pitch";
 import { PREP, riffled } from "./shuffle";
 import { wins } from "./winners";
@@ -222,7 +222,7 @@ describe("at the table", () => {
             const at = [0, 1, 2, 3, 4].map((k) => looseSpot(l, seat, k));
             const name = `${tall ? "tall" : "wide"} ${players} ${button} ${seat}`;
             for (const p of at) {
-              expect(Math.hypot(p.x / l.rx, p.z / l.rz), name).toBeLessThan(0.9);
+              expect(outness(l, p), name).toBeLessThan(0.9);
               expect(distance(p, l.muck), name).toBeGreaterThan(9);
               expect(distance(p, l.pots[0]), name).toBeGreaterThan(7);
             }
@@ -235,7 +235,7 @@ describe("at the table", () => {
     for (const tall of [true, false]) {
       const l = tableLayout(6, tall, 0, 0);
       expect(distance(l.apart, l.muck)).toBeGreaterThan(CARD.h + 2);
-      expect(Math.hypot(l.apart.x / l.rx, l.apart.z / l.rz)).toBeLessThan(0.9);
+      expect(outness(l, l.apart)).toBeLessThan(0.9);
       for (let k = 0; k < 5; k++) expect(l.deck.z - laidSpot(l, k).z).toBeGreaterThan(CARD.h + 2);
     }
   });
@@ -246,7 +246,7 @@ describe("at the table", () => {
         const l = tableLayout(6, tall, 0, 0);
         const spots = Array.from({ length: n }, (_, k) => stubSpot(l, k, n));
         spots.forEach((p, k) => {
-          for (const dx of [-1, 1]) expect(Math.hypot((p.x + (dx * CARD.w) / 2) / l.rx, (p.z + CARD.h / 2) / l.rz), `${tall} ${n} ${k}`).toBeLessThan(1);
+          for (const dx of [-1, 1]) expect(outness(l, { x: p.x + (dx * CARD.w) / 2, z: p.z + CARD.h / 2 }), `${tall} ${n} ${k}`).toBeLessThan(1);
           expect(p.z - CARD.h / 2).toBeGreaterThan(l.burn.z + CARD.h / 2);
           const next = spots[k + 1];
           if (next && next.z === p.z && k % 5 === 4) expect(next.x - p.x).toBeGreaterThan(2 * (spots[1].x - spots[0].x));

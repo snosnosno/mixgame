@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { expectedAction, perform, withPrep, type DealAction, type DealState } from "./deal";
-import { tableLayout } from "./layout";
+import { outness, tableLayout } from "./layout";
 import { along, arcPath, draw, evenGap, follow, judge, movePath, ribbonPose, startPath, type Path } from "./ribbon";
 import { dealHand, playOut } from "./scenario";
 import { ACROSS, DOWN, pilePose, PREP, prepSpots, riffled, rifflePose, rub, stripSpot, washed, type Pose } from "./shuffle";
@@ -58,7 +58,7 @@ describe("getting the deck ready", () => {
 
     it(`the half circle lies on the table face up, tops outward, and turns over whole (${tall ? "phone" : "wide"})`, () => {
       for (const p of laid(-99)) {
-        expect(Math.hypot(p.x / l.rx, p.z / l.rz)).toBeLessThan(0.95);
+        expect(outness(l, p)).toBeLessThan(0.95);
         expect(Math.abs(p.roll)).toBeLessThan(0.1);
         // The top edge of a card points away from the middle of the circle.
         expect(-Math.sin(p.yaw) * p.x - Math.cos(p.yaw) * (p.z - s.arc.z)).toBeGreaterThan(s.arc.r * 0.95);
@@ -84,7 +84,7 @@ describe("getting the deck ready", () => {
       };
       const all = run(8, s.wash.rx * 0.9);
       expect(washed(all.moved)).toBe(true);
-      for (const p of all.poses) expect(Math.hypot(p.x / l.rx, p.z / l.rz)).toBeLessThan(0.95);
+      for (const p of all.poses) expect(outness(l, p)).toBeLessThan(0.95);
       expect(washed(run(8, 4).moved)).toBe(false);
     });
   }
@@ -143,7 +143,7 @@ describe("the spread follows the hand", () => {
     const wide = prepSpots(tableLayout(6, false));
     const tall = tableLayout(6, true);
     const moved = movePath(drawn(60, (u) => ({ x: -wide.arc.r + u * 80, z: wide.arc.z - u * 8 })), wide.arc, s.arc, tall);
-    for (const p of moved.points) expect(Math.hypot(p.x / tall.rx, p.z / tall.rz)).toBeLessThan(0.861);
+    for (const p of moved.points) expect(outness(tall, p)).toBeLessThan(0.901);
     expect(deck.every((i) => Number.isFinite(ribbonPose(moved, i, evenGap(moved), 9).x))).toBe(true);
     const loop = drawn(90, (u) => ({ x: -Math.cos(u * 2 * Math.PI) * 18, z: 24 - Math.sin(u * 2 * Math.PI) * 18 }));
     expect(follow(loop, { x: -6, z: 24 }, 0)).toBeLessThan(26);

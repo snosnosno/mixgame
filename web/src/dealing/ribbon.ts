@@ -1,4 +1,4 @@
-import { CARD, type TableLayout } from "./layout";
+import { CARD, outness, type TableLayout } from "./layout";
 import { distance, type Vec } from "./pitch";
 import { DOWN, FULL, type Pose, type PrepSpots } from "./shuffle";
 
@@ -65,7 +65,7 @@ export function arcPath({ arc }: PrepSpots, part = 1): Path {
 
 /** The nearest place on the cloth where a card does not hang over the rail. */
 export function onCloth(l: TableLayout, p: Vec): Vec {
-  const out = Math.max(Math.hypot(p.x / l.rx, p.z / l.rz) / 0.86, 1);
+  const out = Math.max(outness(l, p) / 0.9, 1);
   return { x: p.x / out, z: p.z / out };
 }
 

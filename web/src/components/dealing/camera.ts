@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { CARD, type TableLayout } from "@/dealing/layout";
+import { CARD, stackSpot, type TableLayout } from "@/dealing/layout";
 import type { Vec } from "@/dealing/pitch";
 import { prepSpots } from "@/dealing/shuffle";
 
@@ -54,18 +54,18 @@ const CHIPS = { angle: 0.86, tall: { low: 190, high: 100 }, flat: { low: 122, hi
 
 /** `hands`: what has to be seen to read the shown hands and push the pots. `height`: of the screen (px). */
 export function buildViews(l: TableLayout, aspect: number, height: number, tall: boolean, hands: readonly Vec[], chips: readonly Vec[]): Views {
-  const angle = tall ? 0.98 : 0.8;
+  const angle = tall ? 1.12 : 0.8;
   const s = prepSpots(l);
   const prep = fit([{ x: -s.arc.r - 2, z: s.arc.z }, { x: s.arc.r + 2, z: s.arc.z }, { x: 0, z: s.arc.z - s.arc.r }, s.cut, s.base], aspect, angle + 0.05);
   // A phone on its side has buttons in the upper corners: the hands stay under them.
   const under = aspect > 1.7 && hands.length > 0 ? [{ x: 0, z: Math.min(...hands.map((h) => h.z)) - 4 }] : [];
-  const seats = l.seats.map((s, i) => ({ x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 }));
+  const seats = l.seats.map((s, i) => (l.stud && tall ? stackSpot(l, i) : { x: s.x + l.out[i].x * 7, z: s.z + l.out[i].z * 7 }));
   const flat = height <= FLAT;
   // On its side, the far seats stay under the buttons in the upper corners.
-  const table = fit([...seats, l.deck], aspect, angle, flat ? [-0.92, 1 - (2 * UNDER) / height] : undefined);
+  const table = fit([...seats, l.deck], aspect, angle, flat ? [-0.92, 1 - (2 * UNDER) / height] : tall ? [-0.8, 0.56] : undefined);
   // The pad lies over the near half: every bet and the pot stay above it, to be added up. On a wide screen it lies beside the pot.
   const low = Math.min(height <= SHORT.height ? SHORT.low : aspect * height >= WIDE.width ? WIDE.low : PAD.low, height - PAD.high - LEAST);
-  const pad = tall ? fit([...seats, ...hands, l.pots[0]], aspect, angle - 0.2, [(2 * low) / height - 1, 1 - (2 * PAD.high) / height]) : table;
+  const pad = tall ? fit([...seats, ...hands, l.pots[0]], aspect, angle - 0.34, [(2 * low) / height - 1, 1 - (2 * PAD.high) / height]) : table;
   const edge = flat ? CHIPS.flat : CHIPS.tall;
   const near = chips.length > 0 ? fit(chips, aspect, CHIPS.angle, [(2 * edge.low) / height - 1, 1 - (2 * edge.high) / height]) : table;
   return { prep, pad, table, chips: near, hands: fit([...l.board, ...l.board2, ...hands, ...under], aspect, angle + 0.12), board: fit([...l.board, ...l.board2, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
