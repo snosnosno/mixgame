@@ -87,14 +87,16 @@ export function TableChips({ s, rows, row, act, pass }: { s: DealState; rows: re
       ) : (
         <>
           <p className="break-keep text-center text-sm text-balance text-white/90 flat:text-[13px] flat:leading-tight">{how}</p>
-          <button type="button" className="btn-primary w-full" disabled={cutOff(rows) === 0} onClick={() => (change ? act({ type: "change", seat: s.over!.seat, amount: cutOff(rows) }) : done())}>
-            {t(change ? "chipGive" : "chipSplitDone")}
-          </button>
-          {change && (
-            <button type="button" className="btn-ghost w-full" onClick={pass}>
-              {t("dealPass")}
+          <div className="flex flex-col gap-2 flat:flex-row">
+            <button type="button" className="btn-primary w-full" disabled={cutOff(rows) === 0} onClick={() => (change ? act({ type: "change", seat: s.over!.seat, amount: cutOff(rows) }) : done())}>
+              {t(change ? "chipGive" : "chipSplitDone")}
             </button>
-          )}
+            {change && (
+              <button type="button" className="btn-ghost w-full" onClick={pass}>
+                {t("dealPass")}
+              </button>
+            )}
+          </div>
         </>
       )}
       {/* The stack just worked on, and what each pile has now. */}

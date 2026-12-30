@@ -1,7 +1,7 @@
 import { Group, Raycaster, Scene, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
 import { betPlace, handSpot, inMiddle, readSpot } from "@/dealing/handSpots";
 import { boardCards, isBoard, type BoardPlace } from "@/dealing/boards";
-import { owing, reachable, type DealAction, type DealState, type DealStep, type Place } from "@/dealing/deal";
+import { heldUp, owing, reachable, type DealAction, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { isDraw } from "@/dealing/draw";
 import { guide } from "@/dealing/guide";
 import { standing } from "@/dealing/cut";
@@ -203,8 +203,8 @@ export abstract class TableScene {
     const { prep, step, shown } = this.state;
     if (this.reshuffle) return "board";
     if (prep < PREP.length) return "prep";
-    // Without a board there is nothing there: the players stay in sight.
-    if (CLOSE.includes(step) && !this.layout.bare) return "board";
+    // Without a board there is nothing there: the players stay in sight. So do they while something of theirs is still to be done.
+    if (CLOSE.includes(step) && !this.layout.bare && heldUp(this.state).length === 0) return "board";
     if (step === "potSize") return "pad";
     return (step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
   }

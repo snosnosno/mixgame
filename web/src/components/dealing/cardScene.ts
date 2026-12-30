@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { DRAWING, muckCards, type Scoop } from "@/dealing/draw";
-import type { DealAction, DealOutcome, Place } from "@/dealing/deal";
+import { undone, type DealAction, type DealOutcome, type Place } from "@/dealing/deal";
 import { cardsForBoards, isBoard, lastBoard } from "@/dealing/boards";
 import { handSpot } from "@/dealing/handSpots";
 import { CARD, stubSpot } from "@/dealing/layout";
@@ -25,8 +25,6 @@ const HOME_MS = 420;
 export abstract class CardScene extends TableScene {
   /** Tells the hand what the dealer did. */
   protected abstract run(a: DealAction): DealOutcome;
-  /** Does what the dealer left lying before `a`. */
-  protected abstract tidy(a: DealAction): void;
 
   /** A hand taken up again: every card is put where it lay. */
   protected restore() {
@@ -44,9 +42,9 @@ export abstract class CardScene extends TableScene {
         if (open) this.faces.load([code]);
       }
     };
-    // The last fold may still lie in front of its player.
+    // Folded cards may still lie in front of their players.
     const folding = s.step === "muck" ? s.street[s.street.length - 1].seat : null;
-    const mucked = s.hands.map((_, i) => s.table.seats[i].folded && i !== folding);
+    const mucked = s.hands.map((_, i) => s.table.seats[i].folded && i !== folding && !s.lying.includes(i));
     put(s.draw?.dead ?? [], "muck");
     s.hands.forEach((hand, i) => put(hand, mucked[i] ? "muck" : i));
     put(s.burns, "burn");
@@ -59,7 +57,7 @@ export abstract class CardScene extends TableScene {
       for (const place of ["board", "board2"] as const) put(s[place], place, !(flopping && s[place].length <= 3 && place === this.pileOn && (s.step !== "flop" || s[place].length < 3)));
       this.pile = this.cardsAt(this.pileOn).slice(0, 3);
       this.pileAt = s.step === "flop" || s.step === "flip" ? (this.pile.length === 3 && s.step === "flop" ? FLIP + SPREAD : 0) : s.step === "spread" ? FLIP : FLIP + SPREAD;
-      if (s.step === "place") this.front = this.cardsAt(lastBoard(s)).at(-1)!;
+      if (s.step === "place" || s.unplaced) this.front = this.cardsAt(lastBoard(s)).at(-1)!;
       // The cards still to come to the middle, once everybody has their hand.
       const left = Math.max(s.players * s.spec.holeCards - s.hands.reduce((n, h) => n + h.length, 0), 0);
       this.faces.load([...s.stub.slice(left, left + cardsForBoards(s.spec)), ...[...this.placed].flatMap(([c, p]) => (isBoard(p) ? [c.code] : []))]);
@@ -163,7 +161,6 @@ export abstract class CardScene extends TableScene {
 
   /** A new card is laid down in front of the dealer; when it is not time for that, it goes back. */
   protected lay(card: Card3D) {
-    this.tidy({ type: "lay" });
     const k = this.cardsAt("laid").length;
     if (this.run({ type: "lay" }).mistake) return this.takeBack(card);
     this.placed.set(card, "laid");
@@ -186,14 +183,16 @@ export abstract class CardScene extends TableScene {
   /** What a player threw in is taken in, beside the muck; false when that is wrong. */
   protected takeIn(seat: number, muck: boolean): boolean {
     const cards = this.cardsAt(`loose:${seat}`);
-    if (this.run({ type: "apart", seat, ...(muck && { muck }) }).mistake) return false;
-    this.toPile(cards, "apart");
+    const { state, mistake } = this.run({ type: "apart", seat, ...(muck && { muck }) });
+    if (mistake) return false;
+    // After the draw all of them may go into the muck at once.
+    if (muck && state.draw!.out.length === 0) this.toPile([...this.cardsAt("apart"), ...cards]);
+    else this.toPile(cards, "apart");
     return true;
   }
 
   /** The draw is over: its discards go into the muck. */
   protected merge(): boolean {
-    this.tidy({ type: "merge" });
     const cards = this.cardsAt("apart");
     if (this.run({ type: "merge" }).mistake) return false;
     this.toPile(cards);
@@ -247,7 +246,7 @@ export abstract class CardScene extends TableScene {
 
   /** Draw games: the cards under the finger that are picked up together. `n`: the seat that threw them in. */
   protected bunchAt(p: Vec): { what: Bunch; n: number; cards: Card3D[] } | null {
-    if (!this.drawing) return null;
+    if (!this.drawing && !undone(this.state).some(({ chore }) => chore === "discard" || chore === "merge")) return null;
     const bunches = [
       ...(["laid", "apart"] as const).map((what) => ({ what, n: 0, cards: this.cardsAt(what) })),
       ...this.state.hands.map((_, n) => ({ what: "loose" as const, n, cards: this.cardsAt(`loose:${n}`) })),
@@ -297,10 +296,7 @@ export abstract class CardScene extends TableScene {
       button: () => this.button,
       state: () => this.state,
       move: (ms, step, end) => this.move(ms, step, end),
-      perform: (a) => {
-        this.tidy(a);
-        return this.run(a).mistake === null;
-      },
+      perform: (a) => this.run(a).mistake === null,
       home: (card, n) => this.home(card, n),
     });
     this.scene.add(this.stage);

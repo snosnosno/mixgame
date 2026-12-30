@@ -13,7 +13,7 @@ export type Stage = "shuffle" | "ante" | "deal" | (typeof STREETS)[number] | "pr
 export interface Note {
   stage: Stage;
   why?: DealMistake;
-  /** A chore that was left out. It is no mistake and costs no point. */
+  /** A chore that was put off: a mistake too, but the hand went on. */
   left?: Chore;
   helped?: boolean;
   skipped?: boolean;
@@ -24,7 +24,7 @@ export interface StageReport {
   stage: Stage;
   /** Each kind of mistake once, with how often it was made. */
   mistakes: { why: DealMistake; count: number }[];
-  /** Each chore that was left out, with how often. */
+  /** Each chore that was put off, with how often. */
   left?: { chore: Chore; count: number }[];
   helped: boolean;
   skipped: boolean;
@@ -102,10 +102,13 @@ export function report(notes: readonly Note[]): StageReport[] {
   });
 }
 
+/** Wrong moves, and chores put off. */
+export const mistakesIn = ({ mistakes, left = [] }: StageReport) => [...mistakes, ...left].reduce((n, m) => n + m.count, 0);
+
 /** The hand as a score: a point for each stage done by hand without a mistake. Skipped stages don't count. */
 export function handScore(stages: readonly StageReport[]): { score: number; total: number } {
   const done = stages.filter((s) => !s.skipped);
-  return { score: done.filter((s) => !s.helped && s.mistakes.length === 0).length, total: done.length };
+  return { score: done.filter((s) => !s.helped && mistakesIn(s) === 0).length, total: done.length };
 }
 
 export const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;

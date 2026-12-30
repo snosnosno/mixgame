@@ -146,8 +146,8 @@ describe("the showdown with the bets still out", () => {
     const s = showAll(start);
     expect([s.step, takesAll(s)]).toEqual(["collect", null]);
     const seat = live(s.table)[0];
-    expect(perform(s, { type: "push", pot: 0, seat }).mistake).toBe("splitFirst");
-    expect(perform(s, { type: "award", seats: [seat], seat }).mistake).toBe("splitFirst");
+    expect(perform(s, { type: "push", pot: 0, seat }).mistake).toBe("collectFirst");
+    expect(perform(s, { type: "award", seats: [seat], seat }).mistake).toBe("collectFirst");
     expect(does(s, expectedAction(s)!).step).toBe("split");
     expect(ending(playOut(s))).toEqual(ending(playOut(start)));
   });
@@ -158,7 +158,7 @@ describe("the showdown with the bets still out", () => {
     const start = find("showdown", halved, PLO8);
     const s = showAll(start);
     expect([s.step, takesAll(s)]).toEqual(["collect", null]);
-    expect(perform(s, { type: "halve", pot: 0, shares: [0, 0] }).mistake).toBe("wrongSplit");
+    expect(perform(s, { type: "halve", pot: 0, shares: [0, 0] }).mistake).toBe("collectFirst");
     expect(does(s, expectedAction(s)!).step).toBe("halve");
     expect(ending(playOut(s))).toEqual(ending(playOut(start)));
 

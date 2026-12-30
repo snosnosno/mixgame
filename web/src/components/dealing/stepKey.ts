@@ -1,7 +1,7 @@
 import type { MessageKey } from "@/i18n/messages";
 import type { Chore, DealMistake, DealState } from "@/dealing/deal";
 import { live } from "@/dealing/betting";
-import { allIn, byBoard, takesAll } from "@/dealing/deal";
+import { allIn, byBoard, heldUp, takesAll } from "@/dealing/deal";
 import { cardsOut, lastBoard, nextBoard, type BoardNo } from "@/dealing/boards";
 import type { Stage } from "@/dealing/report";
 import { isDraw } from "@/dealing/draw";
@@ -44,14 +44,18 @@ export function mistakeKey(why: DealMistake, spec: VariantSpec): MessageKey {
   return `dealMistake_${why}${RAZZ_WHY.includes(why) && directionOf(spec) === "low" ? "Razz" : ""}` as MessageKey;
 }
 
-/** What the dealer is told off with for leaving a chore out. */
+/** What the dealer is told off with for putting a chore off. */
 export const choreKey = (chore: Chore): MessageKey => `dealWarn_${chore}`;
+
+/** The same chore in the list of what is still to be done. */
+export const undoneKey = (chore: Chore) => `dealLeft_${chore}` as MessageKey;
 
 const isStreet = (stage: Stage): stage is Extract<Stage, `street${number}`> => stage.startsWith("street");
 export const stageKey = (stage: Stage): MessageKey => (isStreet(stage) ? stage : `dealStage_${stage}`);
 
 /** What to tell the dealer. Whether the betting is over, and whose chips were not called, is for them to see. */
 export function dealStepKey(s: DealState): MessageKey {
+  if (heldUp(s).length > 0) return "dealStep_left";
   switch (s.step) {
     case "bet":
       return !isStud(s.spec) || s.street.length > 0 ? "dealStep_bet" : studRound(s) === 0 ? "dealStep_bringIn" : "dealStep_first";

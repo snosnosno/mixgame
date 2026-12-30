@@ -60,7 +60,7 @@ describe("the cards of a hand", () => {
       [s, { type: "card", to: (seat + 1) % 6 }, "wrongSeat"],
       [s, { type: "card", to: "burn" }, "dealFirst"],
       [s, { type: "card", to: "board" }, "dealFirst"],
-      [until(s, "tap"), { type: "card", to: "board" }, "burnFirst"],
+      [until(s, "tap"), { type: "card", to: "board" }, "tapFirst"],
       [until(s, "burn"), { type: "card", to: "board" }, "burnFirst"],
       [until(s, "turn"), { type: "card", to: "burn" }, "alreadyBurned"],
       [perform(until(s, "turn"), { type: "card", to: "board", front: true }).state, { type: "card", to: "burn" }, "notClosed"],

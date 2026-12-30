@@ -62,12 +62,11 @@ describe("a stud hand", () => {
   it("starts with the antes, also after the shuffle", () => {
     const s = hand(deck);
     expect(expectedAction(s)).toEqual({ type: "collect", seats: [0, 1, 2] });
-    expect(perform(s, { type: "card", to: 0 })).toMatchObject({ mistake: null, skipped: ["ante"], state: { step: "deal", pots: [300] } });
-    expect(perform(s, { type: "card", to: 1 }).mistake).toBe("wrongSeat");
+    expect(perform(s, { type: "card", to: 0 })).toEqual({ state: s, mistake: "anteFirst" });
     expect(perform(withPrep(s), { type: "prep", move: "skip" }).state.step).toBe("ante");
     const dealt = perform(s, expectedAction(s)!).state;
     expect([dealt.step, dealt.pots]).toEqual(["deal", [300]]);
-    expect(perform(perform(s, { type: "collect", seats: [1] }).state, { type: "card", to: 0 }).state.pots).toEqual([300]);
+    expect(perform(perform(s, { type: "collect", seats: [1] }).state, { type: "card", to: 0 }).mistake).toBe("anteFirst");
   });
 
   it("is brought in by the lowest door card, clubs first; in razz by the highest", () => {
