@@ -31,6 +31,7 @@ import { cutShares, halveShares, nextParts, nextToShow, openBoard, openPot, payo
  * burned and everybody still in gets one more. The cards showing decide who acts first. There is no board and no button.
  * All in: the hands are opened, the 7th card still comes face down, and is opened last (user decision 2026-12-29).
  * A fold that ends the betting: its chips come in with all the other bets (user decision 2026-12-29).
+ * Big blind ante (`bigAnte`): the big blind pays an ante for the whole table. It comes in before the cards, and the blinds are shown once it is in.
  * Draw games (draw.ts): after each round of betting everybody says how many cards they change; one is burned, and player by player
  * the new cards are laid down and given and the old ones taken in. There is no board. Too few cards left: burns, then the muck, are shuffled in first.
  * At a real table (`real`) a bet or raise is read out before the next player acts. It can be put off like a chore, but not made up for.
@@ -137,6 +138,10 @@ export interface DealState {
   readonly front: readonly number[];
   /** What each seat has in the pot. */
   readonly paid: readonly number[];
+  /** The big blind's ante is still to come in. */
+  readonly bigAnte: boolean;
+  /** An ante that one player paid for all: in the main pot, but nobody's bet. */
+  readonly dead: number;
   /** Chips in each pot in the middle, main pot first. */
   readonly pots: readonly number[];
   /** Making the pots: how much of each bet goes into the last one. Null until the bets are cut, and in every other step. */
@@ -194,7 +199,7 @@ export interface DealState {
 }
 
 /** Nothing is put off. */
-export const NOTHING_LEFT = { lying: [], back: null, late: null, unplaced: false, moved: false, reads: 0, beaten: [], killed: [], surprise: null, exposed: [] } as const satisfies Partial<DealState>;
+export const NOTHING_LEFT = { lying: [], back: null, late: null, unplaced: false, moved: false, reads: 0, beaten: [], killed: [], surprise: null, exposed: [], bigAnte: false, dead: 0 } as const satisfies Partial<DealState>;
 
 export interface DealOutcome {
   state: DealState;
@@ -209,6 +214,8 @@ export interface DealSetup {
   deck?: readonly string[];
   /** Limit games only, where they have to be given. */
   stakes?: LimitStakes;
+  /** The big blind pays an ante for the table. */
+  bigAnte?: boolean;
 }
 
 export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: DealSetup = {}): DealState {
@@ -222,6 +229,10 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
   // An ante is no part of a bet: it is only ever in front of the player and in the pot.
   const front = table.seats.map((s) => (stud ? stakes!.ante : s.committed));
   const none = front.map(() => 0);
+  const bigAnte = !stud && setup.bigAnte === true;
+  const big = (smallBlind(players, button) + 1) % players;
+  // The blinds are put out once the ante is in. Which counts first (TDA RP-11) only matters to a player too short for both, and nobody here is.
+  const out = bigAnte ? front.map((_, i) => (i === big ? BLINDS.big : 0)) : front;
   return {
     spec,
     players,
@@ -235,10 +246,10 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
     burns: [],
     board: [],
     board2: [],
-    step: stud ? "ante" : "deal",
+    step: stud || bigAnte ? "ante" : "deal",
     prep: PREP.length,
-    stacks: front.map((f, i) => (setup.stacks?.[i] ?? 100 * (stakes?.big ?? BLINDS.big)) - f),
-    front,
+    stacks: out.map((f, i) => (setup.stacks?.[i] ?? 100 * (stakes?.big ?? BLINDS.big)) - f),
+    front: out,
     paid: none,
     pots: [],
     cut: null,
@@ -259,11 +270,12 @@ export function startDeal(spec: VariantSpec, players: number, rng: Rng, setup: D
     won: [],
     swept: [],
     ...NOTHING_LEFT,
+    bigAnte,
   };
 }
 
 /** What comes after the shuffle. */
-const firstStep = (s: Pick<DealState, "spec" | "draw">): DealStep => (isStud(s.spec) ? "ante" : s.draw && s.draw.round > 0 ? "burn" : "deal");
+const firstStep = (s: Pick<DealState, "spec" | "draw" | "bigAnte">): DealStep => (isStud(s.spec) || s.bigAnte ? "ante" : s.draw && s.draw.round > 0 ? "burn" : "deal");
 
 /** The same hand with the deck still to be spread, washed and shuffled. What is dealt was settled before: the shuffle is for the hands. */
 export const withPrep = (s: DealState): DealState => ({ ...s, prep: 0, step: PREP[0] });
@@ -846,6 +858,11 @@ function giveBack(s: DealState): DealState {
 function collect(s: DealState, seats: readonly number[]): DealState {
   if (s.step === "pots") return collectCut(s, seats);
   const take = (i: number) => (seats.includes(i) ? s.front[i] : 0);
+  if (s.bigAnte) {
+    const blinds = s.table.seats.map((t) => t.committed);
+    const ante = s.front.reduce((a, b) => a + b, 0);
+    return { ...s, bigAnte: false, dead: ante, pots: [ante], front: blinds, stacks: s.stacks.map((v, i) => v - blinds[i]), step: "deal" };
+  }
   const next = { ...s, paid: s.paid.map((p, i) => p + take(i)), front: s.front.map((f, i) => f - take(i)) };
   const taken = seats.reduce((n, i) => n + s.front[i], 0);
   const pots = s.pots.length > 0 ? s.pots : [0];

@@ -10,7 +10,7 @@
 | 3 | 쇼다운에서 패를 읽고 진 패를 먹 처리 | 이 문서 |
 | 4 | 플레이어 돌발(차례 어김, 말없이 낸 칩) | 이 문서 |
 | 5 | 미스딜과 노출된 카드 | 이 문서 |
-| 6 | 연속 핸드와 BB 앤티 | |
+| 6 | 연속 핸드와 BB 앤티 | 이 문서 |
 
 ## 1. 실전 모드
 
@@ -64,9 +64,18 @@
 - 카드 순서를 미리 맞춰 두어, 판의 진행과 결과는 돌발이 없을 때와 같다.
 - 내지 않은 것: 플랍을 네 장 깔거나 카드를 너무 일찍 연 경우(TDA 41), 카드가 모자라거나 많은 경우. 딜러가 직접 낸 실수를 앱이 막고 있어 지금 방식에 맞지 않는다.
 
+## 6. 연속 핸드와 BB 앤티
+
+- 실전 모드에서 "새 핸드"를 누르면 같은 테이블이 이어진다. 버튼은 지난 판에서 옮긴 자리, 스택은 지난 판이 끝난 그대로다. 인원을 바꾸거나 실전 모드를 끄면 새 테이블이다. 판을 시작할 때 드는 크레딧은 그대로다.
+- 10BB(2,000)가 안 남은 자리와 100,000을 넘긴 자리는 새 플레이어로 바뀐다. 올인·사이드팟 상황에서는 짧은 스택이 둘이 되도록 다른 플레이어가 앉는다. 그래도 고른 상황이 안 나오면 새 테이블로 시작한다. 리밋 종목은 핸드마다 스테이크가 달라 이어지지 않는다.
+- BB 앤티: 노리밋(홀덤, 노리밋 드로우)에서 빅 블라인드가 200을 앤티로 낸다. 카드를 돌리기 전에 팟으로 모은다. 블라인드는 앤티를 모은 뒤에 보인다. 어느 쪽을 먼저 내는지는(TDA RP-11, 해마다 바뀜) 둘 다 낼 수 없는 짧은 스택에서만 문제가 되고, 여기서는 나오지 않는다.
+- 앤티는 누구의 벳도 아니어서 사이드팟 계산에서 빼고 메인 팟에만 넣는다(`dead`). 미스딜이 나도 팟에 그대로 둔다.
+- 팟리밋은 앤티가 팟 벳 계산을 헷갈리게 하고, 숏덱은 앤티 방식이 따로 있어 넣지 않았다.
+- 블라인드 레벨은 오르지 않는다. 이 절의 숫자와 범위는 모두 Claude가 정했고 사용자 확인 전이다.
+
 ## 코드
 
-순수 로직은 `web/src/dealing/announce.ts`와 `deal.ts`의 `announce` 단계, 펼친 칩의 자리는 `betLay.ts`, 칩을 만지는 장면은 `components/dealing/betStage.ts`, 패 읽기는 `reading.ts`와 `deal.ts`의 `read`, `kill` 단계, 돌발은 `surprise.ts`와 `rule`, `early` 단계, 뒤집힌 카드는 `flash`, `redo`, `swap` 단계, 화면은 `components/dealing/AnnounceTask.tsx`, `SurpriseTask.tsx`, `FlashTask.tsx`, `ReadTask.tsx`와 `RealSwitch.tsx`, 카메라는 `camera.ts`의 `betView`.
+순수 로직은 `web/src/dealing/announce.ts`와 `deal.ts`의 `announce` 단계, 펼친 칩의 자리는 `betLay.ts`, 칩을 만지는 장면은 `components/dealing/betStage.ts`, 패 읽기는 `reading.ts`와 `deal.ts`의 `read`, `kill` 단계, 돌발은 `surprise.ts`와 `rule`, `early` 단계, 뒤집힌 카드는 `flash`, `redo`, `swap` 단계, 이어지는 스택은 `scenario.ts`의 `nextStacks`, 화면은 `components/dealing/AnnounceTask.tsx`, `SurpriseTask.tsx`, `FlashTask.tsx`, `ReadTask.tsx`와 `RealSwitch.tsx`, 카메라는 `camera.ts`의 `betView`.
 
 ## 아직 확인하지 못한 것
 

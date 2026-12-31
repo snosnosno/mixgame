@@ -40,7 +40,11 @@ const contributions = (s: DealState, amounts: readonly number[]) => amounts.map(
 export const uncalled = (s: DealState): PotPart | null => buildPots(contributions(s, s.paid.map((p, i) => p + s.front[i]))).returned;
 
 /** The main pot and side pots, once all the bets are in. */
-export const potsOf = (s: DealState): Pot[] => buildPots(contributions(s, s.paid)).pots;
+export function potsOf(s: DealState): Pot[] {
+  const { pots } = buildPots(contributions(s, s.paid));
+  // The big blind's ante is in the main pot, whoever that belongs to.
+  return s.dead === 0 ? pots : pots.map((p, k) => (k === 0 ? { ...p, amount: p.amount + s.dead } : p));
+}
 
 /** The seat that shows next: the last bettor of the final round, or the first left of the button, in stud the best hand showing; then clockwise. */
 export function nextToShow(s: DealState): number | null {

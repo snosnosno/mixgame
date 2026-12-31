@@ -59,8 +59,8 @@ function doing(s: DealState, seat: number, t: T, bare: boolean): string {
   if (last) return last.kind === "call" ? `${t("nlCall")} ${money(committed)}` : fill(t(BETS[last.kind] ?? "nlRaise"), { to: money(committed) });
   if (asked) return asked;
   if (s.front[seat] === 0) return "";
-  if (bare) return t(isStud(s.spec) ? "dealBare_ante" : seat === smallBlind(s.players, s.button) ? "dealBare_small" : "dealBare_big");
-  if (isStud(s.spec)) return fill(t("dealAnte"), { to: money(s.front[seat]) });
+  if (bare) return t(isStud(s.spec) || s.bigAnte ? "dealBare_ante" : seat === smallBlind(s.players, s.button) ? "dealBare_small" : "dealBare_big");
+  if (isStud(s.spec) || s.bigAnte) return fill(t("dealAnte"), { to: money(s.front[seat]) });
   return fill(t(seat === smallBlind(s.players, s.button) ? "dealSmall" : "dealBig"), { to: money(s.front[seat]) });
 }
 

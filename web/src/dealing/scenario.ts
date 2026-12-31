@@ -4,7 +4,7 @@ import { createRng, randomInt, type Rng } from "@/poker/core/rng";
 import { compareScore } from "@/poker/eval/score";
 import { bestHandFor } from "@/poker/showdown";
 import type { HighRule, LowRule, VariantSpec } from "@/poker/variants/spec";
-import { live } from "./betting";
+import { BLINDS, live } from "./betting";
 import { boardCards } from "./boards";
 import { bigChipTurns, expectedAction, perform, ranOut, startDeal, type DealState } from "./deal";
 import { drawSplit } from "./drawSplit";
@@ -80,18 +80,47 @@ function anyTie(start: DealState): boolean {
   return boards.some((board) => tie(spec.high, board) || tie(spec.low, board));
 }
 
+/** A table that goes on from the last hand: who has how much, and whether the big blind pays an ante. */
+export interface Table {
+  stacks?: readonly number[];
+  bigAnte?: boolean;
+  /** How many hands are looked through for the wanted kind. */
+  tries?: number;
+}
+
+/** Tournament hold'em and the no-limit draw: in pot limit the ante would blur what a pot bet is, and short deck has its own way of paying antes. */
+export const paysBigAnte = (spec: VariantSpec) => spec.betting === "NL" && spec.deck === "standard";
+
+/** Less than ten big blinds: that player is out, and another one sits down. */
+const OUT = 10 * BLINDS.big;
+const SHORT = 7500;
+/** More than this is a tower of chips nobody can read: the player is moved to another table. */
+const MOST = 100_000;
+/** The stacks for the next hand: they go on, but for players who are out or moved. For an all-in two of them have to be short: others move to this table. */
+export function nextStacks(stacks: readonly number[], kind: Scenario, rng: Rng): number[] {
+  const deep = stacksFor("showdown", stacks.length, rng);
+  const next = stacks.map((n, i) => (n < OUT || n > MOST ? deep[i] : n));
+  if (kind !== "allIn" && kind !== "sidePot") return next;
+  const short = () => next.filter((n) => n <= SHORT).length;
+  while (short() < Math.min(2, next.length)) {
+    const rich = next.flatMap((n, i) => (n > SHORT ? [i] : []));
+    next[rich[randomInt(rng, rich.length)]] = OUT + 100 * randomInt(rng, (SHORT - OUT) / 100);
+  }
+  return next;
+}
+
 /** Hands from the seed, one after the other: null for each that does not end the wanted way. */
-function* tries(spec: VariantSpec, players: number, kind: Scenario, seed: string, button?: number): Generator<DealState | null> {
+function* tries(spec: VariantSpec, players: number, kind: Scenario, seed: string, button?: number, table: Table = {}): Generator<DealState | null> {
   // Two players cannot make a side pot.
   const want = kind === "sidePot" && players < 3 ? "allIn" : kind;
-  for (let i = 0; i < TRIES; i++) {
+  for (let i = 0; i < (table.tries ?? TRIES); i++) {
     const rng = createRng(`${seed}:${i}`);
     if (spec.betting === "FL") {
       const start = startLimit(spec, players, want, rng, button);
       yield start && kindOf(playOut(start)) === want ? start : null;
       continue;
     }
-    const start = startDeal(spec, players, rng, { button, stacks: stacksFor(want, players, rng), deck: shuffle(deckFor(spec.deck), rng) });
+    const start = startDeal(spec, players, rng, { button, stacks: table.stacks ? nextStacks(table.stacks, want, rng) : stacksFor(want, players, rng), bigAnte: table.bigAnte, deck: shuffle(deckFor(spec.deck), rng) });
     if (want === "split" && start.draw) {
       const tied = drawSplit(start, rng);
       yield tied && kindOf(playOut(tied)) === want ? tied : null;

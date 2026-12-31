@@ -15,7 +15,7 @@ import { DEALT, isDealt, type Dealt } from "@/dealing/games";
 import { isDraw } from "@/dealing/draw";
 import { isStud } from "@/dealing/stud";
 import { getVariant } from "@/poker/variants/registry";
-import { anyKind, dealHandSoon, SCENARIOS, type Scenario } from "@/dealing/scenario";
+import { anyKind, dealHandSoon, paysBigAnte, SCENARIOS, type Scenario } from "@/dealing/scenario";
 import { asReal } from "@/dealing/surprise";
 import { useSettings } from "@/stores/settings";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
@@ -34,6 +34,8 @@ type Phase = "start" | "playing" | "over";
 /** "chips": no hand, only stacks to count. */
 type Kind = Scenario | "any" | "chips";
 const MAX_PLAYERS = 8;
+/** Hands looked through for the wanted kind before other players sit down. */
+const ON_TRIES = 600;
 const seatsFor = (game: Dealt) => Math.min(MAX_PLAYERS, getVariant(game).maxPlayers);
 const SELECT = "h-11 min-w-48 rounded-2xl border border-white/15 bg-felt-950/60 px-4 text-center text-[17px] font-bold text-ivory transition hover:border-gold-400/50 focus-visible:outline-2 focus-visible:outline-gold-300";
 
@@ -61,6 +63,8 @@ export function DealingPractice() {
   const [kind, setKind] = useState<Kind>("any");
   const [hand, setHand] = useState<{ n: number; start: DealState; resumed?: { notes: readonly Note[]; ms: number } } | null>(null);
   const [button, setButton] = useState<number | undefined>();
+  /** Real table: what everybody has after the last hand. */
+  const [stacks, setStacks] = useState<readonly number[] | undefined>();
   const [result, setResult] = useState<Result | null>(null);
   const [counted, setCounted] = useState<CountNote[]>([]);
   /** Chips counted before the page was left. */
@@ -114,8 +118,13 @@ export function DealingPractice() {
     // Dealt before it is paid for.
     const { real } = useSettings.getState();
     const make = async (which: Scenario) => {
-      const hand = withPrep(await dealHandSoon(getVariant(game), players, which, randomSeed(), button !== undefined && button < players ? button : undefined));
-      return real ? asReal(hand) : hand;
+      const spec = getVariant(game);
+      const at = button !== undefined && button < players ? button : undefined;
+      if (!real) return withPrep(await dealHandSoon(spec, players, which, randomSeed(), at));
+      const bigAnte = paysBigAnte(spec);
+      // The same players go on with what they have; if that never makes the wanted hand, others sit down.
+      const on = stacks?.length === players && spec.betting !== "FL" ? await dealHandSoon(spec, players, which, randomSeed(), at, { bigAnte, stacks, tries: ON_TRIES }).catch(() => null) : null;
+      return asReal(withPrep(on ?? (await dealHandSoon(spec, players, which, randomSeed(), at, { bigAnte }))));
     };
     const start = !ready || kind === "chips" ? null : await make(kind === "any" ? anyKind(Math.random) : kind).catch((e: unknown) => console.error("No hand could be dealt:", e));
     if (!here.current) return;
@@ -177,9 +186,11 @@ export function DealingPractice() {
     track("dealing-finish");
     setPhase("over");
   };
-  const finish = (r: Result, next: number) => {
+  const finish = (r: Result, end: DealState) => {
     // Stud has no button: the last one stays where it is for the next game.
-    if (!isStud(r.spec)) setButton(next);
+    if (!isStud(r.spec)) setButton(end.button);
+    // Limit games change their stakes with every hand, and the stacks with them.
+    if (r.spec.betting !== "FL") setStacks(r.real ? end.stacks : undefined);
     setResult(r);
     if (r.byHand) return over("dealing", players, handScore(r.stages));
     // Dealt by the app from end to end: nothing to keep, nothing earned.
@@ -199,6 +210,7 @@ export function DealingPractice() {
     setPlayers(n);
     useSettings.getState().setPlayers("dealing", n);
     setButton(undefined);
+    setStacks(undefined);
     if (n < 3 && kind === "sidePot") setKind("any");
   };
   const play = (id: Dealt) => {

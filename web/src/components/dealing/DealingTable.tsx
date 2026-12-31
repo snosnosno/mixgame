@@ -43,7 +43,7 @@ const PROMPT =
 const DESK: readonly DealStep[] = ["count", "announce", "rule", "early", "flash", "read", "potSize", "change", "halve", "split"];
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
-export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealState; resumed?: { notes: readonly Note[]; ms: number }; onMove: (state: DealState, notes: readonly Note[], ms: number) => void; onEnd: (r: Result, button: number) => void }) {
+export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealState; resumed?: { notes: readonly Note[]; ms: number }; onMove: (state: DealState, notes: readonly Note[], ms: number) => void; onEnd: (r: Result, end: DealState) => void }) {
   const { t, lang } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
@@ -157,7 +157,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
     return () => clearTimeout(id);
   }, [scold]);
 
-  const end = useEffectEvent((ms: number) => onEnd({ spec: start.spec, stages: report(notes.current), ms, real: start.real, wins: wins(state!), byHand: byHand(notes.current) }, state!.button));
+  const end = useEffectEvent((ms: number) => onEnd({ spec: start.spec, stages: report(notes.current), ms, real: start.real, wins: wins(state!), byHand: byHand(notes.current) }, state!));
   const done = state?.step === "done";
   useEffect(() => {
     if (!done) return;
