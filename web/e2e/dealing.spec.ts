@@ -404,11 +404,11 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   await page.goto("/");
   await page.getByRole("link", { name: "인원·상황 고르기" }).click();
   // Two players cannot make a side pot.
-  await page.getByLabel("상황").selectOption("sidePot");
+  await page.getByRole("combobox", { name: "상황" }).selectOption("sidePot");
   await page.getByRole("button", { name: "2", exact: true }).click();
-  await expect(page.getByLabel("상황")).toHaveValue("any");
+  await expect(page.getByRole("combobox", { name: "상황" })).toHaveValue("any");
   await expect(page.getByRole("option", { name: "사이드팟" })).toHaveCount(0);
-  await page.getByLabel("상황").selectOption("showdown");
+  await page.getByRole("combobox", { name: "상황" }).selectOption("showdown");
   await page.getByRole("button", { name: "시작", exact: true }).press("Enter");
   const table = page.locator("canvas:not([data-desk])");
   await expect(table).toBeFocused({ timeout: 30_000 });
