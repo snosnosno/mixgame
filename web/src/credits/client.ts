@@ -95,7 +95,7 @@ export const api = {
   },
 };
 
-/** What KG Inicis asks for about the buyer. It goes from the browser to PortOne, never to our server. */
+/** What the card side gets about the buyer. It goes from the browser to PortOne, never to our server. */
 export interface Buyer {
   name: string;
   phone: string;
@@ -125,7 +125,7 @@ export const isCancelMessage = (message: string) => /취소|cancel/i.test(messag
 /** The payment window came back without a payment. */
 export class PaymentStopped extends Error {}
 
-/** KG Inicis takes only letters, digits, "." and "@" in an email. */
+/** Some card companies take only letters, digits, "." and "@" in an email. */
 const plainEmail = (email: string) => (/^[a-z0-9.]+@[a-z0-9.]+$/i.test(email) ? email : "noreply@dealermaster.site");
 
 /**

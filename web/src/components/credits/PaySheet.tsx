@@ -13,7 +13,7 @@ import { useBuy, won } from "./Credits";
 type Product = (typeof PRODUCTS)[number];
 const BUYER_KEY = "mixgame-buyer";
 const isMobile = (v: string) => /^01[016789]\d{7,8}$/.test(v.replace(/[\s-]/g, ""));
-/** KG Inicis takes a name of up to 30 bytes (10 Korean letters). */
+/** KICC takes a name of up to 10 Korean letters (20 bytes in EUC-KR). */
 const isName = (v: string) => v.trim() !== "" && new TextEncoder().encode(v.trim()).length <= 30;
 
 /** What was typed last time on this device, so that the next purchase is one tap. */
@@ -28,7 +28,7 @@ function savedBuyer(): Buyer | null {
 
 /**
  * The one step between picking a product and paying: the price and the terms, and the name
- * and mobile number KG Inicis requires. `onWindowClosed`: the payment window closed again without a payment; "" or why.
+ * and mobile number the card side gets. `onWindowClosed`: the payment window closed again without a payment; "" or why.
  */
 export function PaySheet({ product, onClose, onWindowClosed }: { product: Product | null; onClose: () => void; onWindowClosed: (message: string) => void }) {
   const { lang, t } = useI18n();
