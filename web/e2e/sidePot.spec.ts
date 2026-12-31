@@ -82,7 +82,7 @@ test("side-pot drill: a wrong pot scores nothing for it", async ({ page }) => {
 });
 
 test("side-pot calculator: pots, eligibility, dead money and the uncalled bet", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/learn/");
   await page.getByRole("link", { name: /사이드팟 계산기/ }).click();
   await expect(page).toHaveURL(/\/tools\/side-pot-calculator\/$/);
   const result = page.getByRole("status", { name: "팟" });

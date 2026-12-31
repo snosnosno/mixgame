@@ -27,8 +27,7 @@ test("offline: after the first visit, other games and drills still open", async 
   await expect(page.getByRole("button", { name: /^1번/ })).toBeVisible();
   // Client-side navigation (RSC payloads from the cache).
   await page.goto("/");
-  await page.getByRole("link", { name: /^오마하 PLO/ }).click();
-  await expect(page).toHaveURL(/\/games\/plo\/$/);
+  await page.getByRole("group", { name: "종목" }).getByRole("button", { name: "오마하", exact: true }).click();
   await page.getByRole("link", { name: /팟 분배/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/payout\/$/);
   await expect(page.getByRole("button", { name: "시작", exact: true })).toBeVisible();

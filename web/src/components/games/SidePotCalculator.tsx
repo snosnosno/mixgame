@@ -27,7 +27,7 @@ export function SidePotCalculator() {
   const name = (s: number) => seatLabel(t, s);
 
   return (
-    <PageShell title={t("sidePotCalculator")} icon={<IconSidePots className="h-5 w-5" />}>
+    <PageShell title={t("sidePotCalculator")} backHref="/learn/" icon={<IconSidePots className="h-5 w-5" />}>
       <div className="mx-auto flex w-full max-w-md flex-col gap-4">
         <div className="panel space-y-3 p-4">
           <p className="text-xs text-white/55">{t("calcHint")}</p>

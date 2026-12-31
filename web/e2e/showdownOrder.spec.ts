@@ -24,6 +24,7 @@ test("showdown order: the final round replays, a seat is tapped, review explains
 
   // S12: the play shows on the records page.
   await page.goto("/stats/");
+  await page.getByRole("heading", { name: "종목별 정확도" }).click();
   await expect(page.getByRole("link", { name: /노리밋 홀덤 · 쇼다운 순서: \d+%/ })).toBeVisible();
 });
 

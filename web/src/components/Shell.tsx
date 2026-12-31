@@ -8,6 +8,7 @@ import { GAME_SECONDS } from "@/lib/useCountdown";
 import { useHydrated } from "@/lib/useHydrated";
 import type { MessageKey } from "@/i18n/messages";
 import { streakHeat } from "@/stores/progress";
+import { TabBar, type Tab } from "./TabBar";
 import { IconBack, IconCheck, IconClose, IconEye, IconGlobe, IconSoundOff, IconSoundOn, IconTap } from "./Icons";
 
 const iconBtn =
@@ -23,6 +24,7 @@ export function PageShell({
   titleTag: Title = "h1",
   view,
   wide,
+  tab,
   children,
 }: {
   title: string;
@@ -40,6 +42,8 @@ export function PageShell({
   view?: string;
   /** Play screens: more room on a computer. */
   wide?: boolean;
+  /** One of the four main pages: the menu instead of a way back. */
+  tab?: Tab;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -53,8 +57,8 @@ export function PageShell({
   return (
     <div className="flex min-h-dvh w-full flex-col">
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/70 backdrop-blur-xl">
-        <div className={`mx-auto flex h-16 w-full flat:h-12 ${width} items-center gap-2 px-3`}>
-          {onBack ? (
+        <div className={`mx-auto flex h-16 w-full flat:h-12 ${width} items-center gap-2 ${tab ? "px-4 sm:px-6" : "px-3"}`}>
+          {tab ? null : onBack ? (
             <button type="button" onClick={onBack} className={iconBtn} aria-label={t("back")}>
               <IconBack />
             </button>
@@ -84,6 +88,7 @@ export function PageShell({
         </div>
       </header>
       <main className={`mx-auto flex w-full ${width} flex-1 flex-col px-3 pb-8 pt-4 has-[[data-dock],[data-dock-room]]:pb-0 sm:has-[[data-dock],[data-dock-room]]:pb-4 [@media(max-height:760px)]:pt-2 flat:pt-1! sm:px-5`}>{children}</main>
+      {tab && <TabBar tab={tab} />}
     </div>
   );
 }

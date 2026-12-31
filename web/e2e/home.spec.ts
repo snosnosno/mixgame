@@ -3,8 +3,10 @@ import { expect, test } from "@playwright/test";
 test("home: brand, game groups, language persists", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("딜러 마스터");
-  for (const name of [/^홀덤 NLH/, /^오마하 PLO/, /^오마하 HI\/LO/, /^스터드/, /^2-7 드로우/, /^바두기/]) await expect(page.getByRole("link", { name })).toBeVisible();
-  await page.getByRole("link", { name: /^스터드/ }).click();
+  const pick = page.getByRole("group", { name: "종목" });
+  for (const name of ["홀덤", "오마하", "오마하 HI/LO", "스터드", "2-7 드로우", "바두기"]) await expect(pick.getByRole("button", { name, exact: true })).toBeVisible();
+  await pick.getByRole("button", { name: "스터드", exact: true }).click();
+  await page.getByRole("link", { name: "규칙 보기" }).click();
   await expect(page).toHaveURL(/\/games\/stud\/$/);
   // The switch moves between the games of the group.
   await page.getByRole("link", { name: "Razz" }).click();
@@ -18,15 +20,53 @@ test("home: brand, game groups, language persists", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dealer Master");
 });
 
-test("home → game page → drill → back to the game page", async ({ page }) => {
+test("home: the picked game brings its drills, stays picked, and its table comes up in 3D", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^오마하 PLO/ }).click();
+  await expect(page.getByRole("link", { name: /^카드 부족/ })).toHaveCount(0);
+  const pick = page.getByRole("group", { name: "종목" });
+  await pick.getByRole("button", { name: "2-7 드로우", exact: true }).click();
+  await expect(page.getByRole("link", { name: /^카드 부족/ })).toHaveAttribute("href", "/games/27td/drawShortage/");
+  await pick.getByRole("button", { name: "오마하", exact: true }).click();
+  await pick.getByRole("button", { name: "5카드 PLO", exact: true }).click();
+  await page.reload();
+  await expect(pick.getByRole("button", { name: "5카드 PLO", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // The pot-limit drill is shared with PLO.
+  await expect(page.getByRole("link", { name: /^벳 금액/ })).toHaveAttribute("href", "/games/plo/potLimit/");
+  await expect(page.locator("[data-home-table]")).toHaveAttribute("data-home-table", "3d", { timeout: 30_000 });
+  await page.getByRole("link", { name: "한 핸드 딜링" }).click();
+  await expect(page.getByLabel("종목")).toHaveValue("plo5");
+  // The players picked there are remembered too.
+  await page.getByRole("button", { name: "8", exact: true }).click();
+  await page.goto("/dealing/");
+  await expect(page.getByLabel("종목")).toHaveValue("plo5");
+  await expect(page.getByRole("button", { name: "8", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the menu leads to the four main pages, and the pages under them lead back", async ({ page }) => {
+  await page.goto("/");
+  const menu = page.getByRole("navigation", { name: "메뉴" });
+  for (const [name, path] of [["도전", "/challenge/"], ["규칙·계산", "/learn/"], ["내 기록", "/stats/"], ["테이블", "/"]] as const) {
+    await menu.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL((u) => u.pathname === path);
+    await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+  }
+  for (const [path, back] of [["/daily/", "/challenge/"], ["/exam/", "/challenge/"], ["/notes/", "/challenge/"], ["/tools/pot-calculator/", "/learn/"]]) {
+    await page.goto(path);
+    await expect(menu).toHaveCount(0);
+    await page.getByRole("link", { name: "뒤로" }).click();
+    await expect(page).toHaveURL((u) => u.pathname === back);
+  }
+});
+
+test("rules → game page → drill → back to the table", async ({ page }) => {
+  await page.goto("/learn/");
+  await page.getByRole("link", { name: "팟 리밋 오마하", exact: true }).click();
   await expect(page).toHaveURL(/\/games\/plo\/$/);
   await expect(page.getByText("반드시 홀카드 2장 + 보드 3장", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: /쇼다운 판정/ }).click();
   await expect(page).toHaveURL(/\/games\/plo\/showdown\/$/);
   await page.getByRole("link", { name: "뒤로" }).click();
-  await expect(page).toHaveURL(/\/games\/plo\/$/);
+  await expect(page).toHaveURL((u) => u.pathname === "/");
 });
 
 test("side pots are one drill for every game, reached from home", async ({ page }) => {
@@ -52,8 +92,7 @@ test("the showdown order is one drill for every game, and stud has its own", asy
   }
   await page.goto("/games/stud/");
   await page.getByRole("link", { name: /^쇼다운 순서/ }).click();
-  await page.getByRole("link", { name: "뒤로" }).click();
-  await expect(page).toHaveURL(/\/games\/stud\/$/);
+  await expect(page).toHaveURL(/\/games\/stud\/showdownOrder\/$/);
 });
 
 test("old URLs forward to the new drills", async ({ page }) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { Fold } from "./Fold";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { useSettings } from "@/stores/settings";
@@ -165,14 +166,7 @@ export function BadgeGrid({ stats }: { stats: ProgressStats }) {
   const states = badgeStates(stats);
   const r = rankFor(stats.xp);
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-2 px-1">
-        <h2 className="eyebrow">{t("badgesTitle")}</h2>
-        <span className="tabular text-xs text-white/60">
-          {t("badgesEarned").replace("{n}", String(states.filter((b) => b.earned).length)).replace("{total}", String(states.length))}
-        </span>
-      </div>
-      <RankCard stats={stats} />
+    <Fold title={t("badgesTitle")} note={t("badgesEarned").replace("{n}", String(states.filter((b) => b.earned).length)).replace("{total}", String(states.length))}>
       <ol className="flex flex-wrap gap-1 px-1">
         {RANKS.map((x, i) => (
           <li key={x.id} className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${i <= r.index ? "bg-gold-400/20 text-gold-100" : "bg-white/[0.04] text-white/45"}`}>
@@ -207,6 +201,6 @@ export function BadgeGrid({ stats }: { stats: ProgressStats }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Fold>
   );
 }

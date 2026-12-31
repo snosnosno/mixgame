@@ -6,7 +6,7 @@ const DAY = new Date("2026-12-06T10:00:00");
 
 test("home: today's mix card shows the date, today's order and a link", async ({ page }) => {
   await page.clock.install({ time: DAY });
-  await page.goto("/");
+  await page.goto("/challenge/");
   const card = page.getByRole("link", { name: /오늘의 믹스/ });
   await expect(card).toContainText("2026-12-06");
   await expect(card).toContainText("기록 없음");
@@ -55,9 +55,9 @@ test("daily mix: the rotation, the game-change card, a full run, today's record 
   await page.getByRole("button", { name: "닫기" }).click();
 
   // The record shows on the home card and on the records page (S12).
-  await page.goto("/");
+  await page.goto("/challenge/");
   await expect(page.getByRole("link", { name: /오늘의 믹스/ })).not.toContainText("기록 없음");
-  await page.getByRole("link", { name: "기록", exact: true }).click();
+  await page.getByRole("link", { name: "내 기록", exact: true }).click();
   await expect(page).toHaveURL(/\/stats\/$/);
   await expect(page.getByRole("region", { name: "오늘의 믹스", exact: true })).toContainText("2026-12-06 · 딜러스 초이스");
 });

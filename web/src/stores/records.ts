@@ -56,7 +56,12 @@ export interface PersistedV2 {
   records: Record<string, DrillRecord>;
   /** Keyed by dailyKey(date, mix), e.g. "2026-12-06/eightGame". Absent in states saved before Phase 7. */
   daily: Record<string, DailyRecord>;
+  /** The game picked last on the home page or for a hand. */
+  game: string | null;
+  /** Players picked last, for the drills and for dealing. */
+  players: Partial<Record<PlayersFor, number>>;
 }
+export type PlayersFor = "drill" | "dealing";
 
 export const STORAGE_KEY = "mixgame-v2";
 export const LEGACY_KEY = "plo-practice";
@@ -168,6 +173,8 @@ export function migrateLegacy(raw: string | null): PersistedV2 | null {
     sound: typeof state.sound === "boolean" ? state.sound : true,
     records,
     daily: {},
+    game: null,
+    players: {},
   };
 }
 
@@ -297,12 +304,19 @@ export interface PersistedState extends PersistedV2 {
  * (wrong types, null where a map belongs) cannot crash the screens that read it. Missing or
  * malformed fields are left out, and the store keeps its defaults for them.
  */
+const isPlayers = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 2 && (n as number) <= 10;
+
 export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
   if (!isScoreMap(raw)) return {};
   const out: Partial<PersistedState> = {};
   if (raw.lang === "ko" || raw.lang === "en" || raw.lang === null) out.lang = raw.lang;
   if (typeof raw.sound === "boolean") out.sound = raw.sound;
   if (raw.theme === null || isThemeId(raw.theme)) out.theme = raw.theme;
+  if (typeof raw.game === "string" && /^\w{1,24}$/.test(raw.game)) out.game = raw.game;
+  if (isScoreMap(raw.players)) {
+    const { drill, dealing } = raw.players;
+    out.players = { ...(isPlayers(drill) && { drill }), ...(isPlayers(dealing) && { dealing }) };
+  }
   if (raw.records !== undefined) {
     const records: Record<string, DrillRecord> = {};
     for (const [key, r] of entries(raw.records)) {

@@ -78,10 +78,12 @@ export function DealingPractice() {
   // The home page links straight to the chip count (?kind=chips), the page of a game to that game (?game=plo).
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search);
-    const id = asked.get("game");
+    const { game: last, players: seats } = useSettings.getState();
+    const id = asked.get("game") ?? last;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
     if (asked.get("kind") === "chips") setKind("chips");
     if (isDealt(id)) setGame(id);
+    if (seats.dealing) setPlayers(Math.min(seats.dealing, isDealt(id) ? seatsFor(id) : MAX_PLAYERS));
     setSaved(loadHand());
   }, []);
 
@@ -179,11 +181,13 @@ export function DealingPractice() {
   // Another table: the button starts anywhere. Two players cannot make a side pot.
   const seat = (n: number) => {
     setPlayers(n);
+    useSettings.getState().setPlayers("dealing", n);
     setButton(undefined);
     if (n < 3 && kind === "sidePot") setKind("any");
   };
   const play = (id: Dealt) => {
     setGame(id);
+    useSettings.getState().setGame(id);
     if (players > seatsFor(id)) seat(seatsFor(id));
   };
   const kinds: readonly Kind[] = ["any", "chips", ...SCENARIOS.filter((k) => players > 2 || k !== "sidePot")];

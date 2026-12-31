@@ -129,6 +129,7 @@ export function NotesRunner() {
       game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined}
       icon={<IconHistory className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? leave : undefined}
+      backHref="/challenge/"
       view={`${phase}:${index}`}
       wide={phase === "playing"}
     >

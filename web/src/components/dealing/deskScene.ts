@@ -8,7 +8,7 @@ import { ChipSet, column, type Goal } from "./chipSet";
 import { dispose } from "./dispose";
 import { clamp } from "./ease";
 import { closeRenderer, FrameTuner, newRenderer, ROOM_COLOR } from "./renderer";
-import { grain } from "./textures";
+import { clothColours, grain } from "./textures";
 
 interface Options {
   canvas: HTMLCanvasElement;
@@ -72,7 +72,7 @@ export class DeskScene {
     this.renderer = newRenderer(opt.canvas, () => this.wake());
     this.tuner = new FrameTuner(this.renderer);
     this.scene.background = new Color(ROOM_COLOR);
-    const cloth = new Mesh(new PlaneGeometry(260, 260), new MeshStandardMaterial({ color: "#14533a", bumpMap: grain("cloth", 40), bumpScale: 0.8, roughness: 1 }));
+    const cloth = new Mesh(new PlaneGeometry(260, 260), new MeshStandardMaterial({ color: clothColours().desk, bumpMap: grain("cloth", 40), bumpScale: 0.8, roughness: 1 }));
     cloth.rotation.x = -Math.PI / 2;
     cloth.receiveShadow = true;
     const lamp = new DirectionalLight("#ffe6c4", 2.6);

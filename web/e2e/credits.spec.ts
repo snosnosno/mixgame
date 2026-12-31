@@ -169,7 +169,7 @@ test("payment page: without an order it says so and leads back to the store", as
 test("credits off: every game is open, no balance or store, terms sell nothing", async ({ page }) => {
   test.skip(CREDITS, "credits are on");
   await page.goto("/");
-  await expect(page.locator('a[href="/games/plo/"]')).toBeVisible();
+  await expect(page.getByRole("link", { name: "한 핸드 딜링" })).toBeVisible();
   await expect(page.getByRole("img", { name: "잠김" })).toHaveCount(0);
   await expect(page.locator('a[href="/store/"]')).toHaveCount(0);
   await page.goto("/games/plo/potLimit/");

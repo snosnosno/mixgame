@@ -102,9 +102,10 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     urlSeed.current = parseSeed(params.get("seed"));
     const sd = decodeShortDeck(params.get("sd"));
     if (sd) urlRules.current = resolveHouseRules({ shortDeck: sd });
-    const n = Number(params.get("players"));
+    const asked = Number(params.get("players"));
+    const n = asked || Math.max(minPlayers, Math.min(maxPlayers, useSettings.getState().players.drill ?? 0));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
-    if (Number.isInteger(n) && n >= minPlayers && n <= maxPlayers) setPlayers(n);
+    if (Number.isInteger(n) && n >= minPlayers && n <= maxPlayers && (asked || useSettings.getState().players.drill)) setPlayers(n);
     const bb = Number(params.get("bb"));
     if (def.blindLevels?.some((b) => b.big === bb)) setBigBlind(bb);
   }, [minPlayers, maxPlayers, def]);
@@ -229,7 +230,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       game={common ? undefined : { short: spec.short, name: spec.name[lang] }}
       icon={<IconHiLow className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? () => go(phase === "review" ? "over" : "start") : undefined}
-      backHref={common ? "/" : `/games/${variant}/`}
       view={`${phase}:${current?.n}`}
       wide={phase === "playing"}
     >
@@ -258,7 +258,10 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             </div>
           }
         >
-          {maxPlayers > minPlayers && <PlayerCountPicker value={players} onChange={setPlayers} min={minPlayers} max={maxPlayers} />}
+          {maxPlayers > minPlayers && <PlayerCountPicker value={players} onChange={(n) => {
+                setPlayers(n);
+                useSettings.getState().setPlayers("drill", n);
+              }} min={minPlayers} max={maxPlayers} />}
           {def.blindLevels && <BlindPicker levels={def.blindLevels} value={bigBlind} onChange={setBigBlind} />}
         </StartScreen>
       )}

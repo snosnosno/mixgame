@@ -73,12 +73,14 @@ describe("migrateLegacy", () => {
         "plo8/showdown": { best: { 2: 9 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
       },
       daily: {},
+      game: null,
+      players: {},
     });
   });
 
   it("skips malformed values instead of trusting them", () => {
     const bad = JSON.stringify({ state: { lang: "fr", sound: "yes", highScores: { board: { x: 3, 2: "9", 3: -1, 4: 6 }, hilo: [1, 2] } } });
-    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } }, daily: {} });
+    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } }, daily: {}, game: null, players: {} });
     expect(migrateLegacy("{not json")).toBeNull();
     expect(migrateLegacy("null")).toBeNull();
     expect(migrateLegacy(null)).toBeNull();
@@ -115,6 +117,10 @@ describe("migrateStorage", () => {
 });
 
 describe("sanitizePersisted (damaged or hand-edited storage)", () => {
+  it("keeps the game and the players picked last", () => {
+    expect(sanitizePersisted({ game: "plo5", players: { drill: 3, dealing: 8, other: 4 } })).toEqual({ game: "plo5", players: { drill: 3, dealing: 8 } });
+  });
+
   const good: DrillRecord = { best: { 4: 7 }, plays: 3, correct: 20, total: 30, lastPlayed: "2026-12-05T00:00:00.000Z", tags: { a: { seen: 2, wrong: 1 } } };
   const day: DailyRecord = { date: "2026-12-06", mix: "horse", score: 9, total: 15, ms: 90_000, plays: 1, at: "2026-12-06T09:00:00.000Z" };
 
@@ -135,7 +141,7 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
   });
 
   it("drops fields of the wrong type instead of crashing the screens", () => {
-    expect(sanitizePersisted({ lang: "fr", sound: "yes", theme: "neon", records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ records: {}, daily: {} });
+    expect(sanitizePersisted({ lang: "fr", sound: "yes", theme: "neon", game: "../x", players: { drill: 99, dealing: "6" }, records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ players: {}, records: {}, daily: {} });
   });
 
   it("drops malformed records and keeps the rest", () => {

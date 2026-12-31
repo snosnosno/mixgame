@@ -65,3 +65,24 @@ export function DailyCard() {
     </Link>
   );
 }
+
+/** Today's mix in one line, on the home page. */
+export function DailyRow() {
+  const { t } = useI18n();
+  const today = useToday();
+  const record = useDailyRecord(today, DAILY_MIX);
+  const streak = useDailyStreak(today);
+  return (
+    <Link href="/daily/" className="flex min-h-14 items-center gap-3 rounded-2xl border border-gold-400/40 bg-gradient-to-r from-gold-400/20 to-gold-400/5 px-3 py-2 transition hover:border-gold-300/70 active:scale-[0.99]">
+      <IconCalendar className="h-7 w-7 shrink-0 text-gold-300" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-center gap-2 font-extrabold tracking-tight">
+          {t("dailyTitle")}
+          {streak >= 2 && <span className="tabular whitespace-nowrap rounded-full bg-gradient-to-r from-red-500 to-orange-400 px-2 text-xs font-black leading-5 text-white">🔥 {t("dailyStreakN").replace("{n}", String(streak))}</span>}
+        </span>
+        <span className="tabular text-xs text-white/70">{record ? `${t("dailyTodayBest")} ${record.score} / ${record.total}` : t("dailyTagline")}</span>
+      </span>
+      <IconChevron className="h-5 w-5 shrink-0 text-white/50" />
+    </Link>
+  );
+}
