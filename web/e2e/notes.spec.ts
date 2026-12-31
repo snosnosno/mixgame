@@ -42,7 +42,11 @@ test("missed questions: a miss is noted, dealt again exactly, and stays until it
   await missSidePot(page);
   // The button just pressed is gone: focus stays in the question.
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
-  await page.clock.runFor(3000);
+  // A miss waits, with its explanation one tap away.
+  await page.clock.runFor(5000);
+  await page.getByRole("button", { name: "해설", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: /다음 문제/ }).click();
   await expect(page.getByText("0문제를 노트에서 지웠어요. 남은 오답 1문제.")).toBeVisible();
   await page.getByRole("button", { name: "다시 보기", exact: true }).click();
   await expect(page.getByText(/사이드팟/).first()).toBeVisible();

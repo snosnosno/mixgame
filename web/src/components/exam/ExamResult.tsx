@@ -2,19 +2,17 @@
 
 import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
-import { getVariant } from "@/poker/variants/registry";
 import { examResult, PASS_PERCENT, type ExamPlan } from "@/drills/exam/exam";
-import { subtotals, weakestSegment } from "@/drills/daily/daily";
 import { IconHistory, IconPlay } from "../Icons";
 import { AdBanner } from "../credits/Credits";
+import { ByGame } from "../daily/ByGame";
 import { marks, type Played } from "../daily/segments";
 
-/** The exam's result: pass or not, and on a fail the weakest game. */
-export function ExamOver({ plan, log, date, onReview, onRetake, onNew }: { plan: ExamPlan; log: Played[]; date: string; onReview: () => void; onRetake: () => void; onNew: () => void }) {
-  const { lang, t } = useI18n();
+/** The exam's result: pass or not, and the questions right in each game (part of the points is not right). */
+export function ExamOver({ plan, log, onReview, onRetake, onNew }: { plan: ExamPlan; log: Played[]; onReview: () => void; onRetake: () => void; onNew: () => void }) {
+  const { t } = useI18n();
   const m = marks(plan, log);
   const r = examResult(m);
-  const weakest = weakestSegment(subtotals({ date, mix: "dealersChoice", segments: plan.segments }, m));
   return (
     <div className="panel mx-auto mt-2 flex w-full max-w-md animate-pop flex-col items-center gap-4 px-5 pb-5 pt-6 text-center">
       <p className="eyebrow">
@@ -27,7 +25,6 @@ export function ExamOver({ plan, log, date, onReview, onRetake, onNew }: { plan:
           {fill(t("examRight"), { n: r.questions, right: r.right })} · {fill(t("examPassLine"), { pass: PASS_PERCENT })}
         </div>
       </div>
-      {!r.passed && weakest !== null && <p className="text-sm font-semibold text-lose">{fill(t("examFailHint"), { game: getVariant(plan.segments[weakest].variant).name[lang] })}</p>}
       <div className="flex w-full gap-2">
         <button type="button" className="btn-ghost flex-1" onClick={onReview}>
           <IconHistory /> {t("review")}
@@ -41,6 +38,7 @@ export function ExamOver({ plan, log, date, onReview, onRetake, onNew }: { plan:
           {t("examReplay")}
         </button>
       )}
+      <ByGame plan={plan} marks={m.map((x) => ({ segment: x.segment, score: x.score === x.possible ? 1 : 0, possible: 1 }))} />
       <AdBanner />
     </div>
   );

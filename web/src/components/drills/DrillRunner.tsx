@@ -15,22 +15,21 @@ import type { DrillId } from "@/poker/variants/spec";
 import { drillFor, parseSeed } from "@/drills/registry";
 import { BlindPicker, PageShell, PlayerCountPicker, StartScreen, StatusBar, StreakBanner } from "../Shell";
 import { GameOverPanel } from "../GameOver";
-import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
 import { ShareResult } from "../ShareResult";
 import { usePreloadDeck } from "../PlayingCard";
-import { IconChevron, IconHiLow, IconPlay } from "../Icons";
-import { AutoExplain, DrillPause, ExplainExtra, ExplainNext, usePauseHolders } from "@/lib/drillPause";
+import { IconHiLow, IconPlay } from "../Icons";
+import { DrillPause, usePauseHolders } from "@/lib/drillPause";
 import { MissedTags } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
 import { newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
 import { useNotes } from "@/stores/notes";
 import type { NoteQuestion } from "@/drills/notes/notes";
-import { ReportLink } from "../ReportLink";
 import { useToday } from "@/lib/useToday";
 import { AdBanner, LockGate, PlayCost, RewardedAdButton, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { DRILL_UI } from "./index";
+import { QuestionArea } from "./QuestionArea";
 
 type Phase = "start" | "playing" | "over" | "review";
 /** A right answer stays on screen this long before the next question; a wrong one waits for "next". */
@@ -66,7 +65,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   // Read out every verdict through one live region that is always on the page (screen readers skip
   // regions inserted with their text already in them).
   const [announce, setAnnounce] = useState("");
-  const questionRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("start");
   const [seed, setSeed] = useState<string | null>(null);
   const [current, setCurrent] = useState<Played | null>(null);
@@ -215,21 +213,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setCurrent(question(seed, current.n + 1));
   };
 
-  // Keyboard and screen reader users stay in the question: when the focused control goes away (a new
-  // question, the next half of a split pot), focus moves to the question instead of the page top.
-  useEffect(() => {
-    if (phase !== "playing") return;
-    const el = document.activeElement;
-    if (!el || el === document.body) questionRef.current?.focus({ preventScroll: true });
-  }, [phase, current, explain]);
-
-  // After a miss the verdict is the last thing in the question: bring it up above the bottom bar.
-  useEffect(() => {
-    if (!waiting) return;
-    const id = requestAnimationFrame(() => questionRef.current?.scrollIntoView({ block: "end", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
-    return () => cancelAnimationFrame(id);
-  }, [waiting]);
-
   const openReview = (i: number) => {
     setReviewIndex(i);
     go("review");
@@ -288,30 +271,20 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          <div ref={questionRef} tabIndex={-1} data-first={current.n === 1 || undefined} className={`${PLAY_AREA} scroll-mb-28 outline-none ${waiting ? "[&_[data-dock]]:static [&_[data-dock-room]]:hidden" : ""}`}>
-          {explain ? (
-            <AutoExplain.Provider value>
-              <ExplainNext.Provider value={nextQuestion}>
-                <ExplainExtra.Provider value={seed ? <ReportLink q={noteOf(seed, current.n, gameRules)} tone="light" /> : null}>
-                  <ui.Review key={`r${current.n}`} spec={spec} q={current.q} a={current.a} />
-                </ExplainExtra.Provider>
-              </ExplainNext.Provider>
-            </AutoExplain.Provider>
-          ) : (
-            <ui.Play key={current.n} spec={spec} q={current.q} a={current.a} onChange={answer} />
-          )}
-          </div>
-          {waiting && (
-            // While it shows, the answered Dock above lets go of the bottom (static, on the wrapper).
-            <div data-dock className="sticky bottom-0 z-30 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border">
-              <button type="button" className="btn-ghost flex-1" onClick={() => setExplain((e) => !e)}>
-                {t(explain ? "backToTable" : "showExplain")}
-              </button>
-              <button type="button" className="btn-primary flex-[1.4]" onClick={nextQuestion} autoFocus>
-                {t("nextQuestion")} <IconChevron className="h-4 w-4" />
-              </button>
-            </div>
-          )}
+          <QuestionArea
+            id={current.n}
+            ui={ui}
+            spec={spec}
+            q={current.q}
+            a={current.a}
+            first={current.n === 1}
+            onAnswer={answer}
+            waiting={waiting}
+            explain={explain}
+            onExplain={setExplain}
+            onNext={nextQuestion}
+            report={seed ? noteOf(seed, current.n, gameRules) : undefined}
+          />
         </DrillPause.Provider>
       )}
 

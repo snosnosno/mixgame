@@ -76,7 +76,8 @@ export function DailyRunner() {
 
   const enter = (p: DailyPlan, seg: number) => {
     setSegment(seg);
-    setCurrent(null);
+    // The table of the last game stays under the card.
+    if (seg === 0) setCurrent(null);
     go("intro");
     timerRef.current = setTimeout(() => {
       if (phaseRef.current !== "intro") return;
@@ -174,18 +175,26 @@ export function DailyRunner() {
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          <DailyStatus plan={plan} segment={segment} n={current?.n ?? 0} score={score} elapsed={elapsed} />
-          {phase === "intro" && <Interstitial plan={plan} segment={segment} />}
-          {phase === "playing" &&
-            current &&
-            (() => {
-              const ui = uiOf(plan, current.segment);
-              return (
-                <div data-first={current.n === 1 || undefined} className={PLAY_AREA}>
-                  <ui.Play key={`${current.segment}:${current.n}`} spec={getVariant(plan.segments[current.segment].variant)} q={current.q} a={current.a} onChange={answer} />
+          <DailyStatus plan={plan} segment={segment} n={phase === "playing" ? (current?.n ?? 0) : 0} score={score} elapsed={elapsed} />
+          {current ? (
+            <div className="relative flex flex-1 flex-col">
+              {(() => {
+                const ui = uiOf(plan, current.segment);
+                return (
+                  <div data-first={current.n === 1 || undefined} inert={phase === "intro"} className={PLAY_AREA}>
+                    <ui.Play key={`${current.segment}:${current.n}`} spec={getVariant(plan.segments[current.segment].variant)} q={current.q} a={current.a} onChange={answer} />
+                  </div>
+                );
+              })()}
+              {phase === "intro" && (
+                <div className="absolute inset-0 z-40 flex flex-col rounded-2xl bg-felt-950/85">
+                  <Interstitial plan={plan} segment={segment} />
                 </div>
-              );
-            })()}
+              )}
+            </div>
+          ) : (
+            <Interstitial plan={plan} segment={segment} />
+          )}
         </>
       )}
 

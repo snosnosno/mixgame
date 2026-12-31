@@ -26,12 +26,14 @@ test("mock exam: home → start → 20 questions → result, review and the same
   }
   await expect(page.getByText(`모의 시험 · 시험 번호 ${seed}`)).toBeVisible();
   await expect(page.getByText(/20문제 중 \d+문제 정답 · 합격선 80%/)).toBeVisible();
+  // Right answers by game: ten games, two questions each.
+  await expect(page.getByRole("region", { name: "종목별", exact: true }).getByText(/^\d\/2$/)).toHaveCount(10);
   // Not passed: a game to practise and a retake of the same exam. No certificate either way.
   await expect(page.getByText("수료증")).toHaveCount(0);
   const passed = (await page.getByText("합격", { exact: true }).count()) > 0;
   if (!passed) {
     await expect(page.getByText("불합격", { exact: true })).toBeVisible();
-    await expect(page.getByText(/다시 연습해 보세요/)).toBeVisible();
+    await expect(page.getByText(/^약한 종목: /)).toBeVisible();
     await expect(page.getByRole("button", { name: "같은 시험 다시 풀기" })).toBeVisible();
   }
 

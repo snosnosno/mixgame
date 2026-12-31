@@ -36,6 +36,8 @@ export async function endGame(page: Page) {
 
 /** Answers whatever drill is on screen: a keypad gets "1", otherwise the k-th enabled button (cycling). */
 export async function answerSomething(page: Page, k: number) {
+  // The game-change card lies over the last table: nothing to answer.
+  if (await page.locator("main [inert]").count()) return;
   // A new 3D table comes up on a timer, which a stopped clock never fires.
   const loading = page.locator('[data-table3d="loading"]');
   if (await loading.count()) {
