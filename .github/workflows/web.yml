@@ -3,13 +3,19 @@ name: Web (Next.js)
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "!web/**/*.md", ".github/workflows/web.yml", ".github/scripts/**"]
   pull_request:
-    paths: ["web/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "!web/**/*.md", ".github/workflows/web.yml", ".github/scripts/**"]
+
+# A new push to a pull request stops the checks of the push before it. Runs on main never stop each other.
+concurrency:
+  group: web-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -41,10 +47,12 @@ jobs:
           NEXT_PUBLIC_REWARDED_AD_UNIT: ${{ vars.NEXT_PUBLIC_REWARDED_AD_UNIT }}
           NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.NEXT_PUBLIC_SUPPORT_EMAIL }}
           NEXT_PUBLIC_SUPPORT_PHONE: ${{ vars.NEXT_PUBLIC_SUPPORT_PHONE }}
-      - uses: actions/upload-artifact@v4
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
         with:
           name: web-out
           path: web/out
+          retention-days: 30
       # The same build with credits on, for the payment provider's review site while the live site stays free
       # (deployed by hand to the Pages branch "review": plan/LAUNCH_CHECKLIST.md). Main only, to keep PRs quick.
       - if: github.event_name == 'push'
@@ -68,27 +76,50 @@ jobs:
         with:
           name: web-out-review
           path: web/out
+          retention-days: 30
 
+  # Runs only what has not passed yet for the same files (.github/scripts/e2e-plan.sh).
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read # to look up the markers of earlier passing runs
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          fetch-depth: 2 # the plan compares a pull request with its base
+      - id: plan
+        run: ../.github/scripts/e2e-plan.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.plan.outputs.rest == 'true' || steps.plan.outputs.dealing == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - run: npm run e2e
+      - if: steps.plan.outputs.rest == 'true' || steps.plan.outputs.dealing == 'true'
+        run: npm ci && npx playwright install --with-deps chromium && npm run build
+      - if: steps.plan.outputs.rest == 'true' && steps.plan.outputs.dealing == 'true'
+        run: npm run e2e
+        env:
+          CI: "true"
+      - if: steps.plan.outputs.rest == 'true' && steps.plan.outputs.dealing != 'true'
+        run: npm run e2e -- --grep-invert "dealing\.spec\.ts"
+        env:
+          CI: "true"
+      - if: steps.plan.outputs.rest != 'true' && steps.plan.outputs.dealing == 'true'
+        run: npm run e2e -- dealing.spec.ts
         env:
           CI: "true"
       # The same app with credits on (local mode): the paid build must stay releasable while it is off.
-      - run: npm run build && npx playwright test credits.spec.ts
+      - if: steps.plan.outputs.rest == 'true'
+        run: npm run build && npx playwright test credits.spec.ts
         env:
           CI: "true"
           NEXT_PUBLIC_CREDITS_ENABLED: "1"
@@ -99,6 +130,23 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
+      # Markers for the plan of later runs; the file itself does not matter.
+      - if: steps.plan.outputs.rest == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-rest-${{ steps.plan.outputs.key }}
+          path: .github/scripts/e2e-plan.sh
+          include-hidden-files: true
+          retention-days: 30
+          overwrite: true
+      - if: steps.plan.outputs.dealing == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-dealing-${{ steps.plan.outputs.key }}
+          path: .github/scripts/e2e-plan.sh
+          include-hidden-files: true
+          retention-days: 30
+          overwrite: true
 
   # Production deploy to Cloudflare Pages after the checks pass on main (web/DEPLOY.md).
   # Skipped until the repository has the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets.

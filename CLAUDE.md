@@ -26,6 +26,11 @@ npm run lint && npm run typecheck && npm test && npm run build   # out/ 생성
 npm run e2e        # Playwright, out/을 서빙하므로 build 뒤에 실행
 ORACLE_SCALE=10 npm test   # 오라클 교차검증 판 수 10배
 ```
+CI(`.github/workflows/web.yml`)는 이미 통과한 화면 테스트를 다시 돌리지 않습니다. 무엇을 돌릴지는 `.github/scripts/e2e-plan.sh`가 정합니다.
+- 같은 PR에 새로 push하면 이전 검사는 취소됩니다. 고친 것은 모아서 한 번에 push합니다.
+- 파일 내용이 같으면 PR에서 통과한 e2e를 main에서 건너뜁니다. `web/server/`와 `.md`는 내용 비교에서 뺍니다.
+- 3D 딜링 e2e(`dealing.spec.ts`, 전체 시간의 약 3/4)는 PR이 딜링 관련 파일을 바꿨을 때만 PR에서 돌고, 아니면 병합 뒤 main에서 돕니다. 딜링이 쓰는 폴더가 늘면 `e2e-plan.sh`의 경로도 늘립니다.
+
 `.npmrc`의 `legacy-peer-deps=true`는 eslint 10 피어 충돌 때문에 필요합니다.
 
 ## 규칙
