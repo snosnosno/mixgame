@@ -114,7 +114,7 @@ export function choices(s: DealState): Choice[] {
 const LATE = { muck: "dealKey_muck", kill: "dealKey_muck", take: "dealKey_take", return: "dealKey_return", place: "dealKey_place", discard: "dealKey_apart", merge: "dealKey_merge" } as const;
 /** What was put off can be done at any time; change is cut with keys of its own. */
 function late(s: DealState): Choice[] {
-  if (["count", "announce", "potSize", "change", "read"].includes(s.step)) return [];
+  if (["count", "announce", "potSize", "change", "read", "rule", "early"].includes(s.step)) return [];
   return undone(s).flatMap((u) => (u.chore in LATE ? [{ action: doing(u, s), key: LATE[u.chore as keyof typeof LATE], ...(u.seat !== undefined && { n: u.seat + 1 }) }] : []));
 }
 
@@ -130,6 +130,8 @@ function atStep(s: DealState): Choice[] {
     case "count":
     case "announce":
     case "read":
+    case "rule":
+    case "early":
     case "potSize":
     case "change":
     case "halve":

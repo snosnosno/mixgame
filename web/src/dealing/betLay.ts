@@ -2,7 +2,7 @@ import { cardsOn } from "./boards";
 import { cut as columns, CLUSTER } from "./columns";
 import { chipsOf, groupOf, type Stack } from "./chipWork";
 import type { DealState } from "./deal";
-import { announced } from "./announce";
+import { toRead } from "./announce";
 import { betPlace, handSpot, inMiddle, readSpot } from "./handSpots";
 import { BUTTON_R, buttonSpot, CARD, CHIP, extraSpot, outness, stackSpot, type TableLayout } from "./layout";
 import type { Vec } from "./pitch";
@@ -110,7 +110,7 @@ export function clearSpot(l: TableLayout, s: DealState, seat: number, wide: numb
 
 /** The chips of the bet to be read out, and where they lie however they are laid. */
 export function betLayer(l: TableLayout, s: DealState) {
-  const { seat, to } = announced(s);
+  const { seat, to } = toRead(s)!;
   const stacks = chipsOf(to, s.table.seats[seat].allIn);
   const home = betPlace(l, s, seat);
   const ends = [false, true].map((cut) => [0, 1].map((far) => (!cut && far === 0 ? home : clearSpot(l, s, seat, widthOf(stacks, { cut, far })))));

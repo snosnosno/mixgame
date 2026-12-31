@@ -8,6 +8,8 @@ import { smallBlind } from "@/dealing/betting";
 import { chipsOf } from "@/dealing/chipWork";
 import { halfName, tied } from "@/dealing/cut";
 import type { DealState } from "@/dealing/deal";
+import { toRead } from "@/dealing/announce";
+import { spoken } from "@/dealing/surprise";
 import { DRAWING } from "@/dealing/draw";
 import { inMiddle } from "@/dealing/handSpots";
 import { faceUp, isStud } from "@/dealing/stud";
@@ -76,6 +78,9 @@ export function TableLabels({ s, t, lang, bare }: { s: DealState; t: T; lang: La
     // Every side pot is won with the same hand: named once.
     return [...new Set([...highs, ...lows])].join(" · ");
   };
+  const read = toRead(s);
+  const early = spoken(s);
+  const chipsOut = (seat: number) => (read?.seat === seat ? read.to : s.front[seat]);
   const [low, second] = [lowPile(s), secondPile(s)];
   const now = s.payouts.at(-1)?.pot;
   /** Cut: what is left in its place is the high half or the top board's part. */
@@ -93,10 +98,10 @@ export function TableLabels({ s, t, lang, bare }: { s: DealState; t: T; lang: La
     // Closer up for a shuffle in the middle of the hand, the seats lie under the prompt and the buttons.
     ...(shuffling && s.draw && s.draw.round > 0 ? [] : s.stacks).map((_, seat) => {
       // Never what is asked for right now.
-      const mine = bare || (s.step === "announce" && s.street.at(-1)!.seat === seat);
-      const text = doing(s, seat, t, mine);
+      const mine = bare || read?.seat === seat;
+      const text = early?.seat === seat ? `“${t(early.said === "check" ? "nlCheck" : "nlCall")}!”` : doing(s, seat, t, mine);
       // Close to one bet, the others are out of sight: their names would only pile up at the edge.
-      const away = s.step === "announce" && s.street.at(-1)!.seat !== seat;
+      const away = read !== null && read.seat !== seat;
       // Named only when the pot is with its winner: before, the dealer reads the hands.
       const open = inMiddle(s, seat) && !cleared;
       // Whatever lies face up at a seat can be read out.
@@ -107,13 +112,13 @@ export function TableLabels({ s, t, lang, bare }: { s: DealState; t: T; lang: La
           <span>{fill(t("dealSeat"), { n: seat + 1 })}</span>
           {up.length > 0 && <span className="sr-only">{up.map(prettyCard).join(" ")}</span>}
           {text && <span className="text-gold-300">{text}</span>}
-          {mine && s.front[seat] > 0 && <span className="sr-only">{chipsAloud(s.front[seat], s.table.seats[seat].allIn, t)}</span>}
+          {mine && chipsOut(seat) > 0 && <span className="sr-only">{chipsAloud(chipsOut(seat), s.table.seats[seat].allIn, t)}</span>}
           {hand && <span className={`text-gold-300 ${open ? "" : "max-w-44 whitespace-normal break-keep text-center text-balance"}`}>{hand}</span>}
         </div>
       );
     }),
     // Named from the first card on; the shuffle needs that part of the cloth.
-    ...(shuffling || s.step === "announce" ? [] : [s.pots[0] ?? 0, ...s.pots.slice(1)]).flatMap((amount, k) =>
+    ...(shuffling || read ? [] : [s.pots[0] ?? 0, ...s.pots.slice(1)]).flatMap((amount, k) =>
       (amount === 0 && k > 0) || (cut(k) && amount === beside(k)) || (shares && k === now)
         ? []
         : [
@@ -140,7 +145,7 @@ export function TableLabels({ s, t, lang, bare }: { s: DealState; t: T; lang: La
         {!bare && <span className="text-gold-300">{money(amount)}</span>}
       </div>
     )),
-    ...(shuffling || s.step === "announce"
+    ...(shuffling || read
       ? []
       : [
           <div key="muck" data-at="muck" className={`${box} bg-black/65 text-white`}>

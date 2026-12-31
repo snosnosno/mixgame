@@ -8,8 +8,8 @@
 | 1 | 안내와 금액을 숨기는 실전 모드 | 이 문서 |
 | 2 | 레이즈 금액 부르기 | 이 문서 |
 | 3 | 쇼다운에서 패를 읽고 진 패를 먹 처리 | 이 문서 |
-| 4 | 플레이어 돌발(차례 어김, 말없이 낸 칩) | 다음 |
-| 5 | 미스딜과 노출된 카드 | |
+| 4 | 플레이어 돌발(차례 어김, 말없이 낸 칩) | 이 문서 |
+| 5 | 미스딜과 노출된 카드 | 다음 |
 | 6 | 연속 핸드와 BB 앤티 | |
 
 ## 1. 실전 모드
@@ -47,9 +47,17 @@
 
 근거: WSOP Dealer Guide 2011(진 패를 먼저 치우고 팟을 민다, 이긴 패는 팟을 줄 때까지 보인다).
 
+## 4. 플레이어 돌발
+
+실전 모드의 세 판 중 한 판쯤(35%) 플레이어 한 명이 규칙대로 하지 않는다. 빈도와 종류는 Claude가 정했고 사용자 확인 전이다. 한 판에 한 번만 나온다.
+
+- 말없이 낸 칩(노리밋·팟리밋): 벳 앞에서 새 칩 여러 개를 말없이 낸다. 콜인지, 그대로 레이즈인지, 최소 레이즈까지 채우는지 고른다. 판정은 벳 금액 연습과 같은 `chipRuling.ts`를 쓴다(TDA 2026 45~47). 칩은 스프레드와 커팅으로 읽을 수 있다.
+- 차례 전에 한 말(모든 종목): 아직 차례가 아닌 사람이 "콜!"이나 "체크!"라고 한다. 이름표에 그 말이 보인다. 딜러는 원래 차례를 가리켜야 하고, 그 사람을 가리키면 실수다. 그 사람 차례가 오면 먼저 한 말이 유효한지 답한다. 그사이 벳이 바뀌지 않았으면 유효, 바뀌었으면 무효다(TDA 2026 55-A). 둘만 남았을 때의 제한(55-B)은 내지 않는다.
+- 최소 레이즈로 채우는 경우만 판의 진행이 달라질 수 있어, 고른 상황(쇼다운, 올인 등)이 그대로인 판만 낸다. 나머지는 돌발이 없을 때와 결과가 같다.
+
 ## 코드
 
-순수 로직은 `web/src/dealing/announce.ts`와 `deal.ts`의 `announce` 단계, 펼친 칩의 자리는 `betLay.ts`, 칩을 만지는 장면은 `components/dealing/betStage.ts`, 패 읽기는 `reading.ts`와 `deal.ts`의 `read`, `kill` 단계, 화면은 `components/dealing/AnnounceTask.tsx`, `ReadTask.tsx`와 `RealSwitch.tsx`, 카메라는 `camera.ts`의 `betView`.
+순수 로직은 `web/src/dealing/announce.ts`와 `deal.ts`의 `announce` 단계, 펼친 칩의 자리는 `betLay.ts`, 칩을 만지는 장면은 `components/dealing/betStage.ts`, 패 읽기는 `reading.ts`와 `deal.ts`의 `read`, `kill` 단계, 돌발은 `surprise.ts`와 `rule`, `early` 단계, 화면은 `components/dealing/AnnounceTask.tsx`, `SurpriseTask.tsx`, `ReadTask.tsx`와 `RealSwitch.tsx`, 카메라는 `camera.ts`의 `betView`.
 
 ## 아직 확인하지 못한 것
 

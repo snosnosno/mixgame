@@ -11,6 +11,12 @@ export function announced(s: DealState) {
   return { seat, kind, to: s.front[seat] };
 }
 
+/** The chips the dealer has to read now, and whose they are: a bet, or what a player put out without a word. */
+export function toRead(s: DealState): { seat: number; to: number } | null {
+  if (s.step === "rule" && s.surprise?.kind === "silent") return { seat: s.turn!, to: s.surprise.put };
+  return s.step === "announce" ? announced(s) : null;
+}
+
 /**
  * What the dealer can say a bet or raise comes to, smallest first: the right amount and three likely slips.
  * Those are how much it went up instead of what it comes to, both bets added up, only the chips just put in, and one chip read wrong.

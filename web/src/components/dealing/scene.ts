@@ -1,6 +1,6 @@
 import { Plane, Vector2, Vector3 } from "three";
 import { inMiddle, readSpot } from "@/dealing/handSpots";
-import { announced } from "@/dealing/announce";
+import { toRead } from "@/dealing/announce";
 import { live } from "@/dealing/betting";
 import { cardsOn, isBoard, lastBoard, nextBoard, type BoardPlace } from "@/dealing/boards";
 import { cutOff } from "@/dealing/chipWork";
@@ -58,7 +58,7 @@ export class DealingScene extends CardScene {
     const { step } = this.state;
     const r = this.opt.perform(a);
     this.state = r.state;
-    if (r.state.step !== "announce") this.leaveBet();
+    if (!toRead(r.state)) this.leaveBet();
     this.clearButton();
     if (r.state.step === "change" && step !== "change") this.after(CHANGE_MS, () => this.workOn(true));
     if (this.sight !== from) this.move(800, this.eye.lean(this.view()));
@@ -88,7 +88,7 @@ export class DealingScene extends CardScene {
     });
     this.bet = bet;
     this.scene.add(bet);
-    this.bank.read(announced(this.state).seat);
+    this.bank.read(toRead(this.state)!.seat);
     return bet;
   }
 
@@ -103,7 +103,7 @@ export class DealingScene extends CardScene {
 
   /** Cuts or spreads the bet to be read out, or puts it together again. */
   layBet(what: "cut" | "spread") {
-    if (this.state.step === "announce" && !this.held) this.takeBet().toggle(what);
+    if (toRead(this.state) && !this.held) this.takeBet().toggle(what);
   }
 
   /** The hands that are shown now, or as soon as the chores are put off. */
@@ -149,10 +149,11 @@ export class DealingScene extends CardScene {
       if (this.work?.press(e.pointerId, this.inCanvas(e), p)) this.capture(e);
       return this.wake();
     }
-    if (this.state.step === "announce" && !this.stage) {
+    const read = toRead(this.state);
+    if (read && !this.stage) {
       if (this.takeBet().press(e.pointerId, this.inCanvas(e))) return this.capture(e);
       // Beside the chips: not a word to the player who has just bet.
-      if (p && seatAt(this.layout, p) === announced(this.state).seat) return;
+      if (p && seatAt(this.layout, p) === read.seat) return;
     }
     if (!p) return;
     if (this.stage) {
@@ -409,7 +410,13 @@ export class DealingScene extends CardScene {
     const { step } = this.state;
     const before = this.state.front[seat];
     const { state, mistake } = this.run(a);
-    if (mistake || state.step === "potSize") return;
+    if (mistake || state.step === "potSize" || state.step === "early") return;
+    if (state.surprise?.kind === "silent" && state.step === "rule") return this.bank.bet(state, seat, state.surprise.put, () => playCardSound("chips"));
+    // What was put out without a word is made up to what it counts as.
+    if (a.type === "rule") {
+      playCardSound("chips");
+      return this.bank.show(state);
+    }
     if (step === "draw") return this.throwOut(seat);
     // One big chip for a smaller bet is put down whole.
     const put = (state.over?.seat === seat ? state.over.chip : state.front[seat]) - before;
@@ -688,7 +695,7 @@ export class DealingScene extends CardScene {
     if (a.type === "point" || a.type === "show") return this.tapSeat(a.seat);
     if (a.type === "match") return this.match(a.seat);
     if (a.type === "pots") return this.allPots(a);
-    if (a.type === "potSize") return this.answer(a);
+    if (a.type === "potSize" || a.type === "rule" || a.type === "early") return this.answer(a);
     if (a.type === "muck") return this.muck(a.seat);
     if (a.type === "lay") return this.lay(this.takeTop());
     if (a.type === "give") return void this.give(a.seat);

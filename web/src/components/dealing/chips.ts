@@ -101,8 +101,8 @@ export class ChipBank extends Group {
     const extra = s.step === "return" ? uncalled(s) : null;
     // Beside the bet: what nobody called, or what is over the pot being made.
     const aside = (i: number) => (extra?.seat === i ? extra.amount : s.front[i] - reachable(s, i));
-    // One big chip lies there for a smaller bet until the change is given.
-    const more = (i: number) => (s.over?.seat === i ? s.over.chip - s.front[i] : 0);
+    // One big chip lies there for a smaller bet until the change is given, or chips that nobody has judged yet.
+    const more = (i: number) => (s.over?.seat === i ? s.over.chip - s.front[i] : s.step === "rule" && s.surprise?.kind === "silent" && s.turn === i ? s.surprise.put - s.front[i] : 0);
     // Put off: that chip went into the pot with the bet, and the uncalled chips are still out.
     const owed = (i: number) => (s.late?.seat === i ? s.late.chip - s.late.bet : 0);
     const back = (i: number) => (s.back?.seat === i ? s.back.amount : 0);
