@@ -6,6 +6,7 @@ import { localDateString } from "@/drills/daily/daily";
 import { PRODUCTS, type ThemeId } from "@/credits/catalog";
 import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
+import type { PayMethod } from "@/credits/payMethods";
 import { api, ApiError, isCancelMessage, openPayment, PaymentStopped, remoteMode, type Buyer } from "@/credits/client";
 import { accessToken, auth, authEnabled } from "@/auth/supabase";
 import { useToday } from "@/lib/useToday";
@@ -34,7 +35,7 @@ interface CreditsStore {
   /** Starts a round: pass, today's free round or a credit. The same playId again is free. */
   play: (playId: string) => Promise<CreditResult>;
   /** `detail`: the payment window's own words when it stopped. */
-  buy: (productId: string, orderName: string, buyer: Buyer, onOpen: () => void) => Promise<CreditResult & { detail?: string }>;
+  buy: (productId: string, orderName: string, buyer: Buyer, method: PayMethod, onOpen: () => void) => Promise<CreditResult & { detail?: string }>;
   /** Asks the server whether an order was paid. "waiting": no clear answer yet, asking again is safe. */
   confirm: (orderId: string) => Promise<CreditResult & { credits?: number }>;
   /** Moves this device to another account with its recovery code (remote mode). */
@@ -151,7 +152,7 @@ export const useCredits = create<CreditsStore>()(
           return get().spend("play", playId);
         },
 
-        buy: async (productId, orderName, buyer, onOpen) => {
+        buy: async (productId, orderName, buyer, method, onOpen) => {
           const { member } = get();
           if (!member) return { ok: false, error: "loginRequired" };
           const token = await get().currentToken();
@@ -159,7 +160,7 @@ export const useCredits = create<CreditsStore>()(
           if (!PRODUCTS.some((p) => p.id === productId)) return { ok: false, error: "badProduct" };
           try {
             const order = await api.order(token, productId);
-            await openPayment({ orderId: order.orderId, amount: order.amount, orderName }, { ...buyer, email: member.email }, onOpen);
+            await openPayment({ orderId: order.orderId, amount: order.amount, orderName }, { ...buyer, email: member.email }, method, onOpen);
             return { ok: true };
           } catch (e) {
             if (e instanceof PaymentStopped) return isCancelMessage(e.message) ? { ok: false, error: "canceled" } : { ok: false, error: "stopped", detail: e.message };

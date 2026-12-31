@@ -2,6 +2,7 @@
  * Talks to the credits server (web/server). Without NEXT_PUBLIC_CREDITS_API the app runs in local
  * mode: the same ledger rules on the device, no purchases (plan/adr/0005-credits-server.md).
  */
+import { payMethodsFrom, windowFor, type PayMethod } from "./payMethods";
 import { authEnabled } from "@/auth/supabase";
 import { PAYMENTS_ON } from "./enabled";
 import { sanitizeEntries, type Entry } from "./ledger";
@@ -10,6 +11,8 @@ export const CREDITS_API = (process.env.NEXT_PUBLIC_CREDITS_API ?? "").replace(/
 /** PortOne's store and channel (both public). Purchases need them and the server. */
 const STORE_ID = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? "";
 const CHANNEL_KEY = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY ?? "";
+/** The ways to pay the store shows, first one picked. */
+export const METHODS = payMethodsFrom(process.env.NEXT_PUBLIC_PORTONE_METHODS);
 
 /** The channel is a test one: the real payment window opens but nothing is charged, and the live server gives nothing. The store has to say so. */
 export const TEST_PAYMENTS = PAYMENTS_ON && process.env.NEXT_PUBLIC_PORTONE_TEST === "1";
@@ -106,10 +109,16 @@ interface PortOneGlobal {
   requestPayment(r: Record<string, unknown>): Promise<{ code?: string; message?: string; pgMessage?: string } | undefined>;
 }
 
-function loadPortOne(): Promise<PortOneGlobal> {
+let loading: Promise<PortOneGlobal> | null = null;
+
+/**
+ * Called when the pay sheet opens too: browsers block a window that opens long after the tap (about
+ * 5 seconds in Chrome), and an easy pay window is a popup on a PC.
+ */
+export function loadPortOne(): Promise<PortOneGlobal> {
   const w = window as unknown as { PortOne?: PortOneGlobal };
   if (w.PortOne) return Promise.resolve(w.PortOne);
-  return new Promise((resolve, reject) => {
+  loading ??= new Promise<PortOneGlobal>((resolve, reject) => {
     const s = document.createElement("script");
     s.src = "https://cdn.portone.io/v2/browser-sdk.js";
     s.async = true;
@@ -117,6 +126,8 @@ function loadPortOne(): Promise<PortOneGlobal> {
     s.onerror = () => reject(new Error("portone"));
     document.head.appendChild(s);
   });
+  loading.catch(() => (loading = null)); // the next call tries again
+  return loading;
 }
 
 /** PortOne has no code of its own for "the player closed the window": the card side's message says it. */
@@ -130,9 +141,9 @@ const plainEmail = (email: string) => (/^[a-z0-9.]+@[a-z0-9.]+$/i.test(email) ? 
 
 /**
  * Opens the payment window. On a phone the player leaves for it and comes back to /store/success/; on
- * a PC it opens inside this page, and this goes there once paid. `onOpen`: just before it opens.
+ * a PC it opens inside this page (easy pay: in a popup), and this goes there once paid. `onOpen`: just before it opens.
  */
-export async function openPayment(order: { orderId: string; amount: number; orderName: string }, buyer: Buyer & { email: string }, onOpen: () => void) {
+export async function openPayment(order: { orderId: string; amount: number; orderName: string }, buyer: Buyer & { email: string }, method: PayMethod, onOpen: () => void) {
   const PortOne = await loadPortOne();
   const result = `${window.location.origin}/store/success/`;
   onOpen();
@@ -143,7 +154,7 @@ export async function openPayment(order: { orderId: string; amount: number; orde
     orderName: order.orderName,
     totalAmount: order.amount,
     currency: "CURRENCY_KRW",
-    payMethod: "CARD", // the window offers easy pay too (카카오페이·네이버페이·토스페이 …), as contracted
+    ...windowFor(method),
     customer: { fullName: buyer.name.trim(), phoneNumber: buyer.phone.replace(/\D/g, ""), email: plainEmail(buyer.email) },
     redirectUrl: result,
   });

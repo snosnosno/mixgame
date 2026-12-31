@@ -31,7 +31,7 @@ describe("credits store", () => {
     const supa = await import("@/auth/supabase");
     vi.spyOn(supa, "accessToken").mockResolvedValue("jwt.member.token");
     credits.useCredits.setState({ token: "anon", accountId: "a1", member: null });
-    expect(await credits.useCredits.getState().buy("c100", "x", { name: "", phone: "" }, () => {})).toEqual({ ok: false, error: "loginRequired" });
+    expect(await credits.useCredits.getState().buy("c100", "x", { name: "", phone: "" }, "card", () => {})).toEqual({ ok: false, error: "loginRequired" });
     const link = vi.spyOn(client.api, "link").mockResolvedValue({ accountId: "a1", linked: "new" });
     const state = vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", member: { email: "me@example.com" }, entries: [] });
     expect(await credits.useCredits.getState().link()).toEqual({ ok: true, linked: "new" });
