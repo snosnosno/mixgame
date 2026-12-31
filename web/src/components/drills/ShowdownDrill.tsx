@@ -203,8 +203,8 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
   const ans = a.answers[a.stage];
   const prev = a.stage > 0 ? a.answers[a.stage - 1] : null;
   return (
-    <Dock className="text-center text-sm">
-      <div className="flex items-center justify-center gap-2">
+    <Dock aside className="text-center text-sm">
+      <div className="flex items-center justify-center gap-2 flat:flex-col flat:items-stretch">
         {/* Beside the buttons: a line of its own would make the table jump. */}
         {prev && <p className={`shrink-0 font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>{halfTag(sides[a.stage - 1], sides)} {prev.status === "correct" ? "✓" : "✗"}</p>}
         {canHaveNoWinner(side.rule) && (
@@ -212,7 +212,7 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
             {t("noLow")}
           </button>
         )}
-        <button type="button" className="btn-primary min-h-12 min-w-32 flex-1 disabled:opacity-40 sm:max-w-64" disabled={ans.picks.length === 0} onClick={onConfirm}>
+        <button type="button" className="btn-primary min-h-12 min-w-32 flex-1 flat:flex-none disabled:opacity-40 sm:max-w-64" disabled={ans.picks.length === 0} onClick={onConfirm}>
           {t("confirm")}
           {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>
@@ -344,7 +344,7 @@ function Play({ q, a, onChange }: { q: ShowdownQuestion; a: ShowdownAttempt; onC
     <>
       <InPlace done={done} ask={<Ask q={q} a={a} />} verdict={<Result q={q} a={a} />} />
       <Table q={q} a={a} reveal={done} onPick={done ? undefined : (seat) => onChange(pickSeat(q, a, seat))} className="min-h-56 flex-[1000] flat:min-h-44" />
-      {done ? <DockRoom /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}
+      {done ? <DockRoom aside /> : <Prompt q={q} a={a} onNoWinner={() => onChange(declareNoWinner(q, a))} onConfirm={() => onChange(confirmPicks(q, a))} />}
     </>
   );
 }

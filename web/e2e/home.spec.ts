@@ -200,3 +200,10 @@ test("a whole hand starts with one tap from home, but a hand left waiting is not
   await expect(page.getByRole("button", { name: "시작", exact: true })).toBeEnabled();
   await expect(page.locator("canvas:visible")).toHaveCount(0);
 });
+
+test("an address that is not there: said in the app's language, with a way home", async ({ page }) => {
+  await page.goto("/no-such-page/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("없는 페이지예요");
+  await page.getByRole("link", { name: "처음으로" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("딜러 마스터");
+});

@@ -32,6 +32,8 @@ export interface Box {
 const GAP = 2;
 /** Half the height of a label of one line (px). */
 const LINE = 10;
+/** A name is not taken further than this (px) from its place onto the cards. */
+const FAR = 90;
 const overlap = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h + b.h;
 
 /**
@@ -40,9 +42,11 @@ const overlap = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(
  */
 export function apart(labels: readonly Box[], fixed: readonly Box[], height: number): Box[] {
   const done: Box[] = [];
-  for (const label of labels) {
+  const onScreen = (b: Box) => b.y - b.h >= 0 && b.y + b.h <= height;
+  /** Off everything in the way, first this way (0: the short one). */
+  const free = (label: Box, first: number): Box => {
     let at = label;
-    let way: number = label.way ?? 0;
+    let way = first;
     for (let i = 0; i < 12; i++) {
       const wall = fixed.find((o) => overlap(at, o));
       const other = wall ?? done.find((o) => overlap(at, o));
@@ -51,8 +55,14 @@ export function apart(labels: readonly Box[], fixed: readonly Box[], height: num
       way ||= (wall ? wall.y < height / 2 : at.y >= other.y) ? 1 : -1;
       at = { ...at, y: other.y + way * (other.h + at.h + GAP) };
     }
-    // No room: better covered than off the screen.
-    done.push(at.y - at.h < 0 || at.y + at.h > height ? label : at);
+    return at;
+  };
+  for (const label of labels) {
+    const at = free(label, label.way ?? 0);
+    // No room over the cards: then on them, a little below what is written there.
+    const other = !onScreen(at) && label.way ? free(label, -label.way) : at;
+    // Nowhere: better covered than off the screen, or far from its seat.
+    done.push(onScreen(at) ? at : onScreen(other) && Math.abs(other.y - label.y) <= FAR ? other : label);
   }
   return done;
 }

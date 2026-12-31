@@ -82,7 +82,7 @@ export function PageShell({
             ) : (
               <>
                 {icon && <span className="text-gold-400">{icon}</span>}
-                <span className="truncate">{title}</span>
+                <span className="line-clamp-2 break-keep leading-tight">{title}</span>
               </>
             )}
           </Title>
@@ -316,9 +316,10 @@ export function StartScreen({
   const { t } = useI18n();
   const hydrated = useHydrated();
   return (
-    <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col items-center gap-5 text-center">
+    <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col items-center gap-5 text-center [@media(max-height:760px)]:mt-0 [@media(max-height:760px)]:gap-4">
       <div className="flex flex-col items-center gap-3">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-gold-400/40 bg-gold-400/10 text-gold-300 shadow-[0_0_40px_-10px_rgb(233_185_73/0.6)]">
+        {/* On a small phone its room goes to the start button. */}
+        <div className="flex [@media(max-height:760px)]:hidden h-16 w-16 items-center justify-center rounded-2xl border border-gold-400/40 bg-gold-400/10 text-gold-300 shadow-[0_0_40px_-10px_rgb(233_185_73/0.6)]">
           {icon}
         </div>
         <h2 className="text-2xl font-extrabold tracking-tight">{title}</h2>

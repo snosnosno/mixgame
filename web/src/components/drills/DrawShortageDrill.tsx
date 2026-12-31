@@ -32,12 +32,12 @@ const ACTION_KEY: Record<DrawShortageAction, MessageKey> = { normal: "dsNormal",
 function ShortageChoices<A extends string>({ actions, labels, answer, pick, onPick }: { actions: readonly A[]; labels: Record<A, MessageKey>; answer: A; pick: A | null; onPick?: (x: A) => void }) {
   const { t } = useI18n();
   return (
-    <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2 flat:max-w-none flat:grid-cols-3">
+    <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2 flat:grid-cols-1">
       {actions.map((x) => {
         const done = pick !== null;
         const tone = !done ? "border-white/15 hover:border-gold-400/60" : x === answer ? "border-win bg-win/15" : x === pick ? "border-lose bg-lose/15" : "border-white/10 opacity-60";
         return (
-          <button key={x} type="button" disabled={!onPick} onClick={() => onPick?.(x)} className={`min-h-14 rounded-xl last:odd:col-span-2 flat:col-span-1! border-[1.5px] bg-felt-950/40 px-3 py-2 text-left text-[14px] font-semibold leading-snug transition ${tone}`}>
+          <button key={x} type="button" disabled={!onPick} onClick={() => onPick?.(x)} className={`min-h-14 rounded-xl last:odd:col-span-2 flat:col-span-1! flat:min-h-12 border-[1.5px] bg-felt-950/40 px-3 py-2 text-left text-[14px] font-semibold leading-snug transition ${tone}`}>
             {t(labels[x])}
           </button>
         );
@@ -132,9 +132,9 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: DrawShortageQuestion; 
       <InPlace done={done} ask={<Ask q={q} done={false} />} verdict={<Verdict q={q} a={a} />} />
       <ShortageTable q={q} after={done} className="min-h-60 flex-[1000] flat:min-h-40" />
       {done ? (
-        <DockRoom />
+        <DockRoom aside />
       ) : (
-        <Dock>
+        <Dock aside>
           <ShortageChoices actions={DRAW_SHORTAGE_ACTIONS} labels={ACTION_KEY} answer={q.answer} pick={a.pick} onPick={(pick) => onChange({ pick })} />
         </Dock>
       )}
