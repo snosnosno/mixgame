@@ -43,7 +43,7 @@ export function fit(spots: readonly Vec[], aspect: number, angle: number, band: 
   return { position: target.clone().addScaledVector(dir, dist), target };
 }
 
-export type Views = Record<"table" | "board" | "prep" | "hands" | "pad" | "chips", View>;
+export type Views = Record<"table" | "board" | "prep" | "hands" | "pad" | "chips" | "bet", View>;
 
 /** A phone on its side is at most this high (px), and its buttons cover this much of the top. */
 const FLAT = 500;
@@ -55,8 +55,19 @@ const HANG = { high: 150, low: 100, far: -37 };
 /** Working with chips: low enough to compare the heights of the piles. What to do is written above them, the button lies below (px). */
 const CHIPS = { angle: 0.86, tall: { low: 190, high: 100 }, flat: { low: 122, high: 44 } };
 
-/** `hands`: what has to be seen to read the shown hands and push the pots. `height`: of the screen (px). */
-export function buildViews(l: TableLayout, aspect: number, height: number, tall: boolean, hands: readonly Vec[], chips: readonly Vec[]): Views {
+/** A bet read from its chips: how much of the table around it is seen, and what covers the screen above and below it (px). */
+const BET = { x: 6, z: 4, angle: 0.62, low: 285, high: 100, flat: 52 };
+
+/** Close and low enough to count the chips of one bet from the side: they stand in one mixed stack. Upright the panel lies below it, on a wide screen to its right. */
+function betView(bet: Vec, aspect: number, height: number, tall: boolean): View {
+  const around = [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: bet.x + a * BET.x, z: bet.z + b * BET.z })));
+  if (tall) return fit(around, aspect, BET.angle, [(2 * BET.low) / height - 1, 1 - (2 * BET.high) / height]);
+  const high = height <= FLAT ? BET.flat : BET.high;
+  return fit([...around, { x: bet.x + BET.x * 5, z: bet.z }], aspect, BET.angle, [-0.6, 1 - (2 * high) / height]);
+}
+
+/** `bet`: the one to be read now. `hands`: what has to be seen to read the shown hands and push the pots. `height`: of the screen (px). */
+export function buildViews(l: TableLayout, aspect: number, height: number, tall: boolean, hands: readonly Vec[], chips: readonly Vec[], bet?: Vec): Views {
   const angle = tall ? 1.12 : 0.8;
   const s = prepSpots(l);
   const prep = fit([{ x: -s.arc.r - 2, z: s.arc.z }, { x: s.arc.r + 2, z: s.arc.z }, { x: 0, z: s.arc.z - s.arc.r }, s.cut, s.base], aspect, angle + 0.05);
@@ -71,7 +82,7 @@ export function buildViews(l: TableLayout, aspect: number, height: number, tall:
   const pad = tall ? fit([...seats, ...hands, l.pots[0]], aspect, angle - 0.34, [(2 * low) / height - 1, 1 - (2 * PAD.high) / height]) : table;
   const edge = flat ? CHIPS.flat : CHIPS.tall;
   const near = chips.length > 0 ? fit(chips, aspect, CHIPS.angle, [(2 * edge.low) / height - 1, 1 - (2 * edge.high) / height]) : table;
-  return { prep, pad, table, chips: near, hands: fit([...l.board, ...l.board2, ...hands, ...under], aspect, angle + 0.12), board: fit([...l.board, ...l.board2, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
+  return { prep, pad, table, chips: near, bet: bet ? betView(bet, aspect, height, tall) : table, hands: fit([...l.board, ...l.board2, ...hands, ...under], aspect, angle + 0.12), board: fit([...l.board, ...l.board2, l.pots[0], l.muck, l.burn, l.deck], aspect, angle + 0.08) };
 }
 
 export const newCamera = () => new PerspectiveCamera(FOV, 1, 5, 900);

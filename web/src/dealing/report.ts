@@ -16,6 +16,8 @@ export interface Note {
   /** A chore that was put off: a mistake too, but the hand went on. */
   left?: Chore;
   helped?: boolean;
+  /** Real table: the dealer looked up what comes next. */
+  peeked?: boolean;
   skipped?: boolean;
   spread?: Spread;
   landing?: Landing;
@@ -27,6 +29,7 @@ export interface StageReport {
   /** Each chore that was put off, with how often. */
   left?: { chore: Chore; count: number }[];
   helped: boolean;
+  peeked?: boolean;
   skipped: boolean;
   /** How the deck was spread, when it was done by hand. */
   spread?: Spread;
@@ -95,6 +98,7 @@ export function report(notes: readonly Note[]): StageReport[] {
       mistakes: [...new Set(whys)].map((why) => ({ why, count: whys.filter((w) => w === why).length })),
       ...(left.length > 0 && { left: [...new Set(left)].map((chore) => ({ chore, count: left.filter((c) => c === chore).length })) }),
       helped: here.some((n) => n.helped),
+      ...(here.some((n) => n.peeked) && { peeked: true }),
       skipped: stage === "shuffle" && skipped,
       ...(spread && { spread }),
       ...(throws.length > 0 && { pitched: { all: throws.length, good: throws.filter((p) => p.how === "good").length } }),
@@ -108,14 +112,14 @@ export const mistakesIn = ({ mistakes, left = [] }: StageReport) => [...mistakes
 /** The hand as a score: a point for each stage done by hand without a mistake. Skipped stages don't count. */
 export function handScore(stages: readonly StageReport[]): { score: number; total: number } {
   const done = stages.filter((s) => !s.skipped);
-  return { score: done.filter((s) => !s.helped && mistakesIn(s) === 0).length, total: done.length };
+  return { score: done.filter((s) => !s.helped && !s.peeked && mistakesIn(s) === 0).length, total: done.length };
 }
 
 export const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 /** Whether the dealer made any right move of their own. A move of the app's in the shuffle is noted when it ends, besides the help: those are taken off. */
 export function byHand(notes: readonly Note[]): boolean {
-  const right = notes.filter((n) => !n.why && !n.left && !n.helped && !n.skipped);
+  const right = notes.filter((n) => !n.why && !n.left && !n.helped && !n.peeked && !n.skipped);
   const shuffled = right.filter((n) => n.stage === "shuffle").length;
   return right.length > shuffled || shuffled > notes.filter((n) => n.stage === "shuffle" && n.helped).length;
 }

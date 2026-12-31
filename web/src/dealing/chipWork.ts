@@ -33,6 +33,9 @@ export function handful(amount: number): Stack[] {
   return TABLE.flatMap((value, i) => (counts[i] > 0 ? [{ value, count: counts[i] }] : []));
 }
 
+/** The chips a bet lies there in: an all-in is a handful, any other bet as few as can be. */
+export const chipsOf = (amount: number, allIn: boolean): Stack[] => (allIn ? handful(amount) : fewest(amount));
+
 /** Chips the dealer can make any change for one `chip` from. */
 export const float = (chip: number): Stack[] => [{ value: 1000, count: 6 }, { value: 500, count: 6 }, { value: 100, count: 12 }].filter((s) => s.value < chip);
 

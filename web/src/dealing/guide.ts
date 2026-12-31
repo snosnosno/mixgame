@@ -50,6 +50,7 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
     case "award":
       return { from: betPlace(l, s, a.seats[0]), to: inMiddle(s, a.seat) ? readSpot(l, s, a.seat) : l.seats[a.seat] };
     case "count":
+    case "announce":
     case "potSize":
     case "change":
       return same(betSpot(l, a.seat));

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { announceOptions, announced } from "../src/dealing/announce";
 import { expectedAction, maySum, mayShow, owing, perform, putOff, rightPots, takesAll, type DealState } from "../src/dealing/deal";
 import { nextParts } from "../src/dealing/showdown";
 import { betChips, potWork } from "../src/dealing/potWork";
@@ -44,7 +45,7 @@ const deadBet = (players: number) =>
 /** A note is gone after a few seconds, on CI before a slow drag is over: watch for it meanwhile. */
 const says = (page: Page, text: string) => expect(page.getByRole("status")).toContainText(text, { timeout: SLOW });
 
-const open = async (page: Page, kind?: string, players = 6, digit?: number, game?: string, first = "deal") => {
+const open = async (page: Page, kind?: string, players = 6, digit?: number, game?: string, first = "deal", real = false) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(game ? `/dealing/?game=${game}` : "/dealing/");
   const table = page.locator("canvas:not([data-desk])");
@@ -55,6 +56,7 @@ const open = async (page: Page, kind?: string, players = 6, digit?: number, game
       const random = Math.random;
       Math.random = () => (document.querySelector("canvas") ? random() : (d + 0.5) / 36);
     }, digit);
+  if (real) await page.getByRole("switch", { name: "실전 모드" }).click();
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });
   if (kind) {
@@ -1463,4 +1465,49 @@ test("3D dealing: folded cards and chips can wait, which counts as a mistake, bu
   await page.goto("/dealing/");
   await expect(page.getByRole("button", { name: "시작", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "이어서 하기" })).toHaveCount(0);
+});
+
+/** A digit whose hand, dealt as at a real table, has a bet to call out; and what is asked then. */
+const firstBet = () => {
+  for (let d = 0; d < 36; d++) {
+    let s: DealState = { ...dealHand(HOLDEM, 6, "showdown", d.toString(36).repeat(8)), real: true };
+    for (let a = expectedAction(s); a && s.step !== "announce"; a = expectedAction(s)) s = perform(s, a).state;
+    if (s.step === "announce" && announced(s).kind === "raise") return { digit: d, seat: announced(s).seat, to: announced(s).to, options: announceOptions(s) };
+  }
+  throw new Error("no raise");
+};
+
+test("3D dealing: at a real table nothing is said beforehand, and a raise is read from its chips and called out", async ({ page }) => {
+  test.setTimeout(SLOW * 2);
+  const { digit, seat, to, options } = firstBet();
+  const { table, at, autoUntil } = await open(page, "showdown", 6, digit, undefined, "deal", true);
+  const peek = page.getByRole("button", { name: "할 일 보기" });
+  await expect(peek).toBeVisible();
+  await expect(page.getByText("카드를 한 장씩", { exact: false })).toHaveCount(0);
+  await at("deck");
+  // Looked up once: said until the next move.
+  await peek.click();
+  await expect(peek).toHaveCount(0);
+  await page.getByRole("button", { name: "대신 해 주기" }).click();
+  await expect(peek).toBeVisible();
+
+  await autoUntil(/^announce$/);
+  const panel = page.getByRole("region", { name: new RegExp(`^${seat + 1}번 레이즈`) });
+  await expect(panel).toBeVisible();
+  await at("deck");
+  for (const amount of options) await expect(panel.getByRole("button", { name: `레이즈 ${amount.toLocaleString("en-US")}`, exact: true })).toBeVisible();
+  // The table does not give it away.
+  await expect(page.getByText(new RegExp(`(^|[^\\d,])${to.toLocaleString("en-US")}$`))).toHaveCount(1);
+  const wrong = options.find((o) => o !== to)!;
+  await panel.getByRole("button", { name: `레이즈 ${wrong.toLocaleString("en-US")}`, exact: true }).click();
+  await says(page, "금액이 다릅니다");
+  await expect(table).toHaveAttribute("data-step", "announce");
+  await panel.getByRole("button", { name: `레이즈 ${to.toLocaleString("en-US")}`, exact: true }).click();
+  await expect(table).not.toHaveAttribute("data-step", "announce");
+  await expect(panel).toHaveCount(0);
+
+  await autoUntil(/^push$/);
+  await at("deck");
+  await autoUntil(/^done$/);
+  await expect(page.getByText("할 일을 보고 했습니다")).toBeVisible({ timeout: SLOW });
 });

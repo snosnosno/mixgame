@@ -1,6 +1,7 @@
 import { Fog, Group, Raycaster, Scene, Vector3, type Mesh, type MeshBasicMaterial, type RingGeometry, type WebGLRenderer } from "three";
 import { betPlace, handSpot, inMiddle, readSpot } from "@/dealing/handSpots";
 import { boardCards, isBoard, type BoardPlace } from "@/dealing/boards";
+import { announced } from "@/dealing/announce";
 import { heldUp, owing, reachable, type DealAction, type DealState, type DealStep, type Place } from "@/dealing/deal";
 import { isDraw } from "@/dealing/draw";
 import { guide } from "@/dealing/guide";
@@ -208,6 +209,7 @@ export abstract class TableScene {
     // Without a board there is nothing there: the players stay in sight. So do they while something of theirs is still to be done.
     if (CLOSE.includes(step) && !this.layout.bare && heldUp(this.state).length === 0) return "board";
     if (step === "potSize") return "pad";
+    if (step === "announce") return "bet";
     return (step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
   }
 
@@ -216,7 +218,7 @@ export abstract class TableScene {
     const hands = shown.flatMap((on, seat) => (on ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
     // Bets the winner still gets have to be in sight too.
     const bets = this.state.sole === null ? [] : owing(this.state).map((i) => betPlace(this.layout, this.state, i));
-    this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : []), ...standing(this.state, this.layout).flatMap(({ x, stacks }) => stacks.map(({ z }) => ({ x, z })))], this.work?.spots() ?? []);
+    this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : []), ...standing(this.state, this.layout).flatMap(({ x, stacks }) => stacks.map(({ z }) => ({ x, z })))], this.work?.spots() ?? [], this.state.step === "announce" ? betPlace(this.layout, this.state, announced(this.state).seat) : undefined);
     return this.sight === "board" ? between(this.views.table, this.views.board, 0.3) : this.views[this.sight];
   }
 

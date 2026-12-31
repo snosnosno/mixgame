@@ -16,6 +16,7 @@ interface SettingsState extends PersistedV2 {
   setLang: (lang: Lang) => void;
   setShortDeck: (ranking: ShortDeckRanking | null) => void;
   setSound: (on: boolean) => void;
+  setReal: (on: boolean) => void;
   /** The picked table theme; useActiveTheme says whether it is owned. */
   theme: ThemeId | null;
   setTheme: (theme: ThemeId | null) => void;
@@ -38,6 +39,8 @@ export const useSettings = create<SettingsState>()(
       setShortDeck: (shortDeck) => set((s) => ({ houseRules: { ...s.houseRules, shortDeck } })),
       setLang: (lang) => set({ lang }),
       setSound: (sound) => set({ sound }),
+      real: false,
+      setReal: (real) => set({ real }),
       theme: null,
       setTheme: (theme) => set({ theme }),
       game: null,
@@ -65,7 +68,7 @@ export const useSettings = create<SettingsState>()(
       skipHydration: true,
       // Saved data is untrusted input (hand edits, old bugs): keep only well-formed fields.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
-      partialize: ({ lang, sound, theme, game, players, records, daily, houseRules }) => ({ lang, sound, theme, game, players, records, daily, houseRules }),
+      partialize: ({ lang, sound, real, theme, game, players, records, daily, houseRules }) => ({ lang, sound, real, theme, game, players, records, daily, houseRules }),
     },
   ),
 );

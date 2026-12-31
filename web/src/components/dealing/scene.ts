@@ -639,6 +639,7 @@ export class DealingScene extends CardScene {
     if (a.type === "collect") return this.collect(a.seats);
     if (a.type === "award") return this.award(a.seats, a.seat);
     if (a.type === "push") return this.push(a);
+    if (a.type === "announce") return void this.run(a);
     if (a.type === "pass" || a.type === "count" || a.type === "change" || a.type === "halve" || a.type === "split") {
       playCardSound("chips");
       return this.endWork(a);

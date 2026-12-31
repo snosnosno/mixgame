@@ -15,6 +15,7 @@ import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
 import { deckFor, prettyCard } from "@/poker/core/cards";
 import { wins } from "@/dealing/winners";
+import { AnnounceTask } from "./AnnounceTask";
 import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
 import { PotSizeTask } from "./PotSizeTask";
@@ -31,8 +32,11 @@ const NOTE_MS = 2600;
 const SCOLD_MS = 3800;
 /** The button slides into place before the result comes up. */
 const END_MS = 900;
+/** The line on top: what to do. On its side it lies in the header. */
+const PROMPT =
+  "break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight";
 /** Steps where chips are worked with: on a desk over the table, or in front of the dealer. */
-const DESK: readonly DealStep[] = ["count", "potSize", "change", "halve", "split"];
+const DESK: readonly DealStep[] = ["count", "announce", "potSize", "change", "halve", "split"];
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
 export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealState; resumed?: { notes: readonly Note[]; ms: number }; onMove: (state: DealState, notes: readonly Note[], ms: number) => void; onEnd: (r: Result, button: number) => void }) {
@@ -61,6 +65,10 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
   /** The pots are worked out on the desk instead (`turns`: in which round). */
   const [sums, setSums] = useState<number | null>(null);
 
+  /** Real table: the state in which the dealer looked up what comes next. It is hidden again with the next move. */
+  const [peeked, setPeeked] = useState<DealState | null>(null);
+  const bare = start.real && peeked !== state;
+
   /** The advice to turn the phone was put away. */
   const [turned, setTurned] = useState(false);
 
@@ -70,7 +78,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
 
   const canSum = state !== null && maySum(state);
   const sumOpen = canSum && sums === state.turns;
-  const canGive = !!state?.late && state.step !== "count" && state.step !== "potSize";
+  const canGive = !!state?.late && !["count", "announce", "potSize"].includes(state.step);
   const lateOpen = giving && canGive;
   const chipWork = lateOpen ? "late" : state && (sumOpen || DESK.includes(state.step)) ? `${state.step}${state.payouts.length}${state.half ?? ""}${state.boardOn ?? ""}` : "";
 
@@ -143,7 +151,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
     return () => clearTimeout(id);
   }, [scold]);
 
-  const end = useEffectEvent((ms: number) => onEnd({ spec: start.spec, stages: report(notes.current), ms, wins: wins(state!), byHand: byHand(notes.current) }, state!.button));
+  const end = useEffectEvent((ms: number) => onEnd({ spec: start.spec, stages: report(notes.current), ms, real: start.real, wins: wins(state!), byHand: byHand(notes.current) }, state!.button));
   const done = state?.step === "done";
   useEffect(() => {
     if (!done) return;
@@ -180,6 +188,14 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
     const made = notes.current.slice(before);
     // The shuffle makes its move a little later: noted now, the stage is marked all the same.
     notes.current = [...notes.current.slice(0, before), ...(made.length > 0 ? made.map((n) => ({ ...n, helped: true })) : [{ stage: stageOf(state), helped: true }])];
+  };
+
+  const peek = () => {
+    if (!state) return;
+    notes.current = [...notes.current, { stage: stageOf(state), peeked: true }];
+    setPeeked(state);
+    onMove(state, notes.current, performance.now() - began.current);
+    canvas.current?.focus({ preventScroll: true });
   };
 
   // The button goes away with the shuffle: the keyboard goes on at the table.
@@ -225,6 +241,9 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
   const seatsOf = (chore: Chore) => waiting.flatMap((u) => (u.chore === chore && u.seat !== undefined ? [u.seat + 1] : [])).join(", ");
   const left = waiting.length > 0 ? fill(t("dealLeft"), { list: [...new Set(waiting.map((u) => u.chore))].map((c) => fill(t(undoneKey(c)), { n: seatsOf(c) })).join(" · ") }) : "";
 
+  /** What to do is only said when the dealer looks it up. The panels ask for themselves. */
+  const hidden = bare && !failed && !done && state !== null && !DESK.includes(state.step);
+
   const stubButton = (place: string) => (
     <button type="button" data-over className={`btn-ghost bg-black/45 ${place}`} onClick={() => (counting ? scene.current?.gatherStub() : scene.current?.spreadStub())}>
       {t(counting ? "dealStubGather" : "dealStubSpread")}
@@ -246,11 +265,12 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
         className="absolute inset-0 h-full w-full cursor-grab touch-none select-none outline-none -outline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-300 active:cursor-grabbing sm:rounded-3xl"
       />
       <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden">
-        {state && TableLabels({ s: state, t, lang })}
-        {desk && atChips && chipLabels(desk, atChips.rows, t)}
+        {state && TableLabels({ s: state, t, lang, bare })}
+        {desk && atChips && chipLabels(desk, atChips.rows, t, bare)}
       </div>
-      {state && !atChips && <PotList s={state} />}
+      {state && !atChips && !bare && <PotList s={state} />}
       {state?.step === "potSize" && <PotSizeTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} />}
+      {state?.step === "announce" && <AnnounceTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
       {sumOpen && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "count" && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
       {desk && atChips && <TableChips key={chipWork} s={desk} rows={atChips.rows} row={atChips.row} act={(a) => scene.current?.act(a)} pass={() => (lateOpen ? setGiving(false) : scene.current?.pass())} />}
@@ -259,15 +279,21 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
       {/* On its side, a split and change still to be given have two buttons up there: the notes go under them. */}
       <div className={`pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 ${toCut || (canGive && !atChips) ? "flat:top-14" : "flat:top-1.5"}`}>
         {/* A phone on its side: in the empty middle of the header, off the far seats. */}
-        <p data-over aria-live="polite" className="break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold text-white flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight">
-          {failed ? t("dealNo3d") : board ? `${t(board === 1 ? "dealTop" : "dealBottom")}: ${step}` : step}
-        </p>
+        {hidden ? (
+          <button type="button" data-over data-peek className={`${PROMPT} pointer-events-auto min-h-11 text-gold-300 underline decoration-gold-300/50 underline-offset-4`} onClick={peek}>
+            {t("dealPeek")}
+          </button>
+        ) : (
+          <p data-over aria-live="polite" className={`${PROMPT} text-white`}>
+            {failed ? t("dealNo3d") : board ? `${t(board === 1 ? "dealTop" : "dealBottom")}: ${step}` : step}
+          </p>
+        )}
         {state && facts && (
           <p data-over className="tabular -mt-1 rounded-full bg-black/55 px-3 py-0.5 text-[13px] font-bold text-gold-300">
             {facts}
           </p>
         )}
-        {left && (
+        {left && !hidden && (
           <p data-over data-left className="break-keep text-balance rounded-2xl bg-[#431407]/90 px-3 py-0.5 text-[13px] font-bold text-[#fde68a]">
             {left}
           </p>
@@ -360,7 +386,7 @@ function stepNumber(s: DealState): string {
   if (s.step === "done") return winners(s);
   if (s.step === "turnover") return String(deckFor(s.spec.deck).length);
   if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
-  if (s.step === "count") return String(s.street[s.street.length - 1].seat + 1);
+  if (s.step === "count" || s.step === "announce") return String(s.street[s.street.length - 1].seat + 1);
   if (s.step === "potSize" || s.step === "discard") return String(s.turn! + 1);
   if (s.step === "pots") return Math.max(0, ...(s.cut ?? [])).toLocaleString("en-US");
   if (s.step === "change") return String(s.over!.seat + 1);

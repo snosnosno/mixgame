@@ -12,6 +12,7 @@ import { cardsInOrder, handTitle } from "@/poker/eval/describe";
 import { IconCheck, IconPlay } from "../Icons";
 import { formatAmount } from "../NumPad";
 import { PlayingCard } from "../PlayingCard";
+import { RealSwitch } from "./RealSwitch";
 import { ResultRewards, type Rewards } from "../Progress";
 import { choreKey, mistakeKey, stageKey } from "./stepKey";
 
@@ -20,6 +21,8 @@ export interface Result {
   spec: VariantSpec;
   stages: StageReport[];
   ms: number;
+  /** Dealt as at a real table. */
+  real: boolean;
   /** Who was pushed what, and with which hand. */
   wins: Win[];
   /** The dealer made a right move of their own: the hand goes into the records. */
@@ -50,7 +53,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
   const pots = [...new Set(result.wins.map((w) => w.pot))];
   const facts = [
     [t("dealResultMistakes"), String(mistakes)],
-    [t("dealResultHelped"), String(result.stages.filter((s) => s.helped).length)],
+    [t("dealResultHelped"), String(result.stages.filter((s) => s.helped || s.peeked).length)],
     [t("dealResultTime"), clock(result.ms)],
   ];
   return (
@@ -58,6 +61,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
       <div className="text-center">
         <h2 ref={title} tabIndex={-1} className="text-2xl font-black tracking-tight outline-none">
           {t("dealResult")}
+          {result.real && <span className="ml-2 inline-block rounded-full border border-gold-400/50 px-2.5 py-0.5 align-middle text-sm font-bold text-gold-300">{t("dealReal")}</span>}
         </h2>
         {!result.byHand && <p className="mt-1 break-keep text-sm text-white/75">{t("dealNotSaved")}</p>}
       </div>
@@ -121,8 +125,9 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
               )}
               {s.pitched && <li className="tabular break-keep text-white/75">{fill(t("dealPitched"), s.pitched)}</li>}
               {s.helped && <li className="text-white/75">{t("dealHelped")}</li>}
+              {s.peeked && <li className="text-white/75">{t("dealPeeked")}</li>}
               {s.skipped && <li className="text-white/75">{t("dealSkipped")}</li>}
-              {s.mistakes.length === 0 && !s.left && !s.helped && !s.skipped && (
+              {s.mistakes.length === 0 && !s.left && !s.helped && !s.peeked && !s.skipped && (
                 <li className="flex items-center gap-1.5 text-gold-300">
                   <IconCheck className="h-4 w-4" /> {t("dealClean")}
                 </li>
@@ -131,6 +136,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
           </li>
         ))}
       </ol>
+      <RealSwitch />
       <div className="flex gap-2">
         <button type="button" className="btn-ghost flex-1" disabled={busy} onClick={onSetup}>
           {t("dealSetup")}

@@ -68,6 +68,7 @@ describe("migrateLegacy", () => {
     expect(migrateLegacy(legacy)).toEqual({
       lang: "en",
       sound: false,
+      real: false,
       records: {
         "plo/showdown": { best: { 3: 12, 4: 7 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
         "plo8/showdown": { best: { 2: 9 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
@@ -80,7 +81,7 @@ describe("migrateLegacy", () => {
 
   it("skips malformed values instead of trusting them", () => {
     const bad = JSON.stringify({ state: { lang: "fr", sound: "yes", highScores: { board: { x: 3, 2: "9", 3: -1, 4: 6 }, hilo: [1, 2] } } });
-    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } }, daily: {}, game: null, players: {} });
+    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, real: false, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } }, daily: {}, game: null, players: {} });
     expect(migrateLegacy("{not json")).toBeNull();
     expect(migrateLegacy("null")).toBeNull();
     expect(migrateLegacy(null)).toBeNull();
@@ -141,6 +142,8 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
   });
 
   it("drops fields of the wrong type instead of crashing the screens", () => {
+    expect(sanitizePersisted({ real: true })).toMatchObject({ real: true });
+    expect(sanitizePersisted({ real: 1 }).real).toBeUndefined();
     expect(sanitizePersisted({ lang: "fr", sound: "yes", theme: "neon", game: "../x", players: { drill: 99, dealing: "6" }, records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ players: {}, records: {}, daily: {} });
   });
 
