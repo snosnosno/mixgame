@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { buildPrecache, injectPrecache } from "../src/lib/pwa/precache.ts";
-import { addCspSource, addCspSources, GPT_CSP, originOf } from "../src/lib/csp.ts";
+import { addCspSource, addCspSources, GPT_CSP, originOf, PORTONE_CSP } from "../src/lib/csp.ts";
 
 const out = process.argv[2] ?? join(import.meta.dirname, "..", "out");
 const sha = (data) => createHash("sha256").update(data).digest("hex");
@@ -30,6 +30,12 @@ if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) {
   const headersPath = join(out, "_headers");
   await writeFile(headersPath, addCspSources(await readFile(headersPath, "utf8"), GPT_CSP));
   console.log("_headers: Google Publisher Tag hosts allowed for rewarded ads");
+}
+// The payment window only when this build sells through PortOne.
+if (process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "portone") {
+  const headersPath = join(out, "_headers");
+  await writeFile(headersPath, addCspSources(await readFile(headersPath, "utf8"), PORTONE_CSP));
+  console.log("_headers: PortOne and KG Inicis hosts allowed");
 }
 
 const files = [];

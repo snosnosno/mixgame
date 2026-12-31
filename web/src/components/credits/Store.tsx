@@ -1,14 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
-import { api, canBuy, remoteMode, type PaidOrder } from "@/credits/client";
+import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder } from "@/credits/client";
 import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
 import { useAccess, useCreditToday, useCredits, useCreditState, useSignupBonus } from "@/stores/credits";
+import { BusinessFooter } from "../BusinessInfo";
 import { PageShell } from "../Shell";
 import { Themes } from "./Themes";
 import { BuyNotice, RewardedAdButton, useCreditError, won } from "./Credits";
@@ -245,6 +245,8 @@ export function Store() {
   const member = useCredits((s) => s.member);
   const [loginNotice, setLoginNotice] = useState("");
   const [picked, setPicked] = useState<Product | null>(null);
+  /** What went wrong in a payment window that has closed again (on a PC). */
+  const [message, setMessage] = useState("");
   useEffect(() => track("store-view"), []);
   // Logged in after picking a product (also back from the confirmation mail): go on to pay for it.
   useEffect(() => {
@@ -254,6 +256,7 @@ export function Store() {
     if (p) setPicked(p);
   }, [member]);
   const onBuy = (p: Product) => {
+    setMessage("");
     if (!member) {
       track("buy-login", p.id);
       rememberPick(p.id);
@@ -277,6 +280,7 @@ export function Store() {
     <PageShell title={t("storeTitle")}>
       <div className="flex flex-col gap-5 break-keep">
         <p className="px-1 text-sm leading-snug text-white/75">{t("storeIntro")}</p>
+        <p className="px-1 text-sm leading-snug text-white/75">{t("storeNoCash")}</p>
 
         <section className="panel flex items-center gap-4 px-4 py-4" aria-label={t("storeBalance")}>
           <span aria-hidden className="text-4xl">
@@ -295,6 +299,16 @@ export function Store() {
         </section>
         {!online && <p className="rounded-xl bg-lose/15 px-3 py-2 text-sm text-red-100">{t("storeOffline")}</p>}
         {!canBuy() && <p className="px-1 text-xs text-white/60">{t("storeBuyUnavailable")}</p>}
+        {canBuy() && TEST_PAYMENTS && (
+          <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2 text-sm leading-snug">
+            {t("storeTestPayments")}
+          </p>
+        )}
+        {message && (
+          <p role="alert" className="rounded-xl bg-lose/15 px-3 py-2 text-sm font-bold text-red-100">
+            {message}
+          </p>
+        )}
         <Account notice={loginNotice} />
 
         <Section id="credits" title={t("storeBuy")} refund="refundCredits">
@@ -385,11 +399,9 @@ export function Store() {
 
         <Recovery />
 
-        <Link href="/terms/" className="self-center text-sm font-bold text-white/60 underline underline-offset-4 hover:text-white">
-          {t("storeTerms")}
-        </Link>
+        <BusinessFooter />
       </div>
-      <PaySheet product={picked} onClose={() => setPicked(null)} />
+      <PaySheet product={picked} onClose={() => setPicked(null)} onWindowClosed={setMessage} />
     </PageShell>
   );
 }

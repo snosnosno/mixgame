@@ -1,7 +1,6 @@
 import { refundFor, replay } from "../../src/credits/ledger";
 import { bearer, body, error, json, sameText, str } from "./http";
-import { refundedWon, refundOrder, type PaymentContext } from "./payments";
-import { resolveRefund } from "./payappOrders";
+import { refundedWon, refundOrder, syncOrder, type PaymentContext } from "./payments";
 import { readVisits, VisitsError } from "./visits";
 
 /** A short or missing token would be guessable: the operator API stays shut. */
@@ -62,10 +61,13 @@ export async function admin(req: Request, token: string | undefined, path: strin
     return r.ok ? json({ credits: r.credits, amount: r.amount }) : json({ error: r.error, code: r.code, message: r.message }, r.status);
   }
 
-  if (path === "/v1/admin/resolve-refund") {
-    const order = await store.order(str(b.orderId, 64));
-    if (!order || typeof b.canceled !== "boolean") return error("badOrder", 404);
-    return (await resolveRefund(c, order, b.canceled)) ? json({ ok: true }) : error("badOrder", 404);
+  if (path === "/v1/admin/sync") {
+    const orderId = str(b.orderId, 64);
+    const order = await store.order(orderId);
+    if (!order) return error("badOrder", 404);
+    if (order.provider !== "portone" || !c.portone) return error("providerOff", 503);
+    const result = await syncOrder(c, orderId);
+    return result === "unanswered" ? error("portoneUnavailable", 502) : json({ result });
   }
 
   if (path === "/v1/admin/grant") {

@@ -40,15 +40,16 @@ npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=mai
 | `NEXT_PUBLIC_CREDITS_FROM` | 시작일(`2027-01-15`) | 크레딧을 켜기 7일 전까지. 홈에 안내가 나옴 |
 | `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·전 종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 보상형 광고는 없습니다 |
 | `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
-| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `payapp`. 비우면 구매 버튼이 꺼짐 | 결제를 열 때 |
+| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `portone`. 그 밖의 값이면 구매 버튼이 꺼짐 | 결제를 열 때(`server/README.md` "포트원으로 받기") |
+| `NEXT_PUBLIC_PORTONE_STORE_ID`, `NEXT_PUBLIC_PORTONE_CHANNEL_KEY`, `NEXT_PUBLIC_PORTONE_TEST` | 포트원 상점 아이디, 채널 키, 테스트 채널이면 `1` | 결제를 열 때 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
 
-**배포 전에 `NEXT_PUBLIC_CREDITS_ENABLED` 값을 확인합니다.** `1`이면 `web-out`도 상점이 열린 빌드입니다(2026-12-27 현재 `1`이고 결제는 `payapp` 실결제).
+**배포 전에 `NEXT_PUBLIC_CREDITS_ENABLED` 값을 확인합니다.** `1`이면 `web-out`도 상점이 열린 빌드입니다(2026-12-31 현재 `1`이고, 구매는 `off`로 닫혀 있습니다).
 
 변수는 빌드할 때 들어갑니다. 값을 바꾸면 CI를 다시 실행하고, 그 실행의 `web-out`을 배포해야 사이트에 반영됩니다.
 
-페이앱 실결제로 바꾸는 순서와 되돌리는 방법은 `plan/LAUNCH_CHECKLIST.md` 4단계에 있습니다.
+결제를 여는 순서는 `server/README.md` "포트원으로 받기"에 있습니다.
 
 `NEXT_PUBLIC_CREDITS_API` 없이 켜면 구매는 막히고 기기 안에서만 적립되므로, 판매하려면 서버를 먼저 배포합니다.
 

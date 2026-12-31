@@ -1,6 +1,6 @@
 /**
  * Credits server (Cloudflare Worker + D1): anonymous accounts, the credit ledger, credit purchases
- * through PayApp and its webhook, and the operator page (admin.ts, adminPage.ts). Every credit rule comes from src/credits, the same
+ * through PortOne (KG Inicis) and its webhook, and the operator page (admin.ts, adminPage.ts). Every credit rule comes from src/credits, the same
  * code the app runs. plan/adr/0005-credits-server.md has the design, server/README.md the setup.
  */
 import { productById } from "../../src/credits/catalog";
@@ -8,9 +8,7 @@ import { earn, koreaToday, replay, spend, type Entry, type LedgerResult } from "
 import { admin } from "./admin";
 import { adminPage } from "./adminPage";
 import { bearer, body, error, json, str } from "./http";
-import { mobileNumber, requestPayment, type PayAppKeys } from "./payapp";
-import { applyNotice } from "./payappOrders";
-import type { PaymentContext } from "./payments";
+import { syncOrder, type PaymentContext } from "./payments";
 import { Store, type D1Like } from "./store";
 import { jwksFrom, verifyJwt, isJwt, type KeySource } from "./supabaseAuth";
 
@@ -21,11 +19,10 @@ export interface RateLimiter {
 
 export interface Env {
   DB: D1Like;
-  /** PayApp, all four from 판매자 관리 > 설정 > 연동정보, set with `wrangler secret put`. Any missing: no purchases. */
-  PAYAPP_USERID?: string;
-  PAYAPP_LINKKEY?: string;
-  PAYAPP_LINKVAL?: string;
-  PAYAPP_REQUESTKEY?: string;
+  /** PortOne V2 API secret, set with `wrangler secret put`. Missing: no purchases. */
+  PORTONE_API_SECRET?: string;
+  /** "1": payments through a test channel count. Never on the live server: they would hand out credits for free. */
+  PORTONE_ALLOW_TEST?: string;
   /** Bearer token for /v1/admin/*, set with `wrangler secret put`. */
   ADMIN_TOKEN: string;
   /** GoatCounter API key that may only read statistics, set with `wrangler secret put`. Unset: no visit numbers on the operator page. */
@@ -60,11 +57,6 @@ async function sha256(text: string): Promise<string> {
 }
 
 const allowedOrigins = (env: Env) => env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
-
-function payappKeys(env: Env): PayAppKeys | null {
-  const [userid, linkkey, linkval, requestkey] = [env.PAYAPP_USERID, env.PAYAPP_LINKKEY, env.PAYAPP_LINKVAL, env.PAYAPP_REQUESTKEY].map((v) => v?.trim());
-  return userid && linkkey && linkval && requestkey ? { userid, linkkey, linkval, requestkey } : null;
-}
 
 function cors(req: Request, env: Env): Record<string, string> {
   const origin = req.headers.get("Origin") ?? "";
@@ -124,7 +116,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   const path = url.pathname;
   const post = req.method === "POST";
   const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
-  const payments: PaymentContext = { store, payapp: payappKeys(env), at, fetcher };
+  const payments: PaymentContext = { store, portone: env.PORTONE_API_SECRET?.trim() || null, allowTest: env.PORTONE_ALLOW_TEST === "1", at, fetcher };
 
   if (path === "/v1/health") return json({ ok: true });
 
@@ -143,21 +135,14 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     return admin(req, env.ADMIN_TOKEN, path, today, payments, { token: env.GOATCOUNTER_TOKEN?.trim(), ownHosts: allowedOrigins(env).map((o) => new URL(o).host) });
   }
 
-  // PayApp's notices carry the result themselves and are checked against our keys (payapp.ts).
-  // Anything but 200 "SUCCESS" makes PayApp send the notice again.
-  if (path === "/v1/webhooks/payapp" && post) {
-    if (await over(env.LIMIT_API, `webhook:${ip}`)) return new Response("FAIL", { status: 429 });
-    const text = await req.text();
-    const result = text.length > 65_536 ? "forged" : await applyNotice(payments, new URLSearchParams(text));
-    return result === "ok" ? new Response("SUCCESS") : new Response("FAIL", { status: result === "forged" ? 403 : 409 });
-  }
-
-  // After paying, PayApp sends the browser here with a POST, which the static site cannot take: pass it on as a GET.
-  if (path === "/v1/payapp/return" && (post || req.method === "GET")) {
-    const site = url.searchParams.get("site") ?? "";
-    const orderId = url.searchParams.get("orderId") ?? "";
-    if (!allowedOrigins(env).includes(site)) return error("badReturn");
-    return new Response(null, { status: 303, headers: { Location: `${site}/store/success/?provider=payapp&orderId=${encodeURIComponent(orderId.slice(0, 64))}` } });
+  // PortOne tells about payments and cancellations. The body only says which order to look up at
+  // PortOne, so a forged call can change nothing. A failed lookup answers 502 and PortOne sends it again.
+  if (path === "/v1/webhooks/portone" && post) {
+    if (await over(env.LIMIT_API, `webhook:${ip}`)) return error("tooSoon", 429);
+    const { data } = await body(req, 65_536);
+    const orderId = str(typeof data === "object" && data !== null ? (data as Record<string, unknown>).paymentId : "", 64);
+    if (!orderId || (await store.order(orderId))?.provider !== "portone") return json({ ok: true });
+    return (await syncOrder(payments, orderId)) === "unanswered" ? error("portoneUnavailable", 502) : json({ ok: true });
   }
 
   // Everything else needs the account's token: a member's Supabase access token, or an anonymous one.
@@ -238,38 +223,32 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const b = await body(req);
     const product = productById(b.productId);
     if (!product) return error("badProduct");
-    const phone = mobileNumber(b.phone);
-    if (!payments.payapp) return error("providerOff", 503);
-    if (!phone) return error("badPhone");
+    if (!payments.portone) return error("providerOff", 503);
     const orderId = `dm_${randomId(18)}`;
-    await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider: "payapp" }, at);
-    // The phone number goes to PayApp, which requires it, and is not kept here.
-    const site = req.headers.get("Origin") ?? "";
-    const r = await requestPayment(
-      payments.payapp,
-      {
-        orderId,
-        name: product.kind === "pass" ? "딜러 마스터 30일 이용권" : `딜러 마스터 크레딧 ${product.credits}`,
-        amount: product.price,
-        phone,
-        feedbackUrl: `${url.origin}/v1/webhooks/payapp`,
-        returnUrl: `${url.origin}/v1/payapp/return?site=${encodeURIComponent(allowedOrigins(env).includes(site) ? site : (allowedOrigins(env)[0] ?? ""))}&orderId=${orderId}`,
-      },
-      fetcher,
-    );
-    if (!r.ok || !r.body.mul_no || !/^https?:\/\//.test(r.body.payurl ?? "")) {
-      console.error("payapp payrequest failed", orderId, r.ok ? "no payurl" : `${r.code} ${r.message}`);
-      return error("paymentFailed", 502);
-    }
-    await store.setRequestNo(orderId, r.body.mul_no);
-    return json({ orderId, amount: product.price, credits: product.credits, productId: product.id, payUrl: r.body.payurl }, 201);
+    await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider: "portone" }, at);
+    return json({ orderId, amount: product.price, credits: product.credits, productId: product.id }, 201);
   }
 
-  // The result page asks until PayApp's notice has arrived.
-  if (path.startsWith("/v1/orders/") && req.method === "GET") {
-    const order = await store.order(path.slice("/v1/orders/".length, 80));
-    if (!order || order.accountId !== accountId) return error("badOrder", 404);
-    return json({ status: order.status, credits: order.credits, entries: await entries() });
+  // The player is back from the payment window: look at PortOne whether the order was paid.
+  if (path === "/v1/payments/confirm" && post) {
+    const b = await body(req);
+    const orderId = str(b.orderId, 64);
+    const order = orderId ? await store.order(orderId) : null;
+    if (!order || order.provider !== "portone") return error("badOrder", 404);
+    if (order.status === "created") {
+      if (!payments.portone) return error("providerOff", 503);
+      const result = await syncOrder(payments, orderId);
+      // The webhook may have come first, so the order itself decides.
+      if ((await store.order(orderId))?.status === "created") {
+        // The money may have moved, so this is not a failure yet. Asking again is safe.
+        if (result === "pending" || result === "unanswered") return error("waiting", 502);
+        return json({ error: "paymentFailed", code: result }, 402);
+      }
+    }
+    // A card app may come back in another browser. The credits went to whoever ordered: say so
+    // without showing their account.
+    if (order.accountId !== accountId) return json({ elsewhere: true });
+    return json({ credits: order.credits, entries: await entries() });
   }
 
   return error("notFound", 404);

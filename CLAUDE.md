@@ -13,7 +13,7 @@
 - `web/src/dealing/quiz/`, `web/src/components/quiz/`: 3D 테이블에서 푸는 문제의 카드 배치(순수 TS)와 화면(쇼다운 판정, 쇼다운 순서, 첫 액션, 카드 부족, 벳 금액, 사이드팟, 팟 분배). 칩 자리는 `lots.ts`, 칩 움직임은 `components/quiz/chipFlock.ts`. 설계와 단계는 `plan/2026-12-30-full-3d-design.md`
 - `web/src/components/home/`: 홈(3D 테이블, 종목 고르기, 구간 연습)과 도전 화면. 메뉴 4개는 `components/TabBar.tsx`이고, `PageShell`에 `tab`을 주면 뒤로 가기 대신 메뉴가 나온다. 홈의 첫 그림은 `public/home-table.webp`
 - `web/src/stores/records.ts`: 저장 구조 `mixgame-v2`와 이전 키 `plo-practice` 마이그레이션(순수 함수)
-- `web/src/credits/`: 크레딧 원장·가격표(순수 TS, 앱과 서버가 공유). 상태 `web/src/stores/credits.ts`, 화면 `web/src/components/credits/`, 광고 `web/src/ads/`, 서버 `web/server/`(Cloudflare Worker+D1, 페이앱, `web/server/README.md`), 결정 `plan/adr/0005-credits-server.md`, `0006-full-paid-operations.md`, `0007-per-play-credits.md`(판당 1크레딧, 하루 무료 3판, 30일 이용권). 크레딧을 켜면(`NEXT_PUBLIC_CREDITS_ENABLED=1`) 무료 판 뒤의 판마다 크레딧을 쓰므로 e2e는 크레딧이 넉넉한 `e2e/unlocked.json` 저장 상태로 돈다(`e2e/credits.spec.ts`만 빈 상태에서 시작)
+- `web/src/credits/`: 크레딧 원장·가격표(순수 TS, 앱과 서버가 공유). 상태 `web/src/stores/credits.ts`, 화면 `web/src/components/credits/`, 광고 `web/src/ads/`, 서버 `web/server/`(Cloudflare Worker+D1, 포트원·KG이니시스, `web/server/README.md`), 결정 `plan/adr/0005-credits-server.md`, `0006-full-paid-operations.md`, `0011-portone.md`, `0007-per-play-credits.md`(판당 1크레딧, 하루 무료 3판, 30일 이용권). 크레딧을 켜면(`NEXT_PUBLIC_CREDITS_ENABLED=1`) 무료 판 뒤의 판마다 크레딧을 쓰므로 e2e는 크레딧이 넉넉한 `e2e/unlocked.json` 저장 상태로 돈다(`e2e/credits.spec.ts`만 빈 상태에서 시작)
 - `web/src/poker/`: 순수 TS 포커 엔진 (core, eval, variants, rules, betting, showdown). 스펙 `plan/07-engine-spec.md`, 결정 `plan/adr/`
 - `web/`: 현재 앱 (Next.js 16 정적 export, React 19, TypeScript, Tailwind 4, zustand, Vitest)
 - `plan/`: 기획·설계·로드맵 문서

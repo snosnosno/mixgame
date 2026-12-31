@@ -34,6 +34,7 @@ export type DrillEvent =
   | "buy-login" // /<product id>: tapped buy without being a member, sent to log in first
   | "buy-done" // /credits | /item
   | "buy-fail"
+  | "buy-cancel"
   | "theme-buy" // /<theme id>
   | "ad-watch"
   | "ad-result" // /<granted | skipped | unfilled | error …>

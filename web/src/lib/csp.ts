@@ -39,6 +39,15 @@ export const GPT_CSP: Record<string, readonly string[]> = {
   "frame-src": ["https://*.doubleclick.net", "https://*.googlesyndication.com", "https://*.google.com"],
 };
 
+/** PortOne's SDK and KG Inicis's payment window, added only when NEXT_PUBLIC_PAYMENT_PROVIDER is "portone" (src/credits/client.ts). */
+const PORTONE_HOSTS = ["https://*.portone.io", "https://*.iamport.co", "https://*.inicis.com"];
+export const PORTONE_CSP: Record<string, readonly string[]> = {
+  "script-src": ["https://cdn.portone.io"],
+  "connect-src": PORTONE_HOSTS,
+  "frame-src": PORTONE_HOSTS,
+  "form-action": PORTONE_HOSTS,
+};
+
 /** Every directive of `sources` added to the _headers text. */
 export const addCspSources = (headers: string, sources: Record<string, readonly string[]>) =>
   Object.entries(sources).reduce((h, [directive, origins]) => addCspSource(h, directive, origins), headers);

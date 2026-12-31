@@ -6,8 +6,8 @@
  *
  * Steps, each skipped when already done, so it is safe to run again (and after any server change):
  * Cloudflare login → D1 database (created once, its id written into wrangler.jsonc) → migrations →
- * deploy → ADMIN_TOKEN (generated, shown once) → PayApp keys (pasted into wrangler's prompt, never
- * through this script's output) → health check → the values to put in GitHub.
+ * deploy → ADMIN_TOKEN (generated, shown once) → PORTONE_API_SECRET (optional, pasted into wrangler's
+ * prompt, never through this script's output) → health check → the values to put in GitHub and PortOne.
  *
  * Works on Windows, macOS and Linux (plain Node, no bash). Secrets never land in a file or the log.
  */
@@ -19,13 +19,6 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const DB_NAME = "dealer-master-credits";
-/** PayApp keys and where the operator finds them. All four are needed. */
-const PAYAPP_SECRETS = [
-  ["PAYAPP_USERID", "페이앱 판매자 아이디"],
-  ["PAYAPP_LINKKEY", "연동 KEY"],
-  ["PAYAPP_LINKVAL", "연동 VALUE"],
-  ["PAYAPP_REQUESTKEY", "결제 KEY"],
-];
 const PLACEHOLDER = "REPLACE_WITH_D1_DATABASE_ID";
 
 /** The D1 id in wrangler.jsonc, or null while it is still the placeholder. */
@@ -91,7 +84,7 @@ function must(result, what) {
   return result;
 }
 
-const step = (n, text) => console.log(`\n[${n}/8] ${text}`);
+const step = (n, text) => console.log(`\n[${n}/7] ${text}`);
 
 async function main() {
   // A fresh prompt per question, closed straight after, so wrangler's own prompts get a clean terminal.
@@ -145,15 +138,12 @@ async function main() {
     await ask("  저장했으면 Enter ");
   }
 
-  step(6, "페이앱 연동 키(PAYAPP_*)");
-  const missing = PAYAPP_SECRETS.filter(([name]) => !secrets.has(name));
-  if (missing.length === 0) console.log("✓ 이미 있습니다. 바꿀 때: npx wrangler secret put PAYAPP_LINKKEY -c server/wrangler.jsonc 처럼 하나씩 넣습니다.");
-  else if ((await ask("  페이앱 판매자 관리 > 설정 > 연동정보의 값을 지금 넣을까요? [y/N] ")) === "y") {
-    for (const [name, label] of missing) {
-      console.log(`  ${label}: 아래 입력란에 붙여 넣고 Enter`);
-      must(wrangler(["secret", "put", name, ...C]), `${name} 저장`);
-    }
-  } else console.log("  건너뜀. 페이앱으로 받을 때 이 명령을 다시 실행하면 이 단계만 진행합니다.");
+  step(6, "포트원 API 시크릿(PORTONE_API_SECRET)");
+  if (secrets.has("PORTONE_API_SECRET")) console.log("✓ 이미 있습니다. 바꿀 때: npx wrangler secret put PORTONE_API_SECRET -c server/wrangler.jsonc");
+  else if ((await ask("  포트원 관리자 콘솔의 V2 API 시크릿을 지금 넣을까요? [y/N] ")) === "y") {
+    console.log("  아래 입력란에 붙여 넣고 Enter (화면에 보이지 않을 수 있습니다).");
+    must(wrangler(["secret", "put", "PORTONE_API_SECRET", ...C]), "PORTONE_API_SECRET 저장");
+  } else console.log("  건너뜀. 시크릿을 받은 뒤 이 명령을 다시 실행하면 이 단계만 진행합니다.");
 
   step(7, "상태 확인");
   if (url) {
@@ -170,8 +160,10 @@ async function main() {
 남은 일 (plan/LAUNCH_CHECKLIST.md 참고)
 1. GitHub 저장소 → Settings → Secrets and variables → Actions → Variables
      NEXT_PUBLIC_CREDITS_API = ${base}
-     NEXT_PUBLIC_PAYMENT_PROVIDER = payapp   (결제를 켤 때. 페이앱에 따로 등록할 주소는 없습니다)
-2. 운영자 화면: ${base}/admin  (ADMIN_TOKEN 입력)
+     NEXT_PUBLIC_PAYMENT_PROVIDER = portone   (결제를 켤 때. NEXT_PUBLIC_PORTONE_STORE_ID, NEXT_PUBLIC_PORTONE_CHANNEL_KEY도)
+2. 포트원 관리자 콘솔 → 결제 연동 → 웹훅(V2, 2024-04-25)
+     URL ${base}/v1/webhooks/portone
+3. 운영자 화면: ${base}/admin  (ADMIN_TOKEN 입력)
 ────────────────────────────────────────────`);
 }
 

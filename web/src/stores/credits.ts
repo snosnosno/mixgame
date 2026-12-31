@@ -6,7 +6,7 @@ import { localDateString } from "@/drills/daily/daily";
 import { PRODUCTS, type ThemeId } from "@/credits/catalog";
 import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import { api, ApiError, openPayment, remoteMode } from "@/credits/client";
+import { api, ApiError, isCancelMessage, openPayment, PaymentStopped, remoteMode, type Buyer } from "@/credits/client";
 import { accessToken, auth, authEnabled } from "@/auth/supabase";
 import { useToday } from "@/lib/useToday";
 import { useSettings } from "./settings";
@@ -33,10 +33,10 @@ interface CreditsStore {
   spend: (sink: string, target?: string) => Promise<CreditResult>;
   /** Starts a round: pass, today's free round or a credit. The same playId again is free. */
   play: (playId: string) => Promise<CreditResult>;
-  /** `phone`: only PayApp asks for it. */
-  buy: (productId: string, phone: string) => Promise<CreditResult>;
-  /** Waits for the payment provider's notice to reach the server (PayApp). "waiting": not yet. */
-  awaitPaid: (orderId: string) => Promise<CreditResult & { credits?: number }>;
+  /** `detail`: the payment window's own words when it stopped. */
+  buy: (productId: string, orderName: string, buyer: Buyer, onOpen: () => void) => Promise<CreditResult & { detail?: string }>;
+  /** Asks the server whether an order was paid. "waiting": no clear answer yet, asking again is safe. */
+  confirm: (orderId: string) => Promise<CreditResult & { credits?: number }>;
   /** Moves this device to another account with its recovery code (remote mode). */
   restore: (token: string) => Promise<CreditResult>;
   /** After a Supabase login or sign-up: this device's account becomes the member's (or the member's own is used). */
@@ -47,9 +47,9 @@ interface CreditsStore {
   currentToken: () => Promise<string | null>;
 }
 
-/** How long the result page waits for PayApp's notice: usually there before the player is, about 30 s at most. */
-const PAID_TRIES = 15;
-const PAID_EVERY_MS = 2000;
+/** The result page asks again when PortOne has no answer yet. */
+const CONFIRM_EVERY_MS = 2000;
+const CONFIRM_TRIES = 4;
 
 /** The day the credit ledger counts free rounds and ads on: the server's (Korea) in remote mode, the device's in local mode. */
 export const creditToday = (now: Date) => (remoteMode() ? koreaToday(now) : localDateString(now));
@@ -151,36 +151,37 @@ export const useCredits = create<CreditsStore>()(
           return get().spend("play", playId);
         },
 
-        buy: async (productId, phone) => {
-          if (!get().member) return { ok: false, error: "loginRequired" };
+        buy: async (productId, orderName, buyer, onOpen) => {
+          const { member } = get();
+          if (!member) return { ok: false, error: "loginRequired" };
           const token = await get().currentToken();
           if (!remoteMode() || !token) return { ok: false, error: "noAccount" };
           if (!PRODUCTS.some((p) => p.id === productId)) return { ok: false, error: "badProduct" };
           try {
-            const order = await api.order(token, productId, phone);
-            openPayment(order.payUrl);
+            const order = await api.order(token, productId);
+            await openPayment({ orderId: order.orderId, amount: order.amount, orderName }, { ...buyer, email: member.email }, onOpen);
             return { ok: true };
           } catch (e) {
+            if (e instanceof PaymentStopped) return isCancelMessage(e.message) ? { ok: false, error: "canceled" } : { ok: false, error: "stopped", detail: e.message };
             return fail(e);
           }
         },
 
-        awaitPaid: async (orderId) => {
+        confirm: async (orderId) => {
           let last: CreditResult = { ok: false, error: "waiting" };
-          for (let i = 0; i < PAID_TRIES; i++) {
-            if (i > 0) await new Promise((r) => setTimeout(r, PAID_EVERY_MS));
+          for (let i = 0; i < CONFIRM_TRIES; i++) {
+            if (i > 0) await new Promise((r) => setTimeout(r, CONFIRM_EVERY_MS));
             const token = await get().currentToken();
-            if (!token) return { ok: false, error: "noAccount" };
+            if (!token) return { ok: false, error: get().online ? "noAccount" : "offline" };
             try {
-              const r = await api.orderStatus(token, orderId);
+              const r = await api.confirm(token, orderId);
+              if (r.elsewhere) return { ok: false, error: "elsewhere" };
               set({ entries: r.entries, online: true });
-              if (r.status === "paid") return { ok: true, credits: r.credits };
-              if (r.status === "refunded") return { ok: false, error: "error" };
-              last = { ok: false, error: "waiting" };
+              return { ok: true, credits: r.credits };
             } catch (e) {
               last = fail(e);
-              // Not this account's order: asking again won't help.
-              if (e instanceof ApiError && e.status === 404) return last;
+              // A clear answer. Without one the same request is sent again: the server counts it once.
+              if (e instanceof ApiError && !["offline", "waiting", "tooSoon", "server"].includes(e.code)) return last;
             }
           }
           return last;

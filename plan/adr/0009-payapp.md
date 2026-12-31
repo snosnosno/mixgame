@@ -1,6 +1,6 @@
 # ADR-0009: 페이앱 결제
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-0011](0011-portone.md)
 **Date:** 2026-12-24
 **Deciders:** 프로젝트 오너(snosnosno), Claude (구현)
 
@@ -33,3 +33,6 @@
 
 ## 변경 (2026-12-27): 토스 코드 제거
 페이앱으로 실제 결제와 환불을 확인했고 결제된 토스 주문은 0건이라, 오너의 정리 요청으로 토스 승인·웹훅·조회·취소 코드를 지웠다. Decision 1의 "골라 쓴다"는 더 이상 맞지 않는다. `NEXT_PUBLIC_PAYMENT_PROVIDER=payapp`은 결제를 여는 스위치로 남고, 비우면 구매 버튼이 꺼진다. `orders.provider`의 `toss`는 결제되지 않은 옛 주문에만 있다. 페이앱을 못 쓰게 되면 git 기록에서 되살린다.
+
+## 변경 (2026-12-31): 끝
+페이앱에서 업종이 안 된다는 답을 받아 상점 구매를 닫고 코드를 지웠다. [ADR-0011](0011-portone.md).

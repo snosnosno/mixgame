@@ -133,6 +133,9 @@ test("store: two packs and the 30-day pass; buying needs the server", async ({ p
   await expect(page.getByRole("region", { name: "크레딧 모으기" }).getByText(/보상형 광고/)).toHaveCount(process.env.NEXT_PUBLIC_REWARDED_AD_UNIT ? 1 : 0);
   await expect(page.getByText("결제는 준비 중입니다", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "최근 내역" })).toBeVisible();
+  // Card reviewers look for the seller's details and the no-cash-out rule on the page that sells.
+  await expect(page.getByText("현금으로 바꾸거나 다른 사람에게 보낼 수 없고", { exact: false })).toBeVisible();
+  await expect(page.getByText("사업자등록번호 107-37-40217", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "이용약관 · 환불 규정" }).last().click();
   await expect(page.getByRole("heading", { name: "청약철회 · 환불" })).toBeVisible();
   await expect(page.getByText("을 시작할 때 1크레딧을 씁니다", { exact: false })).toBeVisible();
@@ -167,6 +170,14 @@ test("payment page: without an order it says so and leads back to the store", as
   await expect(page).toHaveURL(/\/store\/$/);
 });
 
+test("payment pages: a canceled payment says so and leads back to the store", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  await page.goto("/store/success/?paymentId=dm_x&code=FAILURE_TYPE_PG&message=%EC%82%AC%EC%9A%A9%EC%9E%90%EA%B0%80%20%EA%B2%B0%EC%A0%9C%EB%A5%BC%20%EC%B7%A8%EC%86%8C%ED%96%88%EC%8A%B5%EB%8B%88%EB%8B%A4");
+  await expect(page.getByText("결제를 취소했습니다")).toBeVisible();
+  await page.getByRole("link", { name: "다시 시도" }).click();
+  await expect(page).toHaveURL(/\/store\/$/);
+});
+
 test("credits off: every game is open, no balance or store, terms sell nothing", async ({ page }) => {
   test.skip(CREDITS, "credits are on");
   await page.goto("/");
@@ -179,7 +190,7 @@ test("credits off: every game is open, no balance or store, terms sell nothing",
   await expect(page.getByRole("heading", { name: "광고", exact: true })).toBeVisible();
   await expect(page.getByText(/크레딧|환불/)).toHaveCount(0);
   await page.goto("/privacy/");
-  await expect(page.getByText(/크레딧|페이앱|복구 코드/)).toHaveCount(0);
+  await expect(page.getByText(/크레딧|이니시스|복구 코드/)).toHaveCount(0);
 });
 
 test("seller details in the home footer; privacy policy and terms carry them too", async ({ page }) => {

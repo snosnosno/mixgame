@@ -11,5 +11,5 @@ export const CREDITS_ENABLED = process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1";
 const from = process.env.NEXT_PUBLIC_CREDITS_FROM ?? "";
 export const CREDITS_FROM = !CREDITS_ENABLED && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : null;
 
-/** Whether the store sells, through PayApp (plan/adr/0009-payapp.md). Unset: products are shown but cannot be bought. */
-export const PAYMENTS_ON = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "payapp";
+/** Whether the store sells, through PortOne (plan/adr/0011-portone.md). Anything but "portone": products are shown but cannot be bought. */
+export const PAYMENTS_ON = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "portone";

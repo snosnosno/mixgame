@@ -7,9 +7,16 @@ import { PAYMENTS_ON } from "./enabled";
 import { sanitizeEntries, type Entry } from "./ledger";
 
 export const CREDITS_API = (process.env.NEXT_PUBLIC_CREDITS_API ?? "").replace(/\/+$/, "");
+/** PortOne's store and channel (both public). Purchases need them and the server. */
+const STORE_ID = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? "";
+const CHANNEL_KEY = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY ?? "";
+
+/** The channel is a test one: the real payment window opens but nothing is charged, and the live server gives nothing. The store has to say so. */
+export const TEST_PAYMENTS = PAYMENTS_ON && process.env.NEXT_PUBLIC_PORTONE_TEST === "1";
+
 export const remoteMode = () => CREDITS_API !== "";
 /** Buying also needs member login (ADR-0008): the server refuses orders without it. */
-export const canBuy = () => remoteMode() && PAYMENTS_ON && authEnabled();
+export const canBuy = () => remoteMode() && PAYMENTS_ON && STORE_ID !== "" && CHANNEL_KEY !== "" && authEnabled();
 
 export class ApiError extends Error {
   constructor(
@@ -77,20 +84,72 @@ export const api = {
       ? orders.map((o) => ({ orderId: String(o?.orderId), productId: String(o?.productId ?? ""), credits: Number(o?.credits), amount: Number(o?.amount), paidAt: String(o?.paidAt ?? ""), refunded: Number(o?.refunded) }))
       : [];
   },
-  /** `phone`: PayApp needs the buyer's mobile number; the answer has its payment page. */
-  order: async (token: string, productId: string, phone: string) => {
-    const r = await request("/v1/orders", { method: "POST", token, body: { productId, provider: "payapp", phone } });
-    return { payUrl: typeof r.payUrl === "string" ? r.payUrl : "" };
+  order: async (token: string, productId: string) => {
+    const r = await request("/v1/orders", { method: "POST", token, body: { productId } });
+    return { orderId: String(r.orderId), amount: Number(r.amount), credits: Number(r.credits) };
   },
-  /** One of the player's orders: "created" until PayApp has told the server about the payment. */
-  orderStatus: async (token: string, orderId: string) => {
-    const r = await request(`/v1/orders/${encodeURIComponent(orderId)}`, { token });
-    return { status: String(r.status), credits: Number(r.credits), entries: sanitizeEntries(r.entries) };
+  /** Has the server look the payment up. `elsewhere`: it went to the account that ordered, which is not this browser's. */
+  confirm: async (token: string, orderId: string) => {
+    const r = await request("/v1/payments/confirm", { method: "POST", token, body: { orderId } });
+    return { credits: Number(r.credits), elsewhere: r.elsewhere === true, entries: sanitizeEntries(r.entries) };
   },
 };
 
-/** Leaves for PayApp's payment page; the player comes back to /store/success/. */
-export function openPayment(payUrl: string) {
-  if (!/^https?:\/\//.test(payUrl)) throw new Error("payapp");
-  window.location.assign(payUrl);
+/** What KG Inicis asks for about the buyer. It goes from the browser to PortOne, never to our server. */
+export interface Buyer {
+  name: string;
+  phone: string;
+}
+
+/** PortOne's browser SDK (V2), loaded only when the player buys (script tag, no npm package). */
+interface PortOneGlobal {
+  requestPayment(r: Record<string, unknown>): Promise<{ code?: string; message?: string; pgMessage?: string } | undefined>;
+}
+
+function loadPortOne(): Promise<PortOneGlobal> {
+  const w = window as unknown as { PortOne?: PortOneGlobal };
+  if (w.PortOne) return Promise.resolve(w.PortOne);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.portone.io/v2/browser-sdk.js";
+    s.async = true;
+    s.onload = () => (w.PortOne ? resolve(w.PortOne) : reject(new Error("portone")));
+    s.onerror = () => reject(new Error("portone"));
+    document.head.appendChild(s);
+  });
+}
+
+/** PortOne has no code of its own for "the player closed the window": the card side's message says it. */
+export const isCancelMessage = (message: string) => /취소|cancel/i.test(message);
+
+/** The payment window came back without a payment. */
+export class PaymentStopped extends Error {}
+
+/** KG Inicis takes only letters, digits, "." and "@" in an email. */
+const plainEmail = (email: string) => (/^[a-z0-9.]+@[a-z0-9.]+$/i.test(email) ? email : "noreply@dealermaster.site");
+
+/**
+ * Opens the payment window. On a phone the player leaves for it and comes back to /store/success/; on
+ * a PC it opens inside this page, and this goes there once paid. `onOpen`: just before it opens.
+ */
+export async function openPayment(order: { orderId: string; amount: number; orderName: string }, buyer: Buyer & { email: string }, onOpen: () => void) {
+  const PortOne = await loadPortOne();
+  const result = `${window.location.origin}/store/success/`;
+  onOpen();
+  const r = await PortOne.requestPayment({
+    storeId: STORE_ID,
+    channelKey: CHANNEL_KEY,
+    paymentId: order.orderId,
+    orderName: order.orderName,
+    totalAmount: order.amount,
+    currency: "CURRENCY_KRW",
+    payMethod: "CARD", // the window offers easy pay too (카카오페이·네이버페이·토스페이 …), as contracted
+    customer: { fullName: buyer.name.trim(), phoneNumber: buyer.phone.replace(/\D/g, ""), email: plainEmail(buyer.email) },
+    redirectUrl: result,
+  });
+  if (!r) return; // left for the payment page
+  if (r.code !== undefined) throw new PaymentStopped(r.pgMessage || r.message || "");
+  const paid = new URL(result);
+  paid.searchParams.set("paymentId", order.orderId);
+  window.location.assign(paid);
 }

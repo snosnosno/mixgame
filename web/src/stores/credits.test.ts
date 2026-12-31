@@ -31,13 +31,38 @@ describe("credits store", () => {
     const supa = await import("@/auth/supabase");
     vi.spyOn(supa, "accessToken").mockResolvedValue("jwt.member.token");
     credits.useCredits.setState({ token: "anon", accountId: "a1", member: null });
-    expect(await credits.useCredits.getState().buy("c100", "x")).toEqual({ ok: false, error: "loginRequired" });
+    expect(await credits.useCredits.getState().buy("c100", "x", { name: "", phone: "" }, () => {})).toEqual({ ok: false, error: "loginRequired" });
     const link = vi.spyOn(client.api, "link").mockResolvedValue({ accountId: "a1", linked: "new" });
     const state = vi.spyOn(client.api, "state").mockResolvedValue({ accountId: "a1", member: { email: "me@example.com" }, entries: [] });
     expect(await credits.useCredits.getState().link()).toEqual({ ok: true, linked: "new" });
     expect(link).toHaveBeenCalledWith("anon", "jwt.member.token");
     expect(state).toHaveBeenCalledWith("jwt.member.token");
     expect(credits.useCredits.getState()).toMatchObject({ token: null, member: { email: "me@example.com" } });
+  });
+
+  it("a confirm without a clear answer is sent again; a refusal is not", async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, credits } = await load("https://credits.test");
+      credits.useCredits.setState({ token: "anon", accountId: "a1", member: null });
+      const confirm = vi.spyOn(client.api, "confirm");
+      const run = async () => {
+        confirm.mockClear();
+        const r = credits.useCredits.getState().confirm("dm_1");
+        await vi.runAllTimersAsync();
+        return { r: await r, calls: confirm.mock.calls.length };
+      };
+      confirm.mockRejectedValueOnce(new client.ApiError("offline", 0)).mockRejectedValueOnce(new client.ApiError("waiting", 502)).mockResolvedValueOnce({ credits: 100, elsewhere: false, entries: [] });
+      expect(await run()).toEqual({ r: { ok: true, credits: 100 }, calls: 3 });
+      confirm.mockRejectedValueOnce(new client.ApiError("paymentFailed", 402));
+      expect(await run()).toEqual({ r: { ok: false, error: "paymentFailed" }, calls: 1 });
+      confirm.mockResolvedValueOnce({ credits: 0, elsewhere: true, entries: [] });
+      expect((await run()).r).toEqual({ ok: false, error: "elsewhere" });
+      confirm.mockRejectedValue(new client.ApiError("waiting", 502));
+      expect(await run()).toEqual({ r: { ok: false, error: "waiting" }, calls: 4 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a member whose session ended goes back to a fresh anonymous account", async () => {
