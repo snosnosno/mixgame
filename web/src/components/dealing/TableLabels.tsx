@@ -59,8 +59,8 @@ function doing(s: DealState, seat: number, t: T, bare: boolean): string {
   if (last) return last.kind === "call" ? `${t("nlCall")} ${money(committed)}` : fill(t(BETS[last.kind] ?? "nlRaise"), { to: money(committed) });
   if (asked) return asked;
   if (s.front[seat] === 0) return "";
-  if (bare) return t(isStud(s.spec) ? "dealBare_ante" : seat === smallBlind(s.players, s.button) ? "dealBare_small" : "dealBare_big");
-  if (isStud(s.spec)) return fill(t("dealAnte"), { to: money(s.front[seat]) });
+  if (bare) return t(isStud(s.spec) || s.bigAnte ? "dealBare_ante" : seat === smallBlind(s.players, s.button) ? "dealBare_small" : "dealBare_big");
+  if (isStud(s.spec) || s.bigAnte) return fill(t("dealAnte"), { to: money(s.front[seat]) });
   return fill(t(seat === smallBlind(s.players, s.button) ? "dealSmall" : "dealBig"), { to: money(s.front[seat]) });
 }
 
@@ -93,7 +93,7 @@ export function TableLabels({ s, t, lang, bare }: { s: DealState; t: T; lang: La
   /** What lies beside a pot. */
   const beside = (pot: number) => (pot === now ? low + second : 0);
   const shares = tied(s);
-  const cleared = s.step === "sweep" || s.step === "button" || s.step === "done";
+  const cleared = s.step === "sweep" || s.step === "redo" || s.step === "button" || s.step === "done";
   return [
     // Closer up for a shuffle in the middle of the hand, the seats lie under the prompt and the buttons.
     ...(shuffling && s.draw && s.draw.round > 0 ? [] : s.stacks).map((_, seat) => {

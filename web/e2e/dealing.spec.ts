@@ -46,6 +46,9 @@ const deadBet = (players: number) =>
 /** A note is gone after a few seconds, on CI before a slow drag is over: watch for it meanwhile. */
 const says = (page: Page, text: string) => expect(page.getByRole("status")).toContainText(text, { timeout: SLOW });
 
+/** The hand at a real table when every random number falls on this digit: the big blind pays an ante. */
+const realHand = (digit: number) => asReal(dealHand(HOLDEM, 6, "showdown", digit.toString(36).repeat(8), undefined, { bigAnte: true }));
+
 const open = async (page: Page, kind?: string, players = 6, digit?: number, game?: string, first = "deal", real = false) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(game ? `/dealing/?game=${game}` : "/dealing/");
@@ -1471,7 +1474,7 @@ test("3D dealing: folded cards and chips can wait, which counts as a mistake, bu
 /** A digit whose hand, dealt as at a real table, has a bet to call out; and what is asked then. */
 const firstBet = () => {
   for (let d = 0; d < 36; d++) {
-    let s: DealState = asReal(dealHand(HOLDEM, 6, "showdown", d.toString(36).repeat(8)));
+    let s: DealState = realHand(d);
     if (s.surprise) continue;
     for (let a = expectedAction(s); a && s.step !== "announce"; a = expectedAction(s)) s = perform(s, a).state;
     if (s.step !== "announce" || announced(s).kind !== "raise") continue;
@@ -1484,7 +1487,7 @@ const firstBet = () => {
 test("3D dealing: at a real table nothing is said beforehand, and a raise is read from its chips and called out", async ({ page }) => {
   test.setTimeout(SLOW * 2);
   const { digit, seat, to, options, winner, losers } = firstBet();
-  const { table, at, autoUntil } = await open(page, "showdown", 6, digit, undefined, "deal", true);
+  const { table, at, autoUntil } = await open(page, "showdown", 6, digit, undefined, "ante", true);
   const peek = page.getByRole("button", { name: "할 일 보기" });
   await expect(peek).toBeVisible();
   await expect(page.getByText("카드를 한 장씩", { exact: false })).toHaveCount(0);
@@ -1567,16 +1570,24 @@ test("3D dealing: at a real table nothing is said beforehand, and a raise is rea
   await expect(table).toHaveAttribute("data-step", "push");
   await autoUntil(/^done$/);
   await expect(page.getByText("할 일을 보고 했습니다")).toBeVisible({ timeout: SLOW });
+
+  // The next hand goes on with what everybody has now.
+  const end = playOut(realHand(digit));
+  await page.getByRole("button", { name: "새 핸드" }).click();
+  await expect(table).toHaveAttribute("data-step", "fan", { timeout: SLOW });
+  const next = await page.evaluate(() => JSON.parse(localStorage.getItem("dealing-hand")!).state);
+  expect(next.button).toBe(end.button);
+  expect(next.stacks.map((n: number, i: number) => n + next.front[i])).toEqual(end.stacks);
 });
 
 for (const kind of ["silent", "early"] as const)
   test(`3D dealing: at a real table a player ${kind === "silent" ? "puts out chips without a word" : "speaks before their turn"}, and the dealer rules on it`, async ({ page }) => {
     test.setTimeout(SLOW * 2);
-    const digit = Array.from({ length: 36 }, (_, d) => d).find((d) => asReal(dealHand(HOLDEM, 6, "showdown", d.toString(36).repeat(8))).surprise?.kind === kind)!;
-    let s = asReal(dealHand(HOLDEM, 6, "showdown", digit.toString(36).repeat(8)));
+    const digit = Array.from({ length: 36 }, (_, d) => d).find((d) => realHand(d).surprise?.kind === kind)!;
+    let s = realHand(digit);
     while (s.step !== "rule" && s.step !== "early") s = perform(s, expectedAction(s)!).state;
     const right = expectedAction(s)!;
-    const { table, at, autoUntil } = await open(page, "showdown", 6, digit, undefined, "deal", true);
+    const { table, at, autoUntil } = await open(page, "showdown", 6, digit, undefined, "ante", true);
     await autoUntil(new RegExp(`^${s.step}$`));
     const panel = page.getByRole("region", { name: new RegExp(`^${s.turn! + 1}번`) });
     const called = (o: { as: string; to: number }) => panel.getByRole("button", { name: `${o.as === "call" ? "콜" : "레이즈"} ${o.to.toLocaleString("en-US")}`, exact: true });
@@ -1597,5 +1608,38 @@ for (const kind of ["silent", "early"] as const)
     }
     await expect(panel).toHaveCount(0);
     await expect(table).not.toHaveAttribute("data-step", s.step);
+    await autoUntil(/^done$/);
+  });
+
+for (const misdeal of [false, true])
+  test(`3D dealing: at a real table a card turns over on the deal, and ${misdeal ? "everything is dealt again" : "becomes the burn after the deal"}`, async ({ page }) => {
+    test.setTimeout(SLOW * 2);
+    const digit = Array.from({ length: 36 }, (_, d) => d).find((d) => {
+      const x = realHand(d).surprise;
+      return x?.kind === "flash" && x.cards.length === 1 && x.cards[0] < 2 === misdeal;
+    })!;
+    const { table, at, drag, autoUntil } = await open(page, "showdown", 6, digit, undefined, "ante", true);
+    await autoUntil(/^flash$/);
+    const panel = page.getByRole("region", { name: /카드가 뒤집혔습니다/ });
+    const answer = (yes: boolean) => panel.getByRole("button", { name: yes ? /^미스딜/ : /^계속/ });
+    await answer(!misdeal).click();
+    await says(page, "첫 두 장 중 하나거나 두 장째");
+    await answer(misdeal).click();
+    await expect(panel).toHaveCount(0);
+    if (misdeal) {
+      await expect(table).toHaveAttribute("data-step", "redo");
+      await drag(await at("grab"), await at("aim"));
+      await autoUntil(/^riffle$/);
+      await page.getByRole("button", { name: "셔플 건너뛰기" }).click({ timeout: SLOW });
+      await expect(table).toHaveAttribute("data-step", "deal");
+      await autoUntil(/^bet$/);
+    } else {
+      await autoUntil(/^swap$/);
+      await drag(await at("grab"), await at("aim"));
+      await expect(table).toHaveAttribute("data-step", "swap");
+      await drag(await at("deck"), await at("aim"));
+      await expect(table).toHaveAttribute("data-step", "bet");
+    }
+    await autoUntil(/^flop$/);
     await autoUntil(/^done$/);
   });

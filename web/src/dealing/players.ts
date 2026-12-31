@@ -138,7 +138,7 @@ function raisesIn(street: readonly NLAction[], bet: number): number {
 
 const chips = (n: number) => Math.round(n / MIN_CHIP) * MIN_CHIP;
 
-const inPot = (s: DealState) => s.paid.reduce((n, p, i) => n + p + s.front[i], 0);
+const inPot = (s: DealState) => s.paid.reduce((n, p, i) => n + p + s.front[i], s.dead);
 
 /** The most a seat may have in front of it on this round. Folded chips are in the pot by now but still counted at the seat, so they are taken off the pot. */
 export function limitFor(s: DealState, seat: number): number {

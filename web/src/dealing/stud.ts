@@ -53,7 +53,7 @@ export const upCards = (hand: readonly string[]) => hand.filter((_, k) => isUp(k
 /** Whether card `k` of a seat lies face up now. Hands shown before all cards are out stay open, but the 7th card is still turned. */
 export function faceUp(s: DealState, seat: number, k: number): boolean {
   if (s.killed.includes(seat)) return false;
-  if (s.shown[seat]) return true;
+  if (s.shown[seat] || s.exposed.includes(s.hands[seat][k])) return true;
   if (!isStud(s.spec) || s.table.seats[seat].folded) return false;
   return isUp(k) || (s.laidOpen && k < ALL - 1);
 }

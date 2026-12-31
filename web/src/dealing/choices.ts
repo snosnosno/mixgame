@@ -132,6 +132,7 @@ function atStep(s: DealState): Choice[] {
     case "read":
     case "rule":
     case "early":
+    case "flash":
     case "potSize":
     case "change":
     case "halve":
@@ -142,6 +143,10 @@ function atStep(s: DealState): Choice[] {
       return [{ action: expectedAction(s)!, key: "dealKey_ante" }, ...toSeats(s), BOARD[1]];
     case "deal":
       return [...toSeats(s), BOARD[1], ...(s.spec.family === "board" ? [BOARD[2]] : [])];
+    case "swap":
+      return [{ action: { type: "tuck" }, key: "dealKey_tuck" }, ...toSeats(s), BOARD[1]];
+    case "redo":
+      return [{ action: expectedAction(s)!, key: "dealKey_sweep" }, ...toSeats(s), BOARD[1]];
     case "draw":
       return [...bySeat(live(s.table), "dealKey_draw", (seat) => ({ type: "point", seat })), BOARD[1]];
     case "discard": {

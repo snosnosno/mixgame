@@ -1,6 +1,6 @@
 import { cardsOn, isBoard, lastBoard } from "./boards";
 import { standing } from "./cut";
-import { expectedAction, type DealAction, type DealState, type Place } from "./deal";
+import { expectedAction, flashedAt, type DealAction, type DealState, type Place } from "./deal";
 import { betPlace, inMiddle, readSpot } from "./handSpots";
 import { betSpot, buttonSpot, extraSpot, laidSpot, looseSpot, type TableLayout } from "./layout";
 import type { Vec } from "./pitch";
@@ -15,6 +15,7 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
   switch (a?.type) {
     case undefined:
     case "read":
+    case "flash":
     case "prep":
       return null;
     case "card":
@@ -28,6 +29,10 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
       return same(l.seats[a.seat]);
     case "muck":
       return { from: inMiddle(s, a.seat) ? spot(a.seat, 0) : l.seats[a.seat], to: l.muck };
+    case "tuck": {
+      const seat = flashedAt(s);
+      return { from: spot(seat, s.hands[seat].findIndex((c) => s.exposed.includes(c))), to: l.burn };
+    }
     case "lay":
       return same(l.deck);
     case "give":

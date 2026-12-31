@@ -16,6 +16,7 @@ import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
 import { deckFor, prettyCard } from "@/poker/core/cards";
 import { wins } from "@/dealing/winners";
+import { flashedSeat, FlashTask } from "./FlashTask";
 import { AnnounceTask } from "./AnnounceTask";
 import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
@@ -39,10 +40,10 @@ const END_MS = 900;
 const PROMPT =
   "break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight";
 /** Steps where chips are worked with: on a desk over the table, or in front of the dealer. */
-const DESK: readonly DealStep[] = ["count", "announce", "rule", "early", "read", "potSize", "change", "halve", "split"];
+const DESK: readonly DealStep[] = ["count", "announce", "rule", "early", "flash", "read", "potSize", "change", "halve", "split"];
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
-export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealState; resumed?: { notes: readonly Note[]; ms: number }; onMove: (state: DealState, notes: readonly Note[], ms: number) => void; onEnd: (r: Result, button: number) => void }) {
+export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealState; resumed?: { notes: readonly Note[]; ms: number }; onMove: (state: DealState, notes: readonly Note[], ms: number) => void; onEnd: (r: Result, end: DealState) => void }) {
   const { t, lang } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
@@ -156,7 +157,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
     return () => clearTimeout(id);
   }, [scold]);
 
-  const end = useEffectEvent((ms: number) => onEnd({ spec: start.spec, stages: report(notes.current), ms, real: start.real, wins: wins(state!), byHand: byHand(notes.current) }, state!.button));
+  const end = useEffectEvent((ms: number) => onEnd({ spec: start.spec, stages: report(notes.current), ms, real: start.real, wins: wins(state!), byHand: byHand(notes.current) }, state!));
   const done = state?.step === "done";
   useEffect(() => {
     if (!done) return;
@@ -277,6 +278,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
       {state?.step === "potSize" && <PotSizeTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "announce" && <AnnounceTask key={`${chipWork}${state.turns}`} s={state} lay={lay ?? STACKED} onLay={(what) => scene.current?.layBet(what)} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
       {(state?.step === "rule" || state?.step === "early") && <SurpriseTask key={`${chipWork}${state.turns}`} s={state} lay={lay ?? STACKED} onLay={(what) => scene.current?.layBet(what)} act={(a) => scene.current?.act(a)} />}
+      {state?.step === "flash" && <FlashTask key={state.exposed.length} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "read" && <ReadTask key={`${chipWork}${state.reads}`} s={state} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
       {sumOpen && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "count" && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
@@ -395,6 +397,7 @@ function stepNumber(s: DealState): string {
   if (s.step === "riffle") return String(PREP.slice(0, s.prep + 1).filter((m) => m === "riffle").length);
   if (s.step === "count" || s.step === "announce") return String(s.street[s.street.length - 1].seat + 1);
   if (s.step === "potSize" || s.step === "rule" || s.step === "early" || s.step === "discard") return String(s.turn! + 1);
+  if (s.step === "flash") return String(flashedSeat(s) + 1);
   if (s.step === "pots") return Math.max(0, ...(s.cut ?? [])).toLocaleString("en-US");
   if (s.step === "change") return String(s.over!.seat + 1);
   if (s.step === "push") return String(s.payouts.at(-1)?.pot ?? "");

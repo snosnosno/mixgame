@@ -32,7 +32,7 @@ export abstract class CardScene extends TableScene {
     const put = (codes: readonly string[], place: Spot, up = false) => {
       for (const code of codes.filter((c) => !s.swept.includes(c))) {
         const k = this.cardsAt(place).length;
-        const open = up || (typeof place === "number" && faceUp(s, place, k));
+        const open = up || s.exposed.includes(code) || (typeof place === "number" && faceUp(s, place, k));
         const card = new Card3D(code, this.back, this.back);
         const p = typeof place === "number" ? handSpot(this.layout, place, k, this.look(place)) : { ...this.spot(place, k), y: CARD.t * (0.7 + k * 1.3), yaw: place === "muck" || place === "apart" ? ((k * 7) % 11) * 0.28 : 0 };
         card.position.set(p.x, p.y, p.z);
@@ -58,14 +58,21 @@ export abstract class CardScene extends TableScene {
       this.pile = this.cardsAt(this.pileOn).slice(0, 3);
       this.pileAt = s.step === "flop" || s.step === "flip" ? (this.pile.length === 3 && s.step === "flop" ? FLIP + SPREAD : 0) : s.step === "spread" ? FLIP : FLIP + SPREAD;
       if (s.step === "place" || s.unplaced) this.front = this.cardsAt(lastBoard(s)).at(-1)!;
-      // The cards still to come to the middle, once everybody has their hand.
-      const left = Math.max(s.players * s.spec.holeCards - s.hands.reduce((n, h) => n + h.length, 0), 0);
-      this.faces.load([...s.stub.slice(left, left + cardsForBoards(s.spec)), ...[...this.placed].flatMap(([c, p]) => (isBoard(p) ? [c.code] : []))]);
+      this.loadBoard();
+      this.faces.load([...s.exposed, ...[...this.placed].flatMap(([c, p]) => (isBoard(p) ? [c.code] : []))]);
     } else this.faces.load(s.stub.slice(0, 3 * s.players));
     this.relay();
     this.clearButton(0);
     this.eye.set(this.view());
     if (s.prep === PREP.length && (s.step === "sweep" || s.step === "button")) this.openCleanup();
+  }
+
+  /** The cards still to come to the middle, once everybody has their hand, and those that turn over on the way there. */
+  protected loadBoard() {
+    const { spec, stub, players, hands, surprise } = this.state;
+    const out = hands.reduce((n, h) => n + h.length, 0);
+    const left = Math.max(players * spec.holeCards - out, 0);
+    this.faces.load([...stub.slice(left, left + cardsForBoards(spec)), ...(surprise?.kind === "flash" ? surprise.cards.flatMap((i) => stub[i - out] ?? []) : [])]);
   }
 
   protected takeTop(): Card3D {
@@ -140,6 +147,16 @@ export abstract class CardScene extends TableScene {
     if (mistake) return this.settleHand(seat);
     this.toPile(this.cardsAt(seat));
     this.bank.show(state);
+  }
+
+  /** The card that turned over on the deal becomes the burn, face up. */
+  protected tuck(card: Card3D) {
+    const seat = this.placed.get(card) as number;
+    if (this.run({ type: "tuck" }).mistake) return this.settleHand(seat);
+    this.placed.set(card, "burn");
+    playCardSound("spread");
+    this.glide(card, { to: this.spot("burn", 0), y: CARD.t * 0.7, yaw: 0, roll: 0 }, 300);
+    this.settleHand(seat);
   }
 
   // ── Draw games ──────────────────────────────────────────────────────────
@@ -296,10 +313,21 @@ export abstract class CardScene extends TableScene {
       button: () => this.button,
       state: () => this.state,
       move: (ms, step, end) => this.move(ms, step, end),
-      perform: (a) => this.run(a).mistake === null,
+      perform: (a) => {
+        const { state, mistake } = this.run(a);
+        // A misdeal: once the last card is on the deck it is shuffled.
+        if (!mistake && state.prep < PREP.length) this.again();
+        return mistake === null;
+      },
       home: (card, n) => this.home(card, n),
     });
     this.scene.add(this.stage);
+  }
+
+  private again() {
+    this.closeStage();
+    this.loadBoard();
+    this.after(this.placed.size * NEXT_MS + HOME_MS, () => this.openStage());
   }
 
   /** Straight to the deal. */

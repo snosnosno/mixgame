@@ -38,8 +38,8 @@ export type Bunch = "loose" | "laid" | "apart" | Scoop;
 export interface Held {
   pointer: number;
   samples: Sample[];
-  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, a bunch, bets, a pot, or a part of one. */
-  what: "open" | Bunch | "card" | "front" | "pile" | "hand" | "chips" | PotPile;
+  /** A card from the deck, the open card in front of the dealer, the flop pile being turned from `from`, a player's cards, a card lying face up, one that turned over on the deal, a bunch, bets, a pot, or a part of one. */
+  what: "open" | "flashed" | Bunch | "card" | "front" | "pile" | "hand" | "chips" | PotPile;
   /** The seat of the hand, of the cards thrown in or of the uncalled chips, or the number of the pot. */
   n: number;
   /** Whose share of a cut pot it is. */
