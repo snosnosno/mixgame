@@ -188,7 +188,7 @@ const takenBack = (entries: readonly Entry[], orderId: string) => entries.filter
 /**
  * Refund of an order (plan/08-business.md §4.2). Credits: the bought credits still unspent are taken
  * back and paid back pro rata. Pass: in full within REFUND_DAYS
- * if never used, else the unused whole days. `refunded`: won already given back, which PayApp will
+ * if never used, else the unused whole days. `refunded`: won already given back, which the provider will
  * not pay again.
  */
 export function refundFor(

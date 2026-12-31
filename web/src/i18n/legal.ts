@@ -1,4 +1,4 @@
-import { CREDITS_ENABLED } from "@/credits/enabled";
+import { CREDITS_ENABLED, TOSS } from "@/credits/enabled";
 import { AD_CAP, COSTS, EARN, FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
 import type { GuideSection } from "./guides";
 
@@ -8,6 +8,11 @@ import type { GuideSection } from "./guides";
  */
 const priceKo = (id: ProductId) => `${productById(id)!.price.toLocaleString("ko-KR")}원`;
 const priceEn = (id: ProductId) => `₩${productById(id)!.price.toLocaleString("en-US")}`;
+
+/** The payment provider named in the terms and the privacy policy: the one this build sells through. */
+const PG = TOSS
+  ? { ko: "토스페이먼츠", koCompany: "토스페이먼츠(주)(국내)", en: "Toss Payments", enCompany: "Toss Payments (Korea)" }
+  : { ko: "페이앱", koCompany: "(주)유디아이디(페이앱, 국내)", en: "PayApp", enCompany: "UDID Inc. (PayApp, Korea)" };
 
 const creditTerms: Record<"ko" | "en", GuideSection[]> = {
   ko: [
@@ -50,7 +55,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "결제",
       points: [
-        "상품은 결제대행사 페이앱을 통해 카드·간편결제로 삽니다. 가격은 부가가치세를 포함합니다.",
+        `상품은 결제대행사 ${PG.ko}${TOSS ? "를" : "을"} 통해 카드·간편결제로 삽니다. 가격은 부가가치세를 포함합니다.`,
         "결제 정보(카드 번호 등)는 이 앱이 저장하지 않습니다.",
         "만 19세 미만이 법정대리인 동의 없이 결제한 경우 취소할 수 있습니다.",
       ],
@@ -120,7 +125,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Payment",
       points: [
-        "Products are bought by card or easy pay through PayApp. Prices include VAT.",
+        `Products are bought by card or easy pay through ${PG.en}. Prices include VAT.`,
         "This app never stores card details.",
         "A purchase by a minor without a guardian's consent can be canceled.",
       ],
@@ -225,7 +230,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "1. 처리하는 개인정보와 목적",
       points: [
         CREDITS_ENABLED
-          ? "게임은 가입 없이 쓰며, 구매할 때만 이메일로 가입합니다. 이름·주민등록번호는 받지 않습니다."
+          ? `게임은 가입 없이 쓰며, 구매할 때만 이메일로 가입합니다. 이름·${TOSS ? "연락처·" : ""}주민등록번호는 받지 않습니다.`
           : "회원가입이 없고, 이름·연락처·주민등록번호처럼 사람을 알아보는 정보는 받지 않습니다.",
         CREDITS_ENABLED
           ? "기기에만 저장: 연습 기록, 설정, 크레딧 내역은 브라우저 저장소에 둡니다. 크레딧 서버를 쓰는 경우의 크레딧 내역을 빼면 서버로 보내지 않습니다."
@@ -234,8 +239,8 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           ? [
               "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
               "회원(구매자): 이메일, 비밀번호(복원할 수 없는 해시값으로만 보관), 가입·로그인 기록, 약관 동의 시각. 로그인, 구매자 확인, 비밀번호 재설정에 씁니다.",
-              "결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 결제대행사(페이앱)가 처리하며 이 앱은 받지 않습니다.",
-              "휴대폰 번호(구매할 때): 결제창을 여는 데 필요해 페이앱에 전달합니다. 서버에는 저장하지 않고, 다음 구매를 위해 이용자의 브라우저에만 기억합니다.",
+              `결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 결제대행사(${PG.ko})가 처리하며 이 앱은 받지 않습니다.`,
+              ...(TOSS ? [] : ["휴대폰 번호(구매할 때): 결제창을 여는 데 필요해 페이앱에 전달합니다. 서버에는 저장하지 않고, 다음 구매를 위해 이용자의 브라우저에만 기억합니다."]),
             ]
           : []),
         "자동 수집: 접속 IP, 브라우저 정보, 접속 기록. 서비스 운영과 보안(호스팅 사업자 기록), 방문 통계(쿠키 없이 집계), 광고 제공(광고 사업자의 쿠키·광고 식별자)에 씁니다.",
@@ -266,7 +271,8 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           : "Cloudflare, Inc.(미국): 웹사이트 호스팅. 접속 기록을 이용할 때마다 네트워크로 전송하며, 위탁 계약이 끝날 때까지 보관합니다.",
         ...(CREDITS_ENABLED
           ? [
-              "(주)유디아이디(페이앱, 국내): 결제 처리와 결제 취소. 휴대폰 번호, 상품명, 금액, 주문번호를 결제할 때 전송합니다.",
+              `${PG.koCompany}: 결제 처리와 결제 취소. ${TOSS ? "" : "휴대폰 번호, "}상품명, 금액, 주문번호를 결제할 때 전송합니다.`,
+              ...(TOSS ? ["(주)유디아이디(페이앱, 국내): 전에 페이앱으로 결제한 주문의 취소. 결제 요청 번호와 금액을 환불할 때 전송합니다."] : []),
               "Supabase, Inc.(미국, 데이터는 서울 리전에 저장): 회원 로그인. 이메일·비밀번호 해시값·로그인 기록을 가입·로그인할 때 전송하며, 회원 정보를 삭제하거나 위탁 계약이 끝날 때까지 보관합니다.",
               "Resend, Inc.(미국): 가입 확인·비밀번호 재설정 메일 발송. 받는 사람의 이메일 주소를 메일을 보낼 때 전송하며, 발송 기록은 위탁 계약이 끝날 때까지 보관합니다.",
             ]
@@ -331,7 +337,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "1. What we process and why",
       points: [
         CREDITS_ENABLED
-          ? "Games need no sign-up; only buying needs one, with an email. We never ask for your name or ID numbers."
+          ? `Games need no sign-up; only buying needs one, with an email. We never ask for your name${TOSS ? ", contact details" : ""} or ID numbers.`
           : "There is no sign-up, and we never ask for your name, contact details or ID numbers.",
         CREDITS_ENABLED
           ? "On your device only: practice records, settings and the credit history stay in browser storage and are not sent to us, except the credit history when the credits server is used."
@@ -340,8 +346,8 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           ? [
               "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
               "Members (buyers): email, password (kept only as a hash that can't be reversed), sign-up and login records, and when the terms were accepted. To log in, identify buyers and reset passwords.",
-              "Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by PayApp; this app never receives them.",
-              "Mobile number (when buying): passed to PayApp, which needs it to open the payment page. Our server does not store it; your own browser remembers it for the next purchase.",
+              `Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by ${PG.en}; this app never receives them.`,
+              ...(TOSS ? [] : ["Mobile number (when buying): passed to PayApp, which needs it to open the payment page. Our server does not store it; your own browser remembers it for the next purchase."]),
             ]
           : []),
         "Collected automatically: IP address, browser details and access logs, for running and securing the service (hosting logs), visit counts (cookieless) and ads (the ad networks' cookies and ad identifiers).",
@@ -372,7 +378,8 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
           : "Cloudflare, Inc. (USA): website hosting. Access logs are sent over the network on each use and kept until the contract ends.",
         ...(CREDITS_ENABLED
           ? [
-              "UDID Inc. (PayApp, Korea): payments and cancellations. Mobile number, product name, amount and order number are sent when you pay.",
+              `${PG.enCompany}: payments and cancellations. ${TOSS ? "Product" : "Mobile number, product"} name, amount and order number are sent when you pay.`,
+              ...(TOSS ? ["UDID Inc. (PayApp, Korea): cancels orders paid through PayApp before. The payment request number and amount are sent on a refund."] : []),
               "Supabase, Inc. (USA; data stored in the Seoul region): member login. Email, password hash and login records are sent at sign-up and login, and kept until the member data is deleted or the contract ends.",
               "Resend, Inc. (USA): sends the sign-up confirmation and password reset mails. The recipient's email address is sent when a mail goes out; delivery logs are kept until the contract ends.",
             ]

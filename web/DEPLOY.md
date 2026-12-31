@@ -40,7 +40,8 @@ npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=mai
 | `NEXT_PUBLIC_CREDITS_FROM` | 시작일(`2027-01-15`) | 크레딧을 켜기 7일 전까지. 홈에 안내가 나옴 |
 | `NEXT_PUBLIC_CREDITS_ENABLED` | `1` | 크레딧·전 종목 잠금·상점을 켤 때. 비우면 모든 종목이 무료이고, 보상형 광고는 없습니다 |
 | `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
-| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `payapp`. 비우면 구매 버튼이 꺼짐 | 결제를 열 때 |
+| `NEXT_PUBLIC_PAYMENT_PROVIDER` | `payapp` 또는 `toss`. 비우면 구매 버튼이 꺼짐 | 결제를 열 때. `toss`는 토스 라이브 키가 나온 뒤(`server/README.md`) |
+| `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 클라이언트 키(`live_ck_…`) | `toss`로 바꿀 때 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
 

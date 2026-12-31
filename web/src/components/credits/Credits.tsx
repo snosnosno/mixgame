@@ -12,13 +12,15 @@ import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFr
 
 export const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLocaleString("ko-KR")}원` : `₩${n.toLocaleString("en-US")}`);
 
-/** Opens PayApp's payment page for a product; the result is an error message, or "" while leaving for it. */
+/** Opens the payment window for a product; the result is an error message, or "" while leaving for it. */
 export function useBuy() {
+  const { t } = useI18n();
   const buy = useCredits((s) => s.buy);
   const errorText = useCreditError();
-  return async (p: (typeof PRODUCTS)[number], phone: string) => {
-    const r = await buy(p.id, phone);
-    return r.ok ? "" : errorText(r.error);
+  return async (p: (typeof PRODUCTS)[number], phone: string, onOpen: () => void) => {
+    const item = p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
+    const r = await buy(p.id, `${t("appTitle")} ${item}`, phone, onOpen);
+    return r.ok ? "" : r.error === "canceled" ? t("payCanceled") : errorText(r.error);
   };
 }
 

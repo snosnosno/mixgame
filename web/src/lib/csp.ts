@@ -39,6 +39,14 @@ export const GPT_CSP: Record<string, readonly string[]> = {
   "frame-src": ["https://*.doubleclick.net", "https://*.googlesyndication.com", "https://*.google.com"],
 };
 
+/** Toss Payments' window, added only when NEXT_PUBLIC_PAYMENT_PROVIDER is "toss" (src/credits/client.ts). */
+export const TOSS_CSP: Record<string, readonly string[]> = {
+  "script-src": ["https://js.tosspayments.com"],
+  "connect-src": ["https://*.tosspayments.com"],
+  "frame-src": ["https://*.tosspayments.com"],
+  "form-action": ["https://*.tosspayments.com"],
+};
+
 /** Every directive of `sources` added to the _headers text. */
 export const addCspSources = (headers: string, sources: Record<string, readonly string[]>) =>
   Object.entries(sources).reduce((h, [directive, origins]) => addCspSource(h, directive, origins), headers);

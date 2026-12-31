@@ -6,8 +6,8 @@
  *
  * Steps, each skipped when already done, so it is safe to run again (and after any server change):
  * Cloudflare login → D1 database (created once, its id written into wrangler.jsonc) → migrations →
- * deploy → ADMIN_TOKEN (generated, shown once) → PayApp keys (pasted into wrangler's prompt, never
- * through this script's output) → health check → the values to put in GitHub.
+ * deploy → ADMIN_TOKEN (generated, shown once) → TOSS_SECRET_KEY (live key, optional, pasted into wrangler's prompt,
+ * never through this script's output) → PayApp keys (the same way) → health check → the values to put in GitHub and Toss.
  *
  * Works on Windows, macOS and Linux (plain Node, no bash). Secrets never land in a file or the log.
  */
@@ -145,7 +145,15 @@ async function main() {
     await ask("  저장했으면 Enter ");
   }
 
-  step(6, "페이앱 연동 키(PAYAPP_*)");
+  step(6, "토스 시크릿 키(TOSS_SECRET_KEY)");
+  if (secrets.has("TOSS_SECRET_KEY")) console.log("✓ 이미 있습니다. 바꿀 때: npx wrangler secret put TOSS_SECRET_KEY -c server/wrangler.jsonc");
+  else if ((await ask("  토스페이먼츠 라이브 시크릿 키(live_sk_…)를 지금 넣을까요? [y/N] ")) === "y") {
+    console.log("  테스트 키(test_…)는 이 서버가 받지 않습니다. 돈을 내지 않고 충전되기 때문입니다.");
+    console.log("  아래 입력란에 키를 붙여 넣고 Enter (화면에 보이지 않을 수 있습니다).");
+    must(wrangler(["secret", "put", "TOSS_SECRET_KEY", ...C]), "TOSS_SECRET_KEY 저장");
+  } else console.log("  건너뜀. 키를 받은 뒤 이 명령을 다시 실행하면 이 단계만 진행합니다.");
+
+  step(7, "페이앱 연동 키(PAYAPP_*)");
   const missing = PAYAPP_SECRETS.filter(([name]) => !secrets.has(name));
   if (missing.length === 0) console.log("✓ 이미 있습니다. 바꿀 때: npx wrangler secret put PAYAPP_LINKKEY -c server/wrangler.jsonc 처럼 하나씩 넣습니다.");
   else if ((await ask("  페이앱 판매자 관리 > 설정 > 연동정보의 값을 지금 넣을까요? [y/N] ")) === "y") {
@@ -155,7 +163,7 @@ async function main() {
     }
   } else console.log("  건너뜀. 페이앱으로 받을 때 이 명령을 다시 실행하면 이 단계만 진행합니다.");
 
-  step(7, "상태 확인");
+  step(8, "상태 확인");
   if (url) {
     try {
       const res = await fetch(`${url}/v1/health`);
@@ -170,8 +178,10 @@ async function main() {
 남은 일 (plan/LAUNCH_CHECKLIST.md 참고)
 1. GitHub 저장소 → Settings → Secrets and variables → Actions → Variables
      NEXT_PUBLIC_CREDITS_API = ${base}
-     NEXT_PUBLIC_PAYMENT_PROVIDER = payapp   (결제를 켤 때. 페이앱에 따로 등록할 주소는 없습니다)
-2. 운영자 화면: ${base}/admin  (ADMIN_TOKEN 입력)
+     NEXT_PUBLIC_PAYMENT_PROVIDER = payapp 또는 toss   (결제를 켤 때. toss면 NEXT_PUBLIC_TOSS_CLIENT_KEY도)
+2. 토스로 받을 때만: 토스페이먼츠 개발자센터 → 웹훅 → 등록
+     URL ${base}/v1/webhooks/toss   이벤트 PAYMENT_STATUS_CHANGED
+3. 운영자 화면: ${base}/admin  (ADMIN_TOKEN 입력)
 ────────────────────────────────────────────`);
 }
 

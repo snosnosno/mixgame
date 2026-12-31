@@ -1,6 +1,6 @@
 /**
  * Credits server (Cloudflare Worker + D1): anonymous accounts, the credit ledger, credit purchases
- * through PayApp and its webhook, and the operator page (admin.ts, adminPage.ts). Every credit rule comes from src/credits, the same
+ * with Toss Payments or PayApp and their webhooks, and the operator page (admin.ts, adminPage.ts). Every credit rule comes from src/credits, the same
  * code the app runs. plan/adr/0005-credits-server.md has the design, server/README.md the setup.
  */
 import { productById } from "../../src/credits/catalog";
@@ -10,9 +10,10 @@ import { adminPage } from "./adminPage";
 import { bearer, body, error, json, str } from "./http";
 import { mobileNumber, requestPayment, type PayAppKeys } from "./payapp";
 import { applyNotice } from "./payappOrders";
-import type { PaymentContext } from "./payments";
+import { syncOrder, type PaymentContext } from "./payments";
 import { Store, type D1Like } from "./store";
 import { jwksFrom, verifyJwt, isJwt, type KeySource } from "./supabaseAuth";
+import { confirmPayment, outcomeUnknown } from "./toss";
 
 /** Cloudflare's rate limiting binding. */
 export interface RateLimiter {
@@ -21,7 +22,11 @@ export interface RateLimiter {
 
 export interface Env {
   DB: D1Like;
-  /** PayApp, all four from 판매자 관리 > 설정 > 연동정보, set with `wrangler secret put`. Any missing: no purchases. */
+  /** Toss Payments secret key, set with `wrangler secret put`. Missing: no Toss purchases. */
+  TOSS_SECRET_KEY?: string;
+  /** "1": a test key (test_…) is accepted. Never on the live server: test payments would hand out credits for free. */
+  TOSS_ALLOW_TEST?: string;
+  /** PayApp, all four from 판매자 관리 > 설정 > 연동정보, set with `wrangler secret put`. Any missing: no PayApp purchases. */
   PAYAPP_USERID?: string;
   PAYAPP_LINKKEY?: string;
   PAYAPP_LINKVAL?: string;
@@ -64,6 +69,12 @@ const allowedOrigins = (env: Env) => env.ALLOWED_ORIGINS.split(",").map((s) => s
 function payappKeys(env: Env): PayAppKeys | null {
   const [userid, linkkey, linkval, requestkey] = [env.PAYAPP_USERID, env.PAYAPP_LINKKEY, env.PAYAPP_LINKVAL, env.PAYAPP_REQUESTKEY].map((v) => v?.trim());
   return userid && linkkey && linkval && requestkey ? { userid, linkkey, linkval, requestkey } : null;
+}
+
+/** The Toss secret key, or null: not set, or a test key where only real payments count. */
+function tossKey(env: Env): string | null {
+  const key = env.TOSS_SECRET_KEY?.trim() ?? "";
+  return key.startsWith("live_") || (key.startsWith("test_") && env.TOSS_ALLOW_TEST === "1") ? key : null;
 }
 
 function cors(req: Request, env: Env): Record<string, string> {
@@ -124,7 +135,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   const path = url.pathname;
   const post = req.method === "POST";
   const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
-  const payments: PaymentContext = { store, payapp: payappKeys(env), at, fetcher };
+  const payments: PaymentContext = { store, tossKey: tossKey(env), payapp: payappKeys(env), at, fetcher };
 
   if (path === "/v1/health") return json({ ok: true });
 
@@ -141,6 +152,16 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   if (path.startsWith("/v1/admin/")) {
     if (await over(env.LIMIT_API, `admin:${ip}`)) return error("tooSoon", 429);
     return admin(req, env.ADMIN_TOKEN, path, today, payments, { token: env.GOATCOUNTER_TOKEN?.trim(), ownHosts: allowedOrigins(env).map((o) => new URL(o).host) });
+  }
+
+  // Toss tells about approvals and cancellations. The body only says which order to look up at Toss,
+  // so a forged call can change nothing. A failed lookup answers 502 and Toss sends it again.
+  if (path === "/v1/webhooks/toss" && post) {
+    if (await over(env.LIMIT_API, `webhook:${ip}`)) return error("tooSoon", 429);
+    const { data } = await body(req, 65_536);
+    const orderId = str(typeof data === "object" && data !== null ? (data as Record<string, unknown>).orderId : "", 64);
+    if (!orderId || (await store.order(orderId))?.provider !== "toss") return json({ ok: true });
+    return (await syncOrder(payments, orderId)) ? json({ ok: true }) : error("tossUnavailable", 502);
   }
 
   // PayApp's notices carry the result themselves and are checked against our keys (payapp.ts).
@@ -238,31 +259,35 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const b = await body(req);
     const product = productById(b.productId);
     if (!product) return error("badProduct");
+    const provider = b.provider === "toss" ? "toss" : "payapp";
     const phone = mobileNumber(b.phone);
-    if (!payments.payapp) return error("providerOff", 503);
-    if (!phone) return error("badPhone");
+    if (provider === "toss" ? !payments.tossKey : !payments.payapp) return error("providerOff", 503);
+    if (provider === "payapp" && !phone) return error("badPhone");
     const orderId = `dm_${randomId(18)}`;
-    await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider: "payapp" }, at);
-    // The phone number goes to PayApp, which requires it, and is not kept here.
-    const site = req.headers.get("Origin") ?? "";
-    const r = await requestPayment(
-      payments.payapp,
-      {
-        orderId,
-        name: product.kind === "pass" ? "딜러 마스터 30일 이용권" : `딜러 마스터 크레딧 ${product.credits}`,
-        amount: product.price,
-        phone,
-        feedbackUrl: `${url.origin}/v1/webhooks/payapp`,
-        returnUrl: `${url.origin}/v1/payapp/return?site=${encodeURIComponent(allowedOrigins(env).includes(site) ? site : (allowedOrigins(env)[0] ?? ""))}&orderId=${orderId}`,
-      },
-      fetcher,
-    );
-    if (!r.ok || !r.body.mul_no || !/^https?:\/\//.test(r.body.payurl ?? "")) {
-      console.error("payapp payrequest failed", orderId, r.ok ? "no payurl" : `${r.code} ${r.message}`);
-      return error("paymentFailed", 502);
+    await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider }, at);
+    if (provider === "payapp" && payments.payapp) {
+      // The phone number goes to PayApp, which requires it, and is not kept here.
+      const site = req.headers.get("Origin") ?? "";
+      const r = await requestPayment(
+        payments.payapp,
+        {
+          orderId,
+          name: product.kind === "pass" ? "딜러 마스터 30일 이용권" : `딜러 마스터 크레딧 ${product.credits}`,
+          amount: product.price,
+          phone,
+          feedbackUrl: `${url.origin}/v1/webhooks/payapp`,
+          returnUrl: `${url.origin}/v1/payapp/return?site=${encodeURIComponent(allowedOrigins(env).includes(site) ? site : (allowedOrigins(env)[0] ?? ""))}&orderId=${orderId}`,
+        },
+        fetcher,
+      );
+      if (!r.ok || !r.body.mul_no || !/^https?:\/\//.test(r.body.payurl ?? "")) {
+        console.error("payapp payrequest failed", orderId, r.ok ? "no payurl" : `${r.code} ${r.message}`);
+        return error("paymentFailed", 502);
+      }
+      await store.setRequestNo(orderId, r.body.mul_no);
+      return json({ orderId, amount: product.price, credits: product.credits, productId: product.id, payUrl: r.body.payurl }, 201);
     }
-    await store.setRequestNo(orderId, r.body.mul_no);
-    return json({ orderId, amount: product.price, credits: product.credits, productId: product.id, payUrl: r.body.payurl }, 201);
+    return json({ orderId, amount: product.price, credits: product.credits, productId: product.id }, 201);
   }
 
   // The result page asks until PayApp's notice has arrived.
@@ -270,6 +295,33 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const order = await store.order(path.slice("/v1/orders/".length, 80));
     if (!order || order.accountId !== accountId) return error("badOrder", 404);
     return json({ status: order.status, credits: order.credits, entries: await entries() });
+  }
+
+  if (path === "/v1/payments/confirm" && post) {
+    const b = await body(req);
+    const orderId = str(b.orderId, 64);
+    const paymentKey = str(b.paymentKey, 200);
+    const order = orderId ? await store.order(orderId) : null;
+    if (!order || order.provider !== "toss" || !paymentKey) return error("badOrder", 404);
+    // The amount in the success URL can be edited: it must be the order's own amount.
+    if (Number(b.amount) !== order.amount) return error("amountMismatch");
+    if (order.status === "created") {
+      if (!payments.tossKey) return error("providerOff", 503);
+      const r = await confirmPayment(payments.tossKey, { paymentKey, orderId, amount: order.amount }, fetcher);
+      // Approved is not paid: a virtual account is approved while it still waits for the deposit.
+      if (r.ok && r.body.status === "DONE") await store.markPaid(order, paymentKey, at);
+      else {
+        // It may have been approved before and the answer lost: then the lookup adds the credits.
+        const looked = await syncOrder(payments, orderId);
+        // Neither call was answered: the money may have moved, so this is not a failure yet. Asking again is safe.
+        if (!looked && outcomeUnknown(r)) return error("waiting", 502);
+        if ((await store.order(orderId))?.status === "created") return json({ error: "paymentFailed", ...(r.ok ? { code: String(r.body.status) } : r.error) }, 402);
+      }
+    } else if (order.paymentKey !== paymentKey) return error("badOrder", 404);
+    // A card app may come back in another browser. Toss has checked that the payment belongs to this
+    // order, and the credits went to whoever ordered: say so without showing their account.
+    if (order.accountId !== accountId) return json({ elsewhere: true });
+    return json({ credits: order.credits, entries: await entries() });
   }
 
   return error("notFound", 404);

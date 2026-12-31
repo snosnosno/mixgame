@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { PRODUCTS } from "@/credits/catalog";
+import { PAYAPP } from "@/credits/enabled";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { ExplainSheet } from "../ExplainSheet";
@@ -22,8 +24,11 @@ function savedPhone(): string {
   }
 }
 
-/** The one step between picking a product and PayApp's payment page: a mobile number, which PayApp requires. */
-export function PaySheet({ product, onClose }: { product: Product | null; onClose: () => void }) {
+/**
+ * The one step between picking a product and paying: the price and the terms, and for PayApp the mobile
+ * number it requires. `onWindowClosed`: the payment window closed again without a payment; "" or why.
+ */
+export function PaySheet({ product, onClose, onWindowClosed }: { product: Product | null; onClose: () => void; onWindowClosed: (message: string) => void }) {
   const { lang, t } = useI18n();
   const buy = useBuy();
   const box = useRef<HTMLInputElement>(null);
@@ -40,12 +45,12 @@ export function PaySheet({ product, onClose }: { product: Product | null; onClos
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this device's storage when the sheet opens
     setPhone((now) => now || saved);
     setMessage("");
-    if (!saved) box.current?.focus();
+    if (PAYAPP && !saved) box.current?.focus();
   }, [product]);
 
   const pay = async () => {
     if (!shown || busy) return;
-    if (!isMobile(phone)) {
+    if (PAYAPP && !isMobile(phone)) {
       setMessage(t("creditError_badPhone"));
       box.current?.focus();
       return;
@@ -53,15 +58,21 @@ export function PaySheet({ product, onClose }: { product: Product | null; onClos
     setBusy(true);
     setMessage("");
     track("buy-click", shown.id);
-    const failed = await buy(shown, phone);
-    if (!failed) {
+    // Toss draws its window inside this page on a PC, and an open dialog would cover it.
+    let left = false;
+    const failed = await buy(shown, PAYAPP ? phone : "", () => {
+      left = true;
+      flushSync(onClose); // really closed before the window opens
+    });
+    if (PAYAPP && !failed) {
       try {
         localStorage.setItem(PHONE_KEY, phone.trim());
       } catch {
         // Storage blocked: the number is asked for again next time.
       }
     }
-    setMessage(failed);
+    if (left) onWindowClosed(failed);
+    else setMessage(failed);
     setBusy(false);
   };
 
@@ -76,25 +87,27 @@ export function PaySheet({ product, onClose }: { product: Product | null; onClos
           void pay();
         }}
       >
-        <label className="flex flex-col gap-1 text-sm font-bold">
-          {t("buyPhone")}
-          <input
-            ref={box}
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel-national"
-            maxLength={20}
-            placeholder="010-0000-0000"
-            value={phone}
-            onChange={(e) => {
-              setPhone(e.target.value);
-              setMessage("");
-            }}
-            aria-invalid={message !== ""}
-            aria-describedby="pay-hint pay-error"
-            className="tabular h-12 rounded-lg border border-felt-950/30 bg-white px-3 text-base font-normal"
-          />
-        </label>
+        {PAYAPP && (
+          <label className="flex flex-col gap-1 text-sm font-bold">
+            {t("buyPhone")}
+            <input
+              ref={box}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              maxLength={20}
+              placeholder="010-0000-0000"
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                setMessage("");
+              }}
+              aria-invalid={message !== ""}
+              aria-describedby="pay-hint pay-error"
+              className="tabular h-12 rounded-lg border border-felt-950/30 bg-white px-3 text-base font-normal"
+            />
+          </label>
+        )}
         <p id="pay-error" role="alert" className="text-sm font-bold text-red-800 empty:hidden">
           {message}
         </p>
@@ -102,7 +115,7 @@ export function PaySheet({ product, onClose }: { product: Product | null; onClos
           {busy ? t("payOpening") : t("payNow").replace("{price}", shown ? won(shown.price, lang) : "")}
         </button>
         <p id="pay-hint" className="text-xs leading-snug text-felt-950/75">
-          {t("buyPhoneHint")} {t("payAgree")}{" "}
+          {PAYAPP && t("buyPhoneHint")} {t("payAgree")}{" "}
           <Link href="/terms/" className="font-bold underline underline-offset-4">
             {t("storeTerms")}
           </Link>
