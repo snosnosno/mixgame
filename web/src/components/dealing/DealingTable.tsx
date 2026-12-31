@@ -11,6 +11,7 @@ import { choices, type Choice } from "@/dealing/choices";
 import { changing, heldUp, maySum, nextSeat, perform, undone, type Chore, type DealAction, type DealMistake, type DealOutcome, type DealState, type DealStep } from "@/dealing/deal";
 import { byHand, noteOf, report, stageOf, type Note } from "@/dealing/report";
 import type { Landing } from "@/dealing/pitch";
+import { STACKED, type Lay } from "@/dealing/betLay";
 import type { Spread } from "@/dealing/ribbon";
 import { PREP } from "@/dealing/shuffle";
 import { deckFor, prettyCard } from "@/poker/core/cards";
@@ -67,6 +68,8 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
 
   /** Real table: the state in which the dealer looked up what comes next. It is hidden again with the next move. */
   const [peeked, setPeeked] = useState<DealState | null>(null);
+  /** How the bet to be read out lies. */
+  const [lay, setLay] = useState<Lay | null>(null);
   const bare = start.real && peeked !== state;
 
   /** The advice to turn the phone was put away. */
@@ -117,7 +120,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
     import("./scene")
       .then(({ DealingScene }) => {
         if (gone || !canvas.current || !labels.current) return;
-        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, resumed: !!resumed, perform: act, onCut: () => openCut(), onChips: (rows, row) => moved(rows, row), onStub: setCounting, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+        scene.current = new DealingScene({ canvas: canvas.current, labels: labels.current, state: current, resumed: !!resumed, perform: act, onCut: () => openCut(), onChips: (rows, row) => moved(rows, row), onStub: setCounting, onLay: setLay, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
         began.current = performance.now() - (resumed?.ms ?? 0);
         setState(current);
         canvas.current.focus({ preventScroll: true });
@@ -270,7 +273,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
       </div>
       {state && !atChips && !bare && <PotList s={state} />}
       {state?.step === "potSize" && <PotSizeTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} />}
-      {state?.step === "announce" && <AnnounceTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
+      {state?.step === "announce" && <AnnounceTask key={`${chipWork}${state.turns}`} s={state} lay={lay ?? STACKED} onLay={(what) => scene.current?.layBet(what)} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
       {sumOpen && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "count" && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
       {desk && atChips && <TableChips key={chipWork} s={desk} rows={atChips.rows} row={atChips.row} act={(a) => scene.current?.act(a)} pass={() => (lateOpen ? setGiving(false) : scene.current?.pass())} />}

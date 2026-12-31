@@ -39,7 +39,7 @@ describe("the table on an upright screen", () => {
 
 describe("a bet to be read out", () => {
   const at = (l: TableLayout, bet: { x: number; z: number }, w: number, h: number, tall: boolean) => {
-    const { position, target } = buildViews(l, w / h, h, tall, [], [], bet).bet;
+    const { position, target } = buildViews(l, w / h, h, tall, [], [], [bet, bet]).bet;
     const cam = newCamera();
     cam.aspect = w / h;
     cam.updateProjectionMatrix();

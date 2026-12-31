@@ -1,5 +1,6 @@
 import { Plane, Vector2, Vector3 } from "three";
 import { inMiddle, readSpot } from "@/dealing/handSpots";
+import { announced } from "@/dealing/announce";
 import { live } from "@/dealing/betting";
 import { cardsOn, isBoard, lastBoard, nextBoard, type BoardPlace } from "@/dealing/boards";
 import { cutOff } from "@/dealing/chipWork";
@@ -14,6 +15,7 @@ import type { Card3D } from "./card";
 import { FLIP, SPREAD, turnPile } from "./cardMoves";
 import { CardScene } from "./cardScene";
 import { playCardSound } from "./cardSound";
+import { BetStage } from "./betStage";
 import { ChipStage } from "./chipStage";
 import { clamp, rollLift, smooth } from "./ease";
 import type { Bunch, Held, Options } from "./sceneTypes";
@@ -56,6 +58,7 @@ export class DealingScene extends CardScene {
     const { step } = this.state;
     const r = this.opt.perform(a);
     this.state = r.state;
+    if (r.state.step !== "announce") this.leaveBet();
     this.clearButton();
     if (r.state.step === "change" && step !== "change") this.after(CHANGE_MS, () => this.workOn(true));
     if (this.sight !== from) this.move(800, this.eye.lean(this.view()));
@@ -63,6 +66,44 @@ export class DealingScene extends CardScene {
     if (this.layout.stud) this.loadNext(step);
     this.preload();
     return r;
+  }
+
+  // ── A bet to be read out ────────────────────────────────────────────────
+
+  /** The chips of the bet come into the dealer's hands. */
+  private takeBet(): BetStage {
+    if (this.bet) return this.bet;
+    // They may still be on their way.
+    this.finishMotions();
+    const bet = new BetStage({
+      layout: this.layout,
+      state: this.state,
+      reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      screen: (v) => this.pixel(v),
+      onLay: (lay) => {
+        this.opt.onLay(lay);
+        this.move(400, this.eye.lean(this.view()));
+      },
+      wake: () => this.wake(),
+    });
+    this.bet = bet;
+    this.scene.add(bet);
+    this.bank.read(announced(this.state).seat);
+    return bet;
+  }
+
+  private leaveBet() {
+    if (!this.bet) return;
+    this.bet.dispose();
+    this.bet = null;
+    delete this.opt.canvas.dataset.lay;
+    this.bank.read(null);
+    this.opt.onLay(null);
+  }
+
+  /** Cuts or spreads the bet to be read out, or puts it together again. */
+  layBet(what: "cut" | "spread") {
+    if (this.state.step === "announce" && !this.held) this.takeBet().toggle(what);
   }
 
   /** The hands that are shown now, or as soon as the chores are put off. */
@@ -107,6 +148,11 @@ export class DealingScene extends CardScene {
     if (this.working) {
       if (this.work?.press(e.pointerId, this.inCanvas(e), p)) this.capture(e);
       return this.wake();
+    }
+    if (this.state.step === "announce" && !this.stage) {
+      if (this.takeBet().press(e.pointerId, this.inCanvas(e))) return this.capture(e);
+      // Beside the chips: not a word to the player who has just bet.
+      if (p && seatAt(this.layout, p) === announced(this.state).seat) return;
     }
     if (!p) return;
     if (this.stage) {
@@ -172,6 +218,10 @@ export class DealingScene extends CardScene {
   }
 
   private onMove = (e: PointerEvent) => {
+    if (this.bet && !this.held) {
+      if (e.buttons === 0) this.bet.release(e.pointerId, true);
+      else this.bet.drag(e.pointerId, this.inCanvas(e));
+    }
     // What was picked up before the chips came stays in the hand.
     if (this.working && !this.held) return e.buttons === 0 ? this.work?.release(e.pointerId, true) : this.work?.drag(e.pointerId, this.inCanvas(e), this.onTable(e));
     if (this.stage) {
@@ -222,6 +272,7 @@ export class DealingScene extends CardScene {
   private onUp = (e: PointerEvent) => {
     this.stage?.release(e.pointerId);
     this.work?.release(e.pointerId);
+    this.bet?.release(e.pointerId);
     if (this.touch?.pointer === e.pointerId) return this.endTouch(e);
     const h = this.held;
     if (!h || e.pointerId !== h.pointer) return;
@@ -242,6 +293,7 @@ export class DealingScene extends CardScene {
   private onCancel = (e: PointerEvent) => {
     this.stage?.release(e.pointerId, true);
     this.work?.release(e.pointerId, true);
+    this.bet?.release(e.pointerId, true);
     if (this.touch?.pointer === e.pointerId) this.touch = null;
     const h = this.held;
     if (!h || e.pointerId !== h.pointer) return;

@@ -26,6 +26,7 @@
 
 노리밋과 팟리밋에서 벳, 레이즈가 나오면 다음 동작 전에 "모두 얼마인지" 네 금액 중에서 고른다. 카메라가 그 벳으로 다가가 칩의 숫자를 읽을 수 있다.
 
+- 칩을 직접 펼쳐 셀 수 있다(사용자 요청 12-31: "베팅이 얼마인지 보려면 칩을 스프레드나 커팅할수있어야해"). 벳을 옆으로 끌면 칩이 한 장씩 보이게 펼쳐지고, 누르면 종류별로 5개 이하씩 끊긴다. 다시 누르거나 왼쪽으로 끌면 모인다. 아래 단추 두 개도 같은 일을 한다. 칩은 다른 벳, 팟, 카드를 피해 가까운 빈자리에 놓인다(`betLay.ts`). 펼치는 것은 도움이 아니어서 점수에 영향이 없다.
 - 실전 모드에서만 묻는다. 보통 모드에는 금액이 이미 보여서 물을 것이 없다.
 - 리밋 게임은 벳 크기가 정해져 있어 묻지 않는다.
 - 처음 나온 올인은 이미 칩 카운트에서 세므로 묻지 않는다. 팟 벳도 금액을 이미 계산해서 말했으므로 다시 묻지 않는다.
@@ -36,7 +37,7 @@
 
 ## 코드
 
-순수 로직은 `web/src/dealing/announce.ts`와 `deal.ts`의 `announce` 단계, 화면은 `components/dealing/AnnounceTask.tsx`와 `RealSwitch.tsx`, 카메라는 `camera.ts`의 `betView`.
+순수 로직은 `web/src/dealing/announce.ts`와 `deal.ts`의 `announce` 단계, 펼친 칩의 자리는 `betLay.ts`, 칩을 만지는 장면은 `components/dealing/betStage.ts`, 화면은 `components/dealing/AnnounceTask.tsx`와 `RealSwitch.tsx`, 카메라는 `camera.ts`의 `betView`.
 
 ## 아직 확인하지 못한 것
 

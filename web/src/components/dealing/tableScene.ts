@@ -15,6 +15,7 @@ import { buildViews, newCamera, type View, type Views } from "./camera";
 import { Card3D, cardMaterial } from "./card";
 import { turnPile } from "./cardMoves";
 import { ChipBank } from "./chips";
+import type { BetStage } from "./betStage";
 import type { ChipStage } from "./chipStage";
 import { dispose } from "./dispose";
 import { clamp, smooth } from "./ease";
@@ -56,6 +57,8 @@ export abstract class TableScene {
   /** Chip work in front of the dealer; `working`: the dealer looks at it and has it in their hands. */
   protected work: ChipStage | null = null;
   protected working = false;
+  /** The bet to be read out, once the dealer has touched its chips. */
+  protected bet: BetStage | null = null;
   protected button!: Mesh;
   protected tall = false;
   protected state: DealState;
@@ -125,6 +128,7 @@ export abstract class TableScene {
       this.furniture = new Group().add(buildTable(this.layout), buildLights(this.layout), (this.button = buildButton(this.layout, this.state.button)));
       this.button.visible = !this.layout.stud;
       this.work?.place(this.layout);
+      this.bet?.place(this.layout);
       this.bank.place(this.layout, this.work?.paid);
       this.stage?.place(this.layout);
       this.scene.add(this.furniture);
@@ -218,7 +222,7 @@ export abstract class TableScene {
     const hands = shown.flatMap((on, seat) => (on ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
     // Bets the winner still gets have to be in sight too.
     const bets = this.state.sole === null ? [] : owing(this.state).map((i) => betPlace(this.layout, this.state, i));
-    this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : []), ...standing(this.state, this.layout).flatMap(({ x, stacks }) => stacks.map(({ z }) => ({ x, z })))], this.work?.spots() ?? [], this.state.step === "announce" ? betPlace(this.layout, this.state, announced(this.state).seat) : undefined);
+    this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : []), ...standing(this.state, this.layout).flatMap(({ x, stacks }) => stacks.map(({ z }) => ({ x, z })))], this.work?.spots() ?? [], this.state.step === "announce" ? (this.bet?.spots() ?? [betPlace(this.layout, this.state, announced(this.state).seat)]) : []);
     return this.sight === "board" ? between(this.views.table, this.views.board, 0.3) : this.views[this.sight];
   }
 
@@ -290,11 +294,13 @@ export abstract class TableScene {
       const own = standing(this.state, this.layout).find((p) => p.seat === seat);
       return own ? { x: own.x, z: own.stacks[own.stacks.length - 1].z + 4 } : null;
     }, this.opt.labels.parentElement!.querySelectorAll("[data-over]"));
+    const reading = this.bet?.step(now) ?? false;
+    this.bet?.tell(this.opt.canvas.dataset);
     const busy = this.work?.step(now) ?? false;
     this.work?.label(this.opt.labels);
     this.renderer.render(this.scene, this.camera);
     this.work?.tell(this.opt.canvas.dataset, busy || this.motions.length > 0);
-    if (busy || this.motions.length > 0 || this.held || this.glow.visible) this.wake();
+    if (busy || reading || this.motions.length > 0 || this.held || this.glow.visible) this.wake();
     else this.tuner.rest(() => this.renderer.render(this.scene, this.camera));
   };
 
@@ -331,6 +337,7 @@ export abstract class TableScene {
     this.listening.abort();
     this.closeStage();
     this.work?.dispose();
+    this.bet?.dispose();
     dispose(this.scene);
     this.scene.environment?.dispose();
     this.faces.dispose();

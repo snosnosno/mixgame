@@ -3,6 +3,7 @@
 import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { announced, announceOptions } from "@/dealing/announce";
+import type { Lay } from "@/dealing/betLay";
 import type { DealAction, DealState } from "@/dealing/deal";
 import { formatAmount } from "../NumPad";
 import { DeskPanel } from "./DeskPanel";
@@ -12,7 +13,7 @@ import { bareAction } from "./TableLabels";
 const WAIT_MS = 500;
 
 /** A bet or raise is out: the dealer reads the chips and says what it comes to. */
-export function AnnounceTask({ s, act, pass }: { s: DealState; act: (a: DealAction) => void; pass: () => void }) {
+export function AnnounceTask({ s, lay, onLay, act, pass }: { s: DealState; lay: Lay; onLay: (what: "cut" | "spread") => void; act: (a: DealAction) => void; pass: () => void }) {
   const { t } = useI18n();
   const { seat, kind } = announced(s);
   const what = t(bareAction(kind));
@@ -29,9 +30,16 @@ export function AnnounceTask({ s, act, pass }: { s: DealState; act: (a: DealActi
           </button>
         ))}
       </div>
-      <button type="button" className="mt-1.5 min-h-11 w-full rounded-xl text-sm font-semibold text-white/75 hover:text-white" onClick={pass}>
-        {t("announcePass")}
-      </button>
+      <div className="mt-1.5 grid grid-cols-3 gap-1">
+        {([["spread", lay.far > 0], ["cut", lay.cut]] as const).map(([what, on]) => (
+          <button key={what} type="button" aria-pressed={on} className={`min-h-11 rounded-xl px-1 text-sm font-semibold ${on ? "bg-gold-400/20 text-gold-300" : "text-white/85 hover:text-white"}`} onClick={() => onLay(what)}>
+            {t(what === "spread" ? "announceSpread" : "announceCut")}
+          </button>
+        ))}
+        <button type="button" className="min-h-11 rounded-xl px-1 text-sm font-semibold text-white/75 hover:text-white" onClick={pass}>
+          {t("announcePass")}
+        </button>
+      </div>
     </DeskPanel>
   );
 }

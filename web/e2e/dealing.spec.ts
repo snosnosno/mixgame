@@ -1498,6 +1498,29 @@ test("3D dealing: at a real table nothing is said beforehand, and a raise is rea
   for (const amount of options) await expect(panel.getByRole("button", { name: `레이즈 ${amount.toLocaleString("en-US")}`, exact: true })).toBeVisible();
   // The table does not give it away.
   await expect(page.getByText(new RegExp(`(^|[^\\d,])${to.toLocaleString("en-US")}$`))).toHaveCount(1);
+  // Tapped, the bet is cut; pulled sideways, it is spread; the buttons do the same.
+  const touchBet = async (dx: number) => {
+    const box = (await table.boundingBox())!;
+    const [x, y] = (await table.getAttribute("data-chip-at"))!.split(",").map(Number);
+    await page.mouse.move(box.x + x, box.y + y);
+    await page.mouse.down();
+    if (dx) await page.mouse.move(box.x + x + dx, box.y + y, { steps: 6 });
+    await page.mouse.up();
+    await at("deck");
+  };
+  const [cut, spread] = ["커팅", "스프레드"].map((name) => panel.getByRole("button", { name, exact: true }));
+  await cut.click();
+  await expect(table).toHaveAttribute("data-lay", "cut,0.00");
+  await expect(cut).toHaveAttribute("aria-pressed", "true");
+  await at("deck");
+  await touchBet(0);
+  await expect(table).toHaveAttribute("data-lay", "whole,0.00");
+  await touchBet(200);
+  await expect(table).toHaveAttribute("data-lay", "whole,1.00");
+  await expect(spread).toHaveAttribute("aria-pressed", "true");
+  await touchBet(-200);
+  await expect(table).toHaveAttribute("data-lay", "whole,0.00");
+  await expect(table).toHaveAttribute("data-step", "announce");
   const wrong = options.find((o) => o !== to)!;
   await panel.getByRole("button", { name: `레이즈 ${wrong.toLocaleString("en-US")}`, exact: true }).click();
   await says(page, "금액이 다릅니다");
