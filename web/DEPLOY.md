@@ -4,12 +4,12 @@
 
 main에 push하면 GitHub Actions(`.github/workflows/web.yml`)가 순서대로 실행합니다.
 
-1. 검사(lint·타입·테스트·빌드)와 e2e
+1. 검사(lint·타입·테스트·빌드)와 e2e. PR에서 같은 내용으로 통과한 e2e는 건너뜁니다(`.github/scripts/e2e-plan.sh`)
 2. 둘 다 통과하면 `deploy` 작업이 사이트를 빌드해 Cloudflare Pages 프로젝트 `dealer-master`에 올립니다.
    - 주소: `https://dealermaster.site` (가비아 등록, 예비 주소 `https://dealer-master.pages.dev`)
    - 프로젝트가 없으면 처음 배포 때 만듭니다.
 
-시크릿이 없으면 `deploy` 작업은 건너뜁니다(실패로 표시되지 않음). **2026-12-27 현재 시크릿이 없어 자동 배포는 꺼져 있습니다.** main CI가 통과하면 그 실행의 `web-out`을 직접 올립니다(Windows에서 만든 `out/`은 파일 이름이 달라 404가 나므로 올리지 않습니다).
+시크릿이 없으면 `deploy` 작업은 건너뜁니다(실패로 표시되지 않음). **2026-12-27 현재 시크릿이 없어 자동 배포는 꺼져 있습니다.** main CI가 통과하면 그 실행의 `web-out`(main에서만 만들고 30일 보관)을 직접 올립니다(Windows에서 만든 `out/`은 파일 이름이 달라 404가 나므로 올리지 않습니다).
 ```bash
 gh run download <main CI 실행 번호> --repo snosnosno/mixgame -n web-out -D <새 폴더>
 npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=main
