@@ -111,7 +111,7 @@ export interface Subtotal {
   possible: number;
 }
 
-export function subtotals(plan: DailyPlan, answers: readonly { segment: number; score: number; possible: number }[]): Subtotal[] {
+export function subtotals(plan: { segments: readonly DailySegment[] }, answers: readonly { segment: number; score: number; possible: number }[]): Subtotal[] {
   return plan.segments.map((_, segment) => {
     const mine = answers.filter((a) => a.segment === segment);
     return { segment, score: mine.reduce((s, a) => s + a.score, 0), possible: mine.reduce((s, a) => s + a.possible, 0) };

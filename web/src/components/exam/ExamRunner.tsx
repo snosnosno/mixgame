@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { playSound } from "@/lib/sound";
-import { localDateString } from "@/drills/daily/daily";
 import { getVariant } from "@/poker/variants/registry";
 import { EXAM_GAMES, EXAM_QUESTIONS, examPlan, examResult, isExamSeed, PASS_PERCENT, randomExamSeed, type ExamPlan } from "@/drills/exam/exam";
 import { CREDITS_ENABLED } from "@/credits/enabled";
@@ -34,7 +33,6 @@ export function ExamRunner() {
   const [log, setLog] = useState<Played[]>([]);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [announce, setAnnounce] = useState("");
-  const [date, setDate] = useState("");
   const phaseRef = useRef<Phase>("start");
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const urlSeed = useRef<string | null>(null);
@@ -65,7 +63,6 @@ export function ExamRunner() {
     setPlan(p);
     setLog([]);
     setAnnounce("");
-    setDate(localDateString(new Date()));
     setCurrent(makeQuestion(p, 0, 1));
     track("exam-start");
     go("playing");
@@ -175,7 +172,6 @@ export function ExamRunner() {
         <ExamOver
           plan={plan}
           log={log}
-          date={date}
           onReview={() => {
             setReviewIndex(0);
             go("review");

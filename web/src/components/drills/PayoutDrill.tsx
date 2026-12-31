@@ -232,14 +232,14 @@ function GiveLine({ q, a, active, onChips }: { q: PayoutQuestion; a: PayoutAnswe
 function PushControls({ inPot, done, canUndo, onRest, onUndo, onSubmit }: { inPot: number; done: boolean; canUndo: boolean; onRest: () => void; onUndo: () => void; onSubmit: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="grid grid-cols-4 gap-1.5">
+    <div className="grid grid-cols-[1fr_auto_1.7fr] gap-1.5">
       <button type="button" className="btn-ghost min-h-12 px-1" disabled={!canUndo} onClick={onUndo}>
         {t("poUndo")}
       </button>
-      <button type="button" className="btn-ghost min-h-12 whitespace-nowrap px-1 text-[13px]" disabled={inPot <= 0} onClick={onRest}>
+      <button type="button" className="btn-ghost min-h-12 whitespace-nowrap px-2.5 text-[13px]" disabled={inPot <= 0} onClick={onRest}>
         {t("poAllLeft")}
       </button>
-      <button type="button" className="btn-primary col-span-2 min-h-12" disabled={!done} onClick={onSubmit}>
+      <button type="button" className="btn-primary min-h-12 px-2" disabled={!done} onClick={onSubmit}>
         {t("poPush")}
       </button>
     </div>

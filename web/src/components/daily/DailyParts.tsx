@@ -6,14 +6,15 @@ import type { MessageKey } from "@/i18n/messages";
 import { fill } from "@/i18n/fill";
 import { formatDuration } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
-import { DAILY_MIX, subtotals, weakestSegment, type DailyPlan } from "@/drills/daily/daily";
+import { DAILY_MIX, type DailyPlan } from "@/drills/daily/daily";
 import type { ProgressStats } from "@/stores/progress";
 import { ShareResult } from "../ShareResult";
 import { VariantBadges } from "../VariantBadges";
 import { IconHistory, IconPlay } from "../Icons";
 import { ResultRewards } from "../Progress";
 import { AdBanner, CreditsGained, RewardedAdButton } from "../credits/Credits";
-import { drillName, possibleOf, scoreOf, type Played } from "./segments";
+import { ByGame } from "./ByGame";
+import { drillName, marks, type Played } from "./segments";
 
 /** Today's mix screens: start, status bar, game-change card and result (the flow is DailyRunner). */
 
@@ -141,12 +142,10 @@ export function DailyResult({
   onReview: () => void;
   onPlayAgain: () => void;
 }) {
-  const { lang, t } = useI18n();
-  const answers = log.map((p) => ({ segment: p.segment, score: scoreOf(plan, p), possible: possibleOf(plan, p) }));
-  const subs = subtotals(plan, answers);
+  const { t } = useI18n();
+  const answers = marks(plan, log);
   const score = answers.reduce((s, a) => s + a.score, 0);
   const total = answers.reduce((s, a) => s + a.possible, 0);
-  const weakest = weakestSegment(subs);
   return (
     <div className="panel mx-auto mt-2 flex w-full max-w-md animate-pop flex-col items-center gap-4 px-5 pb-5 pt-6 text-center">
       <p className="eyebrow">
@@ -183,6 +182,14 @@ export function DailyResult({
           <dd className="tabular mt-1 text-xl font-extrabold">{best ? `${best.score}/${best.total}` : "-"}</dd>
         </div>
       </dl>
+      <div className="flex w-full gap-2">
+        <button type="button" className="btn-ghost flex-1" onClick={onReview}>
+          <IconHistory /> {t("review")}
+        </button>
+        <button type="button" className="btn-primary flex-1" onClick={onPlayAgain}>
+          <IconPlay className="h-4 w-4" /> {t("playAgain")}
+        </button>
+      </div>
       {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
       <CreditsGained n={creditsGained} />
       <RewardedAdButton quiet />
@@ -202,35 +209,7 @@ export function DailyResult({
           event={["daily", plan.mix]}
         />
       )}
-      <section className="w-full text-left" aria-label={t("dailyByGame")}>
-        <h3 className="eyebrow mb-1.5">{t("dailyByGame")}</h3>
-        <ol className="space-y-1">
-          {subs.map((x) => {
-            const s = plan.segments[x.segment];
-            const spec = getVariant(s.variant);
-            const full = x.possible > 0 && x.score === x.possible;
-            return (
-              <li key={s.variant} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 ${x.segment === weakest ? "bg-lose/12 ring-1 ring-lose/30" : "bg-felt-950/35"}`}>
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  <b>{spec.short}</b> <span className="text-white/60">· {drillName(t, s.drill)}</span>
-                </span>
-                <span className={`tabular text-sm font-extrabold ${full ? "text-win" : x.score === 0 ? "text-lose" : "text-white/90"}`}>
-                  {x.score}/{x.possible}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-        {weakest !== null && <p className="mt-2 text-sm font-semibold text-lose">{fill(t("dailyWeakest"), { game: getVariant(plan.segments[weakest].variant).name[lang] })}</p>}
-      </section>
-      <div className="flex w-full gap-2">
-        <button type="button" className="btn-ghost flex-1" onClick={onReview}>
-          <IconHistory /> {t("review")}
-        </button>
-        <button type="button" className="btn-primary flex-1" onClick={onPlayAgain}>
-          <IconPlay className="h-4 w-4" /> {t("playAgain")}
-        </button>
-      </div>
+      <ByGame plan={plan} marks={answers} />
       <Link href="/stats/" className="text-sm font-bold text-white/60 underline underline-offset-4 hover:text-white">
         {t("statsTitle")}
       </Link>

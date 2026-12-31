@@ -9,20 +9,19 @@ import { playSound } from "@/lib/sound";
 import { getVariant } from "@/poker/variants/registry";
 import { dealNote, NOTE_SESSION, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
 import { useNotes } from "@/stores/notes";
-import { PLAY_AREA } from "../Dock";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconHistory, IconPlay } from "../Icons";
 import { DRILL_UI } from "../drills/index";
+import { QuestionArea } from "../drills/QuestionArea";
 import { AdBanner } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { fill } from "@/i18n/fill";
 
 type Phase = "start" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
-const MISS_MS = 2500;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each drill has its own question/answer types
 type Played = { note: NoteEntry; q: any; a: any; right?: boolean };
@@ -55,20 +54,14 @@ export function NotesRunner() {
   const [current, setCurrent] = useState<Played | null>(null);
   const [log, setLog] = useState<Played[]>([]);
   const [reviewIndex, setReviewIndex] = useState(0);
+  // A missed question waits for "next", with its explanation one tap away.
+  const [explain, setExplain] = useState(false);
   const [announce, setAnnounce] = useState("");
   const phaseRef = useRef<Phase>("start");
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Credits: reviewing missed questions is free (owner decision 2026-12-22); only the ad step applies.
   const { starting, startError, begin } = usePaidStart(true);
   useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  // As in the drills: when the focused control goes away, focus stays in the question.
-  const questionRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (phase !== "playing") return;
-    const el = document.activeElement;
-    if (!el || el === document.body) questionRef.current?.focus({ preventScroll: true });
-  }, [phase, current]);
 
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -86,35 +79,39 @@ export function NotesRunner() {
     setIndex(0);
     setLog([]);
     setAnnounce("");
+    setExplain(false);
     setCurrent(deal(round[0]));
     track("notes-start");
     go("playing");
   };
 
+  const next = () => {
+    if (phaseRef.current !== "playing") return;
+    setExplain(false);
+    if (index + 1 < queue.length) {
+      setIndex(index + 1);
+      setCurrent(deal(queue[index + 1]));
+    } else {
+      track("notes-finish");
+      go("over");
+    }
+  };
+
   const answer = (a: Played["a"]) => {
     if (!current || current.right !== undefined || phaseRef.current !== "playing") return;
     const ui = uiOf(current.note);
-    const next = { ...current, a };
-    setCurrent(next);
-    if (!ui.isDone(next.q, a)) return;
-    const right = ui.points(next.q, a) === ui.possible(next.q);
-    const done = { ...next, right };
+    const played = { ...current, a };
+    setCurrent(played);
+    if (!ui.isDone(played.q, a)) return;
+    const right = ui.points(played.q, a) === ui.possible(played.q);
+    const done = { ...played, right };
     setCurrent(done);
     setLog((l) => [...l, done]);
-    if (right) useNotes.getState().solve(next.note);
-    else useNotes.getState().miss(next.note);
+    if (right) useNotes.getState().solve(played.note);
+    else useNotes.getState().miss(played.note);
     playSound(right ? "correct" : "wrong");
     setAnnounce(`${index + 1}. ${t(right ? "correctTitle" : "wrongTitle")}`);
-    timerRef.current = setTimeout(() => {
-      if (phaseRef.current !== "playing") return;
-      if (index + 1 < queue.length) {
-        setIndex(index + 1);
-        setCurrent(deal(queue[index + 1]));
-      } else {
-        track("notes-finish");
-        go("over");
-      }
-    }, right ? FEEDBACK_MS : MISS_MS);
+    if (right) timerRef.current = setTimeout(next, FEEDBACK_MS);
   };
 
   const leave = () => {
@@ -164,11 +161,12 @@ export function NotesRunner() {
                   const spec = getVariant(s.variant);
                   return (
                     <li key={`${s.variant}/${s.drill}`} className="flex items-center gap-2.5 rounded-xl bg-felt-950/35 px-3 py-2">
-                      <VariantBadges spec={spec} />
-                      <span className="min-w-0 flex-1 truncate text-sm">
-                        <b>{spec.name[lang]}</b> <span className="text-white/60">· {t(`drill_${s.drill}` as MessageKey)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-bold">{spec.name[lang]}</span>
+                        <span className="block truncate text-xs text-white/60">{t(`drill_${s.drill}` as MessageKey)}</span>
                       </span>
-                      <span className="tabular text-sm font-extrabold text-lose">{s.n}</span>
+                      <VariantBadges spec={spec} />
+                      <span className="tabular min-w-5 text-right text-sm font-extrabold text-lose">{s.n}</span>
                     </li>
                   );
                 })}
@@ -194,14 +192,19 @@ export function NotesRunner() {
               {index + 1} / {queue.length}
             </span>
           </div>
-          {(() => {
-            const ui = uiOf(current.note);
-            return (
-              <div ref={questionRef} tabIndex={-1} className={`${PLAY_AREA} outline-none`}>
-                <ui.Play key={noteKey(current.note)} spec={getVariant(current.note.variant)} q={current.q} a={current.a} onChange={answer} />
-              </div>
-            );
-          })()}
+          <QuestionArea
+            id={noteKey(current.note)}
+            ui={uiOf(current.note)}
+            spec={getVariant(current.note.variant)}
+            q={current.q}
+            a={current.a}
+            onAnswer={answer}
+            waiting={current.right === false}
+            explain={explain}
+            onExplain={setExplain}
+            onNext={next}
+            report={current.note}
+          />
         </>
       )}
 
