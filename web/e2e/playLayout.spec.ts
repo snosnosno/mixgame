@@ -127,10 +127,14 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { 
       const skip = page.getByRole("button", { name: "건너뛰기" });
       if (await skip.count()) await skip.click();
       await expect(page.locator('[data-seat][aria-current="true"]')).toBeVisible();
+      expect(await page.locator("[data-pile]").count()).toBe(seed === "a" ? 0 : 1);
+      // A phone's own font can be wider than ours.
+      await page.addStyleTag({ content: "[data-note] { letter-spacing: 0.08em }" });
+      expect((await page.locator("[data-note]").boundingBox())!.width).toBeGreaterThan(60);
       const over = await page.locator("[data-table3d]").evaluate((table) => {
         const boxes = (q: string) => [...table.querySelectorAll(q)].filter((e) => e.textContent?.trim()).map((e) => ({ text: e.textContent, r: e.getBoundingClientRect() }));
         const texts = [...boxes("[data-note]"), ...boxes("[data-seat] > span > span:last-child")];
-        return texts.flatMap((a) => boxes("[data-bet], :scope > p:not([role])").filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 4 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4 && a.r.width < 200).map((b) => `${b.text} over ${a.text}`));
+        return texts.flatMap((a) => boxes("[data-bet], [data-pile]").filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 4 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4 && a.r.width < 200).map((b) => `${b.text} over ${a.text}`));
       });
       expect(over).toEqual([]);
     }

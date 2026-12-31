@@ -65,6 +65,7 @@ export type PileNotes = Partial<Record<"stub" | "burns" | "muck" | "pot", ReactN
 const FINGER = 46;
 /** A name with a line under it reaches this far down from the middle of the cards (px). */
 const NAMED = 17;
+const PILE = "w-max whitespace-nowrap rounded-md bg-black/75 px-1.5 text-xs font-extrabold leading-[1.4] text-white";
 const grown = (b: Box | undefined) => {
   if (!b) return { visibility: "hidden" as const };
   const [width, height] = [Math.max(b.width, FINGER), Math.max(b.height, FINGER)];
@@ -139,22 +140,27 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {},
     heard.current = total;
   }, [total]);
   const round = !!cards.round || !!cards.potCut;
+  const middle = boxes?.middle;
+  const pot = boxes?.areas.pot;
 
   return (
     <div ref={box} data-table3d={boxes ? "ready" : "loading"} className={`relative isolate overflow-hidden rounded-2xl bg-[#0a0605] ${className}`}>
       {failed && <p role="alert" className="absolute inset-x-4 top-1/2 text-center font-bold text-white">{t("dealNo3d")}</p>}
-      {note && (round ? (
-        <div className="pointer-events-none absolute whitespace-nowrap text-center text-[13px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]" style={boxes?.middle ?? { visibility: "hidden" }}>
-          <div data-note className="w-max -translate-x-1/2 -translate-y-1/2">{note}</div>
+      {(note || piles.pot) && round ? (
+        <div className="pointer-events-none absolute z-10 w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap" style={middle ? { left: middle.left, top: middle.top } : { visibility: "hidden" }}>
+          {note && <div data-note className="text-center text-[13px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]">{note}</div>}
+          {/* Left of the pot, and of the blinds however wide they are written (100% is their width). */}
+          {pot && middle && piles.pot && (
+            <p data-pile className={`absolute -translate-y-1/2 ${PILE}`} style={{ right: `calc(max(100%, 50% + ${middle.left - pot.left - pot.width / 2}px) + 4px)`, top: `calc(50% + ${pot.top + pot.height + 9 - middle.top}px)` }}>{piles.pot}</p>
+          )}
         </div>
-      ) : (
+      ) : note && (
         <p className="pointer-events-none absolute right-2 top-1.5 z-10 rounded-md bg-black/55 px-1.5 text-[11px] font-semibold text-white/80">{note}</p>
-      ))}
-      {/* The pot is named away from the middle: the blinds stand there. */}
-      {(["stub", "burns", "muck", "pot"] as const).map((k) => {
-        const b = k === "pot" ? boxes?.areas.pot : boxes?.[k];
+      )}
+      {(["stub", "burns", "muck"] as const).map((k) => {
+        const b = boxes?.[k];
         return b && piles[k] && (
-          <p key={k} className={`pointer-events-none absolute z-10 w-max ${k === "pot" ? "-translate-x-[calc(100%+0.25rem)]" : "-translate-x-1/2"} -translate-y-1/2 whitespace-nowrap rounded-md bg-black/75 px-1.5 text-xs font-extrabold leading-[1.4] text-white`} style={{ left: b.left + b.width / 2, top: k === "stub" || k === "pot" ? b.top + b.height + 9 : b.top + b.height / 2 }}>{piles[k]}</p>
+          <p key={k} data-pile className={`pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 ${PILE}`} style={{ left: b.left + b.width / 2, top: k === "stub" ? b.top + b.height + 9 : b.top + b.height / 2 }}>{piles[k]}</p>
         );
       })}
       {cards.boards.map((b, i) => (
