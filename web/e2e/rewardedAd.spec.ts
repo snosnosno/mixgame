@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { endGame } from "./helpers";
+import { FIRST_VISIT, endGame } from "./helpers";
 
 // Needs both in the build: NEXT_PUBLIC_CREDITS_ENABLED=1 NEXT_PUBLIC_REWARDED_AD_UNIT=/1/e2e npm run build.
 test.skip(process.env.NEXT_PUBLIC_CREDITS_ENABLED !== "1" || !process.env.NEXT_PUBLIC_REWARDED_AD_UNIT, "needs credits and a rewarded ad unit");
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: FIRST_VISIT });
 
 /** Stands in for Google Publisher Tag: the ad ends the way window.__ad says. */
 const GPT = `(() => {

@@ -124,12 +124,10 @@ test("POT! review: the explanation counts the pot out", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText("POT! = 현재 베팅");
 });
 
-test("old pot-limit and calculator pages forward to their new homes", async ({ page }) => {
+test("old pot-limit and calculator addresses go straight to their new homes", async ({ page }) => {
   await page.goto("/pot-limit/");
-  await page.getByRole("link", { name: "바로 가기" }).click();
   await expect(page).toHaveURL(/\/games\/plo\/potLimit\//);
   await page.goto("/calculator/");
-  await page.getByRole("link", { name: "바로 가기" }).click();
   await expect(page).toHaveURL(/\/tools\/pot-calculator\//);
 });
 

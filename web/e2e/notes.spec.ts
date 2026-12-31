@@ -24,7 +24,7 @@ test("missed questions: a miss is noted, dealt again exactly, and stays until it
   const firstDeal = await page.locator("main").innerText();
   await missSidePot(page);
 
-  await page.goto("/");
+  await page.goto("/challenge/");
   await expect(page.getByRole("link", { name: /오답 노트/ })).toContainText("틀린 문제 1개 다시 풀기");
   await page.getByRole("link", { name: /오답 노트/ }).click();
   await expect(page).toHaveURL(/\/notes\/$/);

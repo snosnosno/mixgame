@@ -6,7 +6,7 @@ test("mock exam: home → start → 20 questions → result, review and the same
   // No card movement: every frame of it is drawn by the CPU here.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: new Date("2026-12-21T10:00:00") });
-  await page.goto("/");
+  await page.goto("/challenge/");
   await page.getByRole("link", { name: /모의 시험/ }).click();
   await expect(page).toHaveURL(/\/exam\/$/);
   await expect(page.getByRole("heading", { level: 2, name: "모의 시험" })).toBeVisible();

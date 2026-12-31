@@ -7,8 +7,8 @@ import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { PageShell } from "./Shell";
 
-/** Old URLs stay as static pages that forward to the new drill (no server redirects on a static host). */
-export function Moved({ to, body = "movedBody", query = true }: { to: string; body?: MessageKey; query?: boolean }) {
+/** The page of a drill that moved to another game or into another drill: it says so, then forwards. Old addresses of whole pages are in public/_redirects. */
+export function Moved({ to, body, query = true }: { to: string; body: MessageKey; query?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   useEffect(() => {

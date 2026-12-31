@@ -4,28 +4,50 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/useI18n";
 import { LEARN_ARTICLES, learnArticle } from "@/i18n/learn";
 import { PageShell } from "../Shell";
-import { IconChevron } from "../Icons";
+import { GROUPS, groupVariants } from "@/lib/groups";
+import { IconBoardReading, IconCalculator, IconSidePots } from "../Icons";
+import { LinkRow } from "../LinkRow";
 
-/** /learn/: every rule guide, one card each. */
+/** /learn/, the third page of the menu: calculators, the rules of each game and every rule guide. */
 export function LearnIndex() {
   const { lang, t } = useI18n();
   return (
-    <PageShell title={t("learnTitle")}>
+    <PageShell title={t("tabRules")} icon={<IconBoardReading className="h-6 w-6" />} tab="rules">
       <div className="flex flex-col gap-3 break-keep">
+        <section aria-labelledby="tools-title">
+          <h2 id="tools-title" className="eyebrow mb-2 px-1">{t("rulesTools")}</h2>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            <li>
+              <LinkRow href="/tools/pot-calculator/" title={t("potLimitCalculator")} hint={t("homeHint_potCalc")} Icon={IconCalculator} />
+            </li>
+            <li>
+              <LinkRow href="/tools/side-pot-calculator/" title={t("sidePotCalculator")} hint={t("homeHint_sidePotCalc")} Icon={IconSidePots} />
+            </li>
+          </ul>
+        </section>
+        <section aria-labelledby="games-title" className="mt-2">
+          <h2 id="games-title" className="eyebrow mb-2 px-1">{t("rulesGames")}</h2>
+          <dl className="panel divide-y divide-white/10 px-3">
+            {GROUPS.map((g) => (
+              <div key={g.id} className="flex items-center gap-2 py-2">
+                <dt className="w-24 shrink-0 text-sm font-extrabold">{g.name[lang]}</dt>
+                <dd className="flex flex-wrap gap-1.5">
+                  {groupVariants(g).map((v) => (
+                    <Link key={v.id} href={`/games/${v.id}/`} aria-label={v.name[lang]} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-sm font-bold text-gold-200 transition hover:border-gold-400/50 active:scale-95">
+                      {v.short}
+                    </Link>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <h2 className="eyebrow mt-2 px-1">{t("learnTitle")}</h2>
         <p className="px-1 text-sm leading-snug text-white/75">{t("learnIntro")}</p>
         <ul className="flex flex-col gap-2.5">
           {LEARN_ARTICLES.map((a) => (
             <li key={a.slug}>
-              <Link
-                href={`/learn/${a.slug}/`}
-                className="group flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 transition hover:border-gold-400/40 active:scale-[0.99]"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="font-extrabold leading-snug tracking-tight">{a.title[lang]}</span>
-                  <span className="text-xs leading-snug text-white/60">{a.summary[lang]}</span>
-                </span>
-                <IconChevron className="h-5 w-5 shrink-0 text-white/35" />
-              </Link>
+              <LinkRow href={`/learn/${a.slug}/`} title={a.title[lang]} hint={a.summary[lang]} />
             </li>
           ))}
         </ul>

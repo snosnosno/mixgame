@@ -8,7 +8,10 @@ import { GAME_SECONDS } from "@/lib/useCountdown";
 import { useHydrated } from "@/lib/useHydrated";
 import type { MessageKey } from "@/i18n/messages";
 import { streakHeat } from "@/stores/progress";
-import { IconBack, IconCheck, IconClose, IconEye, IconGlobe, IconSoundOff, IconSoundOn, IconTap } from "./Icons";
+import { TabBar, type Tab } from "./TabBar";
+import { IconBack, IconClose, IconGlobe, IconSoundOff, IconSoundOn } from "./Icons";
+import { Fold } from "./Fold";
+import { Steps } from "./FirstHint";
 
 const iconBtn =
   "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95 focus-visible:outline-2 focus-visible:outline-gold-300";
@@ -23,6 +26,7 @@ export function PageShell({
   titleTag: Title = "h1",
   view,
   wide,
+  tab,
   children,
 }: {
   title: string;
@@ -40,6 +44,8 @@ export function PageShell({
   view?: string;
   /** Play screens: more room on a computer. */
   wide?: boolean;
+  /** One of the four main pages: the menu instead of a way back. */
+  tab?: Tab;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -53,8 +59,8 @@ export function PageShell({
   return (
     <div className="flex min-h-dvh w-full flex-col">
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/70 backdrop-blur-xl">
-        <div className={`mx-auto flex h-16 w-full flat:h-12 ${width} items-center gap-2 px-3`}>
-          {onBack ? (
+        <div className={`mx-auto flex h-16 w-full flat:h-12 ${width} items-center gap-2 ${tab ? "px-4 sm:px-6" : "px-3"}`}>
+          {tab ? null : onBack ? (
             <button type="button" onClick={onBack} className={iconBtn} aria-label={t("back")}>
               <IconBack />
             </button>
@@ -84,6 +90,7 @@ export function PageShell({
         </div>
       </header>
       <main className={`mx-auto flex w-full ${width} flex-1 flex-col px-3 pb-8 pt-4 has-[[data-dock],[data-dock-room]]:pb-0 sm:has-[[data-dock],[data-dock-room]]:pb-4 [@media(max-height:760px)]:pt-2 flat:pt-1! sm:px-5`}>{children}</main>
+      {tab && <TabBar tab={tab} />}
     </div>
   );
 }
@@ -287,10 +294,7 @@ export function BlindPicker({ levels, value, onChange }: { levels: readonly { sm
   );
 }
 
-const STEP_ICONS = [IconEye, IconTap, IconCheck] as const;
-const STEP_NAMES = ["stepLook", "stepAct", "stepCheck"] as const;
-
-/** Shared start screen layout for the timed games. */
+/** The setup of a round: who plays and how. A practice picked from a menu starts without it (lib/startNow.ts). */
 export function StartScreen({
   icon,
   title,
@@ -302,7 +306,7 @@ export function StartScreen({
 }: {
   icon: ReactNode;
   title: string;
-  /** What to look at, what to do, how it is checked. */
+  /** How it is done: closed here, and shown over the table the first time (FirstHint). */
   steps: readonly string[];
   note: string;
   highScore?: number;
@@ -319,21 +323,6 @@ export function StartScreen({
         </div>
         <h2 className="text-2xl font-extrabold tracking-tight">{title}</h2>
       </div>
-      <ol className="grid w-full grid-cols-3 gap-2">
-        {steps.map((s, i) => {
-          const Icon = STEP_ICONS[i];
-          return (
-            <li key={i} className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-felt-950/45 px-2 py-3">
-              <Icon className="h-7 w-7 text-gold-300" />
-              <span className="text-xs font-extrabold text-gold-200">
-                {i + 1}. {t(STEP_NAMES[i])}
-              </span>
-              <span className="text-balance break-keep text-[13px] font-semibold leading-snug text-white/90">{s}</span>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="max-w-sm text-balance break-keep text-[13px] leading-relaxed text-white/70">{note}</p>
       {/* A choice made before the page listens would be lost, and another round than the picked one started. */}
       <fieldset disabled={!hydrated} className="contents">
         {children}
@@ -345,6 +334,12 @@ export function StartScreen({
         )}
         <div className="flex w-full flex-col gap-2.5 sm:flex-row-reverse sm:justify-center">{actions}</div>
       </fieldset>
+      <div className="w-full text-left">
+        <Fold title={t("howTo")}>
+          <Steps steps={steps} />
+          <p className="break-keep text-[13px] leading-relaxed text-white/75">{note}</p>
+        </Fold>
+      </div>
     </div>
   );
 }
