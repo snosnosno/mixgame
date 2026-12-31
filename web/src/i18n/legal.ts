@@ -9,12 +9,12 @@ import type { GuideSection } from "./guides";
 const priceKo = (id: ProductId) => `${productById(id)!.price.toLocaleString("ko-KR")}원`;
 const priceEn = (id: ProductId) => `₩${productById(id)!.price.toLocaleString("en-US")}`;
 
-/** The payment provider named in the terms and the privacy policy: PortOne passes payments on to KG Inicis. */
+/** The payment provider named in the terms and the privacy policy: PortOne passes payments on to KICC (EasyPay). */
 const PG = {
-  ko: "KG이니시스",
-  koCompany: "(주)코리아포트원, (주)케이지이니시스(국내)",
-  en: "KG Inicis",
-  enCompany: "PortOne Korea and KG Inicis (Korea)",
+  ko: "이지페이(KICC)",
+  koCompany: "(주)코리아포트원, 한국정보통신(주)(국내)",
+  en: "EasyPay (KICC)",
+  enCompany: "PortOne Korea and KICC (Korea)",
 };
 
 const creditTerms: Record<"ko" | "en", GuideSection[]> = {

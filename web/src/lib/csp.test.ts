@@ -22,7 +22,7 @@ describe("CSP at build time", () => {
   it("selling through PortOne allows its script, window and form", () => {
     const h = addCspSources("/*\n  Content-Security-Policy: default-src 'self'; script-src 'self'; frame-src https://a.example; form-action 'self'\n", PORTONE_CSP);
     expect(h).toContain("script-src 'self' https://cdn.portone.io;");
-    expect(h).toContain("frame-src https://a.example https://*.portone.io https://*.iamport.co https://*.inicis.com;");
+    expect(h).toContain("frame-src https://a.example https://*.portone.io https://*.iamport.co https://*.easypay.co.kr;");
     expect(h).toContain("form-action 'self' https://*.portone.io");
     expect(h).toContain("connect-src 'self' https://*.portone.io");
   });
