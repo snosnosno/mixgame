@@ -46,6 +46,9 @@ export function stageOf(s: DealState): Stage {
     case "ante":
       return "ante";
     case "deal":
+    case "flash":
+    case "redo":
+    case "swap":
       return "deal";
     case "show":
     case "read":
@@ -87,8 +90,8 @@ export const noteOf = (before: DealState, a: DealAction, why: DealMistake | null
 /** The hand stage by stage, in the order it was dealt. */
 export function report(notes: readonly Note[]): StageReport[] {
   const dealt = notes.findIndex((n) => n.stage !== "shuffle");
-  // Only the shuffle before the deal can be left out of the score, not a second one in the middle of a draw hand.
-  const skipped = (dealt < 0 ? notes : notes.slice(0, dealt)).some((n) => n.skipped);
+  // Only the shuffle before the deal can be left out of the score, not a second one in the middle of a hand, unless that is the only one there was.
+  const skipped = (dealt < 0 ? notes : notes.slice(0, dealt)).some((n) => n.skipped) || notes.filter((n) => n.stage === "shuffle").every((n) => n.skipped);
   return [...new Set(notes.map((n) => n.stage))].map((stage) => {
     const here = notes.filter((n) => n.stage === stage);
     const spread = here.find((n) => n.spread)?.spread;

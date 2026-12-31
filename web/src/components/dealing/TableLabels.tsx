@@ -93,7 +93,7 @@ export function TableLabels({ s, t, lang, bare }: { s: DealState; t: T; lang: La
   /** What lies beside a pot. */
   const beside = (pot: number) => (pot === now ? low + second : 0);
   const shares = tied(s);
-  const cleared = s.step === "sweep" || s.step === "button" || s.step === "done";
+  const cleared = s.step === "sweep" || s.step === "redo" || s.step === "button" || s.step === "done";
   return [
     // Closer up for a shuffle in the middle of the hand, the seats lie under the prompt and the buttons.
     ...(shuffling && s.draw && s.draw.round > 0 ? [] : s.stacks).map((_, seat) => {

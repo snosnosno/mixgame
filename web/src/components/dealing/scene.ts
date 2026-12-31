@@ -39,6 +39,7 @@ export class DealingScene extends CardScene {
   constructor(opt: Options) {
     super(opt);
     if (opt.resumed) this.restore();
+    else if (this.state.surprise?.kind === "flash") this.loadBoard();
     if (this.state.prep < PREP.length) this.openStage();
     if (this.state.step === "change") this.after(CHANGE_MS, () => this.workOn(true));
     this.preload();
@@ -62,7 +63,7 @@ export class DealingScene extends CardScene {
     this.clearButton();
     if (r.state.step === "change" && step !== "change") this.after(CHANGE_MS, () => this.workOn(true));
     if (this.sight !== from) this.move(800, this.eye.lean(this.view()));
-    if (r.state.step === "sweep" && !this.stage) this.openCleanup();
+    if ((r.state.step === "sweep" || r.state.step === "redo") && !this.stage) this.openCleanup();
     if (this.layout.stud) this.loadNext(step);
     this.preload();
     return r;
@@ -184,7 +185,11 @@ export class DealingScene extends CardScene {
   }
 
   /** Chips or a player's cards under the finger, once the cards are dealt. */
-  private grab(p: Vec): { what: "open" | "hand" | "chips" | Bunch | PotPile; n: number; card?: Card3D; cards?: Card3D[]; share?: number } | null {
+  private grab(p: Vec): { what: "open" | "flashed" | "hand" | "chips" | Bunch | PotPile; n: number; card?: Card3D; cards?: Card3D[]; share?: number } | null {
+    if (this.state.step === "swap") {
+      const card = this.flashed;
+      return card && distance(card.position, p) < 5 ? { what: "flashed", n: 0, card } : null;
+    }
     // A new bet may lie on discards that were left there.
     const bunch = !this.drawing && this.bank.betAt(p) !== null ? null : this.bunchAt(p);
     if (bunch || this.dealing) return bunch;
@@ -204,6 +209,11 @@ export class DealingScene extends CardScene {
     }
     const hand = this.layout.seats.findIndex((s, i) => !this.state.shown[i] && this.cardsAt(i).length > 0 && (distance(s, p) < 6 || (this.layout.stud && seatAt(this.layout, p) === i && Math.abs(s.z - p.z) < CARD.h / 2)));
     return hand < 0 ? null : { what: "hand", n: hand };
+  }
+
+  /** The card that turned over on the deal, while it lies at its player. */
+  private get flashed(): Card3D | null {
+    return [...this.placed].find(([c, p]) => typeof p === "number" && this.state.exposed.includes(c.code))?.[0] ?? null;
   }
 
   /** The seat whose bet was not fully called, while those chips are still in front of it. */
@@ -315,7 +325,7 @@ export class DealingScene extends CardScene {
         card.position.set(p.x, CARD.t * (0.7 + k * 1.3), p.z);
       }
     else if (h.all) for (const { card, home } of h.all) card.position.copy(home);
-    else if (h.what === "open") h.card!.position.copy(h.home!);
+    else if (h.what === "open" || h.what === "flashed") h.card!.position.copy(h.home!);
     else if (h.what === "hand") this.settleHand(h.n);
     else this.bank.putBack();
   }
@@ -357,6 +367,7 @@ export class DealingScene extends CardScene {
     const flicked = Math.hypot(v.x, v.z) >= PITCH_SPEED;
     const lands = <P>(targets: readonly Target<P>[]) => placeAt(h.at, targets) ?? (flicked ? aimAt(h.at, v, targets) : null);
     if (h.what === "hand" && lands([muckTarget(this.layout)])) return this.muck(h.n);
+    if (h.what === "flashed" && lands([burnTarget(this.layout)])) return this.tuck(h.card!);
     if (h.what === "laid") {
       const to = lands(seatTargets(this.layout));
       if (to && this.give(to.place as number)) return;
@@ -532,7 +543,7 @@ export class DealingScene extends CardScene {
 
   /** Cards are on their way to the players: a finger on the table is about the deck. */
   private get dealing() {
-    return this.state.step === "deal" || this.state.step === "cards";
+    return this.state.step === "deal" || this.state.step === "swap" || this.state.step === "cards";
   }
 
   private targets(): Target<Place>[] {
@@ -697,6 +708,7 @@ export class DealingScene extends CardScene {
     if (a.type === "pots") return this.allPots(a);
     if (a.type === "potSize" || a.type === "rule" || a.type === "early") return this.answer(a);
     if (a.type === "muck") return this.muck(a.seat);
+    if (a.type === "tuck") return void (this.flashed && this.tuck(this.flashed));
     if (a.type === "lay") return this.lay(this.takeTop());
     if (a.type === "give") return void this.give(a.seat);
     if (a.type === "apart") return void this.takeIn(a.seat, a.muck ?? false);
@@ -706,7 +718,7 @@ export class DealingScene extends CardScene {
     if (a.type === "collect") return this.collect(a.seats);
     if (a.type === "award") return this.award(a.seats, a.seat);
     if (a.type === "push") return this.push(a);
-    if (a.type === "announce" || a.type === "read") return void this.run(a);
+    if (a.type === "announce" || a.type === "read" || a.type === "flash") return void this.run(a);
     if (a.type === "pass" || a.type === "count" || a.type === "change" || a.type === "halve" || a.type === "split") {
       playCardSound("chips");
       return this.endWork(a);
@@ -806,6 +818,7 @@ export class DealingScene extends CardScene {
       if (!h.all) return void c.position.set(x, 1, z);
       return h.all.forEach(({ card, dx }, k) => card.position.lerp(new Vector3(x + dx, 1.6 + k * 0.05, z), card === c ? 1 : 0.4));
     }
+    if (h.what === "flashed") return void c.position.set(h.home!.x + h.at.x - h.start.x, 1, h.home!.z + h.at.z - h.start.z);
     if (h.what === "front") {
       const { x, z } = this.layout.front;
       return void c.position.set(x + h.at.x - h.start.x, CARD.t * 2, z + h.at.z - h.start.z);

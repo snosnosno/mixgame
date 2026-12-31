@@ -1,4 +1,5 @@
 import { MIN_CHIP } from "@/poker/core/chips";
+import { shuffle } from "@/poker/core/cards";
 import { createRng, randomInt } from "@/poker/core/rng";
 import { chipRuling } from "@/poker/betting/chipRuling";
 import { canRaise, minRaiseTo } from "@/poker/betting/noLimit";
@@ -14,7 +15,9 @@ export type Surprise =
   /** At turn `turn` the player puts `put` in front of them and says nothing: a call, or a raise to so much? (TDA 45 to 47) `to`: what it counts as. */
   | { readonly kind: "silent"; readonly turn: number; readonly put: number; readonly to: number }
   /** At turn `turn`, somebody else's, `seat` already says what they do. `bet`: what it was to then. `due`: their own turn (TDA 55). */
-  | { readonly kind: "early"; readonly turn: number; readonly seat: number; readonly said: "check" | "call"; readonly bet: number; readonly due: number };
+  | { readonly kind: "early"; readonly turn: number; readonly seat: number; readonly said: "check" | "call"; readonly bet: number; readonly due: number }
+  /** These cards of the deal, counted from 0, turn over on their way (TDA 37). `again`: the deck for the new deal after a misdeal, null when there is none. */
+  | { readonly kind: "flash"; readonly cards: readonly number[]; readonly again: readonly string[] | null };
 
 type Silent = Extract<Surprise, { kind: "silent" }>;
 type Early = Extract<Surprise, { kind: "early" }>;
@@ -99,17 +102,37 @@ export function surprisesIn(start: DealState): Surprise[][] {
   return [silent.filter((x) => x.to < x.put), silent.filter((x) => x.to === x.put), silent.filter((x) => x.to > x.put), early.filter((x) => bets.get(x.due) === x.bet), early.filter((x) => bets.get(x.due) !== x.bet)].filter((list) => list.length > 0);
 }
 
+/** Cards that could turn over on the deal: one the deal goes on with, one of the first two, or two. Flop games only: for the others TDA leaves it to the house. */
+export function flashesIn(s: DealState): Surprise[][] {
+  if (s.spec.family !== "board") return [];
+  const all = Array.from({ length: s.players * s.spec.holeCards }, (_, i) => i);
+  const flash = (...cards: number[]): Surprise => ({ kind: "flash", cards, again: cards[0] < 2 || cards.length > 1 ? s.stub : null });
+  return [all.slice(2).map((i) => flash(i)), [flash(0), flash(1)], all.slice(2, -1).map((i) => flash(i, i + 1 + ((i * 3) % (all.length - 1 - i))))];
+}
+/** The hand with this in it. Cards that turn over are cards the hand does not need: it is the same one once they are replaced, or dealt again. */
+export function withSurprise(s: DealState, x: Surprise): DealState {
+  if (x.kind !== "flash") return { ...s, surprise: x };
+  const stub = x.again ? shuffle(s.stub, createRng(`${s.seed}:misdeal`)) : [...s.stub];
+  if (!x.again) {
+    const [i, burn] = [x.cards[0], s.players * s.spec.holeCards];
+    [stub[i], stub[burn]] = [stub[burn], stub[i]];
+  }
+  return { ...s, stub, surprise: x };
+}
+
 /** The hand as at a real table: nothing is said beforehand, and now and then a player does not keep to the rules. */
 export function asReal(start: DealState, often = OFTEN): DealState {
   const real = { ...start, real: true };
   const rng = createRng(`${start.seed}:surprise`);
   if (rng() >= often) return real;
-  const kinds = surprisesIn(start);
+  // A card that turns over is one of three kinds of trouble, beside silent chips and words out of turn.
+  const flashes = flashesIn(start);
+  const kinds = flashes.length > 0 && rng() < 1 / 3 ? flashes : surprisesIn(start);
   if (kinds.length === 0) return real;
   const wanted = kindOf(playOut(start));
   for (let i = 0; i < TRIES; i++) {
     const list = kinds[randomInt(rng, kinds.length)];
-    const odd = { ...real, surprise: list[randomInt(rng, list.length)] };
+    const odd = withSurprise(real, list[randomInt(rng, list.length)]);
     // A smaller raise than the player had in mind: the hand may turn out another kind.
     if (kindOf(playOut(odd)) === wanted) return odd;
   }

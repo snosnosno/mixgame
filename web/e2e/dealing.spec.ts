@@ -1599,3 +1599,37 @@ for (const kind of ["silent", "early"] as const)
     await expect(table).not.toHaveAttribute("data-step", s.step);
     await autoUntil(/^done$/);
   });
+
+for (const misdeal of [false, true])
+  test(`3D dealing: at a real table a card turns over on the deal, and ${misdeal ? "everything is dealt again" : "becomes the burn after the deal"}`, async ({ page }) => {
+    test.setTimeout(SLOW * 2);
+    const start = (d: number) => asReal(dealHand(HOLDEM, 6, "showdown", d.toString(36).repeat(8)));
+    const digit = Array.from({ length: 36 }, (_, d) => d).find((d) => {
+      const x = start(d).surprise;
+      return x?.kind === "flash" && x.cards.length === 1 && x.cards[0] < 2 === misdeal;
+    })!;
+    const { table, at, drag, autoUntil } = await open(page, "showdown", 6, digit, undefined, "deal", true);
+    await autoUntil(/^flash$/);
+    const panel = page.getByRole("region", { name: /카드가 뒤집혔습니다/ });
+    const answer = (yes: boolean) => panel.getByRole("button", { name: yes ? /^미스딜/ : /^계속/ });
+    await answer(!misdeal).click();
+    await says(page, "첫 두 장 중 하나거나 두 장째");
+    await answer(misdeal).click();
+    await expect(panel).toHaveCount(0);
+    if (misdeal) {
+      await expect(table).toHaveAttribute("data-step", "redo");
+      await drag(await at("grab"), await at("aim"));
+      await autoUntil(/^riffle$/);
+      await page.getByRole("button", { name: "셔플 건너뛰기" }).click({ timeout: SLOW });
+      await expect(table).toHaveAttribute("data-step", "deal");
+      await autoUntil(/^bet$/);
+    } else {
+      await autoUntil(/^swap$/);
+      await drag(await at("grab"), await at("aim"));
+      await expect(table).toHaveAttribute("data-step", "swap");
+      await drag(await at("deck"), await at("aim"));
+      await expect(table).toHaveAttribute("data-step", "bet");
+    }
+    await autoUntil(/^flop$/);
+    await autoUntil(/^done$/);
+  });

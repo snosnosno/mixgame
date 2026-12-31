@@ -120,7 +120,7 @@ export abstract class TableScene {
     if (tall !== this.tall || this.furniture.children.length === 0) {
       this.finishMotions();
       // Chips and open cards are put back where they belong; the hand is empty.
-      if (this.held && ["chips", "pot", "low", "second", "open"].includes(this.held.what)) this.held = null;
+      if (this.held && ["chips", "pot", "low", "second", "open", "flashed"].includes(this.held.what)) this.held = null;
       this.tall = tall;
       this.layout = this.layFor(tall);
       this.scene.remove(this.furniture);
