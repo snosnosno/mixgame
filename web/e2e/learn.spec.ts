@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("rule guides: home → index → a guide → its practice; English follows the language switch", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /딜러 규칙 가이드/ }).click();
+  await page.getByRole("link", { name: "규칙·계산", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/$/);
   await page.getByRole("link", { name: /사이드팟 계산 방법/ }).click();
   await expect(page).toHaveURL(/\/learn\/side-pot\/$/);

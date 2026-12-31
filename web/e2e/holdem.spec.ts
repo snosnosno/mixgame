@@ -147,7 +147,6 @@ test("short deck: house-rule chips change the ranking and the share link", async
   await expect(page.getByText("하우스 룰: 변경")).toBeVisible();
   await expect(page.getByText(/숏덱 랭킹 \(풀하우스 > 플러시/)).toBeVisible();
   await page.getByRole("link", { name: /쇼다운 판정/ }).click();
-  await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page).toHaveURL(/sd=01/);
   // Back to the standard rules.
   await page.goto("/games/shortdeck/");

@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { FIRST_VISIT } from "./helpers";
 
 // A first visit: no credits saved yet (the other specs start with 630 credits).
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: FIRST_VISIT });
 
 /** A saved ledger: the welcome credits, `spent` of them used, and `freeToday` free rounds played today (local date). */
 const seed = (spent: number, freeToday: number) => {
@@ -169,7 +170,7 @@ test("payment page: without an order it says so and leads back to the store", as
 test("credits off: every game is open, no balance or store, terms sell nothing", async ({ page }) => {
   test.skip(CREDITS, "credits are on");
   await page.goto("/");
-  await expect(page.locator('a[href="/games/plo/"]')).toBeVisible();
+  await expect(page.getByRole("link", { name: "한 핸드 딜링" })).toBeVisible();
   await expect(page.getByRole("img", { name: "잠김" })).toHaveCount(0);
   await expect(page.locator('a[href="/store/"]')).toHaveCount(0);
   await page.goto("/games/plo/potLimit/");

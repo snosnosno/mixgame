@@ -110,6 +110,7 @@ export function ExamRunner() {
       game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined}
       icon={<IconCrown className="h-5 w-5" />}
       onBack={phase === "playing" || phase === "review" ? leave : undefined}
+      backHref="/challenge/"
       view={`${phase}:${current?.segment}:${current?.n}`}
       wide={phase === "playing"}
     >

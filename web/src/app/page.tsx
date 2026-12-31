@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Home } from "@/components/Home";
+import { Home } from "@/components/home/Home";
 import { pageMetadata } from "@/lib/metadata";
 import { SITE_NAME } from "@/lib/seo";
 import pkg from "../../package.json";

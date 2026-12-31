@@ -72,3 +72,9 @@ export async function tapSeats(page: Page, ...seats: number[]) {
 }
 /** The pots so far: one tab each. */
 export const potTab = (page: Page, k: number) => page.getByRole("group", { name: "내 팟" }).locator("[aria-pressed]").nth(k);
+
+/** A first visit, except that the hints shown once for each practice have been read. */
+export const FIRST_VISIT = {
+  cookies: [],
+  origins: [{ origin: "http://127.0.0.1:4173", localStorage: [{ name: "mixgame-seen", value: JSON.stringify(["showdown", "potLimit", "noLimit", "fixedLimit", "sidePot", "payout", "showdownOrder", "bringIn", "drawShortage", "dealing", "chipCount"]) }] }],
+};

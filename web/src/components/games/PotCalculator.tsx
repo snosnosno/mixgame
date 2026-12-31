@@ -115,7 +115,7 @@ export function PotCalculator() {
     `flex-1 rounded-xl py-2.5 font-bold transition ${tab === v ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
 
   return (
-    <PageShell title={t("potLimitCalculator")} icon={<IconCalculator className="h-5 w-5" />}>
+    <PageShell title={t("potLimitCalculator")} backHref="/learn/" icon={<IconCalculator className="h-5 w-5" />}>
       <div className="mx-auto flex w-full max-w-md flex-col gap-4">
         <div role="tablist" className="panel flex gap-1 p-1">
           <button role="tab" aria-selected={tab === "preflop"} type="button" className={tabClass("preflop")} onClick={() => switchTab("preflop")}>

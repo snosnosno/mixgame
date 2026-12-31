@@ -9,7 +9,7 @@ import { dispose } from "../dealing/dispose";
 import { Faces } from "../dealing/faces";
 import { buildButton, buildLights, buildTable } from "../dealing/furniture";
 import { closeRenderer, FrameTuner, newRenderer, ROOM_COLOR } from "../dealing/renderer";
-import { cardBack } from "../dealing/textures";
+import { cardBack, clothTheme } from "../dealing/textures";
 import { ChipFlock, type Held } from "./chipFlock";
 
 /** A box on the canvas (px). */
@@ -39,6 +39,8 @@ const ANGLE = 1.16;
 const BAND = [-0.95, 0.9] as const;
 /** Round the table: the far names go above the cards, the near ones under them. They take `name` px. Upright, steeper fills the height. */
 const ROUND = { angle: { tall: 1.28, wide: 1.1, flat: 0.8 }, name: { usual: 34, flat: 42 } };
+/** Without names the cards fill the view, but for a line of text under them (px). */
+const PLAIN = { angle: 0.98, top: 8, bottom: 32 };
 /** A phone on its side leaves less than this (px): the lower the view, the wider the table. */
 const FLAT = 260;
 /** The verdict changes the height of the table a little: a layout chosen for a shape is kept for shapes this close to it. */
@@ -98,6 +100,7 @@ export class QuizScene {
   private chips: ChipFlock | null = null;
   private furniture = new Group();
   private table: TableLayout | null = null;
+  private theme: ReturnType<typeof clothTheme> | null = null;
   private button: ReturnType<typeof buildButton> | null = null;
   private size = "";
   private looking: Arrangement["view"] = "rows";
@@ -171,7 +174,9 @@ export class QuizScene {
 
   /** The table of this shape, and the button at its seat. */
   private dress(at: Arrangement) {
-    if (this.table?.rx !== at.table.rx || this.table.rz !== at.table.rz) {
+    const theme = clothTheme();
+    if (this.table?.rx !== at.table.rx || this.table.rz !== at.table.rz || this.theme !== theme) {
+      this.theme = theme;
       this.scene.remove(this.furniture);
       dispose(this.furniture);
       this.furniture = new Group().add(buildTable(at.table, []), buildLights(at.table));
@@ -231,6 +236,7 @@ export class QuizScene {
   private look(at: Arrangement, height: number, flat: boolean) {
     const { aspect } = this.camera;
     const room = (px: number): [number, number] => [(2 * px) / height - 1, 1 - (2 * px) / height];
+    if (this.cards?.round?.plain) return fit(at.seats.flat(), aspect, at.table.tall ? ROUND.angle.tall : PLAIN.angle, [(2 * PLAIN.bottom) / height - 1, 1 - (2 * PLAIN.top) / height]);
     if (at.view === "round") return fit([...at.seats.flat(), ...at.stub], aspect, at.table.tall ? ROUND.angle.tall : flat ? ROUND.angle.flat : ROUND.angle.wide, room(ROUND.name[flat ? "flat" : "usual"]));
     if (at.view === "cut") {
       const out = Math.max(...at.seats.flat().map((s) => Math.abs(s.x)));

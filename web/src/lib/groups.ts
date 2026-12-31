@@ -1,4 +1,5 @@
-import { getVariant } from "@/poker/variants/registry";
+import { playableDrills } from "@/drills/registry";
+import { drillHome, getVariant } from "@/poker/variants/registry";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 
 /**
@@ -41,3 +42,20 @@ export const COMMON_DRILLS: readonly { drill: DrillId; variant: string }[] = [
 ];
 
 export const isCommonDrill = (variant: string, drill: DrillId) => COMMON_DRILLS.some((c) => c.variant === variant && c.drill === drill);
+
+/** The game the home page starts with, until another is picked. */
+export const FIRST_GAME = "nlhe";
+export const isGame = (id: string | null | undefined): id is string => !!id && groupOf.has(id);
+
+/** What can be practised for a game from the home page, and the game whose page each drill is on. */
+export function homeDrills(spec: VariantSpec): { drill: DrillId; host: string }[] {
+  const own = playableDrills(spec)
+    .filter((d) => !isCommonDrill(spec.id, d))
+    .map((drill) => ({ drill, host: drillHome(spec.id, drill) }));
+  const shared = COMMON_DRILLS.filter((c) => !own.some((o) => o.drill === c.drill)).map(({ drill, variant }) => ({
+    drill,
+    // In stud the cards showing decide who opens first.
+    host: drill === "showdownOrder" && spec.family === "stud" ? "stud" : variant,
+  }));
+  return [...own, ...shared];
+}

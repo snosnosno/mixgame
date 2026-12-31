@@ -21,6 +21,8 @@ export interface Round {
   pot?: number;
   /** Seats whose chips are not part of the question now: they stand back. */
   dim?: readonly number[];
+  /** Only to be looked at: no names stand at the seats. */
+  plain?: boolean;
 }
 
 /** A pot being cut into stacks and pushed to its winners: no cards, the players close round the chips. */

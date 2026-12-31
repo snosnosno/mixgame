@@ -1,4 +1,5 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import { isThemeId, type ThemeId } from "@/credits/catalog";
 import { CARD, JUMBO } from "@/dealing/layout";
 import { parseCard, rankLabel, type Suit } from "@/poker/core/cards";
 
@@ -158,14 +159,28 @@ export function deckEdge(): Texture {
   return t;
 }
 
+/** The colours of the cloth in each table theme (catalog.ts THEMES). */
+const CLOTH: Record<ThemeId | "felt", { light: string; dark: string; frame: string; sheen: string; desk: string }> = {
+  felt: { light: "#0f5f3c", dark: "#093f28", frame: "#0b4a2f", sheen: "#3f8f6a", desk: "#14533a" },
+  navy: { light: "#1b4180", dark: "#102a58", frame: "#143265", sheen: "#5577b8", desk: "#1a3b72" },
+  burgundy: { light: "#7a2038", dark: "#501222", frame: "#5e1729", sheen: "#b0566e", desk: "#6a1c31" },
+};
+/** The theme the page is painted in (`paintTheme`), also while one is only previewed. */
+export function clothTheme(): keyof typeof CLOTH {
+  const id = document.documentElement.dataset.theme;
+  return isThemeId(id) ? id : "felt";
+}
+export const clothColours = () => CLOTH[clothTheme()];
+
 /** Woven speed cloth with the betting line and the house name printed on. */
 export function felt(rx: number, rz: number, marks: readonly { x: number; z: number }[], size: { w: number; h: number }): Texture {
+  const cloth = clothColours();
   const w = 2048;
   const h = Math.round((w * rz) / rx);
   return colour(w, h, (g) => {
     const light = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.56);
-    light.addColorStop(0, "#0f5f3c");
-    light.addColorStop(1, "#093f28");
+    light.addColorStop(0, cloth.light);
+    light.addColorStop(1, cloth.dark);
     g.fillStyle = light;
     g.fillRect(0, 0, w, h);
     // Cloth is never one flat colour: faint uneven patches where hands and cards have rubbed it.
@@ -174,7 +189,7 @@ export function felt(rx: number, rz: number, marks: readonly { x: number; z: num
       const y = Math.random() * h;
       const r = 60 + Math.random() * 190;
       const p = g.createRadialGradient(x, y, 0, x, y, r);
-      p.addColorStop(0, i % 2 ? "rgba(255,255,255,0.012)" : "rgba(0,20,10,0.03)");
+      p.addColorStop(0, i % 2 ? "rgba(255,255,255,0.012)" : "rgba(0,12,8,0.03)");
       p.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = p;
       g.fillRect(x - r, y - r, 2 * r, 2 * r);
@@ -189,7 +204,7 @@ export function felt(rx: number, rz: number, marks: readonly { x: number; z: num
     for (const { x, z } of marks) {
       g.beginPath();
       g.roundRect((x + rx - size.w / 2) * cm, (z + rz - size.h / 2) * cm, size.w * cm, size.h * cm, 1.4 * cm);
-      g.fillStyle = "#0b4a2f";
+      g.fillStyle = cloth.frame;
       g.fill();
       g.stroke();
     }

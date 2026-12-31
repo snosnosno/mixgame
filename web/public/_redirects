@@ -1,0 +1,9 @@
+# Old addresses (Cloudflare Pages and Netlify both read this file; the query is kept). e2e/serve.mjs applies it too.
+/pot-limit /games/plo/potLimit/ 301
+/pot-limit/ /games/plo/potLimit/ 301
+/calculator /tools/pot-calculator/ 301
+/calculator/ /tools/pot-calculator/ 301
+/board-reading /games/plo/showdown/ 301
+/board-reading/ /games/plo/showdown/ 301
+/hi-low /games/plo8/showdown/ 301
+/hi-low/ /games/plo8/showdown/ 301

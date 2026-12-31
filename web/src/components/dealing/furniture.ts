@@ -19,7 +19,7 @@ import {
 } from "three";
 import { BUTTON_R, rim, buttonSpot, CARD, ZONE, zones, type TableLayout } from "@/dealing/layout";
 import type { Vec } from "@/dealing/pitch";
-import { chipFace, deckEdge, felt, grain } from "./textures";
+import { chipFace, clothColours, deckEdge, felt, grain } from "./textures";
 
 class Ring extends Curve<Vector3> {
   constructor(
@@ -52,7 +52,7 @@ export function buildTable(l: TableLayout, marks: readonly Vec[] = zones(l)): Gr
   cloth.rotateX(-Math.PI / 2);
   const top = new Mesh(
     cloth,
-    new MeshPhysicalMaterial({ map: felt(l.rx, l.rz, marks, ZONE), bumpMap: grain("cloth", 26), bumpScale: 0.8, roughness: 1, sheen: 0.22, sheenRoughness: 0.5, sheenColor: new Color("#3f8f6a") }),
+    new MeshPhysicalMaterial({ map: felt(l.rx, l.rz, marks, ZONE), bumpMap: grain("cloth", 26), bumpScale: 0.8, roughness: 1, sheen: 0.22, sheenRoughness: 0.5, sheenColor: new Color(clothColours().sheen) }),
   );
   top.receiveShadow = true;
 

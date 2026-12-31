@@ -11,9 +11,14 @@ import { hostedDrills } from "@/drills/registry";
 import { MIN_ATTEMPTS, heatLevel, recentPlays, statsGrid, playableRecords, summary, weakDrills, weakTags } from "@/stats/stats";
 import { formatDuration } from "@/lib/useToday";
 import { PageShell } from "../Shell";
-import { IconStats } from "../Icons";
+import { CREDITS_ENABLED } from "@/credits/enabled";
+import { useActiveTheme, useCreditState } from "@/stores/credits";
+import { Fold } from "../Fold";
+import { IconChips, IconDealing, IconStats } from "../Icons";
+import { StartLink } from "../StartLink";
+import { LinkRow } from "../LinkRow";
 import { useTagLabel } from "../Weakness";
-import { BadgeGrid } from "../Progress";
+import { BadgeGrid, RankCard } from "../Progress";
 import { progressStats } from "@/stores/progress";
 import { fill } from "@/i18n/fill";
 
@@ -25,6 +30,23 @@ const HEAT = ["bg-lose/35 text-white", "bg-orange-400/35 text-white", "bg-gold-4
 const dateText = (iso: string | null, lang: "ko" | "en") =>
   iso ? new Date(iso).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { month: "short", day: "numeric" }) : "-";
 
+/** Sound and language, by name. */
+function Settings() {
+  const { lang, t } = useI18n();
+  const { sound, setSound, setLang } = useSettings();
+  const row = "flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left font-bold transition hover:bg-white/[0.04]";
+  return (
+    <div className="panel divide-y divide-white/10 overflow-hidden">
+      <button type="button" role="switch" aria-checked={sound} onClick={() => setSound(!sound)} className={row}>
+        {t("sound")} <span className="text-sm text-gold-300">{t(sound ? "on" : "off")}</span>
+      </button>
+      <button type="button" onClick={() => setLang(lang === "ko" ? "en" : "ko")} className={row}>
+        {lang === "ko" ? "언어 · Language" : "Language · 언어"} <span className="text-sm text-gold-300">{lang === "ko" ? "한국어" : "English"}</span>
+      </button>
+    </div>
+  );
+}
+
 /** S12: game × drill heatmap, totals, weak spots and the recent daily mixes. */
 export function Stats() {
   const { lang, t } = useI18n();
@@ -32,6 +54,9 @@ export function Stats() {
   const daily = useSettings((s) => s.daily);
   const tagLabel = useTagLabel();
   const grid = statsGrid(records, GROUPS.flatMap(groupVariants), hostedDrills);
+  const progress = progressStats({ records, daily: daily ?? {} });
+  const { total } = useCreditState();
+  const theme = useActiveTheme();
   const sum = summary(records);
   const playable = playableRecords(records, GROUPS.flatMap(groupVariants), hostedDrills);
   const weak = weakDrills(playable);
@@ -43,8 +68,9 @@ export function Stats() {
   const drillName = (d: string) => t(`drill_${d}` as MessageKey);
 
   return (
-    <PageShell title={t("statsTitle")} icon={<IconStats className="h-5 w-5" />}>
-      <div className="flex flex-col gap-5">
+    <PageShell title={t("statsTitle")} icon={<IconStats className="h-5 w-5" />} tab="records">
+      <div className="flex flex-col gap-4">
+        <RankCard stats={progress} />
         <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
           <div>
             <dt className="eyebrow">{t("statsOverall")}</dt>
@@ -62,8 +88,6 @@ export function Stats() {
 
         {sum.plays === 0 && <p className="panel px-4 py-3 text-center text-sm text-white/75">{t("statsEmpty")}</p>}
 
-        <BadgeGrid stats={progressStats({ records, daily: daily ?? {} })} />
-
         <section aria-labelledby="weak-title" className="panel p-4">
           <h2 id="weak-title" className="mb-2 text-lg font-extrabold">
             {t("statsWeakTitle")}
@@ -74,12 +98,12 @@ export function Stats() {
             <ol className="space-y-1.5">
               {weak.map((w) => (
                 <li key={`${w.variant}/${w.drill}`}>
-                  <Link href={`/games/${w.variant}/${w.drill}/`} className="flex items-center justify-between gap-3 rounded-xl bg-lose/10 px-3 py-2 ring-1 ring-lose/25 transition hover:bg-lose/20">
+                  <StartLink href={`/games/${w.variant}/${w.drill}/`} className="flex items-center justify-between gap-3 rounded-xl bg-lose/10 px-3 py-2 ring-1 ring-lose/25 transition hover:bg-lose/20">
                     <span className="min-w-0 truncate font-bold">
                       {getVariant(w.variant).short} · {drillName(w.drill)}
                     </span>
                     <span className="tabular shrink-0 text-sm text-white/80">{fill(t("statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
-                  </Link>
+                  </StartLink>
                 </li>
               ))}
             </ol>
@@ -102,10 +126,56 @@ export function Stats() {
           )}
         </section>
 
-        <section aria-labelledby="heat-title">
-          <h2 id="heat-title" className="mb-1 px-1 text-lg font-extrabold">
-            {t("statsHeatmap")}
-          </h2>
+        {recent.length > 0 && (
+          <section aria-labelledby="recent-title" className="panel p-4">
+            <h2 id="recent-title" className="mb-2 text-lg font-extrabold">
+              {t("statsRecent")}
+            </h2>
+            <ul className="space-y-1.5 text-sm">
+              {recent.map((r) => (
+                <li key={r.key}>
+                  <Link href={`/games/${r.variant}/${r.drill}/`} className="flex items-center justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-2 hover:bg-felt-950/55">
+                    <span className="min-w-0 truncate">
+                      <b>{getVariant(r.variant).short}</b> · {drillName(r.drill)}
+                    </span>
+                    <span className="tabular shrink-0 text-white/70">
+                      {r.accuracy === null ? "-" : `${pct(r.accuracy)}%`} · {fill(t("statsBest"), { n: r.best })} · {fill(t("statsPlays"), { n: r.plays })} · {dateText(r.lastPlayed, lang)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section aria-labelledby="daily-title" className="panel p-4">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h2 id="daily-title" className="text-lg font-extrabold">
+              {t("statsDaily")}
+            </h2>
+            <Link href="/daily/" className="btn-gold h-11 px-3 py-0 text-sm">
+              {t("dailyPlay")}
+            </Link>
+          </div>
+          {days.length === 0 ? (
+            <p className="text-sm text-white/65">{t("dailyNotPlayed")}</p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {days.map((d) => (
+                <li key={`${d.date}/${d.mix}`} className="flex justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-1.5">
+                  <span className="tabular">
+                    {d.date} · <b>{t(`mix_${d.mix}` as MessageKey)}</b>
+                  </span>
+                  <span className="tabular font-bold text-gold-300">
+                    {d.score} / {d.total} · {formatDuration(d.ms)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <Fold title={t("statsHeatmap")}>
           <p className="mb-2 px-1 text-xs text-white/70">
             {t("statsLegend")}
             <span className="sm:hidden"> {t("statsScrollHint")}</span>
@@ -168,54 +238,20 @@ export function Stats() {
               </Fragment>
             ))}
           </p>
-        </section>
+        </Fold>
 
-        {recent.length > 0 && (
-          <section aria-labelledby="recent-title" className="panel p-4">
-            <h2 id="recent-title" className="mb-2 text-lg font-extrabold">
-              {t("statsRecent")}
-            </h2>
-            <ul className="space-y-1.5 text-sm">
-              {recent.map((r) => (
-                <li key={r.key}>
-                  <Link href={`/games/${r.variant}/${r.drill}/`} className="flex items-center justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-2 hover:bg-felt-950/55">
-                    <span className="min-w-0 truncate">
-                      <b>{getVariant(r.variant).short}</b> · {drillName(r.drill)}
-                    </span>
-                    <span className="tabular shrink-0 text-white/70">
-                      {r.accuracy === null ? "-" : `${pct(r.accuracy)}%`} · {fill(t("statsBest"), { n: r.best })} · {fill(t("statsPlays"), { n: r.plays })} · {dateText(r.lastPlayed, lang)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <BadgeGrid stats={progress} />
 
-        <section aria-labelledby="daily-title" className="panel p-4">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 id="daily-title" className="text-lg font-extrabold">
-              {t("statsDaily")}
-            </h2>
-            <Link href="/daily/" className="btn-gold h-11 px-3 py-0 text-sm">
-              {t("dailyPlay")}
-            </Link>
-          </div>
-          {days.length === 0 ? (
-            <p className="text-sm text-white/65">{t("dailyNotPlayed")}</p>
-          ) : (
-            <ul className="space-y-1 text-sm">
-              {days.map((d) => (
-                <li key={`${d.date}/${d.mix}`} className="flex justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-1.5">
-                  <span className="tabular">
-                    {d.date} · <b>{t(`mix_${d.mix}` as MessageKey)}</b>
-                  </span>
-                  <span className="tabular font-bold text-gold-300">
-                    {d.score} / {d.total} · {formatDuration(d.ms)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+        <section aria-labelledby="settings-title" className="flex flex-col gap-2">
+          <h2 id="settings-title" className="eyebrow px-1">
+            {t("settingsTitle")}
+          </h2>
+          <Settings />
+          {CREDITS_ENABLED && (
+            <>
+              <LinkRow href="/store/" title={t("storeTitle")} hint={t("creditsN").replace("{n}", String(total))} Icon={IconChips} />
+              <LinkRow href="/store/#themes" title={t("themeTitle")} hint={t(`themeName_${theme ?? "felt"}`)} Icon={IconDealing} />
+            </>
           )}
         </section>
       </div>

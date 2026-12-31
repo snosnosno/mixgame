@@ -12,6 +12,7 @@ export function GameOverPanel({
   onPlayAgain,
   busy = false,
   onReview,
+  onSetup,
   children,
 }: {
   score: number;
@@ -22,6 +23,8 @@ export function GameOverPanel({
   /** The next round is being started (paid for): "play again" waits. */
   busy?: boolean;
   onReview?: () => void;
+  /** Other players or blinds, where there is a choice. */
+  onSetup?: () => void;
   /** More under the score (e.g. the weakness summary, S9). */
   children?: ReactNode;
 }) {
@@ -58,6 +61,11 @@ export function GameOverPanel({
           <IconPlay className="h-4 w-4" /> {t("playAgain")}
         </button>
       </div>
+      {onSetup && (
+        <button type="button" className="-my-1 min-h-11 px-3 text-sm font-bold text-white/75 underline underline-offset-4 hover:text-white" disabled={busy} onClick={onSetup}>
+          {t("dealSetup")}
+        </button>
+      )}
     </div>
   );
 }

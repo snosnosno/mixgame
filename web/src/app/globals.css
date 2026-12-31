@@ -29,10 +29,6 @@
   --color-ivory-edge: #e8e1cf;
 
   /* Four-colour deck */
-  --color-suit-spade: #1a1d24;
-  --color-suit-heart: #d42a3a;
-  --color-suit-diamond: #1f5fd1;
-  --color-suit-club: #138a4a;
 
   /* Feedback */
   --color-win: #34d399;
@@ -50,7 +46,6 @@
 
   --animate-pop: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
   --animate-fade-up: fade-up 0.35s ease-out;
-  --animate-pulse-gold: pulse-gold 0.7s ease-in-out;
   --animate-deal: deal 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) both;
   --animate-shake: shake 0.4s ease-in-out;
   --animate-chip-fly: chip-fly 0.3s cubic-bezier(0.3, 0.1, 0.3, 1) both;
@@ -63,10 +58,6 @@
   @keyframes fade-up {
     from { transform: translateY(10px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
-  }
-  @keyframes pulse-gold {
-    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(233 185 73 / 0.7); }
-    45% { transform: scale(1.12); box-shadow: 0 0 0 14px rgb(233 185 73 / 0); }
   }
   @keyframes deal {
     from { transform: translateY(-18px) rotate(-6deg) scale(0.9); opacity: 0; }
@@ -162,19 +153,6 @@ body {
   :where(a, button, [role="button"], [role="tab"], input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--color-gold-300);
     outline-offset: 2px;
-  }
-}
-
-/* The middle of a betting table, one line each; a short table (placeBets.ts SHORT) puts the street and the blinds side by side. */
-@utility table-middle {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-  @container (max-height: 220px) {
-    flex-flow: row wrap;
-    justify-content: center;
-    gap: 0 0.375rem;
   }
 }
 

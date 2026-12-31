@@ -45,8 +45,7 @@ test("2-7 single draw keeps its NL drill", async ({ page }) => {
   const raises = page.getByRole("link", { name: /NLH 연습과 같은 문제/ });
   await expect(raises).toBeVisible();
   await raises.click();
-  await expect(page).toHaveURL(/\/games\/nlhe\/noLimit\/$/);
-  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page).toHaveURL(/\/games\/nlhe\/noLimit\/(\?seed=.*)?$/);
   await expect(page.getByRole("region", { name: "액션", exact: true })).toBeVisible();
 });
 
