@@ -132,6 +132,9 @@ test("store: two packs and the 30-day pass; buying needs the server", async ({ p
   await expect(page.getByRole("region", { name: "크레딧 모으기" }).getByText(/보상형 광고/)).toHaveCount(process.env.NEXT_PUBLIC_REWARDED_AD_UNIT ? 1 : 0);
   await expect(page.getByText("결제는 준비 중입니다", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "최근 내역" })).toBeVisible();
+  // Card reviewers look for the seller's details and the no-cash-out rule on the page that sells.
+  await expect(page.getByText("현금으로 바꾸거나 다른 사람에게 보낼 수 없고", { exact: false })).toBeVisible();
+  await expect(page.getByText("사업자등록번호 107-37-40217", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "이용약관 · 환불 규정" }).last().click();
   await expect(page.getByRole("heading", { name: "청약철회 · 환불" })).toBeVisible();
   await expect(page.getByText("을 시작할 때 1크레딧을 씁니다", { exact: false })).toBeVisible();

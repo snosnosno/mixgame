@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -9,6 +8,7 @@ import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder } from "@/credit
 import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
 import { useAccess, useCreditToday, useCredits, useCreditState, useSignupBonus } from "@/stores/credits";
+import { BusinessFooter } from "../BusinessInfo";
 import { PageShell } from "../Shell";
 import { Themes } from "./Themes";
 import { BuyNotice, RewardedAdButton, useCreditError, won } from "./Credits";
@@ -280,6 +280,7 @@ export function Store() {
     <PageShell title={t("storeTitle")}>
       <div className="flex flex-col gap-5 break-keep">
         <p className="px-1 text-sm leading-snug text-white/75">{t("storeIntro")}</p>
+        <p className="px-1 text-sm leading-snug text-white/75">{t("storeNoCash")}</p>
 
         <section className="panel flex items-center gap-4 px-4 py-4" aria-label={t("storeBalance")}>
           <span aria-hidden className="text-4xl">
@@ -398,9 +399,7 @@ export function Store() {
 
         <Recovery />
 
-        <Link href="/terms/" className="self-center text-sm font-bold text-white/60 underline underline-offset-4 hover:text-white">
-          {t("storeTerms")}
-        </Link>
+        <BusinessFooter />
       </div>
       <PaySheet product={picked} onClose={() => setPicked(null)} onWindowClosed={setMessage} />
     </PageShell>
