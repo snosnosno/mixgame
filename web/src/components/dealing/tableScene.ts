@@ -214,15 +214,15 @@ export abstract class TableScene {
     if (CLOSE.includes(step) && !this.layout.bare && heldUp(this.state).length === 0) return "board";
     if (step === "potSize") return "pad";
     if (step === "announce") return "bet";
-    return (step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
+    return (step === "read" || step === "kill" || step === "push" || step === "halve" || step === "split") && shown.some(Boolean) ? "hands" : "table";
   }
 
   protected view(): View {
     const { shown, pots, spec } = this.state;
-    const hands = shown.flatMap((on, seat) => (on ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
+    const hands = shown.flatMap((on, seat) => (on && !this.state.killed.includes(seat) ? [0, spec.holeCards - 1].map((k) => this.spot(seat, k)) : []));
     // Bets the winner still gets have to be in sight too.
     const bets = this.state.sole === null ? [] : owing(this.state).map((i) => betPlace(this.layout, this.state, i));
-    this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : []), ...standing(this.state, this.layout).flatMap(({ x, stacks }) => stacks.map(({ z }) => ({ x, z })))], this.work?.spots() ?? [], this.state.step === "announce" ? (this.bet?.spots() ?? [betPlace(this.layout, this.state, announced(this.state).seat)]) : []);
+    this.views = buildViews(this.layout, this.camera.aspect, this.opt.canvas.clientHeight, this.tall, [...hands, ...(this.state.beaten.length > 0 ? [this.layout.muck] : []), ...bets, ...this.layout.pots.filter((_, k) => pots[k] > 0), ...(lowPile(this.state) > 0 ? [this.layout.low] : []), ...(secondPile(this.state) > 0 ? [this.layout.second] : []), ...standing(this.state, this.layout).flatMap(({ x, stacks }) => stacks.map(({ z }) => ({ x, z })))], this.work?.spots() ?? [], this.state.step === "announce" ? (this.bet?.spots() ?? [betPlace(this.layout, this.state, announced(this.state).seat)]) : []);
     return this.sight === "board" ? between(this.views.table, this.views.board, 0.3) : this.views[this.sight];
   }
 

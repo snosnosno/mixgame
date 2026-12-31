@@ -48,6 +48,8 @@ export function stageOf(s: DealState): Stage {
     case "deal":
       return "deal";
     case "show":
+    case "read":
+    case "kill":
       return "showdown";
     case "halve":
     case "split":

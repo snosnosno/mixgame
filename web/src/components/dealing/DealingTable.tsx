@@ -21,6 +21,7 @@ import { ChipTask } from "./ChipTask";
 import type { Result } from "./HandResult";
 import { PotSizeTask } from "./PotSizeTask";
 import { PotTask } from "./PotTask";
+import { ReadTask, readWhich } from "./ReadTask";
 import { choreKey, dealStepKey, mistakeKey, stepBoard, undoneKey } from "./stepKey";
 import { chipLabels, TableChips } from "./TableChips";
 import { PotList, TableLabels } from "./TableLabels";
@@ -37,7 +38,7 @@ const END_MS = 900;
 const PROMPT =
   "break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight";
 /** Steps where chips are worked with: on a desk over the table, or in front of the dealer. */
-const DESK: readonly DealStep[] = ["count", "announce", "potSize", "change", "halve", "split"];
+const DESK: readonly DealStep[] = ["count", "announce", "read", "potSize", "change", "halve", "split"];
 
 /** One hand from the shuffle to moving the button, dealt by hand on a 3D table. */
 export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealState; resumed?: { notes: readonly Note[]; ms: number }; onMove: (state: DealState, notes: readonly Note[], ms: number) => void; onEnd: (r: Result, button: number) => void }) {
@@ -81,7 +82,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
 
   const canSum = state !== null && maySum(state);
   const sumOpen = canSum && sums === state.turns;
-  const canGive = !!state?.late && !["count", "announce", "potSize"].includes(state.step);
+  const canGive = !!state?.late && !["count", "announce", "potSize", "read"].includes(state.step);
   const lateOpen = giving && canGive;
   const chipWork = lateOpen ? "late" : state && (sumOpen || DESK.includes(state.step)) ? `${state.step}${state.payouts.length}${state.half ?? ""}${state.boardOn ?? ""}` : "";
 
@@ -228,7 +229,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
   /** Change that was put off is cut as it was when it was due. */
   const desk = state && lateOpen ? changing(state) : state;
 
-  const step = state && desk ? fill(t(dealStepKey(desk)), { n: stepNumber(desk), a: half, all: start.spec.draws ?? "", k: state.step === "pots" ? state.pots.length - 1 : state.draw ? state.draw.round : cardsOn(state, nextBoard(state) ?? "board").length + 1 }) : t("dealLoading");
+  const step = state && desk ? fill(t(dealStepKey(desk)), { n: stepNumber(desk), a: desk.step === "read" ? readWhich(desk, t) : half, all: start.spec.draws ?? "", k: state.step === "pots" ? state.pots.length - 1 : state.draw ? state.draw.round : cardsOn(state, nextBoard(state) ?? "board").length + 1 }) : t("dealLoading");
 
   const board = state && stepBoard(state);
   /** What is played for, and how many cards are left once the dealer has spread them: whether they are enough is for the dealer to see. */
@@ -271,9 +272,10 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
         {state && TableLabels({ s: state, t, lang, bare })}
         {desk && atChips && chipLabels(desk, atChips.rows, t, bare)}
       </div>
-      {state && !atChips && !bare && <PotList s={state} />}
+      {state && !atChips && !bare && state.step !== "read" && <PotList s={state} />}
       {state?.step === "potSize" && <PotSizeTask key={`${chipWork}${state.turns}`} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "announce" && <AnnounceTask key={`${chipWork}${state.turns}`} s={state} lay={lay ?? STACKED} onLay={(what) => scene.current?.layBet(what)} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
+      {state?.step === "read" && <ReadTask key={`${chipWork}${state.reads}`} s={state} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
       {sumOpen && <PotTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} />}
       {state?.step === "count" && <ChipTask key={chipWork} s={state} act={(a) => scene.current?.act(a)} pass={() => scene.current?.pass()} />}
       {desk && atChips && <TableChips key={chipWork} s={desk} rows={atChips.rows} row={atChips.row} act={(a) => scene.current?.act(a)} pass={() => (lateOpen ? setGiving(false) : scene.current?.pass())} />}

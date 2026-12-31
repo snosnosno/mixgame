@@ -14,6 +14,7 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
   const same = (p: Vec) => ({ from: p, to: p });
   switch (a?.type) {
     case undefined:
+    case "read":
     case "prep":
       return null;
     case "card":
@@ -26,7 +27,7 @@ export function guide(s: DealState, l: TableLayout, spot: (place: Place, k: numb
     case "show":
       return same(l.seats[a.seat]);
     case "muck":
-      return { from: l.seats[a.seat], to: l.muck };
+      return { from: inMiddle(s, a.seat) ? spot(a.seat, 0) : l.seats[a.seat], to: l.muck };
     case "lay":
       return same(l.deck);
     case "give":

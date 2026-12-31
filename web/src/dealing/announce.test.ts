@@ -17,6 +17,9 @@ function states(start: DealState): DealState[] {
   }
   return all;
 }
+/** What a real table alone keeps track of. */
+const plainly = (s: DealState) => ({ ...s, real: false, reads: 0, beaten: [], killed: [] });
+const EXTRA = ["announce", "read", "kill"];
 const real = (s: DealState): DealState => ({ ...s, real: true });
 const hands = (game: Dealt, n = 6) => SCENARIOS.flatMap((kind) => Array.from({ length: n }, (_, i) => dealHand(getVariant(game), 5, kind, `say:${i}`)));
 const asked = (game: Dealt) => hands(game).flatMap((h) => states(real(h)).filter((s) => s.step === "announce"));
@@ -27,9 +30,9 @@ describe("reading a bet out", () => {
       for (const hand of hands(game, 2)) {
         const [plain, told] = [states(hand), states(real(hand))];
         expect(plain.some((s) => s.step === "announce")).toBe(false);
-        expect({ ...told.at(-1)!, real: false }).toEqual(plain.at(-1)!);
-        expect(told.filter((s) => s.step !== "announce").map((s) => ({ ...s, real: false }))).toEqual(plain);
-        if (getVariant(game).betting === "FL") expect(told).toHaveLength(plain.length);
+        expect(plainly(told.at(-1)!)).toEqual(plain.at(-1)!);
+        expect(told.filter((s) => !EXTRA.includes(s.step)).map(plainly)).toEqual(plain);
+        if (getVariant(game).betting === "FL") expect(told.some((s) => s.step === "announce")).toBe(false);
       }
   });
 

@@ -1472,14 +1472,16 @@ const firstBet = () => {
   for (let d = 0; d < 36; d++) {
     let s: DealState = { ...dealHand(HOLDEM, 6, "showdown", d.toString(36).repeat(8)), real: true };
     for (let a = expectedAction(s); a && s.step !== "announce"; a = expectedAction(s)) s = perform(s, a).state;
-    if (s.step === "announce" && announced(s).kind === "raise") return { digit: d, seat: announced(s).seat, to: announced(s).to, options: announceOptions(s) };
+    if (s.step !== "announce" || announced(s).kind !== "raise") continue;
+    const end = playOut(s);
+    return { digit: d, seat: announced(s).seat, to: announced(s).to, options: announceOptions(s), winner: end.won[0].seat, losers: end.killed.length };
   }
   throw new Error("no raise");
 };
 
 test("3D dealing: at a real table nothing is said beforehand, and a raise is read from its chips and called out", async ({ page }) => {
   test.setTimeout(SLOW * 2);
-  const { digit, seat, to, options } = firstBet();
+  const { digit, seat, to, options, winner, losers } = firstBet();
   const { table, at, autoUntil } = await open(page, "showdown", 6, digit, undefined, "deal", true);
   const peek = page.getByRole("button", { name: "할 일 보기" });
   await expect(peek).toBeVisible();
@@ -1529,8 +1531,38 @@ test("3D dealing: at a real table nothing is said beforehand, and a raise is rea
   await expect(table).not.toHaveAttribute("data-step", "announce");
   await expect(panel).toHaveCount(0);
 
-  await autoUntil(/^push$/);
-  await at("deck");
+  // The best hand is called, then the losing one goes into the muck, all its cards at once; the winner's stays.
+  await autoUntil(/^read$/);
+  const calling = page.getByRole("region", { name: "가장 좋은 패는 무엇입니까?" });
+  await expect(calling.getByRole("button")).toHaveCount(5);
+  await page.getByRole("button", { name: "대신 해 주기" }).click();
+  await expect(table).toHaveAttribute("data-step", "kill");
+  await expect(calling).toHaveCount(0);
+  const spots = async (name: string) => {
+    await at("deck");
+    const box = (await table.boundingBox())!;
+    return (await table.getAttribute(name))!.split(" ").map((p) => p.split(",").map(Number)).map(([x, y]) => [box.x + x * box.width, box.y + y * box.height]);
+  };
+  const drag = async ([x, y]: number[], [tx, ty]: number[]) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(tx, ty, { steps: 8 });
+    await page.mouse.up();
+  };
+  const [muck] = await spots("data-aim");
+  const box = (await table.boundingBox())!;
+  const seats = (await table.getAttribute("data-seats"))!.split(" ").map((p) => p.split(",").map(Number));
+  // Just left of the middle of the winner's hand lies its first card.
+  await drag([box.x + seats[winner][0] * box.width - 8, box.y + seats[winner][1] * box.height], muck);
+  await says(page, "팟을 받을 패입니다");
+  await expect(table).toHaveAttribute("data-step", "kill");
+  let cards = (await spots("data-open")).length;
+  for (let k = 0; k < losers; k++) {
+    await drag((await spots("data-grab"))[0], muck);
+    cards -= 2;
+    await expect.poll(async () => (await spots("data-open")).length).toBe(cards);
+  }
+  await expect(table).toHaveAttribute("data-step", "push");
   await autoUntil(/^done$/);
   await expect(page.getByText("할 일을 보고 했습니다")).toBeVisible({ timeout: SLOW });
 });

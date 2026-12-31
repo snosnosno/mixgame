@@ -111,10 +111,10 @@ export function choices(s: DealState): Choice[] {
   return [...here, ...late(s).filter(({ action }) => !has.includes(JSON.stringify(action)))];
 }
 
-const LATE = { muck: "dealKey_muck", take: "dealKey_take", return: "dealKey_return", place: "dealKey_place", discard: "dealKey_apart", merge: "dealKey_merge" } as const;
+const LATE = { muck: "dealKey_muck", kill: "dealKey_muck", take: "dealKey_take", return: "dealKey_return", place: "dealKey_place", discard: "dealKey_apart", merge: "dealKey_merge" } as const;
 /** What was put off can be done at any time; change is cut with keys of its own. */
 function late(s: DealState): Choice[] {
-  if (["count", "announce", "potSize", "change"].includes(s.step)) return [];
+  if (["count", "announce", "potSize", "change", "read"].includes(s.step)) return [];
   return undone(s).flatMap((u) => (u.chore in LATE ? [{ action: doing(u, s), key: LATE[u.chore as keyof typeof LATE], ...(u.seat !== undefined && { n: u.seat + 1 }) }] : []));
 }
 
@@ -129,6 +129,7 @@ function atStep(s: DealState): Choice[] {
     // Chips are counted and cut with keys of their own.
     case "count":
     case "announce":
+    case "read":
     case "potSize":
     case "change":
     case "halve":
@@ -158,6 +159,9 @@ function atStep(s: DealState): Choice[] {
       return making(s);
     case "show":
       return showing(s);
+    // Every open hand, the winners' too, and the pots.
+    case "kill":
+      return [...bySeat(live(s.table).filter((i) => !s.killed.includes(i)), "dealKey_muck", (seat) => ({ type: "muck", seat })), ...(s.sole === null ? pushes({ ...s, payouts: [] }) : [])];
     case "push":
       return s.sole === null ? pushes(s) : giving(s);
     case "sweep":

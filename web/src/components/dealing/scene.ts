@@ -188,7 +188,7 @@ export class DealingScene extends CardScene {
     const bunch = !this.drawing && this.bank.betAt(p) !== null ? null : this.bunchAt(p);
     if (bunch || this.dealing) return bunch;
     const all = takesAllSoon(this.state);
-    const pot = this.state.step === "push" || all !== null ? this.bank.potAt(p) : null;
+    const pot = this.state.step === "push" || this.state.step === "kill" || all !== null ? this.bank.potAt(p) : null;
     if (pot?.share !== undefined) this.bank.lift("share", pot.share);
     else if (pot) this.bank.lift(pot.what, pot.n);
     if (pot) return pot;
@@ -281,7 +281,7 @@ export class DealingScene extends CardScene {
     if (h.what === "pile") this.finishPile(this.reach(h) + Math.hypot(v.x, v.z) * 0.06);
     else if (h.what === "front") this.finishFront(h.card!, v);
     else if (h.what === "card") this.letGo(h.card!, v, this.tapped(h, e));
-    else if (h.what === "open") this.dropOpen(h);
+    else if (h.what === "open") this.dropOpen(h, v);
     else if (this.dragged(h)) this.dropLoose(h, v);
     else {
       this.putBack(h);
@@ -320,13 +320,21 @@ export class DealingScene extends CardScene {
   }
 
   /** Open cards lie where they are put, over the others; off the cloth they go back. */
-  private dropOpen(h: Held) {
+  private dropOpen(h: Held, v: Vec) {
     const { x, z } = h.card!.position;
+    const seat = this.placed.get(h.card!);
+    // A real table: one card of a hand taken to the muck brings the others along.
+    if (typeof seat === "number" && this.judged && this.dragged(h) && (placeAt(h.at, [muckTarget(this.layout)]) || (Math.hypot(v.x, v.z) >= PITCH_SPEED && aimAt(h.at, v, [muckTarget(this.layout)])))) return this.muck(seat);
     if (!this.dragged(h) || outness(this.layout, { x, z }) > 0.9) return this.putBack(h);
     const cards = h.all?.map((c) => c.card) ?? [h.card!];
     const top = Math.max(0, ...this.openCards().flatMap((c) => (cards.includes(c) ? [] : [c.position.y])));
     cards.forEach((c, k) => c.position.setY(top + CARD.t * 1.3 * (k + 1)));
     playCardSound("land");
+  }
+
+  /** The hands are open and compared: from now on those that lost are mucked. */
+  private get judged() {
+    return this.state.real && ["read", "kill", "halve", "split", "push"].includes(this.state.step);
   }
 
   /** The finger stays on a shown card: the rest of that hand comes along, side by side as it was shown. */
@@ -691,7 +699,7 @@ export class DealingScene extends CardScene {
     if (a.type === "collect") return this.collect(a.seats);
     if (a.type === "award") return this.award(a.seats, a.seat);
     if (a.type === "push") return this.push(a);
-    if (a.type === "announce") return void this.run(a);
+    if (a.type === "announce" || a.type === "read") return void this.run(a);
     if (a.type === "pass" || a.type === "count" || a.type === "change" || a.type === "halve" || a.type === "split") {
       playCardSound("chips");
       return this.endWork(a);
