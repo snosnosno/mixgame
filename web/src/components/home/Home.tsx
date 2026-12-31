@@ -17,7 +17,8 @@ import { AdBanner, CreditChip, PlayCost, SignupCard, WelcomeCard } from "../cred
 import { BusinessFooter } from "../BusinessInfo";
 import { InstallCard } from "../InstallCard";
 import { DailyRow } from "../daily/DailyCard";
-import { IconDealing } from "../Icons";
+import { IconDealing, IconSetup } from "../Icons";
+import { StartLink } from "../StartLink";
 import { HomeTable } from "./HomeTable";
 
 /** What a player has to be told, one thing at a time. */
@@ -92,20 +93,20 @@ function Drills({ game }: { game: string }) {
         const rec = records[recordKey(host, drill)];
         return (
           <li key={drill}>
-            <Link href={`/games/${host}/${drill}/`} className={`${tile} h-full`}>
+            <StartLink href={`/games/${host}/${drill}/`} className={`${tile} h-full`}>
               <span className="font-extrabold leading-snug tracking-tight">{t(`drill_${drill}` as MessageKey)}</span>
               <span className="tabular break-keep text-xs leading-snug text-white/65">
                 {rec && rec.total > 0 ? fill(t("homeRecord"), { best: Math.max(0, ...Object.values(rec.best)), acc: Math.round((rec.correct / rec.total) * 100) }) : t(`drillHint_${drill}` as MessageKey)}
               </span>
-            </Link>
+            </StartLink>
           </li>
         );
       })}
       <li className="odd:col-span-2">
-        <Link href="/dealing/?kind=chips" className={`${tile} h-full`}>
+        <StartLink href="/dealing/?kind=chips" className={`${tile} h-full`}>
           <span className="font-extrabold leading-snug tracking-tight">{t("dealKind_chips")}</span>
           <span className="break-keep text-xs leading-snug text-white/65">{t("homeHint_chipCount")}</span>
-        </Link>
+        </StartLink>
       </li>
     </ul>
   );
@@ -145,9 +146,14 @@ export function Home({ version }: { version: string }) {
               </div>
             </div>
             <GamePicker game={game} />
-            <Link href={`/dealing/?game=${game}`} className="btn-primary min-h-14 w-full text-lg">
-              <IconDealing className="h-6 w-6" /> {t("homeDeal")}
-            </Link>
+            <div className="flex gap-2">
+              <StartLink href={`/dealing/?game=${game}`} className="btn-primary min-h-14 flex-1 text-lg">
+                <IconDealing className="h-6 w-6" /> {t("homeDeal")}
+              </StartLink>
+              <Link href={`/dealing/?game=${game}`} aria-label={t("homeSetup")} title={t("homeSetup")} className="btn-ghost min-h-14 w-14 shrink-0 px-0">
+                <IconSetup className="h-6 w-6" />
+              </Link>
+            </div>
           </section>
 
           <div className="flex flex-col gap-3">

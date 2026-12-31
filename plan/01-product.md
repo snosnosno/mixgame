@@ -83,7 +83,7 @@
 | 팟 리밋 계산 게임 | `PLO` × `팟 리밋 POT!` |
 | 팟 리밋 계산기 | 도구(Tools) 메뉴(`/tools/pot-calculator/`)로 이동. 답을 바로 보여 주는 확인용이라 연습 목록과 분리. 리레이즈 시 "내가 이미 낸 금액"을 빼는 계산 지원 |
 
-- 기존 URL(`/board-reading/`, `/hi-low/`, `/pot-limit/`, `/calculator/`)은 새 경로로 안내하는 페이지로 유지합니다.
+- 기존 URL(`/board-reading/`, `/hi-low/`, `/pot-limit/`, `/calculator/`)은 `web/public/_redirects`가 새 경로로 바로 보냅니다.
 - 기존 최고 점수(localStorage `plo-practice`)는 새 기록 저장소로 옮겨 이어갑니다.
 
 ## 결정 사항 (2026-12-05 확정)

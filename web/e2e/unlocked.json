@@ -7,6 +7,10 @@
         {
           "name": "mixgame-credits",
           "value": "{\"state\":{\"entries\":[{\"reason\":\"welcome\",\"ref\":\"1\",\"kind\":\"free\",\"delta\":30,\"at\":\"2026-12-01T00:00:00.000Z\"},{\"reason\":\"admin\",\"ref\":\"e2e\",\"kind\":\"free\",\"delta\":600,\"at\":\"2026-12-01T00:00:00.000Z\"}],\"accountId\":null,\"token\":null},\"version\":2}"
+        },
+        {
+          "name": "mixgame-seen",
+          "value": "[\"showdown\",\"potLimit\",\"noLimit\",\"fixedLimit\",\"sidePot\",\"payout\",\"showdownOrder\",\"bringIn\",\"drawShortage\",\"dealing\",\"chipCount\"]"
         }
       ]
     }

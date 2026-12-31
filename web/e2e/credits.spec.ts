@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { FIRST_VISIT } from "./helpers";
 
 // A first visit: no credits saved yet (the other specs start with 630 credits).
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: FIRST_VISIT });
 
 /** A saved ledger: the welcome credits, `spent` of them used, and `freeToday` free rounds played today (local date). */
 const seed = (spent: number, freeToday: number) => {

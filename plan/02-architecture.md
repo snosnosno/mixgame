@@ -55,7 +55,6 @@ web/src/app/
   daily/page.tsx                    # 오늘의 믹스
   tools/pot-calculator/page.tsx     # 기존 계산기
   stats/page.tsx                    # 기록
-  board-reading/ hi-low/ pot-limit/ calculator/   # 기존 URL → 새 경로 안내
 ```
 
 ## 4. 핵심 타입 (초안)

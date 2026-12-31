@@ -13,7 +13,7 @@ Next.js 16 정적 export 앱입니다. 서버 없이 `out/` 폴더를 어디서�
 | `/dealing/` | 홀덤 딜링: 3D 테이블에서 한 핸드를 직접 진행, 칩 카운트 연습 |
 | `/stats/` | 기록: 종목 × 드릴 히트맵, 약점, 최근 플레이 |
 | `/tools/pot-calculator/`, `/tools/side-pot-calculator/` | 계산기 |
-| `/board-reading/`, `/hi-low/`, `/pot-limit/`, `/calculator/` | 이전 주소 → 새 페이지 안내 |
+| `/board-reading/`, `/hi-low/`, `/pot-limit/`, `/calculator/` | 이전 주소. `public/_redirects`가 새 주소로 보냄 |
 
 ## 구조
 

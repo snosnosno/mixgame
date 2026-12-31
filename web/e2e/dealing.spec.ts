@@ -402,7 +402,7 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
   page.on("pageerror", (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("link", { name: "한 핸드 딜링" }).click();
+  await page.getByRole("link", { name: "인원·상황 고르기" }).click();
   // Two players cannot make a side pot.
   await page.getByLabel("상황").selectOption("sidePot");
   await page.getByRole("button", { name: "2", exact: true }).click();
@@ -1134,7 +1134,7 @@ test("3D dealing: the odd chip of a shared pot is dragged to the winner who gets
 test("3D dealing: going back asks first and the hand stays; a phone on its side shows the whole table", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
-  await page.getByRole("link", { name: "한 핸드 딜링" }).click();
+  await page.getByRole("link", { name: "인원·상황 고르기" }).click();
   await page.getByRole("button", { name: "시작", exact: true }).click();
   const table = page.locator("canvas");
   await expect(table).toHaveAttribute("data-aim", /,/, { timeout: 30_000 });

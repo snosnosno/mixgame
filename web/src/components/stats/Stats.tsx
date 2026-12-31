@@ -15,6 +15,7 @@ import { CREDITS_ENABLED } from "@/credits/enabled";
 import { useActiveTheme, useCreditState } from "@/stores/credits";
 import { Fold } from "../Fold";
 import { IconChips, IconDealing, IconStats } from "../Icons";
+import { StartLink } from "../StartLink";
 import { LinkRow } from "../LinkRow";
 import { useTagLabel } from "../Weakness";
 import { BadgeGrid, RankCard } from "../Progress";
@@ -97,12 +98,12 @@ export function Stats() {
             <ol className="space-y-1.5">
               {weak.map((w) => (
                 <li key={`${w.variant}/${w.drill}`}>
-                  <Link href={`/games/${w.variant}/${w.drill}/`} className="flex items-center justify-between gap-3 rounded-xl bg-lose/10 px-3 py-2 ring-1 ring-lose/25 transition hover:bg-lose/20">
+                  <StartLink href={`/games/${w.variant}/${w.drill}/`} className="flex items-center justify-between gap-3 rounded-xl bg-lose/10 px-3 py-2 ring-1 ring-lose/25 transition hover:bg-lose/20">
                     <span className="min-w-0 truncate font-bold">
                       {getVariant(w.variant).short} · {drillName(w.drill)}
                     </span>
                     <span className="tabular shrink-0 text-sm text-white/80">{fill(t("statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
-                  </Link>
+                  </StartLink>
                 </li>
               ))}
             </ol>

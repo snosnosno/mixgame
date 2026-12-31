@@ -153,23 +153,17 @@ export const IconSidePots = ({ className = "h-9 w-9" }: P) => (
   </svg>
 );
 
-export const IconEye = ({ className = "h-5 w-5" }: P) => (
-  <svg {...base} className={className}>
-    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
-    <circle cx="12" cy="12" r="3" />
-  </svg>
-);
-
-export const IconTap = ({ className = "h-5 w-5" }: P) => (
-  <svg {...base} className={className}>
-    <path d="M9.5 14V6.5a1.75 1.75 0 013.5 0V12l4.6.9a2 2 0 011.6 2.3L18.5 20.5h-8L6 15.2a1.5 1.5 0 012.2-2z" />
-    <path d="M6.5 8.5a4.9 4.9 0 019.6 0" />
-  </svg>
-);
-
 export const IconCheck = ({ className = "h-5 w-5" }: P) => (
   <svg {...base} className={className}>
     <circle cx="12" cy="12" r="8.5" />
     <path d="M8 12.2l2.8 2.8L16 9.5" />
+  </svg>
+);
+
+export const IconSetup = ({ className = "h-5 w-5" }: P) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={className} aria-hidden>
+    <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+    <circle cx="16" cy="7" r="2.5" />
+    <circle cx="8" cy="17" r="2.5" />
   </svg>
 );

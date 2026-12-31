@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
+import { hasSeen, markSeen } from "@/lib/seen";
 import { useBackGuard } from "@/lib/useBackGuard";
 import { randomSeed } from "@/poker/core/rng";
 import { withPrep, type DealState } from "@/dealing/deal";
@@ -18,6 +19,8 @@ import { anyKind, dealHandSoon, SCENARIOS, type Scenario } from "@/dealing/scena
 import { useSettings } from "@/stores/settings";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
+import { useStartNow } from "../credits/useStartNow";
+import { FirstHint } from "../FirstHint";
 import { IconDealing, IconPlay } from "../Icons";
 import { progressNow, type Rewards } from "../Progress";
 import { Modal, PageShell, PlayerCountPicker, StartScreen } from "../Shell";
@@ -71,6 +74,9 @@ export function DealingPractice() {
   const [noHand, setNoHand] = useState(false);
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
 
+  /** The first time, how it works is shown over the table. */
+  const [hint, setHint] = useState(false);
+
   /** A swipe from the edge goes back by accident: the hand stays, and leaving is asked. */
   const [leaving, setLeaving] = useState(false);
   useBackGuard(phase === "playing", () => setLeaving(true));
@@ -95,6 +101,7 @@ export function DealingPractice() {
     };
   }, []);
 
+  const hintName = kind === "chips" ? "chipCount" : "dealing";
   const deal = async () => {
     if (loading) return;
     setLoading(true);
@@ -119,8 +126,11 @@ export function DealingPractice() {
     setSaved(null);
     setBefore([]);
     if (start) setHand({ n: round + 1, start });
+    setHint(!hasSeen(hintName));
     setPhase("playing");
   };
+  // A hand that waits is not dealt over.
+  const auto = useStartNow("/dealing/", gate, deal, () => loadHand() !== null);
 
   /** Paid for already: it goes on where it was left. */
   const resume = async () => {
@@ -192,6 +202,8 @@ export function DealingPractice() {
   };
   const kinds: readonly Kind[] = ["any", "chips", ...SCENARIOS.filter((k) => players > 2 || k !== "sidePot")];
   const busy = starting || loading;
+  const steps = kind === "chips" ? [] : t("steps_dealing").split("|");
+  const note = t(kind === "chips" ? "chipIntro" : isStud(getVariant(game)) ? "dealIntroStud" : isDraw(getVariant(game)) ? "dealIntroDraw" : "dealIntro");
 
   return (
     <PageShell title={t("dealing")} wide={phase === "playing"} view={phase} onBack={phase === "playing" ? leave : undefined}>
@@ -206,14 +218,14 @@ export function DealingPractice() {
           <p className="break-keep text-sm text-white/75">{t("dealSavedNote")}</p>
         </section>
       )}
-      {phase === "start" && gate === "wait" && <StartWait />}
-      {phase === "start" && gate === "locked" && <LockGate />}
-      {phase === "start" && gate === "open" && (
+      {phase === "start" && (gate === "wait" || auto) && <StartWait />}
+      {phase === "start" && gate === "locked" && !auto && <LockGate />}
+      {phase === "start" && gate === "open" && !auto && (
         <StartScreen
           icon={<IconDealing className="h-9 w-9" />}
           title={t("dealing")}
-          steps={t("steps_dealing").split("|")}
-          note={t(kind === "chips" ? "chipIntro" : isStud(getVariant(game)) ? "dealIntroStud" : isDraw(getVariant(game)) ? "dealIntroDraw" : "dealIntro")}
+          steps={steps}
+          note={note}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
               <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={busy} onClick={() => void deal()}>
@@ -256,8 +268,21 @@ export function DealingPractice() {
           </fieldset>
         </StartScreen>
       )}
-      {phase === "playing" && kind === "chips" && <ChipDrill key={round} before={before} onMove={(notes) => saveHand({ counted: notes })} onEnd={finishCount} />}
-      {phase === "playing" && kind !== "chips" && hand && <DealingTable key={hand.n} start={hand.start} resumed={hand.resumed} onMove={(state, notes, ms) => saveHand({ game, kind, state, notes, ms })} onEnd={finish} />}
+      {phase === "playing" && (
+        <FirstHint
+          open={hint}
+          title={t(kind === "chips" ? "dealKind_chips" : "dealing")}
+          steps={steps}
+          note={note}
+          onClose={() => {
+            markSeen(hintName);
+            setHint(false);
+          }}
+        >
+          {kind === "chips" && <ChipDrill key={round} before={before} onMove={(notes) => saveHand({ counted: notes })} onEnd={finishCount} />}
+          {kind !== "chips" && hand && <DealingTable key={hand.n} start={hand.start} resumed={hand.resumed} onMove={(state, notes, ms) => saveHand({ game, kind, state, notes, ms })} onEnd={finish} />}
+        </FirstHint>
+      )}
       <Modal
         open={leaving && phase === "playing"}
         title={t("dealLeaveTitle")}

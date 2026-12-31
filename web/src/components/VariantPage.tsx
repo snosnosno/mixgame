@@ -14,6 +14,7 @@ import { PageShell } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
 import { BoardReadingGuide } from "./BoardReadingGuide";
 import { IconChevron, IconDealing, IconInfo } from "./Icons";
+import { StartLink } from "./StartLink";
 import { isDealt } from "@/dealing/games";
 import { groupFor, groupVariants, isCommonDrill } from "@/lib/groups";
 
@@ -106,14 +107,14 @@ export function VariantPage({ id }: { id: string }) {
     <PageShell title={spec.name[lang]}>
       <GroupSwitch id={id} />
       {isDealt(id) && (
-        <Link href={`/dealing/?game=${id}`} className="group mb-5 flex min-h-16 items-center gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-4 py-3 transition hover:border-gold-400/70 active:scale-[0.99]">
+        <StartLink href={`/dealing/?game=${id}`} className="group mb-5 flex min-h-16 items-center gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-4 py-3 transition hover:border-gold-400/70 active:scale-[0.99]">
           <IconDealing className="h-8 w-8 shrink-0 text-gold-300" />
           <span className="flex-1">
             <span className="block text-lg font-extrabold tracking-tight">{t("dealing")}</span>
             <span className="block text-xs text-white/75">{t("homeHint_dealing")}</span>
           </span>
           <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
-        </Link>
+        </StartLink>
       )}
       <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
       <ul className="flex flex-col gap-2">
@@ -125,7 +126,7 @@ export function VariantPage({ id }: { id: string }) {
           const accuracy = rec && rec.total > 0 ? Math.round((rec.correct / rec.total) * 100) : null;
           return (
             <li key={d}>
-              <Link
+              <StartLink
                 href={`/games/${home}/${d}/`}
                 className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] px-4 py-3 shadow-lift transition hover:border-gold-400/40 active:scale-[0.99]"
               >
@@ -141,7 +142,7 @@ export function VariantPage({ id }: { id: string }) {
                   </span>
                 )}
                 <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
-              </Link>
+              </StartLink>
             </li>
           );
         })}
