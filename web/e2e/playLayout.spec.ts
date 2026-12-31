@@ -128,8 +128,6 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { 
       if (await skip.count()) await skip.click();
       await expect(page.locator('[data-seat][aria-current="true"]')).toBeVisible();
       expect(await page.locator("[data-pile]").count()).toBe(seed === "a" ? 0 : 1);
-      // A phone's own font can be wider than ours.
-      await page.addStyleTag({ content: "[data-note] { letter-spacing: 0.08em }" });
       expect((await page.locator("[data-note]").boundingBox())!.width).toBeGreaterThan(60);
       const over = await page.locator("[data-table3d]").evaluate((table) => {
         const boxes = (q: string) => [...table.querySelectorAll(q)].filter((e) => e.textContent?.trim()).map((e) => ({ text: e.textContent, r: e.getBoundingClientRect() }));
@@ -137,6 +135,11 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { 
         return texts.flatMap((a) => boxes("[data-bet], [data-pile]").filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 4 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4 && a.r.width < 200).map((b) => `${b.text} over ${a.text}`));
       });
       expect(over).toEqual([]);
+      // The pot makes room for the blinds, also in a phone's own, wider font.
+      if (seed === "a") continue;
+      await page.addStyleTag({ content: "[data-note] { letter-spacing: 0.1em }" });
+      const [note, pot] = [(await page.locator("[data-note]").boundingBox())!, (await page.locator("[data-pile]").boundingBox())!];
+      expect(pot.x + pot.width).toBeLessThan(note.x);
     }
   });
 }
