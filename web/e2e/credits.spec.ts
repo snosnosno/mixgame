@@ -190,7 +190,7 @@ test("credits off: every game is open, no balance or store, terms sell nothing",
   await expect(page.getByRole("heading", { name: "광고", exact: true })).toBeVisible();
   await expect(page.getByText(/크레딧|환불/)).toHaveCount(0);
   await page.goto("/privacy/");
-  await expect(page.getByText(/크레딧|이니시스|복구 코드/)).toHaveCount(0);
+  await expect(page.getByText(/크레딧|KICC|복구 코드/)).toHaveCount(0);
 });
 
 test("seller details in the home footer; privacy policy and terms carry them too", async ({ page }) => {

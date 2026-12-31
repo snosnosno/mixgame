@@ -72,7 +72,7 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 ## 포트원으로 받기
 1. 서버를 배포하고 포트원 관리자 콘솔의 V2 API 시크릿을 넣습니다: `npx wrangler secret put PORTONE_API_SECRET -c server/wrangler.jsonc`
 2. 콘솔의 결제 연동 → 웹훅(V2)에 `<Worker 주소>/v1/webhooks/portone`을 등록합니다.
-3. **심사 중**: GitHub Variables에 상점 아이디, KG이니시스 **테스트** 채널 키, `NEXT_PUBLIC_PORTONE_TEST` = `1`, `NEXT_PUBLIC_PAYMENT_PROVIDER` = `portone`을 넣고 앱을 다시 빌드해 배포합니다. 결제창은 뜨지만 돈도 크레딧도 움직이지 않습니다.
+3. **심사 중**: GitHub Variables에 상점 아이디, 이지페이(KICC) **테스트** 채널 키, `NEXT_PUBLIC_PORTONE_TEST` = `1`, `NEXT_PUBLIC_PAYMENT_PROVIDER` = `portone`을 넣고 앱을 다시 빌드해 배포합니다. 결제창은 뜨지만 돈도 크레딧도 움직이지 않습니다.
 4. **계약 뒤**: 채널 키를 실연동 채널로 바꾸고 `NEXT_PUBLIC_PORTONE_TEST`를 지운 뒤 다시 빌드해 배포합니다. 가장 싼 상품을 실제로 결제하고 운영자 화면에서 환불해 확인합니다.
 5. 구매를 닫을 때는 `NEXT_PUBLIC_PAYMENT_PROVIDER`를 `off`로 바꿔 다시 배포합니다.
 

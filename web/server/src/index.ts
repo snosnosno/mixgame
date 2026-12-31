@@ -1,6 +1,6 @@
 /**
  * Credits server (Cloudflare Worker + D1): anonymous accounts, the credit ledger, credit purchases
- * through PortOne (KG Inicis) and its webhook, and the operator page (admin.ts, adminPage.ts). Every credit rule comes from src/credits, the same
+ * through PortOne (KICC) and its webhook, and the operator page (admin.ts, adminPage.ts). Every credit rule comes from src/credits, the same
  * code the app runs. plan/adr/0005-credits-server.md has the design, server/README.md the setup.
  */
 import { productById } from "../../src/credits/catalog";

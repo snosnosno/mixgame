@@ -545,7 +545,7 @@ describe("buying through PortOne (ADR-0011)", () => {
   it("the order keeps the server's price; a paid one adds its credits once, however often it is reported", async () => {
     const a = await newMember();
     const orderId = (await order(a.token)).json.orderId as string;
-    expect(orderId.length).toBeLessThanOrEqual(40); // KG Inicis's limit
+    expect(orderId.length).toBeLessThanOrEqual(40); // PortOne's limit
     pay(orderId);
     for (let i = 0; i < 2; i++) {
       const r = await confirm(a.token, orderId);

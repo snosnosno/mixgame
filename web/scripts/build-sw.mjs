@@ -35,7 +35,7 @@ if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) {
 if (process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "portone") {
   const headersPath = join(out, "_headers");
   await writeFile(headersPath, addCspSources(await readFile(headersPath, "utf8"), PORTONE_CSP));
-  console.log("_headers: PortOne and KG Inicis hosts allowed");
+  console.log("_headers: PortOne and KICC hosts allowed");
 }
 
 const files = [];
