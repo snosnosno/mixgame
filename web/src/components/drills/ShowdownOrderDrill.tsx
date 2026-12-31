@@ -238,9 +238,9 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: ShowdownOrderQuestion;
       <SkipReplay replaying={replay.replaying} onSkip={replay.skip} />
       </div>
       {done ? (
-        <DockRoom />
+        <DockRoom aside />
       ) : (
-        <Dock>
+        <Dock aside>
           <AllFaceUp q={q} a={a} ready={!replay.replaying} onPick={() => onChange({ pick: ALL_FACE_UP })} />
         </Dock>
       )}

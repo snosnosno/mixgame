@@ -51,7 +51,7 @@ export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, exp
 
   return (
     <>
-      <div ref={area} tabIndex={-1} data-first={first || undefined} className={`${PLAY_AREA} scroll-mb-28 outline-none ${waiting ? "[&_[data-dock]]:static [&_[data-dock-room]]:hidden" : ""}`}>
+      <div ref={area} tabIndex={-1} data-first={first || undefined} className={`peer ${PLAY_AREA} scroll-mb-28 outline-none ${waiting ? "[&_[data-dock]]:static [&_[data-dock-room]]:hidden" : ""}`}>
         {explain ? (
           <AutoExplain.Provider value>
             <ExplainNext.Provider value={onNext}>
@@ -66,7 +66,7 @@ export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, exp
       </div>
       {waiting && (
         // While it shows, the answered Dock above lets go of the bottom (static, on the wrapper).
-        <div data-dock className="sticky bottom-0 z-30 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border">
+        <div data-dock className="flat:peer-has-[>[data-aside]]:absolute flat:peer-has-[>[data-aside]]:bottom-4 flat:peer-has-[>[data-aside]]:right-5 flat:peer-has-[>[data-aside]]:mt-0 flat:peer-has-[>[data-aside]]:w-[10.5rem] flat:peer-has-[>[data-aside]]:flex-col flat:peer-has-[>[data-aside]]:p-2! sticky bottom-0 z-30 -mx-3 mt-3 flex gap-2 border-t border-white/10 bg-felt-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border">
           <button type="button" className="btn-ghost flex-1" onClick={() => onExplain(!explain)}>
             {t(explain ? "backToTable" : "showExplain")}
           </button>

@@ -14,6 +14,15 @@ describe("labels over the table", () => {
     });
   });
 
+  it("of far seats go under the text when there is no room over it, but not far from their seat", () => {
+    const prompt = box(180, 28, 140, 20);
+    const [name] = apart([{ ...box(95, 14), way: -1 }], [prompt], 640);
+    expect(clear(name, prompt)).toBe(true);
+    expect(name.y).toBeGreaterThan(prompt.y);
+    const warnings = box(180, 90, 140, 90);
+    expect(apart([{ ...box(95, 20), way: -1 }], [warnings], 640)[0].y).toBe(20);
+  });
+
   it("stay where they are when nothing is in the way, or when there is no room", () => {
     const at = [box(50, 50), box(150, 50)];
     expect(apart(at, [box(300, 50)], 800)).toEqual(at);

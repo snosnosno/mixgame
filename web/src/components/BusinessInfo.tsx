@@ -58,23 +58,23 @@ export function BusinessFooter() {
   const rows = useRows();
   return (
     <div className="mt-2 border-t border-white/[0.08] px-1 pt-4 text-[11px] leading-relaxed text-white/45">
-      <nav className="mb-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs font-bold text-white/70">
-        <Link href="/about/" className="hover:text-white">
+      <nav className="mb-1 flex flex-wrap gap-x-4 text-xs font-bold text-white/70">
+        <Link href="/about/" className="py-2.5 hover:text-white">
           {t("footerAbout")}
         </Link>
-        <Link href="/terms/" className="hover:text-white">
+        <Link href="/terms/" className="py-2.5 hover:text-white">
           {t("footerTerms")}
         </Link>
-        <Link href="/privacy/" className="text-gold-300 hover:text-gold-200">
+        <Link href="/privacy/" className="py-2.5 text-gold-300 hover:text-gold-200">
           {t("privacyTitle")}
         </Link>
         {CREDITS_ENABLED && (
-          <Link href="/refund/" className="hover:text-white">
+          <Link href="/refund/" className="py-2.5 hover:text-white">
             {t("refundTitle")}
           </Link>
         )}
         {CREDITS_ENABLED && (
-          <Link href="/store/" className="hover:text-white">
+          <Link href="/store/" className="py-2.5 hover:text-white">
             {t("storeTitle")}
           </Link>
         )}

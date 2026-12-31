@@ -116,7 +116,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: BringInQuestion; a: Br
     <>
       <InPlace done={done} ask={<Ask q={q} done={false} />} verdict={<Verdict q={q} a={a} />} />
       <Seats q={q} a={a} onPick={done ? undefined : (seat) => onChange({ pick: seat })} className="min-h-56 flex-[1000] flat:min-h-44" />
-      <DockRoom />
+      <DockRoom aside />
     </>
   );
 }

@@ -28,7 +28,7 @@ export function OrderList({ plan }: { plan: DailyPlan }) {
           <li key={s.variant} className="flex items-center gap-2.5 rounded-xl bg-felt-950/35 px-3 py-2">
             <span className="tabular flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold">{i + 1}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-bold">{spec.name[lang]}</span>
+              <span className="block break-keep text-[15px] font-bold leading-snug">{spec.name[lang]}</span>
               <span className="block truncate text-xs text-white/60">{drillName(t, s.drill)}</span>
             </span>
             <VariantBadges spec={spec} />

@@ -82,3 +82,57 @@ test("a small phone: the seat asked about is not behind the keypad", async ({ pa
   const seat = (await page.locator('[data-seat][aria-current="true"]').boundingBox())!;
   expect(seat.y + seat.height).toBeLessThanOrEqual(pad.y);
 });
+
+for (const game of ["nlhe/showdown", "plo8db/showdown", "nlhe/showdownOrder", "stud/bringIn", "27td/drawShortage"]) {
+  test(`${game}: on a small phone held sideways nothing lies over the table, also after an answer`, async ({ page }) => {
+    await page.setViewportSize({ width: 740, height: 360 });
+    await page.goto(`/games/${game}/?seed=AUDIT1&players=4`);
+    await page.getByRole("button", { name: "시작", exact: true }).click();
+    await tableUp(page);
+    const skip = page.getByRole("button", { name: "건너뛰기" });
+    if (await skip.count()) await skip.click();
+    const table = page.locator("[data-table3d]");
+    const covered = async () => {
+      const t = (await table.boundingBox())!;
+      if (t.y + t.height > 360) return "below the screen";
+      for (const dock of await page.locator("[data-dock]:visible").all()) {
+        const d = (await dock.boundingBox())!;
+        if (d.x < t.x + t.width && d.x + d.width > t.x && d.y < t.y + t.height && d.y + d.height > t.y) return "under the buttons";
+      }
+      return "";
+    };
+    await expect.poll(covered).toBe("");
+    const before = (await table.boundingBox())!;
+    // Any answer: a miss leaves "next question" on the screen.
+    for (let i = 0; i < 6 && !(await page.getByRole("button", { name: /다음 문제/ }).count()); i++) {
+      if (game === "27td/drawShortage") await page.locator("[data-dock] button:enabled").nth(i % 3).click();
+      else await page.locator("[data-seat]:enabled").nth(i % 2).click();
+      const confirm = page.getByRole("button", { name: /^확인/ });
+      if ((await confirm.count()) && (await confirm.isEnabled())) await confirm.click();
+      await page.waitForTimeout(1500);
+    }
+    await expect(page.getByRole("button", { name: /다음 문제/ })).toBeInViewport({ ratio: 1 });
+    await expect.poll(covered).toBe("");
+    expect((await table.boundingBox())!.width).toBeCloseTo(before.width, 0);
+  });
+}
+
+for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 740, height: 360 }]) {
+  test(`bet amounts at ${size.width}x${size.height}: the blinds, the pot, the bets and what each seat did can all be read`, async ({ page }) => {
+    await page.setViewportSize(size);
+    for (const seed of ["a", "b", "d"]) {
+      await page.goto(`/games/plo/potLimit/?seed=${seed}&players=6&bb=2000`);
+      await page.getByRole("button", { name: "시작", exact: true }).click();
+      await tableUp(page);
+      const skip = page.getByRole("button", { name: "건너뛰기" });
+      if (await skip.count()) await skip.click();
+      await expect(page.locator('[data-seat][aria-current="true"]')).toBeVisible();
+      const over = await page.locator("[data-table3d]").evaluate((table) => {
+        const boxes = (q: string) => [...table.querySelectorAll(q)].filter((e) => e.textContent?.trim()).map((e) => ({ text: e.textContent, r: e.getBoundingClientRect() }));
+        const texts = [...boxes("[data-note]"), ...boxes("[data-seat] > span > span:last-child")];
+        return texts.flatMap((a) => boxes("[data-bet], :scope > p:not([role])").filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 4 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4 && a.r.width < 200).map((b) => `${b.text} over ${a.text}`));
+      });
+      expect(over).toEqual([]);
+    }
+  });
+}

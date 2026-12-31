@@ -250,6 +250,9 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
   /** What to do is only said when the dealer looks it up. The panels ask for themselves. */
   const hidden = bare && !failed && !done && state !== null && !DESK.includes(state.step);
 
+  /** Nothing lies below the table: no list of pots, shown hands, desk or shuffle. */
+  const roomBelow = state !== null && state.prep === PREP.length && state.pots.length < 2 && !state.shown.some(Boolean) && !atChips && !sumOpen && !DESK.includes(state.step);
+
   const stubButton = (place: string) => (
     <button type="button" data-over className={`btn-ghost bg-black/45 ${place}`} onClick={() => (counting ? scene.current?.gatherStub() : scene.current?.spreadStub())}>
       {t(counting ? "dealStubGather" : "dealStubSpread")}
@@ -286,7 +289,7 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
       {state && state.board.length > 0 && <p className="sr-only">{`${t(state.spec.boards === 2 ? "dealTop" : "dealBoard")}: ${state.board.map(prettyCard).join(" ")}`}</p>}
       {state && state.board2.length > 0 && <p className="sr-only">{`${t("dealBottom")}: ${state.board2.map(prettyCard).join(" ")}`}</p>}
       {/* On its side, a split and change still to be given have two buttons up there: the notes go under them. */}
-      <div className={`pointer-events-none absolute inset-x-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 ${toCut || (canGive && !atChips) ? "flat:top-14" : "flat:top-1.5"}`}>
+      <div className={`pointer-events-none absolute inset-x-3 bottom-3 top-3 flex flex-col items-center gap-2 text-center flat:inset-x-40 ${toCut || (canGive && !atChips) ? "flat:top-14" : "flat:top-1.5"}`}>
         {/* A phone on its side: in the empty middle of the header, off the far seats. */}
         {hidden ? (
           <button type="button" data-over data-peek className={`${PROMPT} pointer-events-auto min-h-11 text-gold-300 underline decoration-gold-300/50 underline-offset-4`} onClick={peek}>
@@ -307,6 +310,8 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
             {left}
           </p>
         )}
+        {/* Upright, where the text and the names of the far seats need the top: in the room below the table. */}
+        <div data-notices className={`flex flex-col items-center gap-2 ${roomBelow ? "max-sm:portrait:absolute max-sm:portrait:inset-x-0 max-sm:portrait:bottom-[calc(env(safe-area-inset-bottom)+3.75rem)]" : ""}`}>
         <p role="status" key={mistake?.id} className={mistake ? "animate-fade-up break-keep text-balance rounded-2xl bg-[#7f1d1d]/90 px-4 py-2 text-[15px] font-bold text-white" : "sr-only"}>
           {mistake && fill(t(mistakeKey(mistake.why, start.spec)), { a: half })}
         </p>
@@ -323,13 +328,14 @@ export function DealingTable({ start, resumed, onMove, onEnd }: { start: DealSta
         <p aria-live="polite" data-thrown key={`throw${thrown?.id}`} className={thrown ? "animate-fade-up rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
           {thrown && t(`dealThrow_${thrown.how}` as MessageKey)}
         </p>
+        </div>
         {/* How the deck was spread, for as long as it lies there. */}
         <p aria-live="polite" data-spread className={spread && state?.step === "turnover" ? "tabular animate-fade-up break-keep text-balance rounded-2xl bg-gold-400 px-4 py-2 text-[15px] font-bold text-felt-950" : "sr-only"}>
           {spread && state?.step === "turnover" && `${fill(t("dealSpread"), { score: spread.score, seen: spread.seen, all: spread.of })} · ${t(spreadTip(spread))}`}
         </p>
       </div>
       {/* Upright the table is small: there is room below it to say what would help, but not on a short screen. Not in the way of the shuffle, the list of pots or the shown hands. */}
-      {state && !turned && state.prep === PREP.length && state.pots.length < 2 && !state.shown.some(Boolean) && !atChips && !sumOpen && !DESK.includes(state.step) && (
+      {roomBelow && !turned && !mistake && !scold && !thrown && (
         <div data-over data-turn className="absolute inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4rem))] mx-auto hidden w-fit max-w-full items-center gap-1 rounded-full bg-black/55 py-1 pl-4 pr-1 text-[13px] font-semibold text-white/85 max-sm:portrait:flex [@media(max-height:700px)]:!hidden">
           <span className="break-keep">{t("dealTurnPhone")}</span>
           <button type="button" aria-label={t("close")} className="grid size-9 shrink-0 place-items-center rounded-full text-lg leading-none text-white/70" onClick={() => setTurned(true)}>
