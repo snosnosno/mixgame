@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { isCancelMessage } from "@/credits/client";
 import { track } from "@/lib/analytics";
 import { useCredits } from "@/stores/credits";
 import { PageShell } from "../Shell";
@@ -11,15 +12,13 @@ import { practiceToResume, useCreditError } from "./Credits";
 type View = { state: "working" } | { state: "done"; credits: number } | { state: "failed"; message: string } | { state: "canceled" } | { state: "waiting" } | { state: "elsewhere" };
 
 /**
- * Where the payment provider sends the player back. success: confirm the payment on the server (it checks
- * the amount against the order) and show the credits; fail: show why, offer the store again.
- * PayApp (?provider=payapp): its notice to the server pays the order, so this page only waits for it.
+ * Where the player comes back to from the payment window: the server looks the payment up, and this
+ * shows the credits. PortOne adds ?code=…&message=… when nothing was paid.
  */
-export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
+export function PaymentResult() {
   const { t } = useI18n();
   const ready = useCredits((s) => s.ready);
   const confirm = useCredits((s) => s.confirm);
-  const awaitPaid = useCredits((s) => s.awaitPaid);
   const errorText = useCreditError();
   const [view, setView] = useState<View>({ state: "working" });
   const [resume, setResume] = useState("/");
@@ -29,49 +28,35 @@ export function PaymentResult({ outcome }: { outcome: "success" | "fail" }) {
     // Once: errorText is a new function each render, so without the guard this would loop.
     if (sent.current) return;
     const q = new URLSearchParams(window.location.search);
-    if (outcome === "fail") {
+    if (q.has("code")) {
       sent.current = true;
-      const canceled = q.get("code") === "PAY_PROCESS_CANCELED";
+      const message = q.get("pgMessage") || q.get("message") || "";
+      const canceled = isCancelMessage(message);
       track(canceled ? "buy-cancel" : "buy-fail");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the redirect's query
-      setView(canceled ? { state: "canceled" } : { state: "failed", message: (q.get("message") ?? "").slice(0, 200) });
+      setView(canceled ? { state: "canceled" } : { state: "failed", message: message.slice(0, 200) });
       return;
     }
     if (!ready) return;
     sent.current = true;
     setResume(practiceToResume());
-    const orderId = q.get("orderId") ?? "";
-    if (q.get("provider") === "payapp") {
-      if (!orderId) {
-        setView({ state: "failed", message: "" });
-        return;
-      }
-      void awaitPaid(orderId).then((r) => {
-        // Not here yet is not a failure: the player has paid, and paying again would charge twice.
-        const waiting = !r.ok && (r.error === "waiting" || r.error === "offline" || r.error === "tooSoon");
-        if (!waiting) track(r.ok ? "buy-done" : "buy-fail", r.ok ? ((r.credits ?? 0) > 0 ? "credits" : "item") : "");
-        setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : waiting ? { state: "waiting" } : r.error === "badOrder" ? { state: "elsewhere" } : { state: "failed", message: errorText(r.error) });
-      });
-      return;
-    }
-    const paymentKey = q.get("paymentKey") ?? "";
-    const amount = Number(q.get("amount"));
-    if (!paymentKey || !orderId || !Number.isFinite(amount)) {
+    const orderId = q.get("paymentId") ?? "";
+    if (!orderId) {
       setView({ state: "failed", message: "" });
       return;
     }
-    void confirm({ paymentKey, orderId, amount }).then((r) => {
-      // No clear answer: the address keeps the payment key, so that opening this page again asks again.
+    void confirm(orderId).then((r) => {
+      // No clear answer: the address keeps the order, so that opening this page again asks again.
       if (!r.ok && ["waiting", "offline", "tooSoon", "server"].includes(r.error)) {
         setView({ state: "waiting" });
         return;
       }
       track(r.ok ? "buy-done" : "buy-fail", r.ok ? ((r.credits ?? 0) > 0 ? "credits" : "item") : "");
       setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : r.error === "elsewhere" ? { state: "elsewhere" } : { state: "failed", message: errorText(r.error) });
-      // Drop the payment key from the address bar so a shared or bookmarked link carries nothing.
+      // Drop the order from the address bar so a shared or bookmarked link carries nothing.
       window.history.replaceState(null, "", window.location.pathname);
     });
-  }, [outcome, ready, confirm, awaitPaid, errorText]);
+  }, [ready, confirm, errorText]);
 
   return (
     <PageShell title={t("payTitle")} backHref="/store/">

@@ -58,10 +58,9 @@ let account = null;
 const ERRORS = {
   unauthorized: "관리자 토큰이 맞지 않습니다.", notFound: "찾지 못했습니다. 이메일이나 번호를 확인해 주세요.", badOrder: "환불할 수 없는 주문입니다.",
   nothingToRefund: "돌려줄 금액이 없습니다.", busy: "다른 처리와 겹쳤습니다. 다시 눌러 주세요.", tooSoon: "요청이 많습니다. 1분 뒤에 다시 해 주세요.",
-  refundPending: "토스의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
-  cancelFailed: "결제사가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", tossUnavailable: "토스에서 결제를 조회하지 못했습니다.",
-  refundCheck: "페이앱의 답이 분명하지 않습니다. 크레딧은 회수해 두었습니다. 주문에 나온 안내를 따라 주세요.",
-  providerOff: "이 주문을 받은 결제사의 키가 서버에 없습니다.", noLookup: "페이앱 결제는 조회할 수 없습니다.",
+  refundPending: "포트원의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
+  cancelFailed: "결제사가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", portoneUnavailable: "포트원에서 결제를 조회하지 못했습니다.",
+  providerOff: "이 서버로 처리할 수 없는 주문입니다. 포트원 키가 없거나, 전에 페이앱으로 받은 주문입니다(페이앱 판매자 관리에서 처리).",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
   visitsOff: "방문 통계 읽기 키(GOATCOUNTER_TOKEN)가 서버에 아직 없습니다. 키를 넣으면 여기에 숫자가 나옵니다.",
   visitsKey: "GoatCounter가 읽기 키를 받아들이지 않았습니다. 키와 통계 읽기 권한을 확인해 주세요.",
@@ -133,7 +132,7 @@ async function loadStats() {
   $("days").replaceChildren(...s.days.map((d) => el("tr", "", el("td", "", d.day), ...["orders", "sales", "refunds", "accounts", "plays", "earned", "spent", "ads"].map((k) => el("td", "n", num(d[k]))))));
 }
 
-const PAGES = { "/": "첫 화면", "/about": "소개", "/account/reset": "비밀번호 재설정", "/board-reading": "보드 읽기", "/calculator": "계산기", "/daily": "오늘의 믹스", "/exam": "모의시험", "/hi-low": "하이로", "/learn": "규칙 가이드", "/notes": "오답 노트", "/pot-limit": "팟 리밋", "/privacy": "개인정보처리방침", "/refund": "환불 안내", "/stats": "내 기록", "/store": "상점", "/store/success": "결제 완료 화면", "/store/fail": "결제 실패 화면", "/terms": "이용약관", "/tools/pot-calculator": "팟 계산기", "/tools/side-pot-calculator": "사이드 팟 계산기" };
+const PAGES = { "/": "첫 화면", "/about": "소개", "/account/reset": "비밀번호 재설정", "/board-reading": "보드 읽기", "/calculator": "계산기", "/daily": "오늘의 믹스", "/exam": "모의시험", "/hi-low": "하이로", "/learn": "규칙 가이드", "/notes": "오답 노트", "/pot-limit": "팟 리밋", "/privacy": "개인정보처리방침", "/refund": "환불 안내", "/stats": "내 기록", "/store": "상점", "/store/success": "결제 완료 화면", "/terms": "이용약관", "/tools/pot-calculator": "팟 계산기", "/tools/side-pot-calculator": "사이드 팟 계산기" };
 const SIZES = { phone: "휴대폰", tablet: "태블릿", desktop: "컴퓨터", desktophd: "큰 화면 컴퓨터", unknown: "알 수 없음" };
 const FLOW = { "store-view": "상점 보기", "buy-click": "구매 누름", "buy-login": "로그인 필요로 멈춤", "buy-done": "결제 완료", "buy-fail": "결제 실패", "buy-cancel": "결제 취소" };
 const USE = { signup: "가입", login: "로그인", "drill-start": "연습 시작", "drill-finish": "연습 완료", "daily-start": "오늘의 믹스 시작", "daily-finish": "오늘의 믹스 완료", "exam-start": "모의시험 시작", "exam-finish": "모의시험 완료", paywall: "무료 판을 다 씀", share: "결과 공유", installed: "앱 설치" };
@@ -199,7 +198,7 @@ function orderCard(o, who) {
   const state = pending ? "pending" : o.status;
   const card = el("div", "order",
     el("div", "top", el("strong", "", (PRODUCTS[o.productId] || o.productId) + ", " + won(o.amount)), el("span", state, STATUS[state])),
-    el("p", "sub", time(o.paidAt) + ", " + (o.provider === "payapp" ? "페이앱" : "토스") + (back ? (pending ? ", 환불 요청 " : ", 환불액 ") + won(back) : "")),
+    el("p", "sub", time(o.paidAt) + ", " + ({ portone: "포트원", payapp: "페이앱", toss: "토스" }[o.provider] || o.provider) + (back ? (pending ? ", 환불 요청 " : ", 환불액 ") + won(back) : "")),
     el("p", "sub", "주문 번호 ", el("code", "", o.orderId)));
   const actions = el("div", "bar");
   if (o.status === "paid" && can.amount > 0) actions.append(button(pending ? "환불 다시 요청" : won(can.amount) + " 환불", "danger", async () => {
@@ -210,16 +209,11 @@ function orderCard(o, who) {
     say(won(d.amount) + "을 환불했습니다.");
   }));
   else if (o.status === "paid") card.append(el("p", "sub", "환불할 수 있는 금액이 없습니다."));
-  if (o.provider === "payapp" && pending) {
-    card.append(el("p", "note", "페이앱의 답이 분명하지 않았던 환불입니다. 페이앱 판매자 관리에서 이 결제가 취소됐는지 먼저 확인한 뒤 맞는 버튼을 눌러 주세요."));
-    for (const [text, canceled] of [["페이앱에서 취소됨", true], ["페이앱에서 취소 안 됨", false]]) actions.append(button(text, "plain", async () => {
-      if (!confirm(canceled ? "페이앱에서 취소된 것을 확인했나요? 환불 완료로 바꿉니다." : "페이앱에서 취소되지 않은 것을 확인했나요? 크레딧을 돌려줍니다.")) return;
-      await api("resolve-refund", { orderId: o.orderId, canceled });
-      await refresh();
-      say(canceled ? "환불 완료로 바꿨습니다." : "크레딧을 되돌렸습니다.");
-    }));
-  }
-  if (o.provider !== "payapp") actions.append(button("토스와 맞추기", "plain", async () => { await api("sync", { orderId: o.orderId }); await refresh(); say("토스의 결제 상태와 맞췄습니다."); }));
+  if (o.provider === "portone") actions.append(button("포트원과 맞추기", "plain", async () => {
+    const { result } = await api("sync", { orderId: o.orderId });
+    await refresh();
+    say(result === "ok" ? "포트원의 결제 상태와 맞췄습니다." : result === "mismatch" ? "포트원의 결제가 이 주문과 다릅니다(금액 또는 테스트 결제). 포트원에서 확인해 주세요." : "포트원에 완료된 결제가 없습니다.");
+  }));
   if (actions.childNodes.length) card.append(actions);
   return card;
 }

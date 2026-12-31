@@ -29,5 +29,5 @@
       "migrations_dir": "migrations"
     }
   ]
-  // Secrets (not in this file): ADMIN_TOKEN, PAYAPP_*, TOSS_SECRET_KEY (live key only) and GOATCOUNTER_TOKEN, each with `npx wrangler secret put`.
+  // Secrets (not in this file): ADMIN_TOKEN, PORTONE_API_SECRET and GOATCOUNTER_TOKEN, each with `npx wrangler secret put`.
 }

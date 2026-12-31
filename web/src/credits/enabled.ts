@@ -11,7 +11,5 @@ export const CREDITS_ENABLED = process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1";
 const from = process.env.NEXT_PUBLIC_CREDITS_FROM ?? "";
 export const CREDITS_FROM = !CREDITS_ENABLED && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : null;
 
-/** Who takes the payments, chosen at build time (plan/adr/0009-payapp.md, 0011-toss-again.md): "payapp" or "toss". Anything else: products are shown but cannot be bought. */
-const provider = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER;
-export const PAYAPP = provider === "payapp";
-export const TOSS = provider === "toss";
+/** Whether the store sells, through PortOne (plan/adr/0011-portone.md). Anything but "portone": products are shown but cannot be bought. */
+export const PAYMENTS_ON = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "portone";

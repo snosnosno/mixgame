@@ -39,12 +39,13 @@ export const GPT_CSP: Record<string, readonly string[]> = {
   "frame-src": ["https://*.doubleclick.net", "https://*.googlesyndication.com", "https://*.google.com"],
 };
 
-/** Toss Payments' window, added only when NEXT_PUBLIC_PAYMENT_PROVIDER is "toss" (src/credits/client.ts). */
-export const TOSS_CSP: Record<string, readonly string[]> = {
-  "script-src": ["https://js.tosspayments.com"],
-  "connect-src": ["https://*.tosspayments.com"],
-  "frame-src": ["https://*.tosspayments.com"],
-  "form-action": ["https://*.tosspayments.com"],
+/** PortOne's SDK and KG Inicis's payment window, added only when NEXT_PUBLIC_PAYMENT_PROVIDER is "portone" (src/credits/client.ts). */
+const PORTONE_HOSTS = ["https://*.portone.io", "https://*.iamport.co", "https://*.inicis.com"];
+export const PORTONE_CSP: Record<string, readonly string[]> = {
+  "script-src": ["https://cdn.portone.io"],
+  "connect-src": PORTONE_HOSTS,
+  "frame-src": PORTONE_HOSTS,
+  "form-action": PORTONE_HOSTS,
 };
 
 /** Every directive of `sources` added to the _headers text. */

@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, AD_GAP_MS, EARN, FREE_PLAYS, PRODUCTS } from "@/credits/catalog";
+import type { Buyer } from "@/credits/client";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
 import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFreePlaysLeft, useSignupBonus } from "@/stores/credits";
@@ -17,10 +18,10 @@ export function useBuy() {
   const { t } = useI18n();
   const buy = useCredits((s) => s.buy);
   const errorText = useCreditError();
-  return async (p: (typeof PRODUCTS)[number], phone: string, onOpen: () => void) => {
+  return async (p: (typeof PRODUCTS)[number], buyer: Buyer, onOpen: () => void) => {
     const item = p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
-    const r = await buy(p.id, `${t("appTitle")} ${item}`, phone, onOpen);
-    return r.ok ? "" : r.error === "canceled" ? t("payCanceled") : errorText(r.error);
+    const r = await buy(p.id, `${t("appTitle")} ${item}`, buyer, onOpen);
+    return r.ok ? "" : r.error === "canceled" ? t("payCanceled") : r.detail ? `${t("payFailed")}: ${r.detail.slice(0, 200)}` : errorText(r.error);
   };
 }
 
@@ -42,7 +43,7 @@ export function useCreditError() {
   const { t } = useI18n();
   return (code: string) => {
     const key = `creditError_${code}` as MessageKey;
-    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "badPhone"].includes(code) ? key : "creditError_generic");
+    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin"].includes(code) ? key : "creditError_generic");
   };
 }
 

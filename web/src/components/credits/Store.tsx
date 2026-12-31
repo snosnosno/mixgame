@@ -245,7 +245,7 @@ export function Store() {
   const member = useCredits((s) => s.member);
   const [loginNotice, setLoginNotice] = useState("");
   const [picked, setPicked] = useState<Product | null>(null);
-  /** What went wrong in a payment window that has closed again (Toss on a PC). */
+  /** What went wrong in a payment window that has closed again (on a PC). */
   const [message, setMessage] = useState("");
   useEffect(() => track("store-view"), []);
   // Logged in after picking a product (also back from the confirmation mail): go on to pay for it.

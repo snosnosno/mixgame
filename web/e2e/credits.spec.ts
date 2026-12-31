@@ -169,9 +169,9 @@ test("payment page: without an order it says so and leads back to the store", as
   await expect(page).toHaveURL(/\/store\/$/);
 });
 
-test("payment pages: a canceled Toss payment says so and leads back to the store", async ({ page }) => {
+test("payment pages: a canceled payment says so and leads back to the store", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
-  await page.goto("/store/fail/?code=PAY_PROCESS_CANCELED&message=x&orderId=dm_x");
+  await page.goto("/store/success/?paymentId=dm_x&code=FAILURE_TYPE_PG&message=%EC%82%AC%EC%9A%A9%EC%9E%90%EA%B0%80%20%EA%B2%B0%EC%A0%9C%EB%A5%BC%20%EC%B7%A8%EC%86%8C%ED%96%88%EC%8A%B5%EB%8B%88%EB%8B%A4");
   await expect(page.getByText("결제를 취소했습니다")).toBeVisible();
   await page.getByRole("link", { name: "다시 시도" }).click();
   await expect(page).toHaveURL(/\/store\/$/);
@@ -189,7 +189,7 @@ test("credits off: every game is open, no balance or store, terms sell nothing",
   await expect(page.getByRole("heading", { name: "광고", exact: true })).toBeVisible();
   await expect(page.getByText(/크레딧|환불/)).toHaveCount(0);
   await page.goto("/privacy/");
-  await expect(page.getByText(/크레딧|페이앱|토스페이먼츠|복구 코드/)).toHaveCount(0);
+  await expect(page.getByText(/크레딧|이니시스|복구 코드/)).toHaveCount(0);
 });
 
 test("seller details in the home footer; privacy policy and terms carry them too", async ({ page }) => {
