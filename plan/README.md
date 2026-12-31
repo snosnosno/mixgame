@@ -16,6 +16,7 @@
 | [2026-12-26-holdem-dealing-design.md](2026-12-26-holdem-dealing-design.md) | 3D 홀덤 딜링·칩 카운트 설계 (배포됨) |
 | [2026-12-27-dealing-variants-design.md](2026-12-27-dealing-variants-design.md) | 딜링 보완과 오마하(PLO·PLO5·PLO6) 확장 설계 (배포됨, 실제 휴대폰 확인은 남음) |
 | [2026-12-30-full-3d-design.md](2026-12-30-full-3d-design.md) | 전체를 3D 테이블로 합치는 설계와 단계 (1단계 쇼다운 판정) |
+| [2026-12-31-dealing-real-table-design.md](2026-12-31-dealing-real-table-design.md) | 3D 딜링을 더 현실처럼: 실전 모드와 레이즈 금액 부르기, 다음 후보 |
 | [adr/](adr/README.md) | 설계 결정 기록 (평가기, 라우팅, 하우스 룰, 테스트 전략) |
 | [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) | 판매를 켜기까지 사용자가 할 신청·설정(0~7단계). 신청서 초안은 [launch/](launch/) |
 | [NEXT_SESSION_PROMPT.md](NEXT_SESSION_PROMPT.md) | 다음 세션에 붙여 넣을 프롬프트 |

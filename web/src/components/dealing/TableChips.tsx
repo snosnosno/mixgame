@@ -15,7 +15,7 @@ type T = (key: MessageKey) => string;
 const nameOf = (name: PartName, t: T) => (typeof name === "number" ? fill(t("dealSeat"), { n: name + 1 }) : t(name));
 
 /** Names beside the chips in front of the dealer. Called as a function: the scene moves the direct children of its label box. */
-export function chipLabels(s: DealState, rows: readonly Row[], t: T) {
+export function chipLabels(s: DealState, rows: readonly Row[], t: T, bare: boolean) {
   const piles = s.step === "change" ? [`${t("chipTitle_change")} ${formatAmount(cutOff(rows))}`] : cutNames(s).map((n) => nameOf(n, t));
   return [
     ...rows.map((r, i) => (
@@ -31,7 +31,7 @@ export function chipLabels(s: DealState, rows: readonly Row[], t: T) {
     ...(s.step === "change"
       ? [
           <span key="paid" data-at="paid" className={CHIP_NAME}>
-            {fill(t("chipPaid"), { chip: formatAmount(s.over!.chip), bet: formatAmount(s.front[s.over!.seat]) })}
+            {fill(t(bare ? "dealPaidBare" : "chipPaid"), { chip: formatAmount(s.over!.chip), bet: formatAmount(s.front[s.over!.seat]) })}
           </span>,
         ]
       : []),

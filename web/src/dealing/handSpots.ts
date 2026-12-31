@@ -17,7 +17,10 @@ export interface HandLook {
 }
 
 /** A shown hand lies in the middle, to be compared. Stud hands stay at their seats until the last of them is open: the cards showing decide who opens first. */
-export const inMiddle = (s: DealState, seat: number) => s.shown[seat] && (!isStud(s.spec) || (cardsOut(s) && live(s.table).every((i) => s.shown[i])));
+const wentThere = (s: DealState, seat: number) => s.shown[seat] && (!isStud(s.spec) || (cardsOut(s) && live(s.table).every((i) => s.shown[i])));
+
+/** It lies there until it is mucked. */
+export const inMiddle = (s: DealState, seat: number) => wentThere(s, seat) && !s.killed.includes(seat);
 
 /** Room for a shown hand, and how far its rows are apart: the player's name goes in between. */
 const READ = { w: 18, row: 12.5, board: 10.2 };
@@ -37,7 +40,7 @@ export function readSpot(l: TableLayout, s: DealState, seat: number): Vec {
 /** A shown hand leaves its seat: a bet still out moves back there as far as it has to, off the cards over the board. */
 export function betPlace(l: TableLayout, s: DealState, seat: number): Vec {
   const bet = betSpot(l, seat);
-  if (!inMiddle(s, seat)) return bet;
+  if (!wentThere(s, seat)) return bet;
   const hands = live(s.table).map((i) => readSpot(l, s, i));
   const covers = (p: Vec) => hands.some((h) => Math.abs(p.x - h.x) < room(l) / 2 + CHIP.r && Math.abs(p.z - h.z) < CARD.h / 2 + CHIP.r);
   // The button lies in the middle of its seat then.

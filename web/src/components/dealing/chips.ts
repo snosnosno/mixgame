@@ -61,7 +61,7 @@ export class ChipBank extends Group {
   private waiting: Key[] = [];
   private landed: { pile: Pile; to: Key }[] = [];
   private held: { pile: Pile; key: Key }[] = [];
-  /** The pot whose chips are being worked with in front of the dealer. */
+  /** The pot whose chips are being worked with in front of the dealer, or the bet that is read out. */
   private away: Key | null = null;
   /** The big chip change is given for lies in front of the dealer. */
   private paid: { key: Key; at: Vec } | null = null;
@@ -101,8 +101,8 @@ export class ChipBank extends Group {
     const extra = s.step === "return" ? uncalled(s) : null;
     // Beside the bet: what nobody called, or what is over the pot being made.
     const aside = (i: number) => (extra?.seat === i ? extra.amount : s.front[i] - reachable(s, i));
-    // One big chip lies there for a smaller bet until the change is given.
-    const more = (i: number) => (s.over?.seat === i ? s.over.chip - s.front[i] : 0);
+    // One big chip lies there for a smaller bet until the change is given, or chips that nobody has judged yet.
+    const more = (i: number) => (s.over?.seat === i ? s.over.chip - s.front[i] : s.step === "rule" && s.surprise?.kind === "silent" && s.turn === i ? s.surprise.put - s.front[i] : 0);
     // Put off: that chip went into the pot with the bet, and the uncalled chips are still out.
     const owed = (i: number) => (s.late?.seat === i ? s.late.chip - s.late.bet : 0);
     const back = (i: number) => (s.back?.seat === i ? s.back.amount : 0);
@@ -176,6 +176,12 @@ export class ChipBank extends Group {
   /** The chips of a pot are taken in front of the dealer, to be cut there. */
   take(what: PotPile, n: number) {
     this.away = `${what}:${n}`;
+    this.show(this.s);
+  }
+
+  /** The dealer has the bet of `seat` in their hands, or it lies there as before. */
+  read(seat: number | null) {
+    this.away = seat === null ? null : `bet:${seat}`;
     this.show(this.s);
   }
 

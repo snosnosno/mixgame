@@ -4,6 +4,7 @@ import type { DealAction, DealOutcome, DealState } from "@/dealing/deal";
 import type { Scoop } from "@/dealing/draw";
 import type { Sample, Vec } from "@/dealing/pitch";
 import type { PotPile } from "@/dealing/showdown";
+import type { Lay } from "@/dealing/betLay";
 import type { Row } from "@/dealing/chipWork";
 import type { Card3D } from "./card";
 
@@ -20,6 +21,8 @@ export interface Options {
   onCut: () => void;
   /** Chips were moved in front of the dealer; `row`: the stack they came from. */
   onChips: (rows: readonly Row[], row: number) => void;
+  /** The bet to be read out was spread or cut; null: it is no longer in the dealer's hands. */
+  onLay: (lay: Lay | null) => void;
   /** Draw games: the stub was spread to be counted, or put together again. */
   onStub: (spread: boolean) => void;
   reduced: boolean;

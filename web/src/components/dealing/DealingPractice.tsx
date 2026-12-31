@@ -16,6 +16,7 @@ import { isDraw } from "@/dealing/draw";
 import { isStud } from "@/dealing/stud";
 import { getVariant } from "@/poker/variants/registry";
 import { anyKind, dealHandSoon, SCENARIOS, type Scenario } from "@/dealing/scenario";
+import { asReal } from "@/dealing/surprise";
 import { useSettings } from "@/stores/settings";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
@@ -26,6 +27,7 @@ import { progressNow, type Rewards } from "../Progress";
 import { Modal, PageShell, PlayerCountPicker, StartScreen } from "../Shell";
 import { ChipDrill, ChipResult } from "./ChipDrill";
 import { DealingTable } from "./DealingTable";
+import { RealSwitch } from "./RealSwitch";
 import { HandResult, type Result } from "./HandResult";
 
 type Phase = "start" | "playing" | "over";
@@ -110,7 +112,11 @@ export function DealingPractice() {
     if (!here.current) return;
     setNo3d(!ready);
     // Dealt before it is paid for.
-    const make = async (which: Scenario) => withPrep(await dealHandSoon(getVariant(game), players, which, randomSeed(), button !== undefined && button < players ? button : undefined));
+    const { real } = useSettings.getState();
+    const make = async (which: Scenario) => {
+      const hand = withPrep(await dealHandSoon(getVariant(game), players, which, randomSeed(), button !== undefined && button < players ? button : undefined));
+      return real ? asReal(hand) : hand;
+    };
     const start = !ready || kind === "chips" ? null : await make(kind === "any" ? anyKind(Math.random) : kind).catch((e: unknown) => console.error("No hand could be dealt:", e));
     if (!here.current) return;
     setLoading(false);
@@ -265,6 +271,7 @@ export function DealingPractice() {
                 ))}
               </select>
             </label>
+            {kind !== "chips" && <RealSwitch />}
           </fieldset>
         </StartScreen>
       )}

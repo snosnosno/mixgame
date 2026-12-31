@@ -44,7 +44,7 @@ export abstract class CardScene extends TableScene {
     };
     // Folded cards may still lie in front of their players.
     const folding = s.step === "muck" ? s.street[s.street.length - 1].seat : null;
-    const mucked = s.hands.map((_, i) => s.table.seats[i].folded && i !== folding && !s.lying.includes(i));
+    const mucked = s.hands.map((_, i) => (s.table.seats[i].folded && i !== folding && !s.lying.includes(i)) || s.killed.includes(i));
     put(s.draw?.dead ?? [], "muck");
     s.hands.forEach((hand, i) => put(hand, mucked[i] ? "muck" : i));
     put(s.burns, "burn");
@@ -134,7 +134,7 @@ export abstract class CardScene extends TableScene {
     }
   }
 
-  /** A folded hand is cleared away. */
+  /** A folded hand is cleared away, or one that lost at the showdown. */
   protected muck(seat: number) {
     const { state, mistake } = this.run({ type: "muck", seat });
     if (mistake) return this.settleHand(seat);

@@ -122,7 +122,7 @@ export function cutShares(s: DealState, done?: Side): DealState {
 export type PotPile = "pot" | "low" | "second";
 /** What a pile of a pot is, once it is cut; nothing for a pot in one. */
 export function sideOf(s: DealState, pot: number, pile: PotPile): Side {
-  if (s.payouts.at(-1)?.pot !== pot) return {};
+  if (s.payouts.at(-1)?.pot !== pot || s.step === "read" || s.step === "kill") return {};
   if (pile === "second") return { board: 2 };
   const [{ half, board }] = nextParts(s.payouts);
   if (half) return { half: pile === "low" ? "low" : "high", ...(board && { board }) };
@@ -130,7 +130,7 @@ export function sideOf(s: DealState, pot: number, pile: PotPile): Side {
 }
 
 /** Nothing of the pot is cut yet. */
-const whole = (s: DealState) => s.payouts.length === 0 || (s.step === "halve" && s.boardOn === null);
+const whole = (s: DealState) => s.payouts.length === 0 || s.step === "read" || s.step === "kill" || (s.step === "halve" && s.boardOn === null);
 /** The low half that lies beside its pot, once the pot is cut in two. */
 export const lowPile = (s: DealState) => (whole(s) || s.step === "halve" ? 0 : halves(nextParts(s.payouts))[1]);
 /** The bottom board's part. It takes the place of the pot only when it is cut in halves itself. */

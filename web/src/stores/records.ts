@@ -52,6 +52,8 @@ export interface DailyRecord {
 export interface PersistedV2 {
   lang: Lang | null;
   sound: boolean;
+  /** 3D dealing as at a real table: nothing is said that a dealer has to see. */
+  real: boolean;
   /** Keyed by recordKey(variant, drill), e.g. "plo/showdown". */
   records: Record<string, DrillRecord>;
   /** Keyed by dailyKey(date, mix), e.g. "2026-12-06/eightGame". Absent in states saved before Phase 7. */
@@ -171,6 +173,7 @@ export function migrateLegacy(raw: string | null): PersistedV2 | null {
   return {
     lang: state.lang === "ko" || state.lang === "en" ? state.lang : null,
     sound: typeof state.sound === "boolean" ? state.sound : true,
+    real: false,
     records,
     daily: {},
     game: null,
@@ -311,6 +314,7 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
   const out: Partial<PersistedState> = {};
   if (raw.lang === "ko" || raw.lang === "en" || raw.lang === null) out.lang = raw.lang;
   if (typeof raw.sound === "boolean") out.sound = raw.sound;
+  if (typeof raw.real === "boolean") out.real = raw.real;
   if (raw.theme === null || isThemeId(raw.theme)) out.theme = raw.theme;
   if (typeof raw.game === "string" && /^\w{1,24}$/.test(raw.game)) out.game = raw.game;
   if (isScoreMap(raw.players)) {
