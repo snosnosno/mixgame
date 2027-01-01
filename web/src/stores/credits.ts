@@ -44,6 +44,8 @@ interface CreditsStore {
   link: () => Promise<CreditResult & { linked?: "new" | "existing" }>;
   /** Logs out and starts a fresh anonymous account on this device. */
   signOut: () => Promise<void>;
+  /** Deletes the member's account on the server, then goes on like signOut. `giveUp`: with what was bought and is left. */
+  withdraw: (giveUp: boolean) => Promise<CreditResult>;
   /** The token calls go with: the member's access token, or the anonymous one. */
   currentToken: () => Promise<string | null>;
 }
@@ -218,6 +220,18 @@ export const useCredits = create<CreditsStore>()(
           await (await auth()).signOut().catch(() => undefined);
           set({ member: null, token: null, accountId: null, entries: [] });
           await get().init();
+        },
+
+        withdraw: async (giveUp) => {
+          const jwt = await accessToken().catch(() => null);
+          if (!jwt) return { ok: false, error: "badLogin" };
+          try {
+            await api.deleteAccount(jwt, giveUp);
+          } catch (e) {
+            return fail(e);
+          }
+          await get().signOut();
+          return { ok: true };
         },
 
         restore: async (token) => {

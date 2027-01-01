@@ -41,6 +41,17 @@ export interface Refund {
   at: string;
 }
 
+/** A problem waiting for the operator (alerts.ts). */
+export interface Alert {
+  kind: string;
+  count: number;
+  detail: string;
+  firstAt: string;
+  lastAt: string;
+}
+
+type Row = Record<string, unknown>;
+
 /** One Korean day on the operator page. */
 export interface DayStats {
   day: string;
@@ -131,7 +142,7 @@ export class Store {
     await this.db.batch([
       this.db.prepare("UPDATE accounts SET token_hash = ? WHERE id = ?").bind(`deleted:${id}`, id),
       this.db.prepare("DELETE FROM ledger WHERE account_id = ?").bind(id),
-      // Logging in stops reaching this account; the Supabase user is removed in Supabase's dashboard.
+      // Logging in stops reaching this account. The Supabase user goes too when the member withdraws (withdraw.ts).
       this.db.prepare("DELETE FROM members WHERE account_id = ?").bind(id),
     ]);
   }
@@ -248,6 +259,37 @@ export class Store {
     for (const row of rows.flat())
       days.set(row.day, { ...(days.get(row.day) ?? { day: row.day, orders: 0, sales: 0, refunds: 0, earned: 0, spent: 0, plays: 0, ads: 0, accounts: 0 }), ...row });
     return [...days.values()].sort((a, b) => b.day.localeCompare(a.day));
+  }
+
+  /** Counts a problem. One that had been quiet for a day starts again from 1. */
+  async addAlert(kind: string, detail: string, at: string) {
+    await this.db
+      .prepare(
+        `INSERT INTO alerts (kind, count, detail, first_at, last_at) VALUES (?1, 1, ?2, ?3, ?3)
+         ON CONFLICT (kind) DO UPDATE SET detail = ?2, last_at = ?3,
+           count = CASE WHEN julianday(?3) - julianday(last_at) > 1 THEN 1 ELSE count + 1 END,
+           first_at = CASE WHEN julianday(?3) - julianday(last_at) > 1 THEN ?3 ELSE first_at END`,
+      )
+      .bind(kind, detail, at)
+      .run();
+  }
+
+  alerts(): Promise<Alert[]> {
+    return this.all<Alert>("SELECT kind, count, detail, first_at AS firstAt, last_at AS lastAt FROM alerts ORDER BY last_at DESC");
+  }
+
+  async clearAlert(kind: string) {
+    await this.db.prepare("DELETE FROM alerts WHERE kind = ?").bind(kind).run();
+  }
+
+  /** Every payment and refund with all their columns, for the backup. Accounts without their token. */
+  async paymentRows(): Promise<{ accounts: Row[]; orders: Row[]; refunds: Row[] }> {
+    const [accounts, orders, refunds] = await Promise.all([
+      this.all<Row>("SELECT id, 'deleted:' || id AS token_hash, created_at FROM accounts WHERE id IN (SELECT account_id FROM orders WHERE status <> 'created') ORDER BY created_at, id"),
+      this.all<Row>("SELECT * FROM orders WHERE status <> 'created' ORDER BY created_at, order_id"),
+      this.all<Row>("SELECT refunds.* FROM refunds JOIN orders USING (order_id) WHERE orders.status <> 'created' ORDER BY at, ref"),
+    ]);
+    return { accounts, orders, refunds };
   }
 
   /** Bought credits players still hold: what the service owes. */

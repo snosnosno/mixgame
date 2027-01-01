@@ -7,10 +7,13 @@ import { productById } from "../../src/credits/catalog";
 import { earn, koreaToday, replay, spend, type Entry, type LedgerResult } from "../../src/credits/ledger";
 import { admin } from "./admin";
 import { adminPage } from "./adminPage";
+import { problems, raise } from "./alerts";
+import { backupPayments, type KvLike } from "./backup";
 import { bearer, body, error, json, str } from "./http";
 import { syncOrder, type PaymentContext } from "./payments";
 import { Store, type D1Like } from "./store";
 import { jwksFrom, verifyJwt, isJwt, type KeySource } from "./supabaseAuth";
+import { deleteLogin, heldBy } from "./withdraw";
 
 /** Cloudflare's rate limiting binding. */
 export interface RateLimiter {
@@ -31,8 +34,10 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   /** Supabase project URL (https://<ref>.supabase.co): members log in there (plan/adr/0008-member-login.md). Unset: no members, no purchases. */
   SUPABASE_URL?: string;
-  /** Supabase publishable (public) key, for keepSupabaseAwake. */
+  /** Supabase publishable (public) key, for keepSupabaseAwake and a member's withdrawal. */
   SUPABASE_PUBLISHABLE_KEY?: string;
+  /** Where the payment backups go (backup.ts). */
+  BACKUPS?: KvLike;
   /** New accounts per address: each one gets free rounds. */
   LIMIT_ACCOUNTS?: RateLimiter;
   /** Calls with a token, per address, before the token is looked up. Wide: a class shares one address. */
@@ -98,7 +103,9 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
     res = await route(req, env, deps);
   } catch (e) {
     // Answer with CORS headers, or the app would take a server fault for being offline.
-    console.error("request failed", new URL(req.url).pathname, e);
+    const { pathname } = new URL(req.url);
+    console.error("request failed", pathname, e);
+    await raise(new Store(env.DB), "server", `${pathname}: ${String(e)}`, (deps.now?.() ?? new Date()).toISOString());
     res = error("server", 500);
   }
   for (const [k, v] of Object.entries(headers)) res.headers.set(k, v);
@@ -119,6 +126,13 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   const payments: PaymentContext = { store, portone: env.PORTONE_API_SECRET?.trim() || null, allowTest: env.PORTONE_ALLOW_TEST === "1", at, fetcher };
 
   if (path === "/v1/health") return json({ ok: true });
+
+  // Read by .github/workflows/server-watch.yml, which tells the operator. Says only what kind of problem waits.
+  if (path === "/v1/status" && req.method === "GET") {
+    if (await over(env.LIMIT_API, `status:${ip}`)) return error("tooSoon", 429);
+    const found = problems(await store.alerts());
+    return json({ ok: found.length === 0, problems: found });
+  }
 
   if (path === "/v1/accounts" && post) {
     if (await over(env.LIMIT_ACCOUNTS, ip)) return error("tooSoon", 429);
@@ -174,6 +188,19 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const welcome = earn(await store.entries(accountId), "welcome", "", today, at);
     if (welcome.ok) await store.addEntries(accountId, welcome.entries);
     return json({ accountId, linked: "new" });
+  }
+
+  // A member withdraws. What was bought and is still left goes only when they say so (`giveUp`).
+  if (path === "/v1/account/delete" && post) {
+    if (!claims) return error("loginRequired", 403);
+    const { giveUp } = await body(req);
+    const held = accountId ? await heldBy(store, accountId, at) : null;
+    if (held && (held === "refundPending" || giveUp !== true)) return error(held, 409);
+    if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) throw new Error("withdrawal: supabase not configured");
+    // The login first: if it fails nothing has changed, and if our part fails the same call can be sent again.
+    await deleteLogin(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, token, fetcher);
+    if (accountId) await store.deleteAccount(accountId);
+    return json({ ok: true });
   }
 
   if (!accountId) return error("unauthorized", 401);
@@ -264,8 +291,28 @@ export async function keepSupabaseAwake(env: Env, fetcher: typeof fetch = fetch)
   if (!res.ok) throw new Error(`supabase keep-alive: ${res.status}`);
 }
 
+/** The cron's jobs. One failing does not stop the other; both leave a note for the operator, and the run shows as failed in Cloudflare. */
+export async function scheduled(env: Env, deps: Deps = {}): Promise<void> {
+  const now = (deps.now ?? (() => new Date()))();
+  const store = new Store(env.DB);
+  const failed: unknown[] = [];
+  for (const [kind, job] of [
+    ["supabase", () => keepSupabaseAwake(env, deps.fetcher)],
+    ["backup", () => backupPayments(store, env.BACKUPS, now)],
+  ] as const) {
+    try {
+      await job();
+      await store.clearAlert(kind);
+    } catch (e) {
+      failed.push(e);
+      await raise(store, kind, String(e), now.toISOString());
+    }
+  }
+  if (failed.length > 0) throw new AggregateError(failed, `scheduled: ${failed.map(String).join("; ")}`);
+}
+
 const worker = {
   fetch: (req: Request, env: Env) => handle(req, env),
-  scheduled: (_event: unknown, env: Env) => keepSupabaseAwake(env),
+  scheduled: (_event: unknown, env: Env) => scheduled(env),
 };
 export default worker;

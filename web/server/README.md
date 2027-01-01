@@ -10,6 +10,8 @@
 - `src/payments.ts`: 환불(크레딧을 먼저 잡고 취소 요청)
 - `src/admin.ts`, `src/adminPage.ts`: 운영자 API와 화면
 - `src/supabaseAuth.ts`: 회원 로그인 토큰(Supabase JWT, ES256/RS256)을 공개키(JWKS)로 검증 (`plan/adr/0008-member-login.md`)
+- `src/withdraw.ts`, `supabase/`: 회원 탈퇴와 Supabase에 한 번 적용하는 함수(`plan/adr/0012-launch-safety.md`)
+- `src/backup.ts`, `src/alerts.ts`: 결제 기록 백업과 운영자 알림
 - `migrations/`: 테이블. 적용한 파일은 고치지 않고 새 번호로 추가합니다
 - 테스트: `web/`에서 `npm test`(node:sqlite로 실제 마이그레이션을 실행하고, 포트원은 모킹)
 
@@ -17,9 +19,11 @@
 | 메서드 | 경로 | 인증 | 내용 |
 |---|---|---|---|
 | GET | `/v1/health` | - | 상태 확인 |
+| GET | `/v1/status` | - | 확인할 문제가 있는지 `{ok, problems}`. 종류만 답합니다(`payment`, `portone`, `server`, `backup`, `supabase`) |
 | POST | `/v1/accounts` | - | 익명 계정 생성(환영 크레딧은 가입할 때) → `{accountId, token, entries}` |
 | GET | `/v1/state` | Bearer 토큰 | `{accountId, member, entries}`. `member`는 회원이면 `{email}`, 아니면 `null` |
 | POST | `/v1/auth/link` | Bearer 익명 토큰 + `X-Supabase-Token` | 로그인한 Supabase 사용자를 이 기기의 익명 계정에 연결(`linked: "new"`, 익명 토큰은 무효가 되고 환영 크레딧 30을 한 번 줌)하거나, 이미 연결된 계정을 알려 줍니다(`"existing"`). 새로 연결하려면 토큰의 `user_metadata.agreed_at`(가입 동의)이 있어야 합니다 |
+| POST | `/v1/account/delete` | Bearer 회원 토큰 | `{giveUp?}` 회원 탈퇴. Supabase 로그인, 회원 정보, 원장을 지웁니다(주문·환불 기록은 보관). 산 것이 남아 있으면 `hasPaidCredits`·`hasPurchase`로 거절하고 `giveUp: true`면 지웁니다. 처리 중인 환불이 있으면 `refundPending` |
 | POST | `/v1/earn` | Bearer 토큰 | `{source, key}` 보상 적립(규칙·상한은 서버가 판정) |
 | POST | `/v1/spend` | Bearer 토큰 | `{sink: "play" 또는 "untimed", target: 판 ID}` 한 판 시작. 이용권 → 오늘 무료 판(한국 날짜로 3판) → 1크레딧(`untimed`는 2) 순서로 내고, 같은 판 ID는 한 번만 셉니다 |
 | POST | `/v1/orders` | Bearer 회원 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 회원이 아니면 `403 loginRequired` |
@@ -28,11 +32,13 @@
 | POST | `/v1/webhooks/portone` | - | 포트원 웹훅. 본문은 믿지 않고 주문 번호로 포트원에 조회해 맞춥니다 |
 | POST | `/v1/admin/sync` | Bearer ADMIN_TOKEN | `{orderId}` 주문을 포트원의 결제 상태와 맞추기 → `{result}` |
 | GET | `/admin` | - | 운영자 화면(토큰은 화면에서 입력) |
-| POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문 |
+| POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문, 확인할 문제 |
+| POST | `/v1/admin/clear-alert` | Bearer ADMIN_TOKEN | `{kind}` 확인한 문제 지우기 |
+| POST | `/v1/admin/export` | Bearer ADMIN_TOKEN | 백업과 같은 결제 기록 SQL `{name, sql}` |
 | POST | `/v1/admin/visits` | Bearer ADMIN_TOKEN | `{days?}` GoatCounter에서 읽은 조회·유입·인기 페이지·이벤트·방문 환경 합계. 키가 없으면 `visitsOff` |
 | POST | `/v1/admin/account` | Bearer ADMIN_TOKEN | `{q}` 계정 번호, 회원 이메일 또는 주문 번호로 잔액·주문·내역 조회 |
 | POST | `/v1/admin/refund` | Bearer ADMIN_TOKEN | `{orderId, reason?}` 크레딧 팩: 크레딧을 먼저 회수하고 남은 충전분 비율로 포트원 취소. 이용권: 0크레딧 `refund` 항목을 넣어 효과를 멈추고(대기 중에도 멈춤) 환불 규정의 금액으로 포트원 취소 |
-| POST | `/v1/admin/delete-account` | Bearer ADMIN_TOKEN | `{accountId}` 크레딧 내역 삭제(주문·환불 기록은 보관). 충전 크레딧이나 대기 중인 환불이 있으면 `hasPaidCredits`, 이용 중인 이용권이 있으면 `hasPurchase`로 거절 |
+| POST | `/v1/admin/delete-account` | Bearer ADMIN_TOKEN | `{accountId}` 크레딧 내역 삭제(주문·환불 기록은 보관). 충전 크레딧이나 대기 중인 환불이 있으면 `hasPaidCredits`, 기간이 남은 이용권이나 스킨이 있으면 `hasPurchase`로 거절 |
 | POST | `/v1/admin/grant` | Bearer ADMIN_TOKEN | `{accountId, ref, credits}` 수동 지급(오류 신고 보상 등, 1~1000. 같은 ref는 한 번만) |
 
 ## 배포 순서
@@ -49,6 +55,8 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 ```
 
 서버 코드를 고쳐 다시 배포할 때는 `d1 migrations apply`를 먼저 실행합니다.
+
+회원 탈퇴는 `supabase/0001_delete_own_account.sql`을 Supabase 프로젝트의 SQL Editor에서 한 번 실행해야 됩니다. 결제 백업을 담는 KV(`BACKUPS`)는 첫 배포 때 저절로 생기고, 다음 배포부터는 Worker에 연결된 것을 그대로 씁니다.
 
 시크릿 키와 ADMIN_TOKEN은 저장소나 앱 코드에 넣지 않습니다. 앱 빌드 설정은 GitHub 저장소의 Actions **Variables**에 넣습니다(배포 워크플로가 읽음, `web/DEPLOY.md`):
 
@@ -89,6 +97,13 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 - **환불**: 문의 메일의 주문 번호(`dm_…`)로 찾아 "환불"을 누릅니다. 크레딧 팩은 남은 충전 크레딧만큼, 이용권은 환불 규정(ADR-0007 §8)의 금액만큼 계산해 포트원 취소까지 한 번에 합니다.
   - 이용권은 크레딧이 없으므로 원장에 0크레딧 `refund` 항목을 넣어 그 이용권 기간을 멈춥니다. 환불이 대기(`pending`) 중일 때도 이미 멈춰 있습니다. 앞 이용권을 환불하면 뒤에 이어 붙인 이용권은 그 환불 시각부터 이어집니다.
   - 포트원 콘솔에서 직접 취소하면 웹훅으로 크레딧이 회수됩니다.
-- **삭제 요청**: 계정 번호(`a_…`)로 찾아 "계정 삭제"를 누릅니다. 충전 크레딧이 남아 있으면 먼저 환불합니다. 이용 중인 이용권이 있어도 삭제가 거절되므로(`hasPurchase`) 먼저 환불합니다.
+- **확인할 문제**: 운영자 화면 맨 위에 나옵니다. `.github/workflows/server-watch.yml`이 30분마다 `/v1/status`를 읽어 문제가 있거나 서버가 답하지 않으면 GitHub 이슈를 열고 저장소 주인에게 맡깁니다(GitHub가 메일을 보냄). 화면에서 "확인했음"을 누르면 이슈도 닫힙니다. 저장소에 60일 동안 커밋이 없으면 GitHub가 예약 실행을 끄므로 Actions 화면에서 다시 켭니다.
+- **결제 기록 백업**: 4시간마다 결제와 환불을 KV `BACKUPS`에 저장합니다(`payments/daily/<날짜>.sql` 90일, `payments/monthly/<달>.sql` 5년). 운영자 화면의 "결제 기록 내려받기"로 같은 파일을 받습니다. 7일 안의 사고는 D1 Time Travel이 먼저입니다(`npx wrangler d1 time-travel restore`). 백업으로 되살릴 때는 아래 명령을 씁니다. 없는 행만 채우고 있는 행은 바꾸지 않습니다.
+  ```bash
+  npx wrangler kv key get "payments/daily/2027-01-01.sql" --binding BACKUPS --remote -c server/wrangler.jsonc > payments.sql
+  npx wrangler d1 execute dealer-master-credits --remote -c server/wrangler.jsonc --file payments.sql
+  ```
+  KV의 id가 `wrangler.jsonc`에 없으면 `--binding BACKUPS` 대신 `npx wrangler kv namespace list`에서 찾은 `--namespace-id <id>`를 씁니다.
+- **삭제 요청**: 회원은 상점의 로그인 칸에서 직접 탈퇴합니다. 대신 지워 달라고 하면 계정 번호(`a_…`)로 찾아 "계정 삭제"를 누릅니다. 충전 크레딧이 남아 있으면 먼저 환불합니다. 기간이 남은 이용권이나 스킨이 있어도 삭제가 거절되므로(`hasPurchase`) 먼저 환불합니다. 회원의 로그인 계정은 Supabase 대시보드(Authentication → Users)에서 따로 지웁니다.
 - **원장 조회(직접)**: `npx wrangler d1 execute dealer-master-credits --remote -c server/wrangler.jsonc --command "SELECT * FROM ledger WHERE account_id='a_…'"`
 - **가격·보상 변경**: `src/credits/catalog.ts` 한 곳만 바꾸고 앱과 서버를 함께 배포합니다. 서버가 먼저 나가야 옛 앱이 새 가격으로 주문해도 문제가 없습니다(가격은 언제나 서버 기준).

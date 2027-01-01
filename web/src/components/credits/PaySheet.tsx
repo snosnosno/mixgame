@@ -168,6 +168,7 @@ export function PaySheet({ product, onClose, onWindowClosed }: { product: Produc
             {t("storeTerms")}
           </Link>
         </p>
+        <p className="text-xs leading-snug text-felt-950/75">{t("payMinor")}</p>
       </form>
     </ExplainSheet>
   );

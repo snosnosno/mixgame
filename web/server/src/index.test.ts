@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { productById, type SkinId } from "../../src/credits/catalog";
 import { replay, skinUntil, type Entry } from "../../src/credits/ledger";
 import { koreaToday } from "../../src/credits/ledger";
-import { handle, keepSupabaseAwake, type Env } from "./index";
+import { handle, keepSupabaseAwake, scheduled, type Env } from "./index";
 import type { D1Like, D1Statement } from "./store";
 
 // node:sqlite (Node 22) runs the real migration, so the SQL is tested too. Typed loosely: @types/node 20 has no types for it.
@@ -170,6 +170,160 @@ describe("supabase keep-alive", () => {
     expect(calls[0]).toMatchObject({ url: `${SUPABASE}/rest/v1/cases?select=id&limit=1`, headers: { apikey: "sb_publishable_x" } });
     respond = () => new Response("", { status: 503 });
     await expect(keepSupabaseAwake(env, fetcher)).rejects.toThrow("503");
+  });
+});
+
+describe("withdrawal", () => {
+  const RPC = `${SUPABASE}/rest/v1/rpc/delete_own_account`;
+  const withdraw = (token: string, body: unknown = {}) => call("POST", "/v1/account/delete", { token, body });
+  let login: () => Response;
+  beforeEach(() => {
+    env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_x";
+    login = () => new Response(null, { status: 204 });
+    const other = respond;
+    respond = (...a) => (a[0] === RPC ? login() : other(...a));
+  });
+
+  it("deletes the login with the member's own token, then the account; sending it again is fine", async () => {
+    const m = await newMember();
+    expect((await withdraw(m.token)).json).toEqual({ ok: true });
+    expect(calls.at(-1)).toMatchObject({ url: RPC, headers: { apikey: "sb_publishable_x", Authorization: `Bearer ${m.token}` } });
+    expect((await call("GET", "/v1/state", { token: m.token })).status).toBe(401);
+    expect((await call("POST", "/v1/admin/account", { admin: true, body: { q: m.id } })).json).toMatchObject({ account: { deleted: true }, member: null, entries: [] });
+    expect((await withdraw(m.token)).json).toEqual({ ok: true });
+  });
+  it("needs a login: an anonymous account or a forged token deletes nothing", async () => {
+    const a = await newAccount();
+    expect((await withdraw(a.token)).status).toBe(403);
+    expect((await withdraw("a.b.c")).status).toBe(403);
+    expect((await call("GET", "/v1/state", { token: a.token })).status).toBe(200);
+    expect(calls.filter((c) => c.url === RPC)).toHaveLength(0);
+  });
+  it("keeps everything when Supabase does not delete the login", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const m = await newMember();
+    login = () => new Response("", { status: 503 });
+    expect((await withdraw(m.token)).status).toBe(500);
+    expect((await call("GET", "/v1/state", { token: m.token })).status).toBe(200);
+  });
+  it("bought credits, a running pass or a running skin go only when given up; orders stay", async () => {
+    for (const [product, price, held] of [["c100", 3900, "hasPaidCredits"], ["pass30", 6900, "hasPurchase"]] as const) {
+      const b = await buyer(product, price);
+      expect((await withdraw(b.token)).json.error).toBe(held);
+      expect((await call("GET", "/v1/state", { token: b.token })).status).toBe(200);
+      expect((await withdraw(b.token, { giveUp: true })).status).toBe(200);
+      expect((await call("POST", "/v1/admin/account", { admin: true, body: { q: b.orderId } })).json).toMatchObject({ account: { deleted: true }, orders: [{ orderId: b.orderId }] });
+    }
+    const skin = productById("midnight-owl-7")!;
+    const s = await buyer(skin.id, skin.price);
+    await env.DB.prepare("UPDATE ledger SET delta = 0 WHERE account_id = ?").bind(s.id).run();
+    expect((await withdraw(s.token)).json.error).toBe("hasPurchase");
+    expect((await call("POST", "/v1/admin/delete-account", { admin: true, body: { accountId: s.id } })).json.error).toBe("hasPurchase");
+  });
+  it("waits for a refund that is still on its way, even when given up", async () => {
+    const b = await buyer();
+    await env.DB.prepare("INSERT INTO refunds (ref, order_id, credits, amount, reason, status, at) VALUES (?, ?, 100, 3900, 'x', 'pending', ?)").bind(`${b.orderId}:0`, b.orderId, now.toISOString()).run();
+    expect((await withdraw(b.token, { giveUp: true })).json.error).toBe("refundPending");
+  });
+});
+
+describe("alerts", () => {
+  const status = async () => (await call("GET", "/v1/status")).json;
+  const LIVE = { ok: true, problems: [] };
+  beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
+
+  it("a live payment that does not match its order is reported at once, a test one is not, and the operator clears it", async () => {
+    const m = await newMember();
+    const orderId = (await order(m.token)).json.orderId as string;
+    pay(orderId, { channel: "TEST" });
+    await confirm(m.token, orderId);
+    expect(await status()).toEqual(LIVE);
+    pay(orderId, { total: 100 });
+    await confirm(m.token, orderId);
+    expect(await status()).toEqual({ ok: false, problems: ["payment"] });
+    const { alerts } = (await call("POST", "/v1/admin/stats", { admin: true })).json as { alerts: { kind: string; detail: string }[] };
+    expect(alerts).toMatchObject([{ kind: "payment", count: 1 }]);
+    expect(alerts[0].detail).toContain(orderId);
+    await call("POST", "/v1/admin/clear-alert", { admin: true, body: { kind: "payment" } });
+    expect(await status()).toEqual(LIVE);
+  });
+  it("a refused PortOne key is reported at once, a lost answer only the third time within a day", async () => {
+    const m = await newMember();
+    const orderId = (await order(m.token)).json.orderId as string;
+    respond = () => new Response("{}", { status: 503 });
+    await confirm(m.token, orderId);
+    await confirm(m.token, orderId);
+    now = new Date(now.getTime() + 2 * 86_400_000); // the earlier two are old by now
+    const token = await supabaseToken(m.sub);
+    await confirm(token, orderId);
+    await confirm(token, orderId);
+    expect(await status()).toEqual(LIVE);
+    await confirm(token, orderId);
+    expect(await status()).toEqual({ ok: false, problems: ["portone"] });
+    respond = () => new Response("{}", { status: 401 });
+    await confirm(token, orderId);
+    expect(((await status()).problems as string[]).sort()).toEqual(["payment", "portone"]);
+  });
+  it("a payment that arrives after the withdrawal is reported", async () => {
+    const m = await newMember();
+    const orderId = (await order(m.token)).json.orderId as string;
+    await call("POST", "/v1/admin/delete-account", { admin: true, body: { accountId: m.id } });
+    pay(orderId);
+    await webhook(orderId);
+    expect(await status()).toEqual({ ok: false, problems: ["payment"] });
+  });
+  it("server faults are reported once they repeat", async () => {
+    env.SUPABASE_PUBLISHABLE_KEY = undefined;
+    const m = await newMember();
+    for (let i = 0; i < 3; i++) {
+      expect(await status()).toEqual(LIVE);
+      expect((await call("POST", "/v1/account/delete", { token: m.token })).status).toBe(500);
+    }
+    expect(await status()).toEqual({ ok: false, problems: ["server"] });
+  });
+});
+
+describe("payment backup", () => {
+  const saved = new Map<string, { sql: string; ttl?: number }>();
+  const run = () => scheduled(env, { now: () => now, fetcher: async () => new Response("[]") });
+  const rows = async (db: D1Like, table: string) => (await db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results.map((r) => ({ ...r }));
+  beforeEach(() => {
+    saved.clear();
+    env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_x";
+    env.BACKUPS = { put: async (k, sql, o) => void saved.set(k, { sql, ttl: o?.expirationTtl }) };
+  });
+
+  it("the daily and monthly copies bring every payment and refund back into an empty database, without personal data", async () => {
+    const a = await buyer();
+    const b = await passHolder();
+    await order(b.token); // never paid: not kept
+    await call("POST", "/v1/admin/refund", { admin: true, body: { orderId: a.orderId, reason: "it's a 'test'; DROP TABLE orders; --" } });
+    now = new Date("2026-12-31T15:30:00Z"); // January 1st in Korea
+    await run();
+    expect([...saved.keys()]).toEqual(["payments/daily/2027-01-01.sql", "payments/monthly/2027-01.sql"]);
+    const { sql } = saved.get("payments/daily/2027-01-01.sql")!;
+    expect(sql).not.toContain("@");
+    const fresh = sqliteD1();
+    // D1 runs a file statement by statement: each line is one.
+    for (let i = 0; i < 2; i++) for (const line of sql.split("\n").filter((l) => l.startsWith("INSERT"))) await fresh.prepare(line).run();
+    const paid = (await rows(env.DB, "orders")).filter((o) => o.status !== "created");
+    expect(paid).toHaveLength(2);
+    expect(await rows(fresh, "orders")).toEqual(paid);
+    expect(await rows(fresh, "refunds")).toEqual(await rows(env.DB, "refunds"));
+    // A copy never brings a login token along.
+    expect((await rows(fresh, "accounts")).every((x) => String(x.token_hash).startsWith("deleted:"))).toBe(true);
+    expect((await call("POST", "/v1/admin/export", { admin: true })).json).toMatchObject({ name: "dealer-master-payments-2027-01-01.sql", sql });
+    expect((await call("POST", "/v1/admin/export", { token: b.token })).status).toBe(401);
+  });
+  it("a failed backup is reported until one succeeds, and does not stop the Supabase call", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const good = env.BACKUPS;
+    env.BACKUPS = undefined;
+    await expect(run()).rejects.toThrow("BACKUPS");
+    expect((await call("GET", "/v1/status")).json).toEqual({ ok: false, problems: ["backup"] });
+    env.BACKUPS = good;
+    await run();
+    expect((await call("GET", "/v1/status")).json).toEqual({ ok: true, problems: [] });
   });
 });
 
