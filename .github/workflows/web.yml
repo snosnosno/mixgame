@@ -54,19 +54,19 @@ jobs:
           name: web-out
           path: web/out
           retention-days: 30
-      # The same build with credits on, for the payment provider's review site while the live site stays free
+      # The same build with credits and a test payment window on, for the payment provider's review site
       # (deployed by hand to the Pages branch "review": plan/LAUNCH_CHECKLIST.md). Main only, to keep PRs quick.
       - if: github.event_name == 'push'
         run: npm run build
-        env: # *public-env with credits forced on (Actions has no YAML merge keys)
+        env: # *public-env with credits and test payments forced on (Actions has no YAML merge keys)
           NEXT_PUBLIC_CREDITS_ENABLED: "1"
           NEXT_PUBLIC_CREDITS_FROM: ${{ vars.NEXT_PUBLIC_CREDITS_FROM }}
           NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
-          NEXT_PUBLIC_PAYMENT_PROVIDER: ${{ vars.NEXT_PUBLIC_PAYMENT_PROVIDER }}
-          NEXT_PUBLIC_PORTONE_STORE_ID: ${{ vars.NEXT_PUBLIC_PORTONE_STORE_ID }}
-          NEXT_PUBLIC_PORTONE_CHANNEL_KEY: ${{ vars.NEXT_PUBLIC_PORTONE_CHANNEL_KEY }}
-          NEXT_PUBLIC_PORTONE_METHODS: ${{ vars.NEXT_PUBLIC_PORTONE_METHODS }}
-          NEXT_PUBLIC_PORTONE_TEST: ${{ vars.NEXT_PUBLIC_PORTONE_TEST }}
+          NEXT_PUBLIC_PAYMENT_PROVIDER: portone
+          NEXT_PUBLIC_PORTONE_STORE_ID: store-29ac63ad-0353-4724-a129-f809257aee00
+          NEXT_PUBLIC_PORTONE_CHANNEL_KEY: channel-key-6eaadabc-82b5-4171-9c05-045fb0423b10 # KICC test channel: no money moves, and the live server refuses it
+          NEXT_PUBLIC_PORTONE_METHODS: card,kakaopay,naverpay,tosspay
+          NEXT_PUBLIC_PORTONE_TEST: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_ADFIT_UNIT: ${{ vars.NEXT_PUBLIC_ADFIT_UNIT }}
