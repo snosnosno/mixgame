@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, AD_GAP_MS, EARN, FREE_PLAYS, PRODUCTS } from "@/credits/catalog";
+import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, PRODUCTS, type RoundSink } from "@/credits/catalog";
 import type { Buyer } from "@/credits/client";
 import type { PayMethod } from "@/credits/payMethods";
 import { CREDITS_ENABLED } from "@/credits/enabled";
@@ -90,10 +90,10 @@ export function CreditChip() {
   );
 }
 
-/** What the next round costs, next to the start button: pass, free rounds left, a credit, or nothing left. */
-export function PlayCost({ today }: { today: string | null }) {
+/** What the next round costs, next to the start button: pass, free rounds left, credits, or nothing left. */
+export function PlayCost({ today, sink = "play" }: { today: string | null; sink?: RoundSink }) {
   const { lang, t } = useI18n();
-  const access = useAccess(today);
+  const access = useAccess(today, sink);
   const freeLeft = useFreePlaysLeft(today);
   const { total, passUntil } = useCreditState();
   if (access === "pass" && passUntil) {
@@ -101,7 +101,8 @@ export function PlayCost({ today }: { today: string | null }) {
     return <p className="tabular text-sm font-bold text-gold-200">{t("playPass").replace("{date}", date)}</p>;
   }
   if (access === "freePlay") return <p className="tabular text-sm font-bold text-gold-200">{t("playFree").replace("{n}", String(freeLeft))}</p>;
-  if (access === "credit") return <p className="tabular text-sm font-bold text-gold-200">{t("playCredit").replace("{n}", String(total))}</p>;
+  // Too few credits for this kind of round still shows its price.
+  if (access === "credit" || (access === "locked" && total > 0)) return <p className="tabular text-sm font-bold text-gold-200">{t(COSTS[sink] === 1 ? "playCredit" : "playCredits").replace("{cost}", String(COSTS[sink])).replace("{n}", String(total))}</p>;
   if (access === "locked") return <p className="text-sm font-bold text-white/70">{t("lockOutTitle")}</p>;
   return null;
 }
@@ -235,7 +236,7 @@ const AD_MESSAGE: Record<Exclude<RewardedOutcome, "granted">, MessageKey> = {
 };
 
 /**
- * "Watch an ad for three more rounds" (Google Ad Manager rewarded ad). Only where the player chooses it: the
+ * "Watch an ad for three credits" (Google Ad Manager rewarded ad). Only where the player chooses it: the
  * store, the lock screen and the results, never during a practice. Hidden while rounds cost nothing
  * anyway: a pass runs or today's free rounds are not used up. `quiet`: gone once
  * today's ads are used up (results).

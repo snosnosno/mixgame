@@ -118,6 +118,7 @@ export function Home({ version }: { version: string }) {
   const saved = useSettings((s) => s.game);
   const game = isGame(saved) ? saved : FIRST_GAME;
   const today = useCreditToday();
+  const untimed = useSettings((s) => s.untimed);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -162,7 +163,7 @@ export function Home({ version }: { version: string }) {
                 <h2 id="drills-title" className="eyebrow">
                   {t("homeDrills")}
                 </h2>
-                <PlayCost today={today} />
+                <PlayCost today={today} sink={untimed ? "untimed" : "play"} />
               </div>
               <Drills game={game} />
             </section>

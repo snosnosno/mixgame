@@ -17,6 +17,7 @@ interface SettingsState extends PersistedV2 {
   setShortDeck: (ranking: ShortDeckRanking | null) => void;
   setSound: (on: boolean) => void;
   setReal: (on: boolean) => void;
+  setUntimed: (on: boolean) => void;
   /** The picked table theme; useActiveTheme says whether it is owned. */
   theme: ThemeId | null;
   setTheme: (theme: ThemeId | null) => void;
@@ -28,7 +29,7 @@ interface SettingsState extends PersistedV2 {
   setGame: (game: string) => void;
   setPlayers: (what: PlayersFor, n: number) => void;
   /** Records a finished drill; returns true when it is a new best for that player count. */
-  submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number }) => boolean;
+  submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; untimed?: boolean }) => boolean;
   /** Records a finished daily mix run; returns true when it is the best of that date and rotation. */
   submitDaily: (run: { date: string; mix: string; score: number; total: number; ms: number }) => boolean;
 }
@@ -46,6 +47,8 @@ export const useSettings = create<SettingsState>()(
       setSound: (sound) => set({ sound }),
       real: false,
       setReal: (real) => set({ real }),
+      untimed: false,
+      setUntimed: (untimed) => set({ untimed }),
       theme: null,
       setTheme: (theme) => set({ theme }),
       cardSkin: null,
@@ -77,7 +80,7 @@ export const useSettings = create<SettingsState>()(
       skipHydration: true,
       // Saved data is untrusted input (hand edits, old bugs): keep only well-formed fields.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
-      partialize: ({ lang, sound, real, theme, cardSkin, avatar, game, players, records, daily, houseRules }) => ({ lang, sound, real, theme, cardSkin, avatar, game, players, records, daily, houseRules }),
+      partialize: ({ lang, sound, real, untimed, theme, cardSkin, avatar, game, players, records, daily, houseRules }) => ({ lang, sound, real, untimed, theme, cardSkin, avatar, game, players, records, daily, houseRules }),
     },
   ),
 );

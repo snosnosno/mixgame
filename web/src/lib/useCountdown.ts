@@ -6,7 +6,7 @@ export const GAME_SECONDS = 60;
 
 /**
  * Counts down once per second while `running`. Calls onEnd once when it reaches zero.
- * `reset()` restores the full time.
+ * `reset()` restores the full time, or sets what was left. A page nobody sees (a phone call, another app) keeps its time.
  */
 export function useCountdown(running: boolean, onEnd: () => void, seconds = GAME_SECONDS) {
   const [remaining, setRemaining] = useState(seconds);
@@ -17,7 +17,7 @@ export function useCountdown(running: boolean, onEnd: () => void, seconds = GAME
 
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => setRemaining((r) => Math.max(0, r - 1)), 1000);
+    const id = setInterval(() => !document.hidden && setRemaining((r) => Math.max(0, r - 1)), 1000);
     return () => clearInterval(id);
   }, [running]);
 
@@ -26,5 +26,5 @@ export function useCountdown(running: boolean, onEnd: () => void, seconds = GAME
     if (running && remaining === 0) endRef.current();
   }, [running, remaining]);
 
-  return { remaining, reset: () => setRemaining(seconds) };
+  return { remaining, reset: (left = seconds) => setRemaining(left) };
 }

@@ -11,6 +11,7 @@ export function GameOverPanel({
   attempts,
   highScore,
   isNewHigh,
+  untimed,
   onPlayAgain,
   busy = false,
   onReview,
@@ -21,6 +22,8 @@ export function GameOverPanel({
   attempts: number;
   highScore: number;
   isNewHigh: boolean;
+  /** A round without the clock: how many questions were right, in place of the best score. */
+  untimed?: { right: number; questions: number };
   onPlayAgain: () => void;
   /** The next round is being started (paid for): "play again" waits. */
   busy?: boolean;
@@ -36,7 +39,7 @@ export function GameOverPanel({
   return (
     <div className="panel mx-auto mt-6 flex w-full max-w-sm animate-pop flex-col items-center gap-4 px-6 pb-6 pt-7 text-center">
       {avatar && <Avatar id={avatar} className="-mb-2 h-20 w-20" />}
-      <p className="eyebrow">{t("gameOver")}</p>
+      <p className="eyebrow">{t(untimed ? "untimedOver" : "gameOver")}</p>
       <div>
         <div className="tabular text-6xl font-black leading-none tracking-tight text-gold-300 drop-shadow">{score}</div>
         <div className="mt-1 text-sm text-white/60">{t("finalScore")}</div>
@@ -50,8 +53,8 @@ export function GameOverPanel({
           <dd className="tabular mt-1 text-2xl font-extrabold">{accuracy}%</dd>
         </div>
         <div>
-          <dt className="eyebrow">{t("highScore")}</dt>
-          <dd className="tabular mt-1 text-2xl font-extrabold">{highScore}</dd>
+          <dt className="eyebrow">{t(untimed ? "untimedRight" : "highScore")}</dt>
+          <dd className="tabular mt-1 text-2xl font-extrabold">{untimed ? `${untimed.right}/${untimed.questions}` : highScore}</dd>
         </div>
       </dl>
       {children}
@@ -67,7 +70,7 @@ export function GameOverPanel({
       </div>
       {onSetup && (
         <button type="button" className="-my-1 min-h-11 px-3 text-sm font-bold text-white/75 underline underline-offset-4 hover:text-white" disabled={busy} onClick={onSetup}>
-          {t("dealSetup")}
+          {t("drillSetup")}
         </button>
       )}
     </div>

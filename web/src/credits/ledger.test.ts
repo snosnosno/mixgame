@@ -28,7 +28,7 @@ describe("catalogue", () => {
       ["royal-fox", "skin", 30, 1900],
       ["royal-set", "skin", 135, 7900],
     ]);
-    expect(COSTS).toEqual({ play: 1, theme: 50 });
+    expect(COSTS).toEqual({ play: 1, untimed: 2, theme: 50 });
     expect(EARN).toEqual({ welcome: 30, daily: 3, ad: 3 });
     expect(catalog.REPORT_REWARD).toBe(20);
     expect(FREE_PLAYS).toBe(3);
@@ -119,6 +119,20 @@ describe("playing", () => {
     e = ok(e, spend(e, "play", "pa000003", T, AT));
     expect(spend(e, "play", "pa000003", T, AT)).toEqual({ ok: true, entries: [] });
   });
+  it("a round without the clock costs two credits; a free round covers it like any other", () => {
+    expect(spend([], "untimed", PID, T, AT)).toEqual({ ok: true, entries: [{ reason: "freePlay", ref: `${T}#${PID}`, kind: "free", delta: 0, at: AT }] });
+    let e: Entry[] = [{ reason: "ad", ref: `${T}#1`, kind: "free", delta: 1, at: AT }];
+    for (const id of ["pa000001", "pa000002", "pa000003"]) e = ok(e, spend(e, "play", id, T, AT));
+    expect([accessFor(e, T, AT), accessFor(e, T, AT, "untimed")]).toEqual(["credit", "locked"]);
+    expect(errorOf(spend(e, "untimed", PID, T, AT))).toBe("insufficient");
+    // Earned credits first, then bought ones.
+    e = [...e, purchaseEntry("o1", 1, AT)];
+    expect(accessFor(e, T, AT, "untimed")).toBe("credit");
+    e = ok(e, spend(e, "untimed", PID, T, AT));
+    expect(e.slice(-2).map((x) => [x.reason, x.kind, x.delta])).toEqual([["play", "free", -1], ["play", "paid", -1]]);
+    expect(replay(e).total).toBe(0);
+    expect(spend(e, "untimed", PID, T, AT)).toEqual({ ok: true, entries: [] });
+  });
   it("bad play ids and unknown sinks are refused", () => {
     expect(errorOf(spend([], "play", "x", T, AT))).toBe("badTarget");
     expect(errorOf(spend([], "play", "has space!", T, AT))).toBe("badTarget");
@@ -138,6 +152,7 @@ describe("passes", () => {
     expect(replay([P1, P2]).passUntil).toBe("2027-01-30T00:00:00.000Z");
     expect(accessFor([P1], T, "2026-12-30T23:59:59.000Z")).toBe("pass");
     expect(accessFor([P1], "2026-12-31", "2026-12-31T00:00:00.000Z")).toBe("freePlay");
+    expect(spend([P1], "untimed", "p1234567", T, AT)).toMatchObject({ ok: true, entries: [{ reason: "passPlay", delta: 0 }] });
     const e = ok([P1], spend([P1], "play", "p1234567", T, AT));
     expect(e.at(-1)).toMatchObject({ reason: "passPlay", ref: `${T}#p1234567@o1`, delta: 0 });
     expect(freePlaysLeft(e, T)).toBe(3);

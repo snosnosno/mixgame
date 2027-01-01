@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 
 /** How a practice works, over its table, the first time it is opened. The table waits until it is read. */
-export function FirstHint({ open, title, steps, note, onClose, children }: { open: boolean; title: string; steps: readonly string[]; note: string; onClose: () => void; children: ReactNode }) {
+export function FirstHint({ open, title, steps, note, extra, onClose, children }: { open: boolean; title: string; steps: readonly string[]; note: string; /** What can be picked before it begins. */ extra?: ReactNode; onClose: () => void; children: ReactNode }) {
   const { t } = useI18n();
   const id = useId();
   const under = useRef<HTMLDivElement>(null);
@@ -26,6 +26,7 @@ export function FirstHint({ open, title, steps, note, onClose, children }: { ope
           </h2>
           <Steps steps={steps} />
           <p className="break-keep text-[13px] leading-relaxed text-white/75">{note}</p>
+          {extra}
           <button type="button" autoFocus className="btn-primary w-full" onClick={onClose}>
             {t("hintGotIt")}
           </button>

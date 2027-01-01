@@ -27,7 +27,7 @@ const GPT = `(() => {
 })();`;
 
 const setAd = (page: Page, how: string) => page.evaluate((h) => void ((window as unknown as { __ad: string }).__ad = h), how);
-const adButton = (page: Page) => page.getByRole("button", { name: /광고 보고 3판 더 하기/ });
+const adButton = (page: Page) => page.getByRole("button", { name: /광고 보고 3크레딧 받기/ });
 const startButton = (page: Page) => page.getByRole("button", { name: "시작", exact: true });
 
 test("no ad while free rounds are left; after them one ad gives three rounds", async ({ page }) => {
@@ -50,7 +50,7 @@ test("no ad while free rounds are left; after them one ad gives three rounds", a
     if (i < 2) await expect(page.getByRole("button", { name: /^1번/ })).toBeVisible();
   }
   const lock = page.getByRole("region", { name: "잠김" });
-  await expect(lock.getByText("광고를 한 번 보면 3판을 더 할 수 있어요.", { exact: false })).toBeVisible();
+  await expect(lock.getByText("광고를 한 번 보면 3크레딧을 받아요.", { exact: false })).toBeVisible();
 
   await setAd(page, "closed");
   await adButton(page).click();

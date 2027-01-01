@@ -69,13 +69,54 @@ test("out of credits: the lock screen offers an ad and the store", async ({ page
   const lock = page.getByRole("region", { name: "잠김" });
   await expect(lock.getByRole("heading", { name: "오늘 무료 판을 다 썼어요" })).toBeVisible();
   await expect(startButton(page)).toHaveCount(0);
-  if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) await expect(lock.getByRole("button", { name: /광고 보고 3판 더 하기/ })).toBeVisible();
+  if (process.env.NEXT_PUBLIC_REWARDED_AD_UNIT) await expect(lock.getByRole("button", { name: /광고 보고 3크레딧 받기/ })).toBeVisible();
   else await expect(lock.getByText("광고")).toHaveCount(0);
   await expect(lock.getByRole("link", { name: "30일 이용권" })).toHaveAttribute("href", "/store/#pass");
   await expect(lock.getByRole("link", { name: /오늘의 믹스는 무료로 하기/ })).toHaveAttribute("href", "/daily/");
   await lock.getByRole("link", { name: "크레딧 사기" }).click();
   await expect(page).toHaveURL(/\/store\/#credits$/);
   await expect(page.locator("#credits")).toBeVisible();
+});
+
+test("a round left unfinished goes on at no cost, even with no credits left", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
+  }, seed(29, 3));
+  const plays = () => page.evaluate(() => JSON.parse(localStorage.getItem("mixgame-credits")!).state.entries.filter((e: { reason: string }) => e.reason === "play").length);
+  await startRound(page, "1크레딧 (잔액 1)");
+  await expect.poll(plays).toBe(2);
+  await page.goto(DRILL);
+  await expect(page.getByRole("region", { name: "잠김" })).toBeVisible();
+  await page.getByRole("button", { name: "이어서 하기" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  expect(await plays()).toBe(2);
+});
+
+test("without the clock a round costs two credits, and one credit left still starts a timed one", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
+  }, seed(27, 3));
+  const clock = page.getByRole("switch", { name: /시간 제한 없이/ });
+  await page.goto(DRILL);
+  await expect(page.getByText("1크레딧 (잔액 3)", { exact: true })).toBeVisible();
+  await clock.click();
+  await expect(page.getByText("2크레딧 (잔액 3)", { exact: true })).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem("mixgame-seen"));
+  await startButton(page).click();
+  // Paid as a round without the clock: how it works is shown, but the kind of round is settled.
+  await expect(page.getByRole("dialog").getByRole("button", { name: "알겠습니다" })).toBeVisible();
+  await expect(clock).toHaveCount(0);
+
+  await page.goto("/");
+  await expect(page.getByText("2크레딧 (잔액 1)", { exact: true })).toBeVisible();
+  await page.goto(DRILL);
+  await expect(startButton(page)).toBeDisabled();
+  await expect(page.getByText(/크레딧이 모자랍니다/)).toBeVisible();
+  await clock.click();
+  await expect(page.getByText("1크레딧 (잔액 1)", { exact: true })).toBeVisible();
+  await expect(startButton(page)).toBeEnabled();
 });
 
 test("missed questions are free: a player out of rounds can still review them, at no cost", async ({ page }) => {
@@ -138,7 +179,7 @@ test("store: two packs and the 30-day pass; buying needs the server", async ({ p
   await expect(page.getByText("사업자등록번호 107-37-40217", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "이용약관 · 환불 규정" }).last().click();
   await expect(page.getByRole("heading", { name: "청약철회 · 환불" })).toBeVisible();
-  await expect(page.getByText("을 시작할 때 1크레딧을 씁니다", { exact: false })).toBeVisible();
+  await expect(page.getByText("을 시작할 때 1크레딧을 쓰고, '시간 제한 없이 풀기'는 한 판에 2크레딧을 씁니다", { exact: false })).toBeVisible();
   await expect(page.getByText("30일 이용권: 결제 후 7일 안이고", { exact: false })).toBeVisible();
 });
 

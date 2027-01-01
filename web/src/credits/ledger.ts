@@ -3,7 +3,7 @@
  * replayed from it. The app (local mode) and the credits server run these same functions, so a rule
  * is written and tested once. Entries are never edited; a refund is a new negative entry.
  */
-import { AD_CAP, AD_GAP_MS, COSTS, CREDIT_WON, EARN, FREE_PLAYS, PASS_DAYS, REFUND_DAYS, isTableSkinId, productById, type EarnSource, type SkinId, type ThemeId } from "./catalog";
+import { AD_CAP, AD_GAP_MS, COSTS, CREDIT_WON, EARN, FREE_PLAYS, PASS_DAYS, REFUND_DAYS, isRoundSink, isTableSkinId, productById, type EarnSource, type RoundSink, type SkinId, type ThemeId } from "./catalog";
 
 /** Bought credits ("paid", refundable) are kept apart from earned ones ("free"). */
 export type CreditKind = "free" | "paid";
@@ -138,11 +138,11 @@ export function freePlaysLeft(entries: readonly Entry[], today: string): number 
   return Math.max(0, FREE_PLAYS - used);
 }
 
-/** How the next round would be paid: pass, then today's free rounds, then a credit. */
-export function accessFor(entries: readonly Entry[], today: string, at: string): Access {
+/** How the next round would be paid: pass, then today's free rounds, then credits. */
+export function accessFor(entries: readonly Entry[], today: string, at: string, sink: RoundSink = "play"): Access {
   if (activePass(entries, at)) return "pass";
   if (freePlaysLeft(entries, today) > 0) return "freePlay";
-  return replay(entries).total >= COSTS.play ? "credit" : "locked";
+  return replay(entries).total >= COSTS[sink] ? "credit" : "locked";
 }
 
 const THEME_ID = /^[a-z0-9-]{1,24}$/;
@@ -187,7 +187,7 @@ function buyTheme(entries: readonly Entry[], target: string, at: string): Ledger
 /** Starts a round. The same `playId` sent again is already paid for and adds nothing. */
 export function spend(entries: readonly Entry[], sink: string, playId: string, today: string, at: string): LedgerResult {
   if (sink === "theme") return buyTheme(entries, playId, at);
-  if (sink !== "play") return fail("unknownSink");
+  if (!isRoundSink(sink)) return fail("unknownSink");
   if (!isPlayId(playId)) return fail("badTarget");
   if (!DATE.test(today)) return fail("badKey");
   if (played(entries, playId)) return { ok: true, entries: [] };
@@ -196,7 +196,7 @@ export function spend(entries: readonly Entry[], sink: string, playId: string, t
   // The order of accessFor, with the pass looked up once.
   if (pass) return { ok: true, entries: [{ reason: "passPlay", ref: `${ref}@${pass.orderId}`, kind: "free", delta: 0, at }] };
   if (freePlaysLeft(entries, today) > 0) return { ok: true, entries: [{ reason: "freePlay", ref, kind: "free", delta: 0, at }] };
-  return charge(replay(entries), "play", ref, COSTS.play, at);
+  return charge(replay(entries), "play", ref, COSTS[sink], at);
 }
 
 /** Bought credits for a confirmed order (server only). */
