@@ -1,7 +1,9 @@
 import { refundFor, replay } from "../../src/credits/ledger";
+import { paymentsSql } from "./backup";
 import { bearer, body, error, json, sameText, str } from "./http";
 import { refundedWon, refundOrder, syncOrder, type PaymentContext } from "./payments";
 import { readVisits, VisitsError } from "./visits";
+import { heldBy } from "./withdraw";
 
 /** A short or missing token would be guessable: the operator API stays shut. */
 const allowed = (req: Request, token: string | undefined) => !!token && token.length >= 16 && sameText(bearer(req), token);
@@ -20,9 +22,17 @@ export async function admin(req: Request, token: string | undefined, path: strin
   const b = await body(req);
 
   if (path === "/v1/admin/stats") {
-    const [stats, unspentPaid, orders] = await Promise.all([store.stats(firstDay(today, b.days)), store.unspentPaid(), store.recentOrders(20)]);
-    return json({ days: stats, unspentPaid, orders });
+    const [stats, unspentPaid, orders, alerts] = await Promise.all([store.stats(firstDay(today, b.days)), store.unspentPaid(), store.recentOrders(20), store.alerts()]);
+    return json({ days: stats, unspentPaid, orders, alerts });
   }
+
+  if (path === "/v1/admin/clear-alert") {
+    await store.clearAlert(str(b.kind, 20));
+    return json({ ok: true });
+  }
+
+  // The same file as the daily backup, to keep a copy outside Cloudflare.
+  if (path === "/v1/admin/export") return json({ name: `dealer-master-payments-${today}.sql`, sql: await paymentsSql(store, at) });
 
   // Apart from the statistics: when GoatCounter is slow or down, sales and refunds still work.
   if (path === "/v1/admin/visits") {
@@ -82,14 +92,9 @@ export async function admin(req: Request, token: string | undefined, path: strin
   if (path === "/v1/admin/delete-account") {
     const account = await store.account(str(b.accountId, 40));
     if (!account || account.deleted) return error("notFound", 404);
-    // Bought credits must be refunded (or used) first: deleting would make them vanish. A pending
-    // refund holds credits that may still come back.
-    const [refunds, entries] = await Promise.all([store.refundsOf(account.id), store.entries(account.id)]);
-    const pending = refunds.some((r) => r.status === "pending");
-    if (pending || replay(entries).paid > 0) return error("hasPaidCredits", 409);
-    // A running pass would vanish too.
-    const { passUntil } = replay(entries);
-    if (passUntil && Date.parse(passUntil) > Date.parse(at)) return error("hasPurchase", 409);
+    // What was bought must be refunded (or used) first: deleting would make it vanish.
+    const held = await heldBy(store, account.id, at);
+    if (held) return error(held === "hasPurchase" ? "hasPurchase" : "hasPaidCredits", 409);
     await store.deleteAccount(account.id);
     return json({ ok: true });
   }

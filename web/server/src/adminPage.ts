@@ -97,11 +97,18 @@ const ERRORS = {
   visitsOff: "방문 통계 읽기 키(GOATCOUNTER_TOKEN)가 서버에 아직 없습니다. 키를 넣으면 여기에 숫자가 나옵니다.",
   visitsKey: "GoatCounter가 읽기 키를 받아들이지 않았습니다. 키와 통계 읽기 권한을 확인해 주세요.",
   visitsFailed: "GoatCounter에서 숫자를 받지 못했습니다. 잠시 뒤 기간을 다시 눌러 주세요.",
-  hasPurchase: "이용 중인 이용권이 있습니다. 환불한 뒤 삭제해 주세요.",
+  hasPurchase: "기간이 남은 이용권이나 스킨이 있습니다. 환불한 뒤 삭제해 주세요.",
 };
 const REASONS = { welcome: "가입 환영", daily: "오늘의 믹스", ad: "광고 시청", purchase: "결제 충전", refund: "환불 회수", admin: "운영자 지급", freePlay: "무료 판", passPlay: "이용권 판", play: "연습 한 판", theme: "테마 구매", pass: "이용권 시작", skin: "스킨 구매" };
 const PRODUCTS = ${JSON.stringify(PRODUCT_NAMES)};
 const STATUS = { paid: "결제 완료", refunded: "환불 완료", pending: "환불 확인 필요" };
+const ALERTS = {
+  payment: ["결제 확인 필요", "돈이 오갔는데 크레딧이 맞지 않을 수 있습니다. 아래 주문 번호로 찾아 포트원과 맞춰 주세요. 401이나 403이 보이면 포트원 키를 확인해 주세요."],
+  portone: ["포트원 응답 없음", "포트원에서 결제를 조회하지 못한 일이 있습니다. 계속되면 포트원 상태를 확인해 주세요."],
+  server: ["서버 오류", "요청을 처리하지 못한 일이 있습니다. 계속되면 Cloudflare의 Worker 기록을 확인해 주세요."],
+  backup: ["결제 기록 백업 실패", "다음 백업이 성공하면 저절로 사라집니다. 급하면 아래에서 결제 기록을 내려받아 두세요."],
+  supabase: ["로그인 서버 확인 실패", "Supabase가 멈췄을 수 있습니다. 다음 확인이 성공하면 저절로 사라집니다."],
+};
 const num = (n) => Number(n).toLocaleString("ko-KR");
 const won = (n) => num(n) + "원";
 const time = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" }) : "-");
@@ -161,6 +168,14 @@ async function loadStats() {
     row.append(el("strong", "", o.email || "비회원"), el("strong", "", won(o.amount)), el("span", "sub", (PRODUCTS[o.productId] || o.productId) + ", " + time(o.paidAt)), el("span", state, STATUS[state]));
     return row;
   }), "아직 결제가 없습니다.");
+  $("alerts").hidden = !s.alerts.length;
+  $("alert-list").replaceChildren(...s.alerts.map((a) => {
+    const [title, help] = ALERTS[a.kind] || [a.kind, ""];
+    return el("div", "order",
+      el("div", "top", el("strong", "pending", title), el("span", "sub", num(a.count) + "번, 마지막 " + time(a.lastAt))),
+      el("p", "", help), el("p", "sub", el("code", "", a.detail)),
+      el("div", "bar", button("확인했음", "plain", async () => { await api("clear-alert", { kind: a.kind }); await loadStats(); say("알림을 지웠습니다."); })));
+  }));
   $("days").replaceChildren(...s.days.map((d) => el("tr", "", el("td", "", d.day), ...["orders", "sales", "refunds", "accounts", "plays", "earned", "spent", "ads"].map((k) => el("td", "n", num(d[k]))))));
 }
 
@@ -291,6 +306,15 @@ $("logout").onclick = () => { sessionStorage.removeItem(KEY); history.replaceSta
 $("status").onclick = () => say("");
 $("reload").onclick = (e) => run(e.target, async () => { await loadStats(); loadVisits(Number(document.querySelector(".periods [aria-pressed=true]").dataset.days)); say("새로 불러왔습니다."); });
 for (const b of document.querySelectorAll(".periods button")) b.onclick = () => loadVisits(Number(b.dataset.days));
+$("export").onclick = (e) => run(e.target, async () => {
+  const { name, sql } = await api("export");
+  const a = el("a", "");
+  a.href = URL.createObjectURL(new Blob([sql], { type: "application/sql" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  say("결제 기록을 내려받았습니다.");
+});
 $("back").onclick = () => { history.pushState(null, ""); show("home"); };
 onpopstate = (e) => {
   if ($("app").hidden) return;
@@ -331,12 +355,14 @@ const BODY = `
 <main id="app" hidden>
 <div id="home">
 <form id="search" class="gap"><label>손님 찾기 <input id="q" required maxlength="254" autocomplete="off" placeholder="이메일, 주문 번호, 계정 번호"></label><button>찾기</button></form>
+<section id="alerts" aria-labelledby="h-alerts" hidden><h3 id="h-alerts">확인할 문제</h3><div id="alert-list"></div></section>
 <dl class="figures gap" id="summary"></dl>
 <section aria-labelledby="h-recent"><div class="bar head"><h3 id="h-recent">최근 주문</h3><button id="reload" class="plain" type="button">새로 고침</button></div><div id="recent"></div></section>
 <section aria-labelledby="h-visits"><div class="bar head"><h3 id="h-visits">방문 통계</h3><div class="bar periods" role="group" aria-label="기간"><button class="plain" type="button" data-days="1" aria-pressed="false">오늘</button><button class="plain" type="button" data-days="7" aria-pressed="true">7일</button><button class="plain" type="button" data-days="30" aria-pressed="false">30일</button></div></div>
 <div id="visits"><p class="sub">불러오는 중입니다.</p></div></section>
 <section aria-labelledby="h-stats"><h3 id="h-stats">일별 현황(최근 30일)</h3>
 <div class="scroll" tabindex="0" role="region" aria-labelledby="h-stats"><table>${th("날짜,#결제,#매출,#환불,#새 계정,#연습 판,#무료 적립,#크레딧 사용,#광고 시청")}<tbody id="days"></tbody></table></div></section>
+<section aria-labelledby="h-export"><h3 id="h-export">결제 기록 보관</h3><p class="sub gap">서버가 날마다 결제와 환불 기록을 따로 저장합니다. 가끔 내려받아 컴퓨터에도 보관해 주세요. 이메일과 이름은 들어 있지 않습니다.</p><button id="export" class="plain" type="button">결제 기록 내려받기</button></section>
 </div>
 <div id="account" hidden>
 <button id="back" class="plain gap" type="button">목록으로</button>
@@ -346,7 +372,7 @@ const BODY = `
 <section id="manage" aria-labelledby="h-grant"><h3 id="h-grant">크레딧 지급</h3>
 <form id="grant"><label>크레딧(1~1000) <input id="credits" type="number" min="1" max="1000" required></label><label>사유(같은 사유로는 한 번만 지급) <input id="ref" maxlength="60" required placeholder="오류신고-12"></label><button>지급</button><button id="report" class="plain" type="button">오류 신고 보상 ${REPORT_REWARD} 채우기</button></form></section>
 <section id="history"><details><summary>크레딧 내역(최근 100건)</summary><div class="scroll" tabindex="0" role="region" aria-label="크레딧 내역"><table>${th("시각,항목,#크레딧,종류,구분값")}<tbody id="entries"></tbody></table></div></details></section>
-<section id="danger"><details><summary>계정 삭제</summary><p class="sub gap">손님이 탈퇴를 요청했을 때만 쓰세요. 크레딧 내역이 지워지고 되돌릴 수 없습니다. 충전 크레딧이나 이용권이 남아 있으면 먼저 환불해야 합니다.</p><button id="remove" class="danger" type="button">계정 삭제</button></details></section>
+<section id="danger"><details><summary>계정 삭제</summary><p class="sub gap">손님이 탈퇴를 요청했을 때만 쓰세요. 크레딧 내역이 지워지고 되돌릴 수 없습니다. 충전 크레딧이나 기간이 남은 이용권·스킨이 있으면 먼저 환불해야 합니다. 로그인 계정은 Supabase에서 따로 지워야 합니다. 손님이 상점에서 직접 탈퇴하면 둘 다 지워집니다.</p><button id="remove" class="danger" type="button">계정 삭제</button></details></section>
 </div>
 </main>`;
 

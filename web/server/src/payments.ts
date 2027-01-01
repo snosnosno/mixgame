@@ -1,5 +1,6 @@
 import { productById } from "../../src/credits/catalog";
 import { refundFor, replay } from "../../src/credits/ledger";
+import { raise } from "./alerts";
 import type { Order, Refund, Store } from "./store";
 import { cancelPayment, outcomeUnknown, paymentOf } from "./portone";
 
@@ -42,7 +43,13 @@ export async function syncOrder(c: PaymentContext, orderId: string): Promise<Syn
   const order = await c.store.order(orderId);
   if (!order || order.provider !== "portone" || !c.portone) return "unanswered";
   const r = await paymentOf(c.portone, orderId, c.fetcher);
-  if (!r.ok) return r.status === 404 && r.error.code === "PAYMENT_NOT_FOUND" ? "unpaid" : "unanswered";
+  if (!r.ok) {
+    if (r.status === 404 && r.error.code === "PAYMENT_NOT_FOUND") return "unpaid";
+    // A refused key stops every payment, so it counts at once; a lost answer only when it keeps happening.
+    const keyRefused = r.status === 401 || r.status === 403;
+    await raise(c.store, keyRefused ? "payment" : "portone", `${orderId}: lookup ${r.status} ${r.error.code}`, c.at);
+    return "unanswered";
+  }
   const { id, status, transactionId, currency } = r.body;
   const amount = r.body.amount as { total?: unknown; cancelled?: unknown } | undefined;
   const channel = r.body.channel as { type?: unknown } | undefined;
@@ -51,12 +58,17 @@ export async function syncOrder(c: PaymentContext, orderId: string): Promise<Syn
   if (!["PAID", "PARTIAL_CANCELLED", "CANCELLED"].includes(String(status))) return "pending";
   // The browser fills in the amount and the channel, so both can be edited there.
   if (amount?.total !== order.amount || currency !== "KRW" || !(channel?.type === "LIVE" || (channel?.type === "TEST" && c.allowTest))) {
-    console.error("portone payment does not match its order", orderId, amount?.total, currency, channel?.type);
+    // Test payments are refused by design (the review site makes them): no money moved.
+    if (channel?.type !== "TEST") await raise(c.store, "payment", `${orderId}: paid ${String(amount?.total)} ${String(currency)}, ordered ${order.amount} KRW`, c.at);
     return "mismatch";
   }
   const canceled = amount.cancelled;
   if (typeof canceled !== "number" || typeof transactionId !== "string") return "unanswered";
-  if (order.status === "created") await c.store.markPaid(order, transactionId, c.at);
+  if (order.status === "created") {
+    await c.store.markPaid(order, transactionId, c.at);
+    // Withdrew with the payment window still open: the money came in for an account nobody can use.
+    if ((await c.store.account(order.accountId))?.deleted) await raise(c.store, "payment", `${orderId}: paid after the account was deleted, refund it`, c.at);
+  }
 
   const extra = canceled - refundedWon(await c.store.refunds(orderId));
   // Another event took the number: report failure, so that PortOne sends this one again.

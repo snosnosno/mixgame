@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { auth, authEnabled, returnUrl } from "@/auth/supabase";
-import { EARN } from "@/credits/catalog";
+import { EARN, SKINS } from "@/credits/catalog";
+import { replay, skinUntil } from "@/credits/ledger";
 import { useCredits, useSignupBonus } from "@/stores/credits";
 import { remoteMode } from "@/credits/client";
 import { useCreditError } from "./Credits";
@@ -14,8 +15,75 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
 const input = "h-11 w-full rounded-lg border border-white/15 bg-black/30 px-3 text-sm";
 
+/** Withdrawing, asked once more. What was bought and is left has to be given up knowingly; the server checks it again. */
+function Withdraw({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const withdraw = useCredits((s) => s.withdraw);
+  const entries = useCredits((s) => s.entries);
+  const errorText = useCreditError();
+  const [open, setOpen] = useState(false);
+  const [giveUp, setGiveUp] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  // Opened here: the button that had the focus is gone.
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  useEffect(() => box?.focus(), [box]);
+  if (!open)
+    return (
+      <button type="button" className="min-h-11 self-start text-xs text-white/60 underline underline-offset-4" onClick={() => setOpen(true)}>
+        {t("account_withdraw")}
+      </button>
+    );
+  const at = new Date().toISOString();
+  const { paid, passUntil } = replay(entries);
+  const held = refused || paid > 0 || (passUntil !== null && passUntil > at) || SKINS.some((s) => skinUntil(entries, s.id, at) !== null);
+  return (
+    <div ref={setBox} tabIndex={-1} role="group" aria-labelledby="withdraw-title" className="flex flex-col gap-3 rounded-xl border border-white/15 p-3 outline-none">
+      <h3 id="withdraw-title" className="text-sm font-extrabold">
+        {t("account_withdraw")}
+      </h3>
+      <p className="text-sm leading-snug text-white/80">{t("account_withdrawWhat")}</p>
+      {held && (
+        <>
+          <p className="text-sm font-bold leading-snug text-gold-200">{t("account_withdrawHeld")}</p>
+          <label className="flex min-h-11 items-center gap-2 text-sm leading-snug">
+            <input type="checkbox" className="h-5 w-5 shrink-0" checked={giveUp} onChange={(e) => setGiveUp(e.target.checked)} />
+            {t("account_withdrawGiveUp")}
+          </label>
+        </>
+      )}
+      <div className="flex gap-2">
+        <button type="button" className="btn-ghost h-11 flex-1 px-3 py-0 text-sm" disabled={busy} onClick={() => (setOpen(false), setGiveUp(false), setMessage(""))}>
+          {t("account_withdrawNo")}
+        </button>
+        <button
+          type="button"
+          className="h-11 flex-1 rounded-xl bg-red-800 px-3 text-sm font-bold text-white disabled:opacity-50"
+          disabled={busy || (held && !giveUp)}
+          onClick={async () => {
+            setBusy(true);
+            setMessage("");
+            const r = await withdraw(giveUp);
+            if (r.ok) return onDone();
+            // Bought on another device since this ledger was read.
+            if (r.error === "hasPaidCredits" || r.error === "hasPurchase") setRefused(true);
+            else setMessage(errorText(r.error));
+            setBusy(false);
+          }}
+        >
+          {t("account_withdrawYes")}
+        </button>
+      </div>
+      <p role="alert" className="text-sm font-bold text-gold-200 empty:hidden">
+        {message}
+      </p>
+    </div>
+  );
+}
+
 /** Logged in: who, and log out. */
-function SignedIn({ email }: { email: string }) {
+function SignedIn({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const { t } = useI18n();
   const signOut = useCredits((s) => s.signOut);
   const [busy, setBusy] = useState(false);
@@ -28,6 +96,7 @@ function SignedIn({ email }: { email: string }) {
         disabled={busy}
         onClick={async () => {
           setBusy(true);
+          onSignOut();
           await signOut();
           setBusy(false);
         }}
@@ -201,6 +270,7 @@ export function Account({ notice }: { notice: string }) {
   const ready = useCredits((s) => s.ready);
   const bonus = useSignupBonus();
   const [pending, setPending] = useState<string | null>(null);
+  const [withdrawn, setWithdrawn] = useState(false);
   // Sent here by "sign up for credits" (/store/#signup): open on the sign-up and scroll to it (the section is not there on load).
   const [toSignup, setToSignup] = useState(false);
   useEffect(() => {
@@ -235,8 +305,16 @@ export function Account({ notice }: { notice: string }) {
           {notice}
         </p>
       )}
+      {withdrawn && !member && (
+        <p role="status" className="text-sm font-bold text-gold-200">
+          {t("account_withdrawn")}
+        </p>
+      )}
       {member ? (
-        <SignedIn email={member.email} />
+        <>
+          <SignedIn email={member.email} onSignOut={() => setWithdrawn(false)} />
+          <Withdraw onDone={() => setWithdrawn(true)} />
+        </>
       ) : pending ? (
         <ConfirmLink
           email={pending}

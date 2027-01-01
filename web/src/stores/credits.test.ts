@@ -40,6 +40,24 @@ describe("credits store", () => {
     expect(credits.useCredits.getState()).toMatchObject({ token: null, member: { email: "me@example.com" } });
   });
 
+  it("withdrawing starts over anonymously; refused, the member stays", async () => {
+    const { client, credits } = await load("https://credits.test");
+    const supa = await import("@/auth/supabase");
+    vi.spyOn(supa, "accessToken").mockResolvedValue("jwt.member.token");
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    vi.spyOn(supa, "auth").mockResolvedValue({ signOut } as never);
+    vi.spyOn(client.api, "createAccount").mockResolvedValue({ accountId: "a2", token: "fresh", entries: [] });
+    const member = { email: "me@example.com" };
+    credits.useCredits.setState({ token: null, accountId: "a1", member });
+    const del = vi.spyOn(client.api, "deleteAccount").mockRejectedValueOnce(new client.ApiError("hasPaidCredits", 409)).mockResolvedValueOnce();
+    expect(await credits.useCredits.getState().withdraw(false)).toEqual({ ok: false, error: "hasPaidCredits" });
+    expect(credits.useCredits.getState().member).toEqual(member);
+    expect(await credits.useCredits.getState().withdraw(true)).toEqual({ ok: true });
+    expect(del).toHaveBeenLastCalledWith("jwt.member.token", true);
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(credits.useCredits.getState()).toMatchObject({ member: null, token: "fresh", accountId: "a2", entries: [] });
+  });
+
   it("a confirm without a clear answer is sent again; a refusal is not", async () => {
     vi.useFakeTimers();
     try {

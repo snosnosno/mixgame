@@ -79,6 +79,10 @@ export const api = {
     const r = await request("/v1/auth/link", { method: "POST", token: anonymousToken, supabase: supabaseToken });
     return { accountId: String(r.accountId), linked: r.linked === "new" ? ("new" as const) : ("existing" as const) };
   },
+  /** Withdraws: deletes the member's login and credits. `giveUp`: what was bought and is left goes too. */
+  deleteAccount: async (token: string, giveUp: boolean) => {
+    await request("/v1/account/delete", { method: "POST", token, body: { giveUp } });
+  },
   earn: async (token: string, source: string, key: string) => sanitizeEntries((await request("/v1/earn", { method: "POST", token, body: { source, key } })).entries),
   spend: async (token: string, sink: string, target: string) => sanitizeEntries((await request("/v1/spend", { method: "POST", token, body: { sink, target } })).entries),
   orders: async (token: string): Promise<PaidOrder[]> => {

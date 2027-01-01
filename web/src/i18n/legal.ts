@@ -102,6 +102,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "게임과 무료 크레딧은 가입 없이 쓰며, 크레딧 내역은 이름·연락처 없이 만든 익명 계정에 저장됩니다.",
         "구매하려면 이메일과 비밀번호로 가입해야 합니다. 가입하면 그 기기의 크레딧이 회원 계정으로 이어지고, 다른 기기에서는 로그인으로 같은 크레딧과 구매 내역을 씁니다. 비밀번호를 잊으면 가입한 이메일로 다시 정합니다.",
         "가입하지 않았다면 기기를 바꾸거나 브라우저 데이터를 지웠을 때 상점의 복구 코드로 되찾을 수 있습니다. 가입하면 복구 코드는 더 이상 쓰이지 않습니다.",
+        "회원은 상점의 로그인 칸에서 언제든 탈퇴할 수 있습니다. 탈퇴하면 크레딧과 사용 내역이 바로 지워지고 되살릴 수 없습니다. 충전 크레딧이나 이용 기간이 남아 있으면 탈퇴하기 전에 환불을 신청해 주세요.",
       ],
     },
     {
@@ -187,6 +188,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "Games and free credits need no sign-up; credits are kept in an anonymous account, with no name or contact details.",
         "Buying needs a sign-up with email and password. Signing up carries this device's credits into the member account; on other devices, logging in shows the same credits and purchases. A forgotten password is reset by email.",
         "Without a sign-up, the store's recovery code brings credits back on a new device or after clearing browser data. After signing up, the recovery code no longer works.",
+        "Members can delete their account at any time in the store's login section. Credits and the credit history are deleted at once and cannot be brought back. If bought credits or time on a pass are left, ask for a refund first.",
       ],
     },
     {
@@ -194,6 +196,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         "Changes to prices or rewards are announced in the app first. Credits and passes already bought are not affected.",
         "If the service closes, it is announced 30 days ahead and unused bought credits and the days left on a pass are refunded.",
+        ...ifSkins("The days left on skin passes are refunded too."),
       ],
     },
   ],
@@ -293,7 +296,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       points: [
         ...(CREDITS_ENABLED
           ? [
-              "계정과 크레딧 내역, 회원 정보(이메일 등): 삭제를 요청하거나 서비스가 끝날 때까지 보관합니다.",
+              "계정과 크레딧 내역, 회원 정보(이메일 등): 탈퇴하거나 삭제를 요청하거나 서비스가 끝날 때까지 보관합니다.",
               "결제·환불 기록은 「전자상거래 등에서의 소비자보호에 관한 법률」에 따라 5년, 소비자 불만·분쟁 처리 기록은 3년 보관합니다.",
             ]
           : []),
@@ -337,7 +340,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "6. 이용자의 권리",
       points: [
         CREDITS_ENABLED
-          ? "언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 상점의 계정 번호와 함께 아래 연락처로 보내 주세요. 10일 안에 처리합니다."
+          ? "회원은 상점의 로그인 칸에서 직접 탈퇴해 회원 정보와 크레딧 내역을 바로 지울 수 있습니다. 그 밖에도 언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 상점의 계정 번호와 함께 아래 연락처로 보내 주세요. 10일 안에 처리합니다."
           : "언제든 개인정보의 열람·정정·삭제·처리정지를 요청할 수 있습니다. 아래 연락처로 보내 주세요. 10일 안에 처리합니다.",
         "기기에 저장된 정보는 브라우저 데이터를 지워 직접 삭제할 수 있습니다.",
       ],
@@ -399,7 +402,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       points: [
         ...(CREDITS_ENABLED
           ? [
-              "Account, credit history and member data (email and so on): until you ask us to delete it or the service closes.",
+              "Account, credit history and member data (email and so on): until you delete your account, ask us to delete it, or the service closes.",
               "Payment and refund records: 5 years, and complaint and dispute records 3 years, as the Korean e-commerce consumer protection act requires.",
             ]
           : []),
@@ -443,7 +446,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
       title: "6. Your rights",
       points: [
         CREDITS_ENABLED
-          ? "You can ask to see, correct, delete or stop processing your data at any time: send your account number from the store to the contact below. We answer within 10 days."
+          ? "Members can delete their account, with their member data and credit history, in the store's login section. You can also ask to see, correct, delete or stop processing your data at any time: send your account number from the store to the contact below. We answer within 10 days."
           : "You can ask to see, correct, delete or stop processing your data at any time: write to the contact below. We answer within 10 days.",
         "Data on your device can be deleted by clearing the browser's data.",
       ],
