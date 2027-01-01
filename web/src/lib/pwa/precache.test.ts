@@ -32,8 +32,8 @@ describe("classify", () => {
     expect(classify("icons/icon-maskable-512.png")).toBe("extra");
   });
 
-  it("the worker itself, host config, crawler files, share image and licences are skipped", () => {
-    for (const p of ["sw.js", "_headers", "robots.txt", "sitemap.xml", "og.jpg", "fonts/pretendard/LICENSE.txt", "_next/static/chunks/a.js.map", ".DS_Store", "cards/.keep"]) expect(classify(p), p).toBeNull();
+  it("the worker itself, host config, crawler files, share image, licences and skins are skipped", () => {
+    for (const p of ["sw.js", "_headers", "robots.txt", "sitemap.xml", "og.jpg", "fonts/pretendard/LICENSE.txt", "_next/static/chunks/a.js.map", ".DS_Store", "cards/.keep", "skins/neon-cat.webp"]) expect(classify(p), p).toBeNull();
   });
 });
 

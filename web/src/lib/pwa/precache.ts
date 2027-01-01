@@ -22,8 +22,8 @@ export interface Precache {
   extra: string[];
 }
 
-/** Files the service worker never caches: itself, host config, crawler files, share images, licences. */
-const SKIP = [/^sw\.js$/, /^_headers$/, /^_redirects$/, /^robots\.txt$/, /^sitemap\.xml$/, /\.map$/, /(^|\/)LICENSE\.txt$/i, /^og\.(jpg|png)$/, /^\./, /(^|\/)\./];
+/** Files the service worker never precaches: itself, host config, crawler files, share images, licences, and skins (kept once one is shown). */
+const SKIP = [/^sw\.js$/, /^_headers$/, /^_redirects$/, /^robots\.txt$/, /^sitemap\.xml$/, /\.map$/, /(^|\/)LICENSE\.txt$/i, /^og\.(jpg|png)$/, /^skins\//, /^\./, /(^|\/)\./];
 
 /** Big or optional files: cached best-effort (Pretendard subsets alone are ~3 MB). */
 const EXTRA = [/^fonts\//, /^icons\/icon-(512|maskable-512)\.png$/];

@@ -122,7 +122,7 @@ const CLOTH: Record<ThemeId | "felt", { light: string; dark: string; frame: stri
   "royal-table": { light: "#2f3136", dark: "#101114", frame: "#1b1c20", sheen: "#8c8472", desk: "#24262a" },
   "dancheong-table": { light: "#17614f", dark: "#082b26", frame: "#0f4439", sheen: "#5aa893", desk: "#145345" },
   "neon-table": { light: "#23202f", dark: "#08070d", frame: "#14121d", sheen: "#5f7f9c", desk: "#1a1824" },
-  "blossom-table": { light: "#a8586c", dark: "#63293b", frame: "#803d50", sheen: "#e6aebb", desk: "#8d4659" },
+  "blossom-table": { light: "#c07a8c", dark: "#7d4455", frame: "#985a6b", sheen: "#e6aebb", desk: "#8d4659" },
   "ocean-table": { light: "#125c70", dark: "#062a3a", frame: "#0c4152", sheen: "#5aa3b8", desk: "#104e61" },
 };
 /** The theme the page is painted in (`paintTheme`), also while one is only previewed. */
