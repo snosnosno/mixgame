@@ -9,7 +9,7 @@ import { useHydrated } from "@/lib/useHydrated";
 import type { MessageKey } from "@/i18n/messages";
 import { streakHeat } from "@/stores/progress";
 import { TabBar, TopMenu, type Tab } from "./TabBar";
-import { IconBack, IconClose, IconGear, IconSoundOff, IconSoundOn } from "./Icons";
+import { IconBack, IconClose, IconGear, IconGlobe, IconSoundOff, IconSoundOn } from "./Icons";
 import { Fold } from "./Fold";
 import { Steps } from "./FirstHint";
 
@@ -27,7 +27,6 @@ export function PageShell({
   view,
   wide,
   tab,
-  footer,
   children,
 }: {
   title: string;
@@ -47,8 +46,6 @@ export function PageShell({
   wide?: boolean;
   /** One of the four main pages: the menu instead of a way back. */
   tab?: Tab;
-  /** Under the page, outside of what it is about. */
-  footer?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -94,7 +91,6 @@ export function PageShell({
         </div>
       </header>
       <main className={`mx-auto flex w-full ${width} flex-1 flex-col pb-8 pt-4 has-[[data-dock],[data-dock-room]]:pb-0 sm:has-[[data-dock],[data-dock-room]]:pb-4 [@media(max-height:760px)]:pt-2 flat:pt-1! ${tab ? "px-4 sm:px-6 lg:pt-6" : "px-3 sm:px-5"}`}>{children}</main>
-      {footer && <footer className={`mx-auto w-full ${width} px-4 pb-5 sm:px-6`}>{footer}</footer>}
       {tab && <TabBar tab={tab} />}
     </div>
   );
@@ -162,6 +158,31 @@ export function SoundButton() {
     <button type="button" className={iconBtn} onClick={() => setSound(!sound)} aria-pressed={sound} aria-label={`${t("sound")} ${sound ? t("on") : t("off")}`}>
       {sound ? <IconSoundOn /> : <IconSoundOff className="h-5 w-5 text-white/50" />}
     </button>
+  );
+}
+
+/** Home: sound and language side by side. */
+export function SettingsButtons() {
+  const { lang, t } = useI18n();
+  const setLang = useSettings((s) => s.setLang);
+  const sound = useSettings((s) => s.sound);
+  const setSound = useSettings((s) => s.setSound);
+  return (
+    <div className="flex gap-1.5">
+      <button
+        type="button"
+        className={iconBtn}
+        onClick={() => setSound(!sound)}
+        aria-pressed={sound}
+        aria-label={`${t("sound")} ${sound ? t("on") : t("off")}`}
+      >
+        {sound ? <IconSoundOn /> : <IconSoundOff className="h-5 w-5 text-white/50" />}
+      </button>
+      <button type="button" className={iconBtn} onClick={() => setLang(lang === "ko" ? "en" : "ko")} aria-label={`${lang === "ko" ? "EN" : "한국어"} · ${t("language")}`}>
+        <IconGlobe className="h-[18px] w-[18px]" />
+        <span className="pr-0.5 text-xs font-bold tracking-wide">{lang === "ko" ? "EN" : "한국어"}</span>
+      </button>
+    </div>
   );
 }
 

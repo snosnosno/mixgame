@@ -37,6 +37,13 @@ export const IconSoundOff = ({ className = "h-5 w-5" }: P) => (
   </svg>
 );
 
+export const IconGlobe = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M3.5 12h17M12 3.5c2.5 2.4 3.6 5.2 3.6 8.5S14.5 18.1 12 20.5M12 3.5C9.5 5.9 8.4 8.7 8.4 12s1.1 6.1 3.6 8.5" />
+  </svg>
+);
+
 export const IconGear = ({ className = "h-5 w-5" }: P) => (
   <svg {...base} className={className}>
     <circle cx="12" cy="12" r="3" />

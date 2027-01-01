@@ -26,8 +26,8 @@ export interface StatCell {
 }
 
 /** One drill to the player, asked by the betting structure of the game: each game has one of them. */
-const BET_DRILLS: readonly DrillId[] = ["potLimit", "noLimit", "fixedLimit"];
-/** Drills with the same column go by the same name. */
+const BET_DRILLS: readonly DrillId[] = ["noLimit", "potLimit", "fixedLimit"];
+/** The bet drills share a column and go by the first one's name: the pot-limit one says POT! where it stands alone. */
 export const columnOf = (drill: DrillId): DrillId => (BET_DRILLS.includes(drill) ? BET_DRILLS[0] : drill);
 
 export interface StatGrid {
