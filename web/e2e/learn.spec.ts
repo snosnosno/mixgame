@@ -13,6 +13,7 @@ test("rule guides: home → index → a guide → its practice; English follows 
 
   await page.goto("/learn/plo-showdown/");
   await page.getByRole("button", { name: /Language/ }).click();
+  await page.getByRole("button", { name: "English" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reading a PLO showdown: two hole cards and three from the board");
 });
 

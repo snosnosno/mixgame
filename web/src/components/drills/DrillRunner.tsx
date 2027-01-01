@@ -29,7 +29,8 @@ import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
 import { ShareResult } from "../ShareResult";
 import { usePreloadDeck } from "../PlayingCard";
-import { IconHiLow, IconPlay } from "../Icons";
+import { IconPlay } from "../Icons";
+import { DRILL_ICONS } from "../drillIcons";
 import { DrillPause, usePauseHolders } from "@/lib/drillPause";
 import { focusOf, MissedTags, useTagLabel } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
@@ -344,6 +345,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   };
 
   const common = isCommonDrill(variant, drill);
+  const Icon = DRILL_ICONS[drill];
   const drillName = t(`drill_${drill}` as MessageKey);
   const best = record?.best[players] ?? 0;
   const reviewed = log[reviewIndex];
@@ -355,7 +357,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     <PageShell
       title={drillName}
       game={common ? undefined : { short: spec.short, name: spec.name[lang] }}
-      icon={<IconHiLow className="h-5 w-5" />}
+      icon={<Icon className="h-5 w-5" />}
       onBack={phase === "playing" ? leave : phase === "review" ? () => go("over") : undefined}
       view={`${phase}:${current?.n}`}
       wide={phase === "playing"}
@@ -378,7 +380,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
       {phase === "start" && gate === "open" && !auto && (
         <StartScreen
-          icon={<IconHiLow className="h-9 w-9" />}
+          icon={<Icon className="h-9 w-9" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
           steps={steps}
           note={noteFor(untimed)}

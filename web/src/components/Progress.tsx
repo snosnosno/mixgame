@@ -62,12 +62,12 @@ export function RankCard({ stats }: { stats: ProgressStats }) {
   const earned = badgeStates(stats).filter((b) => b.earned);
   const avatar = useActiveAvatar();
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5" aria-label={t("homeProgress")}>
+    <div className="panel flex items-center gap-3 px-4 py-4" aria-label={t("homeProgress")}>
       {avatar && <Avatar id={avatar} className="h-14 w-14" />}
       <RankMedal index={r.index} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline justify-between gap-2">
-          <span className="truncate font-extrabold tracking-tight">
+          <span className="truncate text-lg font-extrabold tracking-tight">
             <span className="tabular mr-1.5 text-xs font-bold text-gold-300">{t("rankLevel").replace("{n}", String(r.index + 1))}</span>
             {t(`rank_${r.rank}` as MessageKey)}
           </span>
@@ -76,7 +76,7 @@ export function RankCard({ stats }: { stats: ProgressStats }) {
           </span>
         </span>
         <RankBar progress={r.progress} />
-        <span className="flex items-center justify-between gap-2 text-[11px] text-white/60">
+        <span className="flex items-center justify-between gap-2 text-[13px] text-white/70">
           <span className="truncate">
             {r.next ? t("rankToNext").replace("{rank}", t(`rank_${r.next.rank}` as MessageKey)).replace("{n}", String(r.next.min - r.xp)) : t("rankTop")}
           </span>
@@ -192,11 +192,11 @@ export function BadgeGrid({ stats }: { stats: ProgressStats }) {
                 {t(`badge_${b.id}` as MessageKey)}
                 {!b.earned && <span className="sr-only"> · {t("badgeLocked")}</span>}
               </span>
-              <span className="text-[11px] leading-snug text-white/60">{t(`badgeDesc_${b.id}` as MessageKey)}</span>
+              <span className="text-xs leading-snug text-white/70">{t(`badgeDesc_${b.id}` as MessageKey)}</span>
               {!b.earned && (
                 <span className="mt-1 flex items-center gap-1.5">
                   <RankBar progress={b.value / b.goal} className="h-1 flex-1" />
-                  <span className="tabular text-[10px] text-white/50">
+                  <span className="tabular text-[11px] text-white/65">
                     {b.value}/{b.goal}
                   </span>
                 </span>

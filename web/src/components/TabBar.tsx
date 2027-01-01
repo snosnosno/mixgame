@@ -15,11 +15,30 @@ const TABS: readonly { id: Tab; href: string; label: MessageKey; Icon: Component
   { id: "records", href: "/stats/", label: "tabRecords", Icon: IconStats },
 ];
 
+/** The same menu in the header of the four main pages, where a computer has room for it. */
+export function TopMenu({ tab }: { tab: Tab }) {
+  const { t } = useI18n();
+  return (
+    <nav aria-label={t("tabMenu")} className="hidden lg:block">
+      <ul className="flex gap-1">
+        {TABS.map(({ id, href, label, Icon }) => (
+          <li key={id}>
+            <Link href={href} aria-current={id === tab ? "page" : undefined} className={`flex h-11 items-center gap-2 rounded-xl px-4 text-[15px] font-bold transition ${id === tab ? "bg-white/10 text-gold-300" : "text-white/70 hover:bg-white/[0.06] hover:text-white"}`}>
+              <Icon className="h-5 w-5" />
+              {t(label)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 /** The menu under the four main pages. Pages opened from them have a way back instead. */
 export function TabBar({ tab }: { tab: Tab }) {
   const { t } = useI18n();
   return (
-    <nav aria-label={t("tabMenu")} className="sticky bottom-0 z-30 border-t border-white/[0.08] bg-felt-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+    <nav aria-label={t("tabMenu")} className="sticky bottom-0 z-30 lg:hidden border-t border-white/[0.08] bg-felt-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
       <ul className="mx-auto grid max-w-md grid-cols-4">
         {TABS.map(({ id, href, label, Icon }) => (
           <li key={id}>

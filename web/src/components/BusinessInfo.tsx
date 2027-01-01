@@ -57,7 +57,7 @@ export function BusinessFooter() {
   const { t } = useI18n();
   const rows = useRows();
   return (
-    <div className="mt-2 border-t border-white/[0.08] px-1 pt-4 text-[11px] leading-relaxed text-white/45">
+    <div className="mt-2 border-t border-white/[0.08] px-1 pt-4 text-xs leading-relaxed text-white/60">
       <nav className="mb-1 flex flex-wrap gap-x-4 text-xs font-bold text-white/70">
         <Link href="/about/" className="py-2.5 hover:text-white">
           {t("footerAbout")}

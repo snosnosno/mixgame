@@ -20,6 +20,8 @@ test("home: brand, game groups, language persists", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Razz" })).toHaveAttribute("aria-current", "page");
   await page.goto("/");
   await page.getByRole("button", { name: /Language/ }).click();
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dealer Master");
   // Language persists across reloads (zustand persist, key mixgame-v2).
   await page.reload();

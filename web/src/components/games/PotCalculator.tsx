@@ -112,7 +112,7 @@ export function PotCalculator() {
   };
 
   const tabClass = (v: Tab) =>
-    `flex-1 rounded-xl py-2.5 font-bold transition ${tab === v ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
+    `flex-1 rounded-xl py-2.5 font-bold transition ${tab === v ? "bg-gold-400/15 text-gold-200 ring-1 ring-inset ring-gold-400/60" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
 
   return (
     <PageShell title={t("potLimitCalculator")} backHref="/learn/" icon={<IconCalculator className="h-5 w-5" />}>

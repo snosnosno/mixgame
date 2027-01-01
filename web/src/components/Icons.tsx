@@ -37,10 +37,10 @@ export const IconSoundOff = ({ className = "h-5 w-5" }: P) => (
   </svg>
 );
 
-export const IconGlobe = ({ className = "h-5 w-5" }: P) => (
+export const IconGear = ({ className = "h-5 w-5" }: P) => (
   <svg {...base} className={className}>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="M3.5 12h17M12 3.5c2.5 2.4 3.6 5.2 3.6 8.5S14.5 18.1 12 20.5M12 3.5C9.5 5.9 8.4 8.7 8.4 12s1.1 6.1 3.6 8.5" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M10.3 4.2a1.8 1.8 0 0 1 3.4 0l.3 1 .9.4 1-.5a1.8 1.8 0 0 1 2.4 2.4l-.5 1 .4.9 1 .3a1.8 1.8 0 0 1 0 3.4l-1 .3-.4.9.5 1a1.8 1.8 0 0 1-2.4 2.4l-1-.5-.9.4-.3 1a1.8 1.8 0 0 1-3.4 0l-.3-1-.9-.4-1 .5a1.8 1.8 0 0 1-2.4-2.4l.5-1-.4-.9-1-.3a1.8 1.8 0 0 1 0-3.4l1-.3.4-.9-.5-1a1.8 1.8 0 0 1 2.4-2.4l1 .5.9-.4z" />
   </svg>
 );
 
@@ -126,15 +126,6 @@ export const IconChips = ({ className = "h-9 w-9" }: P) => (
   </svg>
 );
 
-export const IconHiLow = ({ className = "h-9 w-9" }: P) => (
-  <svg {...base} strokeWidth={1.6} className={className}>
-    <path d="M7.5 19V5M3.8 8.7L7.5 5l3.7 3.7" />
-    <path d="M16.5 5v14M12.8 15.3l3.7 3.7 3.7-3.7" />
-    <circle cx="7.5" cy="19.2" r="1" fill="currentColor" />
-    <circle cx="16.5" cy="4.8" r="1" fill="currentColor" />
-  </svg>
-);
-
 export const IconCalculator = ({ className = "h-9 w-9" }: P) => (
   <svg {...base} strokeWidth={1.6} className={className}>
     <rect x="5" y="3" width="14" height="18" rx="2.5" />
@@ -165,5 +156,59 @@ export const IconSetup = ({ className = "h-5 w-5" }: P) => (
     <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
     <circle cx="16" cy="7" r="2.5" />
     <circle cx="8" cy="17" r="2.5" />
+  </svg>
+);
+
+/* ---- One for each practice ---- */
+
+/** Who wins: the hand with the crown. */
+export const IconShowdown = ({ className = "h-6 w-6" }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3.5" y="9.5" width="7.5" height="11" rx="1.6" />
+    <rect x="13" y="9.5" width="7.5" height="11" rx="1.6" fill="currentColor" fillOpacity="0.2" />
+    <path d="M13.3 7l-.8-4 2.2 1.5 2-2.4 2 2.4L21 3l-.8 4z" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+/** How much: a chip going up. */
+export const IconBet = ({ className = "h-6 w-6" }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="9.5" cy="13.5" r="6.5" fill="currentColor" fillOpacity="0.2" />
+    <circle cx="9.5" cy="13.5" r="2.5" />
+    <path d="M19 12V4M16 7l3-3 3 3" />
+  </svg>
+);
+
+/** One chip in two halves. */
+export const IconSplit = ({ className = "h-6 w-6" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M10.5 4.5a7.6 7.6 0 0 0 0 15z" />
+    <path d="M13.5 4.5a7.6 7.6 0 0 1 0 15z" fill="currentColor" fillOpacity="0.25" />
+    <path d="M7 12h.01M17 12h.01" strokeWidth={2.4} />
+  </svg>
+);
+
+/** In which order: hands shown one after another. */
+export const IconOrder = ({ className = "h-6 w-6" }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3" y="4" width="6" height="8.5" rx="1.3" fill="currentColor" fillOpacity="0.25" />
+    <rect x="11.2" y="4" width="3.8" height="8.5" rx="1.1" />
+    <path d="M18 4v8.5M3.5 18h16M16.5 15l3 3-3 3" />
+  </svg>
+);
+
+/** The first to act: a seat with a flag. */
+export const IconFirst = ({ className = "h-6 w-6" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M6 21V4" />
+    <path d="M6 4.5h11.5l-2.5 4 2.5 4H6z" fill="currentColor" fillOpacity="0.2" />
+  </svg>
+);
+
+/** A deck run short: cards going round. */
+export const IconShortage = ({ className = "h-6 w-6" }: P) => (
+  <svg {...base} className={className}>
+    <rect x="8.5" y="7.5" width="7" height="9.5" rx="1.5" fill="currentColor" fillOpacity="0.2" />
+    <path d="M4 10a8.5 8.5 0 0 1 14.5-4M20 14a8.5 8.5 0 0 1-14.5 4M18.8 2.8V6h-3.2M5.2 21.2V18h3.2" />
   </svg>
 );
