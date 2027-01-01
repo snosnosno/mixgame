@@ -33,3 +33,17 @@ test("about page: footer link, what the app covers, and a way in", async ({ page
   await page.getByRole("link", { name: /오늘의 믹스 해 보기/ }).click();
   await expect(page).toHaveURL(/\/daily\/$/);
 });
+
+test("long texts: the contents jump to a section below the header, and guides lead to the next one", async ({ page }) => {
+  await page.goto("/privacy/");
+  await page.getByRole("navigation", { name: "목차" }).getByRole("link", { name: "6. 이용자의 권리" }).click();
+  const heading = page.getByRole("heading", { name: "6. 이용자의 권리" });
+  await expect(heading).toBeInViewport();
+  const top = await heading.evaluate((h) => h.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom);
+  expect(top).toBeGreaterThanOrEqual(0);
+
+  await page.goto("/learn/side-pot/");
+  await page.getByRole("navigation", { name: "다른 가이드 보기" }).getByRole("link", { name: /다음 가이드/ }).click();
+  await expect(page).toHaveURL(/\/learn\/odd-chip\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/홀수 칩/);
+});

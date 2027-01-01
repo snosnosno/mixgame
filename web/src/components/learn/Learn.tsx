@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useI18n } from "@/i18n/useI18n";
 import { LEARN_ARTICLES, learnArticle } from "@/i18n/learn";
+import { Article } from "../Article";
 import { PageShell } from "../Shell";
 import { GROUPS, groupVariants } from "@/lib/groups";
 import { IconBoardReading, IconCalculator, IconChevron, IconSidePots } from "../Icons";
@@ -71,39 +72,39 @@ export function LearnIndex() {
 export function LearnPage({ slug }: { slug: string }) {
   const { lang, t } = useI18n();
   const a = learnArticle(slug)!;
+  const at = LEARN_ARTICLES.indexOf(a);
+  const near = [
+    { label: t("learnPrev"), guide: LEARN_ARTICLES[at - 1] },
+    { label: t("learnNext"), guide: LEARN_ARTICLES[at + 1] },
+  ].filter((n) => n.guide);
   return (
-    <PageShell title={t("learnTitle")} backHref="/learn/" titleTag="p">
-      <article className="flex flex-col gap-4 break-keep">
-        <header className="flex flex-col gap-2 px-1">
-          <h1 className="text-balance text-2xl font-black leading-tight tracking-tight">{a.title[lang]}</h1>
-          <p className="text-sm leading-snug text-white/75">{a.summary[lang]}</p>
-        </header>
-        {a.sections[lang].map((s) => (
-          <section key={s.title} className="panel p-4">
-            <h2 className="mb-2 text-lg font-extrabold">{s.title}</h2>
-            <ul className="space-y-1.5 text-sm leading-relaxed text-white/85">
-              {s.points.map((p) => (
-                <li key={p} className="flex gap-2">
-                  <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" />
-                  {p}
-                </li>
-              ))}
-            </ul>
+    <PageShell title={t("learnTitle")} backHref="/learn/" titleTag="p" article>
+      <Article
+        sections={a.sections[lang]}
+        header={
+          <header className="flex flex-col gap-2 px-1">
+            <h1 className="text-balance text-2xl font-black leading-tight tracking-tight lg:text-3xl">{a.title[lang]}</h1>
+            <p className="text-[15px] leading-relaxed text-white/80">{a.summary[lang]}</p>
+          </header>
+        }
+        aside={
+          <section aria-label={t("learnPractice")} className="flex flex-col gap-2">
+            <h2 className="eyebrow px-1">{t("learnPractice")}</h2>
+            {a.practice.map((p, i) => (
+              <Link key={p.href} href={p.href} className={i === 0 ? "btn-primary" : "btn-ghost"}>
+                {p.label[lang]}
+              </Link>
+            ))}
           </section>
-        ))}
-        <section aria-label={t("learnPractice")} className="flex flex-col gap-2">
-          <h2 className="eyebrow px-1">{t("learnPractice")}</h2>
-          {a.practice.map((p, i) => (
-            <Link key={p.href} href={p.href} className={i === 0 ? "btn-primary" : "btn-ghost"}>
-              {p.label[lang]}
-            </Link>
+        }
+      >
+        <nav aria-label={t("learnAll")} className="grid gap-2 sm:grid-cols-2">
+          {near.map((n) => (
+            <LinkRow key={n.guide.slug} href={`/learn/${n.guide.slug}/`} title={n.guide.title[lang]} hint={n.label} />
           ))}
-        </section>
-        <p className="px-1 text-xs text-white/55">{t("learnBasis")}</p>
-        <Link href="/learn/" className="px-1 text-sm font-bold text-gold-300 underline-offset-4 hover:underline">
-          {t("learnAll")} →
-        </Link>
-      </article>
+        </nav>
+        <p className="px-1 text-[13px] leading-snug text-white/65">{t("learnBasis")}</p>
+      </Article>
     </PageShell>
   );
 }
