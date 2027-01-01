@@ -11,7 +11,7 @@ import { problems, raise } from "./alerts";
 import { backupPayments, type KvLike } from "./backup";
 import { bearer, body, error, json, str } from "./http";
 import { syncOrder, type PaymentContext } from "./payments";
-import { Store, TRANSFER_DAYS, type D1Like } from "./store";
+import { Store, type D1Like } from "./store";
 import { jwksFrom, verifyJwt, isJwt, type KeySource } from "./supabaseAuth";
 import { deleteLogin, heldBy } from "./withdraw";
 
@@ -24,8 +24,6 @@ export interface Env {
   DB: D1Like;
   /** PortOne V2 API secret, set with `wrangler secret put`. Missing: no purchases. */
   PORTONE_API_SECRET?: string;
-  /** Where bank transfers go, "bank|number|holder", set with `wrangler secret put`. Missing: no bank transfers. Only a member who orders sees it. */
-  BANK_ACCOUNT?: string;
   /** "1": payments through a test channel count. Never on the live server: they would hand out credits for free. */
   PORTONE_ALLOW_TEST?: string;
   /** Bearer token for /v1/admin/*, set with `wrangler secret put`. */
@@ -75,14 +73,6 @@ function cors(req: Request, env: Env): Record<string, string> {
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
-}
-
-/** At most this many transfers waiting per account: a list full of orders nobody pays hides the real ones. */
-const MAX_WAITING = 5;
-/** The account bank transfers go to; null when it is missing or incomplete. */
-function bankOf(env: Env) {
-  const [bank, number, holder, ...rest] = (env.BANK_ACCOUNT ?? "").split("|").map((s) => s.trim());
-  return bank && number && holder && rest.length === 0 ? { bank, number, holder } : null;
 }
 
 /** True when the caller has used up the limit. Without the binding (tests) nothing is limited. */
@@ -241,10 +231,8 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   }
 
   if (path === "/v1/orders" && req.method === "GET") {
-    const [orders, refunds, waiting] = await Promise.all([store.ordersOf(accountId), store.refundsOf(accountId), store.waitingTransfersOf(accountId, at)]);
+    const [orders, refunds] = await Promise.all([store.ordersOf(accountId), store.refundsOf(accountId)]);
     return json({
-      bank: waiting.length > 0 ? bankOf(env) : null,
-      waiting: waiting.map((o) => ({ orderId: o.orderId, productId: o.productId, amount: o.amount, payer: o.payer, until: new Date(Date.parse(o.createdAt) + TRANSFER_DAYS * 86_400_000).toISOString() })),
       orders: orders.map((o) => ({
         orderId: o.orderId,
         productId: o.productId,
@@ -262,21 +250,6 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const b = await body(req);
     const product = productById(b.productId);
     if (!product) return error("badProduct");
-    if (b.method === "transfer") {
-      const bank = bankOf(env);
-      if (!bank) return error("providerOff", 503);
-      const payer = str(b.payer, 30).trim();
-      if (!payer) return error("badPayer");
-      const waiting = await store.waitingTransfersOf(accountId, at);
-      // Asked twice for the same thing: one order, so that one transfer pays for it.
-      const same = waiting.find((o) => o.productId === product.id && o.amount === product.price);
-      if (!same && waiting.length >= MAX_WAITING) return error("tooManyWaiting", 409);
-      const orderId = same?.orderId ?? `dm_${randomId(18)}`;
-      if (same) await store.setPayer(orderId, payer);
-      else await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider: "transfer", payer }, at);
-      const until = new Date(Date.parse(same?.createdAt ?? at) + TRANSFER_DAYS * 86_400_000).toISOString();
-      return json({ orderId, amount: product.price, credits: product.credits, productId: product.id, payer, until, bank }, 201);
-    }
     if (!payments.portone) return error("providerOff", 503);
     const orderId = `dm_${randomId(18)}`;
     await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider: "portone" }, at);
@@ -335,7 +308,6 @@ export async function scheduled(env: Env, deps: Deps = {}): Promise<void> {
       await raise(store, kind, String(e), now.toISOString());
     }
   }
-  await store.forgetPayers(now.toISOString()).catch((e) => failed.push(e));
   if (failed.length > 0) throw new AggregateError(failed, `scheduled: ${failed.map(String).join("; ")}`);
 }
 

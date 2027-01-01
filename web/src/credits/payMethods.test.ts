@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WINDOW_METHODS, waysFrom, windowFor } from "./payMethods";
+import { PAY_METHODS, waysFrom, windowFor } from "./payMethods";
 
 const names = (list: string | undefined, key = "ch") => waysFrom(list, key).map((w) => w.method);
 
@@ -24,13 +24,13 @@ describe("ways to pay", () => {
     expect(names("card", "")).toEqual([]);
   });
   it("opens the card window, or the easy pay window of one provider", () => {
-    const shared = (method: (typeof WINDOW_METHODS)[number]) => windowFor({ method, own: false });
+    const shared = (method: (typeof PAY_METHODS)[number]) => windowFor({ method, own: false });
     expect(shared("card")).toEqual({ payMethod: "CARD" });
     expect(shared("kakaopay")).toEqual({ payMethod: "EASY_PAY", easyPay: { easyPayProvider: "KAKAOPAY" } });
     expect(shared("tosspay")).toEqual({ payMethod: "EASY_PAY", easyPay: { easyPayProvider: "TOSSPAY" } });
     // KICC refuses Naver Pay without this list, and with two in it.
     expect(shared("naverpay")).toEqual({ payMethod: "EASY_PAY", easyPay: { easyPayProvider: "NAVERPAY", availablePayMethods: ["CARD"] } });
     expect(windowFor({ method: "kakaopay", own: true })).toEqual({ payMethod: "EASY_PAY" });
-    expect(WINDOW_METHODS.every((m) => shared(m).payMethod)).toBe(true);
+    expect(PAY_METHODS.every((m) => shared(m).payMethod)).toBe(true);
   });
 });

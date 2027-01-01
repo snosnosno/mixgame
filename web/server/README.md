@@ -26,12 +26,10 @@
 | POST | `/v1/account/delete` | Bearer 회원 토큰 | `{giveUp?}` 회원 탈퇴. Supabase 로그인, 회원 정보, 원장을 지웁니다(주문·환불 기록은 보관). 산 것이 남아 있으면 `hasPaidCredits`·`hasPurchase`로 거절하고 `giveUp: true`면 지웁니다. 처리 중인 환불이 있으면 `refundPending` |
 | POST | `/v1/earn` | Bearer 토큰 | `{source, key}` 보상 적립(규칙·상한은 서버가 판정) |
 | POST | `/v1/spend` | Bearer 토큰 | `{sink: "play" 또는 "untimed", target: 판 ID}` 한 판 시작. 이용권 → 오늘 무료 판(한국 날짜로 3판) → 1크레딧(`untimed`는 2) 순서로 내고, 같은 판 ID는 한 번만 셉니다 |
-| POST | `/v1/orders` | Bearer 회원 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 계좌이체는 `{productId, method: "transfer", payer}` → `{…, payer, until, bank}`. 회원이 아니면 `403 loginRequired` |
-| GET | `/v1/orders` | Bearer 토큰 | 내 결제 내역(주문 번호, 환불액)과 입금을 기다리는 계좌이체(`waiting`, `bank`) |
+| POST | `/v1/orders` | Bearer 회원 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 회원이 아니면 `403 loginRequired` |
+| GET | `/v1/orders` | Bearer 토큰 | 내 결제 내역(주문 번호, 환불액) |
 | POST | `/v1/payments/confirm` | Bearer 토큰 | `{orderId}` 포트원에서 결제를 조회해 충전. 결제되지 않았으면 `402 paymentFailed`, 금액·통화가 다르거나 테스트 결제면 `code: "mismatch"`, 답을 못 받았으면 `502 waiting`(다시 물어도 한 번만 충전). 주문한 계정이 아니면 `{elsewhere: true}`만 답합니다 |
 | POST | `/v1/webhooks/portone` | - | 포트원 웹훅. 본문은 믿지 않고 주문 번호로 포트원에 조회해 맞춥니다 |
-| POST | `/v1/admin/confirm-transfer` | Bearer ADMIN_TOKEN | `{orderId}` 계좌이체 입금 확인. 이때 지급하고, 다시 눌러도 한 번만 지급합니다 |
-| POST | `/v1/admin/refund-sent` | Bearer ADMIN_TOKEN | `{orderId}` 계좌이체 환불 송금을 마침 |
 | POST | `/v1/admin/sync` | Bearer ADMIN_TOKEN | `{orderId}` 주문을 포트원의 결제 상태와 맞추기 → `{result}` |
 | GET | `/admin` | - | 운영자 화면(토큰은 화면에서 입력) |
 | POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문, 확인할 문제 |
@@ -71,7 +69,6 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 | `NEXT_PUBLIC_PORTONE_STORE_ID`, `NEXT_PUBLIC_PORTONE_CHANNEL_KEY` | 포트원 상점 아이디와 채널 키(공개용) | 구매 버튼 비활성 |
 | `NEXT_PUBLIC_PORTONE_METHODS` | KICC와 계약된 결제 수단. `card`, `kakaopay`, `naverpay`, `tosspay`, `samsungpay`를 보여 줄 순서대로 쉼표로 적습니다. KICC 카드 창에는 간편결제가 나오지 않아 하나씩 따로 엽니다. 카카오페이나 토스페이와 직접 계약했으면 `kakaopay=<채널 키>`처럼 그 회사의 채널 키를 붙입니다(카드 채널 키가 없어도 됩니다) | `card`만 |
 | `NEXT_PUBLIC_PORTONE_PG` | 카드 채널이 이니시스면 `inicis` | 약관에 이지페이(KICC)로 적음 |
-| `NEXT_PUBLIC_BANK_TRANSFER` | `1`이면 계좌이체로 살 수 있습니다 | 계좌이체 없음 |
 | `NEXT_PUBLIC_PORTONE_TEST` | 채널 키가 테스트 채널이면 `1`. 상점에 테스트 결제라고 표시합니다 | 표시 없음 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 배너 광고 없음 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Google Ad Manager 보상형 광고 단위 경로 (예: `/12345678/dealer-master-rewarded`) | 보상형 광고 없음. 설정하면 빌드가 GPT 도메인을 CSP에 넣습니다 |
@@ -93,14 +90,6 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 - **결제했는데 크레딧이 없다는 문의**: 운영자 화면에서 주문을 찾아 "포트원과 맞추기"를 누릅니다.
 - **환불 답을 받지 못했을 때**: "환불 다시 요청"을 누릅니다. 두 번 환불되지 않습니다.
 - **전에 페이앱으로 받은 주문**은 여기서 환불되지 않습니다. 페이앱 판매자 관리에서 처리합니다.
-
-## 계좌이체로 받기
-결제사 심사 없이 받는 방법입니다(`plan/adr/0013-bank-transfer.md`). 카드 결제와 함께 켤 수 있습니다.
-1. 마이그레이션을 적용하고 서버를 배포한 뒤 계좌를 넣습니다: `npx wrangler secret put BANK_ACCOUNT -c server/wrangler.jsonc`, 값은 `은행|계좌번호|예금주`
-2. GitHub Variables에 `NEXT_PUBLIC_BANK_TRANSFER` = `1`을 넣고 앱을 다시 빌드해 배포합니다.
-3. 입금 알림이 오면 운영자 화면의 "입금 확인 대기"에서 이름과 금액을 맞춰 보고 "입금 확인하고 지급"을 누릅니다.
-4. 환불은 "환불"을 눌러 크레딧을 회수하고, 손님 계좌로 보낸 뒤 "송금을 마쳤음"을 누릅니다.
-5. 급히 닫을 때는 `npx wrangler secret delete BANK_ACCOUNT -c server/wrangler.jsonc`로 새 주문을 막습니다. 이미 받은 주문은 계속 확인할 수 있습니다.
 
 ## 운영
 - **Supabase 정지 방지**: 무료 플랜은 7일 동안 DB 요청이 적으면 정지됩니다(로그인·구매가 멈춤). Worker가 4시간마다 `cases` 표를 한 번 읽습니다(`wrangler.jsonc`의 `triggers`, `keepSupabaseAwake`). `cases` 표나 anon 조회 권한을 없애면 다른 표로 바꿔야 합니다. 실패는 Cloudflare 대시보드의 Worker → Cron 이벤트에 남습니다. 확실한 보장은 Pro 플랜뿐입니다.

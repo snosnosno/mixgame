@@ -569,11 +569,9 @@ describe("buying credits", () => {
     await order(a.token); // never paid
     await refund(a.orderId);
     expect((await call("GET", "/v1/orders", { token: a.token })).json).toEqual({
-      bank: null,
-      waiting: [],
       orders: [{ orderId: a.orderId, credits: 100, amount: 3900, paidAt: "2026-12-12T03:00:00.000Z", productId: "c100", refunded: 3900 }],
     });
-    expect((await call("GET", "/v1/orders", { token: b.token })).json).toEqual({ bank: null, waiting: [], orders: [] });
+    expect((await call("GET", "/v1/orders", { token: b.token })).json).toEqual({ orders: [] });
     expect((await call("GET", "/v1/orders")).status).toBe(401);
   });
 
@@ -965,103 +963,5 @@ describe("buying through PortOne (ADR-0011)", () => {
     expect(await paid(a.token)).toBe(100);
     respond = lost;
     expect(await sync()).toEqual({ error: "portoneUnavailable" });
-  });
-});
-
-describe("bank transfers (ADR-0013)", () => {
-  const BANK = "테스트은행|000-0000-0000|홍길동";
-  const order = (token: string, productId = "c100", payer = "김손님") => call("POST", "/v1/orders", { token, body: { productId, method: "transfer", payer } });
-  const confirm = (orderId: unknown) => call("POST", "/v1/admin/confirm-transfer", { admin: true, body: { orderId } });
-  const paid = async (token: string) => replay((await call("GET", "/v1/state", { token })).json.entries as Entry[]);
-  beforeEach(() => {
-    env.BANK_ACCOUNT = BANK;
-  });
-
-  it("nothing is given until the operator sees the money, and then once", async () => {
-    const m = await newMember();
-    const o = await order(m.token);
-    expect(o.status).toBe(201);
-    expect(o.json).toMatchObject({ amount: 3900, payer: "김손님", bank: { bank: "테스트은행", number: "000-0000-0000", holder: "홍길동" } });
-    expect((await paid(m.token)).paid).toBe(0);
-    // The player cannot confirm it themselves, nor can PortOne's webhook.
-    expect((await call("POST", "/v1/payments/confirm", { token: m.token, body: { orderId: o.json.orderId } })).status).toBe(404);
-    await call("POST", "/v1/webhooks/portone", { body: { data: { paymentId: o.json.orderId } } });
-    expect((await call("POST", "/v1/admin/confirm-transfer", { token: m.token, body: { orderId: o.json.orderId } })).status).toBe(401);
-    expect((await paid(m.token)).paid).toBe(0);
-
-    const stats = await call("POST", "/v1/admin/stats", { admin: true });
-    expect(stats.json.waiting).toMatchObject([{ orderId: o.json.orderId, payer: "김손님", email: `${m.sub}@example.com` }]);
-    expect((await confirm(o.json.orderId)).status).toBe(200);
-    expect((await confirm(o.json.orderId)).status).toBe(200);
-    expect((await paid(m.token)).paid).toBe(100);
-    expect((await call("POST", "/v1/admin/stats", { admin: true })).json.waiting).toEqual([]);
-    const mine = await call("GET", "/v1/orders", { token: m.token });
-    expect(mine.json).toMatchObject({ waiting: [], bank: null, orders: [{ orderId: o.json.orderId, amount: 3900 }] });
-  });
-
-  it("needs a login, a name and an account to send to", async () => {
-    expect((await order((await newAccount()).token)).status).toBe(403);
-    const m = await newMember();
-    expect((await order(m.token, "c100", "  ")).json.error).toBe("badPayer");
-    for (const bad of [undefined, "", "은행만", "a|b|", "a|b|c|d"]) {
-      env.BANK_ACCOUNT = bad;
-      expect((await order(m.token)).json.error).toBe("providerOff");
-    }
-  });
-
-  it("the same product asked for again is the same order; only so many wait, for 3 days", async () => {
-    const m = await newMember();
-    const first = await order(m.token);
-    const again = await order(m.token, "c100", "이손님");
-    expect(again.json.orderId).toBe(first.json.orderId);
-    expect((await call("GET", "/v1/orders", { token: m.token })).json.waiting).toMatchObject([{ payer: "이손님", amount: 3900 }]);
-    for (const id of ["c270", "pass30", "midnight-card-1", "midnight-card-7"]) expect((await order(m.token, id)).status).toBe(201);
-    expect((await order(m.token, "midnight-card-30")).json.error).toBe("tooManyWaiting");
-    const was = now;
-    now = new Date(was.getTime() + 3 * 86_400_000 + 1000);
-    const later = await supabaseToken(m.sub);
-    expect((await call("GET", "/v1/orders", { token: later })).json.waiting).toEqual([]);
-    // Money that comes in late can still be confirmed.
-    expect((await call("POST", "/v1/admin/stats", { admin: true })).json.waiting).toHaveLength(5);
-    expect((await confirm(first.json.orderId)).status).toBe(200);
-    now = was;
-  });
-
-  it("refund: the credits go at once, the order is closed when the operator has sent the money", async () => {
-    const m = await newMember();
-    const { orderId } = (await order(m.token)).json;
-    const sent = () => call("POST", "/v1/admin/refund-sent", { admin: true, body: { orderId } });
-    await confirm(orderId);
-    expect((await sent()).status).toBe(404); // nothing to send yet
-    for (let i = 0; i < 2; i++) expect((await call("POST", "/v1/admin/refund", { admin: true, body: { orderId } })).json).toMatchObject({ credits: 100, amount: 3900, send: true });
-    expect((await paid(m.token)).paid).toBe(0);
-    expect(calls).toEqual([]); // PortOne has nothing to do with it
-    expect((await sent()).status).toBe(200);
-    expect((await sent()).status).toBe(404);
-    expect((await call("GET", "/v1/orders", { token: m.token })).json.orders).toMatchObject([{ refunded: 3900 }]);
-    expect((await confirm(orderId)).json.error).toBe("badOrder");
-  });
-
-  it("a withdrawn buyer gets nothing, and the operator is told to send the money back", async () => {
-    const m = await newMember();
-    const { orderId } = (await order(m.token)).json;
-    await call("POST", "/v1/admin/delete-account", { admin: true, body: { accountId: m.id } });
-    expect((await confirm(orderId)).json.error).toBe("accountDeleted");
-  });
-
-  it("the payer's name stays out of the backup, and is dropped from orders never paid", async () => {
-    const m = await newMember();
-    const { orderId } = (await order(m.token, "c100", "백업이름")).json;
-    await order(m.token, "c270", "안낸이름");
-    await confirm(orderId);
-    const { sql } = (await call("POST", "/v1/admin/export", { admin: true })).json;
-    expect(sql).toContain(orderId);
-    expect(sql).not.toContain("백업이름");
-    const was = now;
-    now = new Date(was.getTime() + 31 * 86_400_000);
-    await scheduled({ ...env, BACKUPS: { put: async () => {} } }, { now: () => now, fetcher: async () => Response.json([]) }).catch(() => {});
-    now = was;
-    const { results } = await env.DB.prepare("SELECT payer FROM orders ORDER BY amount").all<{ payer: string | null }>();
-    expect(results.map((r) => r.payer)).toEqual(["백업이름", null]);
   });
 });

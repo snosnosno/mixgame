@@ -1,22 +1,20 @@
 /**
  * The ways to pay the store offers. KICC opens one window per way (its card window has no easy pay), so the
  * player picks one first. Only what is contracted works: NEXT_PUBLIC_PORTONE_METHODS lists it ("card,kakaopay").
- * An easy pay company with its own contract has its own channel: "kakaopay=channel-key-…" (plan/adr/0013-bank-transfer.md).
- * "transfer" is a bank transfer the operator confirms; it has no window (NEXT_PUBLIC_BANK_TRANSFER).
+ * An easy pay company with its own contract has its own channel: "kakaopay=channel-key-…" (plan/adr/0013-company-channels.md).
  */
-export const WINDOW_METHODS = ["card", "kakaopay", "naverpay", "tosspay", "samsungpay"] as const;
-export type WindowMethod = (typeof WINDOW_METHODS)[number];
-export type PayMethod = WindowMethod | "transfer";
+export const PAY_METHODS = ["card", "kakaopay", "naverpay", "tosspay", "samsungpay"] as const;
+export type PayMethod = (typeof PAY_METHODS)[number];
 
 /** A way to pay and the PortOne channel it goes through. `own`: the company's own channel, not the card one. */
 export interface Way {
-  method: WindowMethod;
+  method: PayMethod;
   channelKey: string;
   own: boolean;
 }
 
 /** The companies PortOne connects directly that this app has a window for. */
-const OWN_CHANNEL: readonly WindowMethod[] = ["kakaopay", "tosspay"];
+const OWN_CHANNEL: readonly PayMethod[] = ["kakaopay", "tosspay"];
 
 /**
  * The listed ways, in the listed order. An unknown name is dropped, and so is one without a channel; an empty
@@ -26,7 +24,7 @@ export function waysFrom(list: string | undefined, channelKey: string): Way[] {
   const ways: Way[] = [];
   for (const item of (list?.trim() || "card").split(",")) {
     const [name, key = ""] = item.split("=").map((s) => s.trim());
-    const method = WINDOW_METHODS.find((m) => m === name.toLowerCase());
+    const method = PAY_METHODS.find((m) => m === name.toLowerCase());
     if (!method || ways.some((w) => w.method === method)) continue;
     const own = key !== "" && OWN_CHANNEL.includes(method);
     if (own || (key === "" && channelKey !== "")) ways.push({ method, channelKey: own ? key : channelKey, own });

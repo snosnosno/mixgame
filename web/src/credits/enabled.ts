@@ -25,6 +25,3 @@ export const STORE_ID = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? "";
 export const WAYS = PAYMENTS_ON && STORE_ID !== "" ? waysFrom(process.env.NEXT_PUBLIC_PORTONE_METHODS, CHANNEL_KEY) : [];
 /** Whose contract the card channel is under: named in the terms. */
 export const CARD_COMPANY = process.env.NEXT_PUBLIC_PORTONE_PG === "inicis" ? "inicis" : "kicc";
-
-/** Whether the store takes bank transfers the operator confirms by hand (plan/adr/0013-bank-transfer.md). The server needs BANK_ACCOUNT too. */
-export const TRANSFER_ON = CREDITS_ENABLED && process.env.NEXT_PUBLIC_BANK_TRANSFER === "1";
