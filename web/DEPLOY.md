@@ -57,8 +57,8 @@ npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=mai
 - Actions 탭 → "Web (Next.js)" → 마지막 main 실행 → "Re-run all jobs"를 누릅니다.
 - 다음부터는 main에 합칠 때마다 자동으로 배포됩니다.
 
-## 심사용 사이트 (크레딧을 켠 빌드)
-main CI는 `web-out` 옆에 `NEXT_PUBLIC_CREDITS_ENABLED=1`로 만든 `web-out-review`도 올립니다. 실사이트를 무료로 둔 채 결제사 심사관에게 상점을 보여 줄 때 씁니다.
+## 심사용 사이트 (테스트 결제창을 켠 빌드)
+main CI는 `web-out` 옆에 크레딧과 **테스트 결제창**을 켠 `web-out-review`도 올립니다. 실사이트의 구매를 닫아 둔 채 결제사 심사관에게 결제창까지 보여 줄 때 씁니다. 결제창은 포트원의 KICC 테스트 채널이라 돈이 나가지 않고, 운영 서버가 테스트 결제를 거절해 크레딧도 들어가지 않습니다.
 ```bash
 gh run download <main CI 실행 번호> --repo snosnosno/mixgame -n web-out-review -D review-out
 npx wrangler pages deploy review-out --project-name=dealer-master --branch=review
