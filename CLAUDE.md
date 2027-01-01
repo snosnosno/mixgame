@@ -8,11 +8,11 @@
 - `web/AGENTS.md`: Next.js 16은 학습 데이터와 다릅니다. Next 관련 코드를 쓰기 전에 `web/node_modules/next/dist/docs/`를 확인합니다.
 
 ## 구조
-- `web/src/drills/`: 드릴의 순수 로직(문제 생성·채점·해설, 시드 RNG). 화면은 `web/src/components/drills/`(`DrillRunner` 셸 + 드릴별 View), 라우트는 `app/games/[variant]/[drill]/`. 오늘의 믹스·모의 시험은 `components/daily/segments.ts`를 함께 쓰고, 오답 노트는 `drills/notes/`, 판을 시작할 때의 크레딧 처리는 모든 화면이 `components/credits/usePaidStart.ts`를 씁니다. 끝내지 않은 연습과 시험은 시드와 답만 기기에 남겨 이어서 합니다(`drills/savedRound.ts`, 같은 시드에서 문제가 달라지게 고치면 `VERSION`을 올림)
+- `web/src/drills/`: 드릴의 순수 로직(문제 생성·채점·해설, 시드 RNG). 화면은 `web/src/components/drills/`(`DrillRunner` 셸 + 드릴별 View), 라우트는 `app/games/[variant]/[drill]/`. 오늘의 믹스·모의 시험은 `components/daily/segments.ts`를 함께 쓰고, 오답 노트는 `drills/notes/`, 판을 시작할 때의 크레딧 처리는 모든 화면이 `components/credits/usePaidStart.ts`를 씁니다. 끝내지 않은 연습과 시험은 시드와 답만 기기에 남겨 이어서 합니다(`drills/savedRound.ts`, 같은 시드에서 문제가 달라지게 고치면 `VERSION`을 올림). 자주 틀리는 유형을 더 내는 집중 연습은 `drills/focus.ts`(`?focus=<유형>`), 문제의 유형은 `drills/questionTypes.ts`(이름은 `messages.ts`의 `tag_<연습>_<유형>`)
 - `web/src/dealing/`: 3D 홀덤 딜링(`/dealing/`)의 순수 로직. 화면은 `web/src/components/dealing/`(Three.js), 설계는 `plan/2026-12-26-holdem-dealing-design.md`, 실전 모드는 `plan/2026-12-31-dealing-real-table-design.md`
 - `web/src/dealing/quiz/`, `web/src/components/quiz/`: 3D 테이블에서 푸는 문제의 카드 배치(순수 TS)와 화면(쇼다운 판정, 쇼다운 순서, 첫 액션, 카드 부족, 벳 금액, 사이드팟, 팟 분배). 칩 자리는 `lots.ts`, 칩 움직임은 `components/quiz/chipFlock.ts`. 설계와 단계는 `plan/2026-12-30-full-3d-design.md`
 - `web/src/components/home/`: 홈(3D 테이블, 종목 고르기, 구간 연습)과 도전 화면. 메뉴 4개는 `components/TabBar.tsx`이고, `PageShell`에 `tab`을 주면 뒤로 가기 대신 메뉴가 나온다. 홈의 첫 그림은 `public/home-table.webp`
-- `web/src/stores/records.ts`: 저장 구조 `mixgame-v2`와 이전 키 `plo-practice` 마이그레이션(순수 함수)
+- `web/src/stores/records.ts`: 저장 구조 `mixgame-v2`와 이전 키 `plo-practice` 마이그레이션(순수 함수). 기록을 파일로 저장하고 합치는 것은 `stores/backup.ts`
 - `web/src/credits/`: 크레딧 원장·가격표(순수 TS, 앱과 서버가 공유). 상태 `web/src/stores/credits.ts`, 화면 `web/src/components/credits/`, 광고 `web/src/ads/`, 서버 `web/server/`(Cloudflare Worker+D1, 포트원·이지페이(KICC), `web/server/README.md`), 결정 `plan/adr/0005-credits-server.md`, `0006-full-paid-operations.md`, `0011-portone.md`, `0007-per-play-credits.md`(판당 1크레딧, 하루 무료 3판, 30일 이용권). 크레딧을 켜면(`NEXT_PUBLIC_CREDITS_ENABLED=1`) 무료 판 뒤의 판마다 크레딧을 쓰므로 e2e는 크레딧이 넉넉한 `e2e/unlocked.json` 저장 상태로 돈다(`e2e/credits.spec.ts`만 빈 상태에서 시작)
 - 스킨(돈으로 사는 카드 뒷면·테이블·칩·아바타의 1일·7일·30일권, 정해진 크레딧을 함께 줌): 상품 `web/src/credits/catalog.ts`, 화면 `components/credits/Skins.tsx`, 그림 `public/skins/`, 카드 뒷면 `components/dealing/cardBackArt.ts`, 설계와 여는 순서 `plan/2027-01-01-skin-shop-design.md`. `NEXT_PUBLIC_SKINS_ENABLED=1`일 때만 보인다
 - `web/src/poker/`: 순수 TS 포커 엔진 (core, eval, variants, rules, betting, showdown). 스펙 `plan/07-engine-spec.md`, 결정 `plan/adr/`

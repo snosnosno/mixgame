@@ -93,10 +93,10 @@ export function addTags(prev: Record<string, TagCount> | undefined, answers: rea
 /** Adds one finished play. Returns the new record and whether the score beat the saved best. */
 export function applyResult(
   record: DrillRecord | undefined,
-  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; /** No best score: that one is for 60 seconds. */ untimed?: boolean },
+  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; /** No best score: that one is for 60 seconds of every type of question. */ unranked?: boolean },
 ): { record: DrillRecord; isNewBest: boolean } {
   const prev = record ?? emptyRecord();
-  const isNewBest = !play.untimed && play.score > (prev.best[play.players] ?? 0);
+  const isNewBest = !play.unranked && play.score > (prev.best[play.players] ?? 0);
   const tags = play.tags && play.tags.length > 0 ? addTags(prev.tags, play.tags) : prev.tags;
   const bestStreak = Math.max(prev.bestStreak ?? 0, play.streak ?? 0);
   const perfect = (play.questions ?? 0) >= PERFECT_MIN && play.total > 0 && play.score === play.total;

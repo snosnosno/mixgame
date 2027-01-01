@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { track } from "@/lib/analytics";
+import { saveFile } from "@/lib/saveFile";
 import { SITE_URL } from "@/lib/seo";
 import { CARD_HEIGHT, CARD_WIDTH, drawShareCard, shareFileName, shareUrl, type ShareCard } from "@/lib/shareCard";
 import { gradeFor } from "@/stores/progress";
@@ -20,15 +21,6 @@ async function renderCard(card: ShareCard): Promise<Blob> {
   const ready = await logo.decode().then(() => true, () => false); // the card still works without it
   drawShareCard(ctx, card, ready ? logo : null);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("No image"))), "image/png"));
-}
-
-function download(file: File) {
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** Result picture: the phone's own share sheet (chat apps, stories, save), a download elsewhere. */
@@ -53,19 +45,10 @@ export function ShareResult({
       const grade = gradeFor(score, total);
       const blob = await renderCard({ eyebrow, title, score, total, grade, gradeText: t(`grade_${grade}` as MessageKey), facts, date, site: SITE_URL.replace(/^https?:\/\//, "") });
       const file = new File([blob], shareFileName(date), { type: "image/png" });
-      const data = { files: [file], text: `${eyebrow} · ${title} ${score}/${total}\n${shareUrl(SITE_URL, path)}` };
-      if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.(data)) {
-        try {
-          await navigator.share(data);
-          track("share", ...event);
-          return;
-        } catch (e) {
-          if (e instanceof DOMException && e.name === "AbortError") return; // closed the sheet
-        }
-      }
-      download(file);
+      const how = await saveFile(file, `${eyebrow} · ${title} ${score}/${total}\n${shareUrl(SITE_URL, path)}`);
+      if (how === "closed") return;
       track("share", ...event);
-      setNote("shareSaved");
+      if (how === "saved") setNote("shareSaved");
     } catch {
       setNote("shareFailed");
     } finally {

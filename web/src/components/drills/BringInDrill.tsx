@@ -1,5 +1,6 @@
 "use client";
 
+import { bringInType } from "@/drills/questionTypes";
 import { DockRoom } from "../Dock";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
@@ -148,7 +149,7 @@ export const bringInUI: DrillUI<BringInQuestion, BringInAnswer> = {
   isDone: (_q, a) => a.pick !== null,
   points: bringInPoints,
   possible: () => 1,
-  tag: (q) => q.result.reason,
+  tag: bringInType,
   Play,
   Review,
 };

@@ -81,6 +81,8 @@ export function DealingPractice() {
   const [noHand, setNoHand] = useState(false);
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
 
+  /** The address is read: a hand that starts by itself waits for what it asks for. */
+  const [read, setRead] = useState(false);
   /** The first time, how it works is shown over the table. */
   const [hint, setHint] = useState(false);
 
@@ -98,6 +100,7 @@ export function DealingPractice() {
     if (isDealt(id)) setGame(id);
     if (seats.dealing) setPlayers(Math.min(seats.dealing, isDealt(id) ? seatsFor(id) : MAX_PLAYERS));
     setSaved(loadHand());
+    setRead(true);
   }, []);
 
   const here = useRef(false);
@@ -147,7 +150,7 @@ export function DealingPractice() {
     setPhase("playing");
   };
   // A hand that waits is not dealt over.
-  const auto = useStartNow("/dealing/", gate, deal, () => loadHand() !== null);
+  const auto = useStartNow("/dealing/", read ? gate : "wait", deal, () => loadHand() !== null);
 
   /** Paid for already: it goes on where it was left. */
   const resume = async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { potLimitType } from "@/drills/questionTypes";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -154,6 +155,7 @@ export const potLimitUI: DrillUI<PLQuestion, PLAnswer> = {
   isDone: (_q, a) => a.value !== null,
   points: potLimitPoints,
   possible: () => 1,
+  tag: potLimitType,
   Play,
   Review,
 };

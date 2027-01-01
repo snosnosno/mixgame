@@ -74,8 +74,8 @@ describe("stats aggregation (S12)", () => {
 
   it("weak question types add up over the drill's games", () => {
     expect(weakTags(records)).toEqual([
-      { drill: "bringIn", tag: "showing", seen: 8, wrong: 4, rate: 0.5 },
-      { drill: "bringIn", tag: "bringIn", seen: 6, wrong: 1, rate: 1 / 6 },
+      { variant: "stud", drill: "bringIn", tag: "showing", seen: 8, wrong: 4, rate: 0.5 },
+      { variant: "stud", drill: "bringIn", tag: "bringIn", seen: 6, wrong: 1, rate: 1 / 6 },
     ]);
     expect(weakTags(records, { minSeen: 7 })).toHaveLength(1);
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { drawShortageType } from "@/drills/questionTypes";
 import { Dock, DockRoom } from "../Dock";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
@@ -170,6 +171,7 @@ export const drawShortageUI: DrillUI<DrawShortageQuestion, DrawShortageAnswer> =
   isDone: (_q, a) => a.pick !== null,
   points: drawShortagePoints,
   possible: () => 1,
+  tag: drawShortageType,
   Play,
   Review,
 };

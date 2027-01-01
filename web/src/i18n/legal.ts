@@ -218,7 +218,7 @@ const freeTerms: Record<"ko" | "en", GuideSection[]> = {
     },
     {
       title: "기록",
-      points: ["연습 기록은 이 기기의 브라우저에만 저장됩니다. 브라우저 데이터를 지우거나 기기를 바꾸면 되찾을 수 없습니다."],
+      points: ["연습 기록은 이 기기의 브라우저에만 저장됩니다. 내 기록 화면에서 파일로 저장해 두지 않았다면, 브라우저 데이터를 지우거나 기기를 바꿨을 때 되찾을 수 없습니다."],
     },
     {
       title: "변경 · 중단",
@@ -242,7 +242,7 @@ const freeTerms: Record<"ko" | "en", GuideSection[]> = {
     },
     {
       title: "Records",
-      points: ["Practice records are saved only in this device's browser. They cannot be recovered after clearing browser data or changing devices."],
+      points: ["Practice records are saved only in this device's browser. Unless you saved them to a file on the records page, they cannot be recovered after clearing browser data or changing devices."],
     },
     {
       title: "Changes and closing",

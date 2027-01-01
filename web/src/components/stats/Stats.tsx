@@ -17,6 +17,7 @@ import { Fold } from "../Fold";
 import { IconChips, IconDealing, IconStats } from "../Icons";
 import { StartLink } from "../StartLink";
 import { LinkRow } from "../LinkRow";
+import { RecordsFile } from "./RecordsFile";
 import { useTagLabel } from "../Weakness";
 import { BadgeGrid, RankCard } from "../Progress";
 import { progressStats } from "@/stores/progress";
@@ -111,14 +112,19 @@ export function Stats() {
           {tags.length > 0 && (
             <>
               <h3 className="eyebrow mb-1.5 mt-4">{t("statsTagTitle")}</h3>
-              <ul className="space-y-1 text-sm">
+              <p className="mb-2 break-keep text-[13px] text-white/70">{t("statsTagHint")}</p>
+              <ul className="space-y-1.5 text-sm">
                 {tags.map((x) => (
-                  <li key={`${x.drill}/${x.tag}`} className="flex justify-between gap-3">
-                    <span>
-                      <span className="text-white/60">{drillName(x.drill)} · </span>
-                      <b>{tagLabel(x.drill, x.tag)}</b>
-                    </span>
-                    <span className="tabular text-white/75">{fill(t("statsTagLine"), { wrong: x.wrong, seen: x.seen })}</span>
+                  <li key={`${x.drill}/${x.tag}`}>
+                    <StartLink href={`/games/${x.variant}/${x.drill}/?focus=${x.tag}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-2 transition hover:bg-felt-950/55">
+                      <span className="min-w-0">
+                        <span className="text-white/60">
+                          {getVariant(x.variant).short} · {drillName(x.drill)} ·{" "}
+                        </span>
+                        <b>{tagLabel(x.drill, x.tag)}</b>
+                      </span>
+                      <span className="tabular shrink-0 text-white/75">{fill(t("statsTagLine"), { wrong: x.wrong, seen: x.seen })}</span>
+                    </StartLink>
                   </li>
                 ))}
               </ul>
@@ -241,6 +247,8 @@ export function Stats() {
         </Fold>
 
         <BadgeGrid stats={progress} />
+
+        <RecordsFile />
 
         <section aria-labelledby="settings-title" className="flex flex-col gap-2">
           <h2 id="settings-title" className="eyebrow px-1">
