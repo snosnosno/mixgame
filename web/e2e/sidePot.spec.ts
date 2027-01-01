@@ -87,6 +87,13 @@ test("side-pot calculator: pots, eligibility, dead money and the uncalled bet", 
   await expect(page).toHaveURL(/\/tools\/side-pot-calculator\/$/);
   const result = page.getByRole("status", { name: "팟" });
   await expect(result).toContainText("두 명 이상");
+  // The example shows what comes out; Enter goes from one player to the next.
+  await page.getByRole("button", { name: "예시 넣어 보기" }).click();
+  await expect(result).toContainText("합계 2,500");
+  await page.getByRole("button", { name: "4번 삭제" }).click();
+  await page.getByRole("button", { name: "초기화" }).click();
+  await page.locator("#sp-0").press("Enter");
+  await expect(page.locator("#sp-1")).toBeFocused();
   await page.locator("#sp-0").fill("300");
   await page.locator("#sp-1").fill("1000");
   await page.locator("#sp-2").fill("2500");

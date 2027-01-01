@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { buildPots } from "@/poker/betting/sidePots";
 import { PageShell } from "../Shell";
+import { LinkRow } from "../LinkRow";
 import { IconClose, IconPlus, IconSidePots } from "../Icons";
 import { formatAmount } from "../NumPad";
 import { fillText, PotBreakdown, seatLabel } from "../PotBreakdown";
@@ -15,6 +16,13 @@ interface Row {
 
 const MIN_ROWS = 2;
 const MAX_ROWS = 10;
+/** Three all in for different amounts, and one who folded. */
+const EXAMPLE: Row[] = [
+  { amount: "300", folded: false },
+  { amount: "1000", folded: false },
+  { amount: "2500", folded: false },
+  { amount: "200", folded: true },
+];
 
 /** S8 as a tool: each player's total for the hand → main pot, side pots, who can win each, chips back. */
 export function SidePotCalculator() {
@@ -28,9 +36,9 @@ export function SidePotCalculator() {
 
   return (
     <PageShell title={t("sidePotCalculator")} backHref="/learn/" icon={<IconSidePots className="h-5 w-5" />}>
-      <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+      <div className="mx-auto grid w-full max-w-md items-start gap-4 md:max-w-none md:grid-cols-2">
         <div className="panel space-y-3 p-4">
-          <p className="text-xs text-white/55">{t("calcHint")}</p>
+          <p className="text-[13px] text-white/70">{t("calcHint")}</p>
           <ol className="space-y-2">
             {rows.map((r, k) => (
               <li key={k} className="flex items-center gap-2">
@@ -41,17 +49,24 @@ export function SidePotCalculator() {
                   id={`sp-${k}`}
                   className="input tabular min-w-0 flex-1"
                   inputMode="numeric"
+                  enterKeyHint={k < rows.length - 1 ? "next" : "done"}
                   autoComplete="off"
                   placeholder={t("calcContribution")}
                   value={r.amount === "" ? "" : formatAmount(Number(r.amount))}
                   onChange={(e) => set(k, { amount: e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9) })}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                    const next = document.getElementById(`sp-${k + 1}`);
+                    if (next) next.focus();
+                    else e.currentTarget.blur();
+                  }}
                 />
                 <button
                   type="button"
                   aria-pressed={r.folded}
                   aria-label={`${name(k)} ${t("calcFolded")}`}
                   onClick={() => set(k, { folded: !r.folded })}
-                  className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm font-bold transition ${r.folded ? "border-lose/60 bg-lose/20 text-lose" : "border-white/15 text-white/60 hover:bg-white/10"}`}
+                  className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm font-bold transition ${r.folded ? "border-lose/60 bg-lose/20 text-lose" : "border-white/15 text-white/75 hover:bg-white/10"}`}
                 >
                   {t("calcFolded")}
                 </button>
@@ -77,10 +92,21 @@ export function SidePotCalculator() {
           </div>
         </div>
 
-        <section role="status" aria-label={t("calcPots")} className="overflow-hidden rounded-3xl border border-gold-400/40 bg-ivory p-4 text-felt-950 shadow-lift">
-          <h2 className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-felt-950/70">{t("calcPots")}</h2>
-          {result ? <PotBreakdown result={result} name={name} folded={(s) => rows[s].folded} /> : <p className="text-sm text-felt-950/70">{t("calcEmpty")}</p>}
-        </section>
+        <div className="flex flex-col gap-4">
+          <section role="status" aria-label={t("calcPots")} className="overflow-hidden rounded-2xl bg-ivory p-4 text-felt-950 shadow-lift">
+            <h2 className="mb-2 flex items-baseline justify-between gap-3 font-extrabold">
+              {t("calcPots")}
+              {result && <span className="tabular text-sm font-bold text-felt-950/75">{fillText(t("calcTotal"), { n: result.pots.reduce((sum, p) => sum + p.amount, 0) })}</span>}
+            </h2>
+            {result ? <PotBreakdown result={result} name={name} folded={(s) => rows[s].folded} /> : <p className="text-sm text-felt-950/75">{t("calcEmpty")}</p>}
+          </section>
+          {filled === 0 && (
+            <button type="button" className="btn-ghost" onClick={() => setRows(EXAMPLE)}>
+              {t("calcExample")}
+            </button>
+          )}
+          <LinkRow href="/games/nlhe/sidePot/" title={t("calcPractice")} Icon={IconSidePots} />
+        </div>
       </div>
     </PageShell>
   );
