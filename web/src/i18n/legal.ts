@@ -19,6 +19,8 @@ const PG = {
 
 /** Lines about the skins, only while the store shows them. */
 const ifSkins = (...lines: string[]) => (SKINS_ENABLED ? lines : []);
+/** The credit packs, which stop selling once the skins are on sale. Their refund rule stays for those already bought. */
+const ifPacks = (...lines: string[]) => (SKINS_ENABLED ? [] : lines);
 /** "1일권 500원(5크레딧), 7일권 …" */
 const skinPrices = (item: SkinItem, lang: "ko" | "en") =>
   passesFor(item)
@@ -59,8 +61,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "상품과 가격",
       points: [
-        `크레딧 100: ${priceKo("c100")}`,
-        `크레딧 270: ${priceKo("c270")}`,
+        ...ifPacks(`크레딧 100: ${priceKo("c100")}`, `크레딧 270: ${priceKo("c270")}`),
         `30일 이용권: ${priceKo("pass30")}. 결제한 때부터 ${PASS_DAYS}일 동안 판마다 크레딧을 쓰지 않고, 광고가 나오지 않습니다. 이용권이 남아 있을 때 또 사면 끝나는 날부터 ${PASS_DAYS}일을 이어 붙입니다.`,
         ...ifSkins(
           `아바타 스킨: ${skinPrices("midnight-owl", "ko")}`,
@@ -145,8 +146,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Products and prices",
       points: [
-        `100 credits: ${priceEn("c100")}`,
-        `270 credits: ${priceEn("c270")}`,
+        ...ifPacks(`100 credits: ${priceEn("c100")}`, `270 credits: ${priceEn("c270")}`),
         `30-day pass: ${priceEn("pass30")}. For ${PASS_DAYS} days from payment, rounds cost no credits and no ads appear. Buying again while one runs adds ${PASS_DAYS} days after it ends.`,
         ...ifSkins(
           `Avatar skin: ${skinPrices("midnight-owl", "en")}`,

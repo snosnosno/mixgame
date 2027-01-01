@@ -18,6 +18,9 @@ import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
 import { PaySheet } from "./PaySheet";
 
+/** Credit packs leave the store once the skins, which come with credits, are on sale. */
+const PACKS_ON_SALE = !SKINS_ENABLED;
+
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
 const PICK_KEY = "dm-pick";
 const PICK_MS = 3_600_000;
@@ -235,7 +238,7 @@ export function StoreClosed() {
 /** Ledger entries worth listing: rounds paid by free rounds or a pass move no credits. */
 const SILENT = ["freePlay", "passPlay"];
 
-/** S13: the store — balance, credit packs, the 30-day pass, ways to earn, history and recovery. */
+/** S13: the store — balance, skins or credit packs, the 30-day pass, ways to earn, history and recovery. */
 export function Store() {
   const { lang, t } = useI18n();
   const state = useCreditState();
@@ -255,7 +258,7 @@ export function Store() {
     if (!canBuy() || !member) return;
     const p = productById(takePick());
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this device's storage once the login is there
-    if (p) setPicked(p);
+    if (p && (PACKS_ON_SALE || p.kind !== "credits")) setPicked(p);
   }, [member]);
   const onBuy = (p: Product) => {
     setMessage("");
@@ -315,7 +318,7 @@ export function Store() {
 
         {SKINS_ENABLED && <Skins onBuy={onBuy} />}
 
-        <Section id="credits" title={t("storeBuy")} refund="refundCredits">
+        {PACKS_ON_SALE && <Section id="credits" title={t("storeBuy")} refund="refundCredits">
           <ul className="grid grid-cols-2 gap-2">
             {byKind("credits").map((p) => (
               <li key={p.id}>
@@ -333,7 +336,7 @@ export function Store() {
               </li>
             ))}
           </ul>
-        </Section>
+        </Section>}
 
         <ItemSection
           id="pass"

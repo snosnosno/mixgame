@@ -8,7 +8,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, type Product, type RoundSink } from "@/credits/catalog";
 import type { Buyer } from "@/credits/client";
 import type { PayMethod } from "@/credits/payMethods";
-import { CREDITS_ENABLED } from "@/credits/enabled";
+import { CREDITS_ENABLED, SKINS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
 import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFreePlaysLeft, useSignupBonus } from "@/stores/credits";
 
@@ -129,8 +129,8 @@ export function LockGate() {
             <span aria-hidden>🎁</span> {t("signupBonus").replace("{n}", String(EARN.welcome))}
           </Link>
         )}
-        <Link href="/store/#credits" className={bonus ? "btn-ghost" : "btn-primary"} onClick={rememberPractice}>
-          {t("lockBuyCredits")}
+        <Link href={SKINS_ENABLED ? "/store/#skins" : "/store/#credits"} className={bonus ? "btn-ghost" : "btn-primary"} onClick={rememberPractice}>
+          {t(SKINS_ENABLED ? "lockBuySkins" : "lockBuyCredits")}
         </Link>
         <Link href="/store/#pass" className="btn-ghost" onClick={rememberPractice}>
           {t("lockBuyPass")}
