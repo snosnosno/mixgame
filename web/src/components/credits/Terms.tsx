@@ -3,7 +3,8 @@
 import { useI18n } from "@/i18n/useI18n";
 import { privacySections, refundSections, termsSections } from "@/i18n/legal";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import Link from "next/link";
+import { Article } from "../Article";
+import { LinkRow } from "../LinkRow";
 import { PageShell } from "../Shell";
 import { BusinessPanel } from "../BusinessInfo";
 
@@ -26,48 +27,35 @@ export function Refund() {
 
 type PolicyKind = "terms" | "privacy" | "refund";
 const SECTIONS = { terms: termsSections, privacy: privacySections, refund: refundSections };
+const TITLES = { terms: CREDITS_ENABLED ? "termsTitle" : "footerTerms", privacy: "privacyTitle", refund: "refundTitle" } as const;
 
 /** Terms, privacy policy or refund policy: sections, then the seller details. */
 function PolicyPage({ kind }: { kind: PolicyKind }) {
   const { lang, t } = useI18n();
   const sections = SECTIONS[kind][lang];
-  const title =
-    kind === "privacy" ? "privacyTitle" : kind === "refund" ? "refundTitle" : CREDITS_ENABLED ? "termsTitle" : "footerTerms";
+  const title = TITLES[kind];
+  const others = (["terms", "refund", "privacy"] as const).filter((k) => k !== kind && (k !== "refund" || CREDITS_ENABLED));
   return (
-    <PageShell title={t(title)} backHref={kind !== "privacy" && CREDITS_ENABLED ? "/store/" : "/"}>
-      <article className="flex flex-col gap-4 break-keep">
-        <p className="tabular px-1 text-xs text-white/55">
-          {t("termsUpdated").replace(
-            "{date}",
-            kind === "privacy" ? PRIVACY_DATE : kind === "refund" ? CREDIT_TERMS_DATE : TERMS_DATE,
-          )}
-        </p>
-        {sections.map((s) => (
-          <section key={s.title} className="panel p-4">
-            <h2 className="mb-2 text-lg font-extrabold">{s.title}</h2>
-            <ul className="space-y-1.5 text-sm leading-relaxed text-white/85">
-              {s.points.map((p) => (
-                <li key={p} className="flex gap-2">
-                  <span
-                    aria-hidden
-                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400"
-                  />
-                  {p}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+    <PageShell title={t(title)} article backHref={kind !== "privacy" && CREDITS_ENABLED ? "/store/" : "/"}>
+      <Article
+        sections={sections}
+        contentsOnPhone={sections.length > 4}
+        header={
+          <p className="tabular px-1 text-[13px] text-white/70">
+            {t("termsUpdated").replace(
+              "{date}",
+              kind === "privacy" ? PRIVACY_DATE : kind === "refund" ? CREDIT_TERMS_DATE : TERMS_DATE,
+            )}
+          </p>
+        }
+      >
         <BusinessPanel />
-        {kind !== "privacy" && (
-          <Link
-            href="/privacy/"
-            className="px-1 text-sm font-bold text-gold-300 underline-offset-4 hover:underline"
-          >
-            {t("privacyTitle")} →
-          </Link>
-        )}
-      </article>
+        <nav aria-label={t("otherPolicies")} className="grid gap-2 sm:grid-cols-2">
+          {others.map((o) => (
+            <LinkRow key={o} href={`/${o}/`} title={t(TITLES[o])} />
+          ))}
+        </nav>
+      </Article>
     </PageShell>
   );
 }

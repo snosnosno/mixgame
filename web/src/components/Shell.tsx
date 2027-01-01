@@ -26,6 +26,7 @@ export function PageShell({
   titleTag: Title = "h1",
   view,
   wide,
+  article,
   tab,
   children,
 }: {
@@ -44,6 +45,8 @@ export function PageShell({
   view?: string;
   /** Play screens: more room on a computer, and only the sound within reach. */
   wide?: boolean;
+  /** A long text with its contents beside it on a computer. */
+  article?: boolean;
   /** One of the four main pages: the menu instead of a way back. */
   tab?: Tab;
   children: ReactNode;
@@ -55,7 +58,7 @@ export function PageShell({
     lastView.current = view;
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [view]);
-  const width = wide || tab ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
+  const width = wide || tab || article ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
   return (
     <div className="flex min-h-dvh w-full flex-col">
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/85 backdrop-blur-xl">
