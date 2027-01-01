@@ -1,5 +1,5 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
-import { isCardSkinId, isThemeId, type CardSkinId, type ThemeId } from "@/credits/catalog";
+import { isCardSkinId, isChipSkinId, isThemeId, type CardSkinId, type ChipSkinId, type ThemeId } from "@/credits/catalog";
 import { CARD, JUMBO } from "@/dealing/layout";
 import { drawCardBack, stock } from "./cardBackArt";
 import { parseCard, rankLabel, type Suit } from "@/poker/core/cards";
@@ -199,8 +199,19 @@ export function chipEdge(base: string, spot: string): Texture {
   });
 }
 
+/** The chip skin picked (`paintChips`). */
+export function chipSkin(): ChipSkinId | null {
+  const id = document.documentElement.dataset.chips;
+  return isChipSkinId(id) ? id : null;
+}
+/** The middle of a chip in a skin: its ground, and a small sign over the value. */
+const INLAY: Record<ChipSkinId, { ground: string; sign: string }> = {
+  "midnight-chip": { ground: "#1a1240", sign: "M6 -16A16 16 0 1 0 15 7A13 13 0 1 1 6 -16Z" },
+  "royal-chip": { ground: "#121317", sign: "M-17 12L-21 -10L-9 -1L0 -16L9 -1L21 -10L17 12Z" },
+};
+
 /** Face of a chip, or of the dealer button when `label` is long. */
-export function chipFace(base: string, spot: string, label: string): Texture {
+export function chipFace(base: string, spot: string, label: string, skin: ChipSkinId | null = null): Texture {
   return colour(256, 256, (g, w) => {
     const c = w / 2;
     g.fillStyle = base;
@@ -212,16 +223,30 @@ export function chipFace(base: string, spot: string, label: string): Texture {
         g.fillRect(-18, -c, 36, 34);
         g.rotate(Math.PI / 3);
       }
-    g.strokeStyle = "rgba(0,0,0,0.3)";
-    g.lineWidth = 4;
     g.beginPath();
     g.arc(0, 0, c * 0.7, 0, 7);
-    g.stroke();
-    g.fillStyle = spot === base ? "#1c1c1c" : "#fffaf0";
+    if (skin) {
+      g.fillStyle = INLAY[skin].ground;
+      g.fill();
+      g.strokeStyle = spot;
+      g.lineWidth = 7;
+      g.stroke();
+      g.fillStyle = spot;
+      g.save();
+      g.translate(0, -44);
+      g.scale(1.25, 1.25);
+      g.fill(new Path2D(INLAY[skin].sign));
+      g.restore();
+    } else {
+      g.strokeStyle = "rgba(0,0,0,0.3)";
+      g.lineWidth = 4;
+      g.stroke();
+      g.fillStyle = spot === base ? "#1c1c1c" : "#fffaf0";
+    }
     g.font = `800 ${label.length > 4 ? 40 : 60}px Georgia, serif`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(label, 0, 4);
+    g.fillText(label, 0, skin ? 20 : 4);
   });
 }
 

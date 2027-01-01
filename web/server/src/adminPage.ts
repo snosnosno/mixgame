@@ -4,19 +4,21 @@
  * are only ever set as text, and the CSP allows nothing but this page's own script and style.
  * Two views: the shop's day (#home) and one customer (#account); the browser's back button moves between them.
  */
-import { PASS_DAYS, PRODUCTS, REPORT_REWARD, type SkinProduct } from "../../src/credits/catalog";
+import { PASS_DAYS, PRODUCTS, REPORT_REWARD, type SkinItem } from "../../src/credits/catalog";
 
-const SKIN_NAMES: Record<SkinProduct["id"], string> = {
+const SKIN_NAMES: Record<SkinItem, string> = {
   "midnight-card": "미드나이트 카드",
   "midnight-table": "미드나이트 테이블",
+  "midnight-chip": "미드나이트 칩",
   "midnight-owl": "부엉이 딜러",
   "midnight-set": "미드나이트 세트",
   "royal-card": "로열 카드",
   "royal-table": "로열 테이블",
+  "royal-chip": "로열 칩",
   "royal-fox": "여우 딜러",
   "royal-set": "로열 세트",
 };
-const PRODUCT_NAMES = Object.fromEntries(PRODUCTS.map((p) => [p.id, p.kind === "pass" ? `${PASS_DAYS}일 이용권` : p.kind === "skin" ? `스킨 ${SKIN_NAMES[p.id]} (+${p.credits} 크레딧)` : `${p.credits} 크레딧`]));
+const PRODUCT_NAMES = Object.fromEntries(PRODUCTS.map((p) => [p.id, p.kind === "pass" ? `${PASS_DAYS}일 이용권` : p.kind === "skin" ? `스킨 ${SKIN_NAMES[p.item]} ${p.days}일권 (+${p.credits} 크레딧)` : `${p.credits} 크레딧`]));
 
 const STYLE = `
 :root { color-scheme: light; font: 15px/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #171717; background: #f7f7f7;

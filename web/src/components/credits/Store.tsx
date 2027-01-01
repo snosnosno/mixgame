@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
+import { AD_CAP, EARN, PRODUCTS, productById, type Product } from "@/credits/catalog";
 import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder } from "@/credits/client";
 import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
@@ -18,7 +18,6 @@ import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
 import { PaySheet } from "./PaySheet";
 
-type Product = (typeof PRODUCTS)[number];
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
 const PICK_KEY = "dm-pick";
 const PICK_MS = 3_600_000;

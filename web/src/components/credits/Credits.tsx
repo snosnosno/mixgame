@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, PRODUCTS, type RoundSink } from "@/credits/catalog";
+import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, type Product, type RoundSink } from "@/credits/catalog";
 import type { Buyer } from "@/credits/client";
 import type { PayMethod } from "@/credits/payMethods";
 import { CREDITS_ENABLED } from "@/credits/enabled";
@@ -17,7 +17,7 @@ export const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLoc
 /** What a product is called in the store, on the pay sheet and in the payment window. */
 export function useProductName() {
   const { t } = useI18n();
-  return (p: (typeof PRODUCTS)[number]) => (p.kind === "pass" ? t("passTitle") : p.kind === "skin" ? t(`skin_${p.id}`) : t("creditsN").replace("{n}", String(p.credits)));
+  return (p: Product) => (p.kind === "pass" ? t("passTitle") : p.kind === "skin" ? `${t(`skin_${p.item}`)} ${t("skinPass").replace("{n}", String(p.days))}` : t("creditsN").replace("{n}", String(p.credits)));
 }
 
 /** Opens the payment window for a product; the result is an error message, or "" while leaving for it. */
@@ -26,7 +26,7 @@ export function useBuy() {
   const buy = useCredits((s) => s.buy);
   const nameOf = useProductName();
   const errorText = useCreditError();
-  return async (p: (typeof PRODUCTS)[number], buyer: Buyer, method: PayMethod, onOpen: () => void) => {
+  return async (p: Product, buyer: Buyer, method: PayMethod, onOpen: () => void) => {
     const r = await buy(p.id, `${t("appTitle")} ${nameOf(p)}`, buyer, method, onOpen);
     return r.ok ? "" : r.error === "canceled" ? t("payCanceled") : r.detail ? `${t("payFailed")}: ${r.detail.slice(0, 200)}` : errorText(r.error);
   };
@@ -50,7 +50,7 @@ export function useCreditError() {
   const { t } = useI18n();
   return (code: string) => {
     const key = `creditError_${code}` as MessageKey;
-    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "owned"].includes(code) ? key : "creditError_generic");
+    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin"].includes(code) ? key : "creditError_generic");
   };
 }
 

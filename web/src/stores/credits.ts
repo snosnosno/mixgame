@@ -3,8 +3,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
-import { isAvatarId, isCardSkinId, isTableSkinId, PRODUCTS, SKINS, type AvatarId, type CardSkinId, type RoundSink, type SkinId, type ThemeId } from "@/credits/catalog";
-import { accessFor, earn as earnLocal, freePlaysLeft, koreaToday, ownedSkins, ownsTheme, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
+import { isAvatarId, isCardSkinId, isChipSkinId, isTableSkinId, PRODUCTS, SKINS, type AvatarId, type CardSkinId, type ChipSkinId, type RoundSink, type SkinId, type ThemeId } from "@/credits/catalog";
+import { accessFor, earn as earnLocal, freePlaysLeft, koreaToday, ownsTheme, replay, sanitizeEntries, skinUntil, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import type { PayMethod } from "@/credits/payMethods";
 import { api, ApiError, isCancelMessage, openPayment, PaymentStopped, remoteMode, type Buyer } from "@/credits/client";
@@ -292,31 +292,31 @@ export function useAdFree(): boolean {
   return passUntil !== null && Date.parse(passUntil) > new Date().getTime();
 }
 
-/** The theme on screen: the picked one, while this account owns it (another account on this device may not). */
+/**
+ * The theme on screen: the picked one, while this account may use it (another account on this device may not, and a skin
+ * pass ends). The pick itself stays, so a new pass puts the skin back on.
+ */
+// shortcut: like useAdFree, decided at render time: a skin comes off at the next screen after its pass ends, not at the very moment.
 export function useActiveTheme(): ThemeId | null {
   const picked = useSettings((s) => s.theme);
-  const owned = useCredits((s) => picked !== null && ownsTheme(s.entries, picked));
-  return CREDITS_ENABLED && owned ? picked : null;
+  const entries = useCredits((s) => s.entries);
+  return CREDITS_ENABLED && picked !== null && ownsTheme(entries, picked, new Date().toISOString()) ? picked : null;
 }
+
+/** A picked skin, while a pass for it runs. */
+function useWorn<T extends SkinId>(picked: T | null): T | null {
+  const entries = useCredits((s) => s.entries);
+  return CREDITS_ENABLED && picked !== null && skinUntil(entries, picked, new Date().toISOString()) !== null ? picked : null;
+}
+/** The card back, the chips and the avatar in use; null is the default. */
+export const useActiveCard = (): CardSkinId | null => useWorn(useSettings((s) => s.cardSkin));
+export const useActiveChips = (): ChipSkinId | null => useWorn(useSettings((s) => s.chipSkin));
+export const useActiveAvatar = (): AvatarId | null => useWorn(useSettings((s) => s.avatar));
 
 /** Paints the page in a theme; null is the default felt. */
 export function paintTheme(id: ThemeId | null) {
   if (id) document.documentElement.dataset.theme = id;
   else delete document.documentElement.dataset.theme;
-}
-
-/** The card back in use: the picked one, while this account owns it. */
-export function useActiveCard(): CardSkinId | null {
-  const picked = useSettings((s) => s.cardSkin);
-  const owned = useCredits((s) => picked !== null && ownedSkins(s.entries).has(picked));
-  return CREDITS_ENABLED && owned ? picked : null;
-}
-
-/** The avatar in use: the picked one, while this account owns it. */
-export function useActiveAvatar(): AvatarId | null {
-  const picked = useSettings((s) => s.avatar);
-  const owned = useCredits((s) => picked !== null && ownedSkins(s.entries).has(picked));
-  return CREDITS_ENABLED && owned ? picked : null;
 }
 
 /** Tells the 3D tables which card back to draw (dealing/textures.ts cardSkin); null is the default one. */
@@ -325,20 +325,27 @@ export function paintCards(id: CardSkinId | null) {
   else delete document.documentElement.dataset.cards;
 }
 
+/** Tells the 3D tables which chips to use (dealing/textures.ts chipSkin); null is the default ones. */
+export function paintChips(id: ChipSkinId | null) {
+  if (id) document.documentElement.dataset.chips = id;
+  else delete document.documentElement.dataset.chips;
+}
+
 /** Puts skins on. */
 export function wear(ids: readonly SkinId[]) {
-  const { setTheme, setCardSkin, setAvatar } = useSettings.getState();
+  const { setTheme, setCardSkin, setChipSkin, setAvatar } = useSettings.getState();
   for (const id of ids) {
     if (isTableSkinId(id)) setTheme(id);
     else if (isCardSkinId(id)) setCardSkin(id);
+    else if (isChipSkinId(id)) setChipSkin(id);
     else if (isAvatarId(id)) setAvatar(id);
   }
 }
 
 /** Takes a skin off: back to the default of its place. */
 export function takeOff(id: SkinId) {
-  const { setTheme, setCardSkin, setAvatar } = useSettings.getState();
-  ({ table: () => setTheme(null), card: () => setCardSkin(null), avatar: () => setAvatar(null) })[SKINS.find((s) => s.id === id)!.slot]();
+  const { setTheme, setCardSkin, setChipSkin, setAvatar } = useSettings.getState();
+  ({ table: () => setTheme(null), card: () => setCardSkin(null), chip: () => setChipSkin(null), avatar: () => setAvatar(null) })[SKINS.find((s) => s.id === id)!.slot]();
 }
 
 /** Earns one source and returns the credits it added (0 when capped, already earned or offline). */

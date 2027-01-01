@@ -6,11 +6,11 @@ import { useI18n } from "@/i18n/useI18n";
 import { isCancelMessage } from "@/credits/client";
 import { track } from "@/lib/analytics";
 import { useCredits, wear } from "@/stores/credits";
-import { productById, type PRODUCTS } from "@/credits/catalog";
+import { productById, type Product } from "@/credits/catalog";
 import { PageShell } from "../Shell";
 import { practiceToResume, useCreditError, useProductName } from "./Credits";
 
-type View = { state: "working" } | { state: "done"; credits: number; product: (typeof PRODUCTS)[number] | null } | { state: "failed"; message: string } | { state: "canceled" } | { state: "waiting" } | { state: "elsewhere" };
+type View = { state: "working" } | { state: "done"; credits: number; product: Product | null } | { state: "failed"; message: string } | { state: "canceled" } | { state: "waiting" } | { state: "elsewhere" };
 
 /**
  * Where the player comes back to from the payment window: the server looks the payment up, and this
