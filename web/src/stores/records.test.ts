@@ -22,6 +22,12 @@ describe("applyResult", () => {
     expect(other.record.best).toEqual({ 3: 5, 5: 1 });
   });
 
+  it("a round without the clock counts, but sets no best score", () => {
+    const { record, isNewBest } = applyResult({ best: { 4: 7 }, plays: 3, correct: 20, total: 30, lastPlayed: null }, { players: 4, score: 10, total: 10, questions: 10, at: new Date(), untimed: true });
+    expect(isNewBest).toBe(false);
+    expect(record).toMatchObject({ best: { 4: 7 }, plays: 4, correct: 30, total: 40, perfects: 1 });
+  });
+
   it("a score of zero is never a new best", () => {
     expect(applyResult(undefined, { players: 2, score: 0, total: 4, at }).isNewBest).toBe(false);
   });
@@ -69,6 +75,7 @@ describe("migrateLegacy", () => {
       lang: "en",
       sound: false,
       real: false,
+      untimed: false,
       records: {
         "plo/showdown": { best: { 3: 12, 4: 7 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
         "plo8/showdown": { best: { 2: 9 }, plays: 0, correct: 0, total: 0, lastPlayed: null },
@@ -81,7 +88,7 @@ describe("migrateLegacy", () => {
 
   it("skips malformed values instead of trusting them", () => {
     const bad = JSON.stringify({ state: { lang: "fr", sound: "yes", highScores: { board: { x: 3, 2: "9", 3: -1, 4: 6 }, hilo: [1, 2] } } });
-    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, real: false, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } }, daily: {}, game: null, players: {} });
+    expect(migrateLegacy(bad)).toEqual({ lang: null, sound: true, real: false, untimed: false, records: { "plo/showdown": { best: { 4: 6 }, plays: 0, correct: 0, total: 0, lastPlayed: null } }, daily: {}, game: null, players: {} });
     expect(migrateLegacy("{not json")).toBeNull();
     expect(migrateLegacy("null")).toBeNull();
     expect(migrateLegacy(null)).toBeNull();
@@ -144,6 +151,8 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
   it("drops fields of the wrong type instead of crashing the screens", () => {
     expect(sanitizePersisted({ real: true })).toMatchObject({ real: true });
     expect(sanitizePersisted({ real: 1 }).real).toBeUndefined();
+    expect(sanitizePersisted({ untimed: true })).toMatchObject({ untimed: true });
+    expect(sanitizePersisted({ untimed: "yes" }).untimed).toBeUndefined();
     expect(sanitizePersisted({ lang: "fr", sound: "yes", theme: "neon", game: "../x", players: { drill: 99, dealing: "6" }, records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ players: {}, records: {}, daily: {} });
   });
 

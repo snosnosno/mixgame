@@ -78,6 +78,21 @@ test("out of credits: the lock screen offers an ad and the store", async ({ page
   await expect(page.locator("#credits")).toBeVisible();
 });
 
+test("a round left unfinished goes on at no cost, even with no credits left", async ({ page }) => {
+  test.skip(!CREDITS, "credits are off");
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
+  }, seed(29, 3));
+  const plays = () => page.evaluate(() => JSON.parse(localStorage.getItem("mixgame-credits")!).state.entries.filter((e: { reason: string }) => e.reason === "play").length);
+  await startRound(page, "1크레딧 (잔액 1)");
+  await expect.poll(plays).toBe(2);
+  await page.goto(DRILL);
+  await expect(page.getByRole("region", { name: "잠김" })).toBeVisible();
+  await page.getByRole("button", { name: "이어서 하기" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  expect(await plays()).toBe(2);
+});
+
 test("missed questions are free: a player out of rounds can still review them, at no cost", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
   const note = { variant: "nlhe", drill: "sidePot", seed: "shot:1", players: 5, at: "2026-12-01T00:00:00.000Z", misses: 1 };

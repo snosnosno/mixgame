@@ -54,6 +54,8 @@ export interface PersistedV2 {
   sound: boolean;
   /** 3D dealing as at a real table: nothing is said that a dealer has to see. */
   real: boolean;
+  /** Drills without the clock: a fixed number of questions, each with its explanation. */
+  untimed: boolean;
   /** Keyed by recordKey(variant, drill), e.g. "plo/showdown". */
   records: Record<string, DrillRecord>;
   /** Keyed by dailyKey(date, mix), e.g. "2026-12-06/eightGame". Absent in states saved before Phase 7. */
@@ -91,10 +93,10 @@ export function addTags(prev: Record<string, TagCount> | undefined, answers: rea
 /** Adds one finished play. Returns the new record and whether the score beat the saved best. */
 export function applyResult(
   record: DrillRecord | undefined,
-  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number },
+  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; /** No best score: that one is for 60 seconds. */ untimed?: boolean },
 ): { record: DrillRecord; isNewBest: boolean } {
   const prev = record ?? emptyRecord();
-  const isNewBest = play.score > (prev.best[play.players] ?? 0);
+  const isNewBest = !play.untimed && play.score > (prev.best[play.players] ?? 0);
   const tags = play.tags && play.tags.length > 0 ? addTags(prev.tags, play.tags) : prev.tags;
   const bestStreak = Math.max(prev.bestStreak ?? 0, play.streak ?? 0);
   const perfect = (play.questions ?? 0) >= PERFECT_MIN && play.total > 0 && play.score === play.total;
@@ -174,6 +176,7 @@ export function migrateLegacy(raw: string | null): PersistedV2 | null {
     lang: state.lang === "ko" || state.lang === "en" ? state.lang : null,
     sound: typeof state.sound === "boolean" ? state.sound : true,
     real: false,
+    untimed: false,
     records,
     daily: {},
     game: null,
@@ -315,6 +318,7 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
   if (raw.lang === "ko" || raw.lang === "en" || raw.lang === null) out.lang = raw.lang;
   if (typeof raw.sound === "boolean") out.sound = raw.sound;
   if (typeof raw.real === "boolean") out.real = raw.real;
+  if (typeof raw.untimed === "boolean") out.untimed = raw.untimed;
   if (raw.theme === null || isThemeId(raw.theme)) out.theme = raw.theme;
   if (typeof raw.game === "string" && /^\w{1,24}$/.test(raw.game)) out.game = raw.game;
   if (isScoreMap(raw.players)) {
