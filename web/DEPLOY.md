@@ -42,6 +42,8 @@ npx wrangler pages deploy <새 폴더> --project-name=dealer-master --branch=mai
 | `NEXT_PUBLIC_CREDITS_API` | 크레딧 서버 주소 | 서버 배포 뒤 (`server/README.md`) |
 | `NEXT_PUBLIC_PAYMENT_PROVIDER` | `portone`. 그 밖의 값이면 구매 버튼이 꺼짐 | 결제를 열 때(`server/README.md` "포트원으로 받기") |
 | `NEXT_PUBLIC_PORTONE_STORE_ID`, `NEXT_PUBLIC_PORTONE_CHANNEL_KEY`, `NEXT_PUBLIC_PORTONE_METHODS`, `NEXT_PUBLIC_PORTONE_TEST` | 포트원 상점 아이디, 채널 키, 계약된 결제 수단, 테스트 채널이면 `1` | 결제를 열 때 |
+| `NEXT_PUBLIC_PORTONE_PG` | 카드 채널이 이니시스면 `inicis`(약관의 이름). 없으면 KICC | 이니시스로 열 때 |
+| `NEXT_PUBLIC_BANK_TRANSFER` | `1`이면 상점에 계좌이체가 나옴. 서버에 `BANK_ACCOUNT`도 필요 | 계좌이체를 열 때(`server/README.md` "계좌이체로 받기") |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 애드핏 광고 단위 ID | 애드핏 승인 뒤 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Ad Manager 보상형 광고 단위 경로 | Ad Manager 설정 뒤 |
 

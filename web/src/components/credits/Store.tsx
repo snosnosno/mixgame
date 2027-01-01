@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, EARN, PRODUCTS, productById, type Product } from "@/credits/catalog";
-import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder } from "@/credits/client";
+import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder, type Transfer } from "@/credits/client";
 import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
 import { useAccess, useCreditToday, useCredits, useCreditState, useSignupBonus } from "@/stores/credits";
@@ -17,6 +17,7 @@ import { BuyNotice, RewardedAdButton, useCreditError, useProductName, won } from
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
 import { PaySheet } from "./PaySheet";
+import { TransferDetails } from "./Transfer";
 
 /** Credit packs leave the store once the skins, which come with credits, are on sale. */
 const PACKS_ON_SALE = !SKINS_ENABLED;
@@ -97,29 +98,30 @@ function ItemSection({
   );
 }
 
-/** The player's payments with their order numbers, and how to ask for a refund. */
-function Orders() {
+/** The player's payments with their order numbers, and how to ask for a refund. Bank transfers still on their way come first. `asked`: changes when one was just ordered. */
+function Orders({ asked }: { asked: number }) {
   const { lang, t } = useI18n();
   const nameOf = useProductName();
   const accountId = useCredits((s) => s.accountId);
   const currentToken = useCredits((s) => s.currentToken);
   const [orders, setOrders] = useState<PaidOrder[] | null>(null);
+  const [waiting, setWaiting] = useState<Transfer[]>([]);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!remoteMode() || !accountId) return;
     let here = true;
     currentToken()
-      .then((token) => (token ? api.orders(token) : []))
+      .then((token) => (token ? api.orders(token) : { paid: [], waiting: [] }))
       .then(
-      (o) => here && (setOrders(o), setFailed(false)),
+      (o) => here && (setOrders(o.paid), setWaiting(o.waiting), setFailed(false)),
       () => here && setFailed(true),
     );
     return () => {
       here = false;
     };
-  }, [accountId, currentToken]);
-  if (!remoteMode() || (!failed && !orders?.length)) return null;
-  const orderItem = (o: PaidOrder) => {
+  }, [accountId, currentToken, asked]);
+  if (!remoteMode() || (!failed && !orders?.length && !waiting.length)) return null;
+  const orderItem = (o: Pick<PaidOrder, "productId" | "credits">) => {
     const product = productById(o.productId);
     return product ? nameOf(product) : t("creditsN").replace("{n}", String(o.credits));
   };
@@ -131,6 +133,12 @@ function Orders() {
         {t("storeOrders")}
       </h2>
       {failed && <p className="text-sm text-white/75">{t("ordersFailed")}</p>}
+      {waiting.map((o) => (
+        <div key={o.orderId} className="mb-3 rounded-xl border border-gold-400/35 bg-gold-400/10 p-3">
+          <h3 className="mb-2 text-base font-extrabold">{t("transferWaiting").replace("{item}", orderItem({ productId: o.productId, credits: 0 }))}</h3>
+          <TransferDetails transfer={o} dark />
+        </div>
+      ))}
       <ul className="divide-y divide-white/10">
         {orders?.map((o) => (
           <li key={o.orderId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
@@ -250,6 +258,7 @@ export function Store() {
   const member = useCredits((s) => s.member);
   const [loginNotice, setLoginNotice] = useState("");
   const [picked, setPicked] = useState<Product | null>(null);
+  const [asked, setAsked] = useState(0);
   /** What went wrong in a payment window that has closed again (on a PC). */
   const [message, setMessage] = useState("");
   useEffect(() => track("store-view"), []);
@@ -402,13 +411,13 @@ export function Store() {
           )}
         </section>
 
-        <Orders />
+        <Orders asked={asked} />
 
         <Recovery />
 
         <BusinessFooter />
       </div>
-      <PaySheet product={picked} onClose={() => setPicked(null)} onWindowClosed={setMessage} />
+      <PaySheet product={picked} onClose={() => setPicked(null)} onWindowClosed={setMessage} onOrdered={() => setAsked((n) => n + 1)} />
     </PageShell>
   );
 }

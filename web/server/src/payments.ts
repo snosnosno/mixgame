@@ -78,7 +78,8 @@ export async function syncOrder(c: PaymentContext, orderId: string): Promise<Syn
   return "ok";
 }
 
-export type RefundResult = { ok: true; credits: number; amount: number } | { ok: false; status: number; error: string; code?: string; message?: string };
+/** `send`: a bank transfer, so the operator still has to send the money (refundSent). */
+export type RefundResult = { ok: true; credits: number; amount: number; send?: true } | { ok: false; status: number; error: string; code?: string; message?: string };
 
 /**
  * Refunds what is left of an order. The credits are held first, so they cannot be spent while PortOne
@@ -88,7 +89,8 @@ export type RefundResult = { ok: true; credits: number; amount: number } | { ok:
 export async function refundOrder(c: PaymentContext, order: Order, reason: string): Promise<RefundResult> {
   if (order.status !== "paid") return { ok: false, status: 404, error: "badOrder" };
   // Orders paid through PayApp before (ADR-0011) are refunded at PayApp by hand.
-  if (order.provider !== "portone" || !c.portone) return { ok: false, status: 503, error: "providerOff" };
+  const byHand = order.provider === "transfer";
+  if (!byHand && (order.provider !== "portone" || !c.portone)) return { ok: false, status: 503, error: "providerOff" };
   const refunds = await c.store.refunds(order.orderId);
   let refund = refunds.find((r) => r.status === "pending");
   if (!refund) {
@@ -104,6 +106,8 @@ export async function refundOrder(c: PaymentContext, order: Order, reason: strin
     }
   }
   const { ref, credits, amount, at } = refund;
+  // Nobody can send this money but the operator: the credits stay held until they say it went out.
+  if (byHand || !c.portone) return { ok: true, credits, amount, send: true };
   const left = order.amount - refundedWon(refunds.filter((x) => x.ref !== ref));
   const r = await cancelPayment(c.portone, { orderId: order.orderId, reason: refund.reason, amount, currentCancellableAmount: left }, c.fetcher);
   const outcome = r.ok ? (r.body.cancellation as { status?: unknown } | undefined)?.status : null;
@@ -121,4 +125,21 @@ export async function refundOrder(c: PaymentContext, order: Order, reason: strin
   await c.store.dropRefund(order, refund);
   await syncOrder(c, order.orderId); // a different amount may have been canceled there
   return { ...told, error: "cancelFailed" };
+}
+
+/** The operator has sent a bank transfer's refund: nothing is left to do on the order. */
+export async function refundSent(c: PaymentContext, order: Order): Promise<boolean> {
+  const pending = (await c.store.refunds(order.orderId)).some((r) => r.status === "pending");
+  if (order.provider !== "transfer" || !pending) return false;
+  await c.store.settleRefunds(order.orderId, true);
+  return true;
+}
+
+/** The operator saw the money of a bank transfer come in: gives what was bought, once. */
+export async function confirmTransfer(c: PaymentContext, order: Order): Promise<"ok" | "badOrder" | "accountDeleted"> {
+  if (order.provider !== "transfer" || order.status === "refunded") return "badOrder";
+  if (order.status === "paid") return "ok";
+  if ((await c.store.account(order.accountId))?.deleted !== false) return "accountDeleted";
+  await c.store.markPaid(order, "transfer", c.at);
+  return "ok";
 }

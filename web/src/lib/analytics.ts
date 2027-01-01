@@ -31,6 +31,7 @@ export type DrillEvent =
   | "paywall" // the lock screen: today's free rounds are used and nothing is left
   | "store-view"
   | "buy-click" // /<product id>
+  | "transfer-order" // /<product id>: ordered by bank transfer, not paid yet
   | "buy-login" // /<product id>: tapped buy without being a member, sent to log in first
   | "buy-done" // /credits | /item
   | "buy-fail"

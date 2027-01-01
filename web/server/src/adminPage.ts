@@ -93,6 +93,7 @@ const ERRORS = {
   refundPending: "포트원의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
   cancelFailed: "결제사가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", portoneUnavailable: "포트원에서 결제를 조회하지 못했습니다.",
   providerOff: "이 서버로 처리할 수 없는 주문입니다. 포트원 키가 없거나, 전에 페이앱으로 받은 주문입니다(페이앱 판매자 관리에서 처리).",
+  accountDeleted: "탈퇴한 손님의 주문입니다. 크레딧을 줄 수 없으니 받은 돈을 직접 돌려보내 주세요.",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
   visitsOff: "방문 통계 읽기 키(GOATCOUNTER_TOKEN)가 서버에 아직 없습니다. 키를 넣으면 여기에 숫자가 나옵니다.",
   visitsKey: "GoatCounter가 읽기 키를 받아들이지 않았습니다. 키와 통계 읽기 권한을 확인해 주세요.",
@@ -168,6 +169,17 @@ async function loadStats() {
     row.append(el("strong", "", o.email || "비회원"), el("strong", "", won(o.amount)), el("span", "sub", (PRODUCTS[o.productId] || o.productId) + ", " + time(o.paidAt)), el("span", state, STATUS[state]));
     return row;
   }), "아직 결제가 없습니다.");
+  $("waiting").hidden = !s.waiting.length;
+  $("waiting-list").replaceChildren(...s.waiting.map((o) => el("div", "order",
+    el("div", "top", el("strong", "", (o.payer || "이름 없음") + ", " + won(o.amount)), el("span", "sub", time(o.createdAt) + " 주문")),
+    el("p", "sub", (PRODUCTS[o.productId] || o.productId) + ", " + (o.email || "탈퇴한 손님")),
+    el("p", "sub", "주문 번호 ", el("code", "", o.orderId)),
+    el("div", "bar", button("입금 확인하고 지급", "", async () => {
+      if (!confirm(o.payer + " 이름으로 " + won(o.amount) + "이 통장에 들어왔나요?\\n확인하면 바로 지급합니다.")) return;
+      await api("confirm-transfer", { orderId: o.orderId });
+      await loadStats();
+      say((o.email || o.payer) + "님에게 지급했습니다.");
+    })))));
   $("alerts").hidden = !s.alerts.length;
   $("alert-list").replaceChildren(...s.alerts.map((a) => {
     const [title, help] = ALERTS[a.kind] || [a.kind, ""];
@@ -181,7 +193,7 @@ async function loadStats() {
 
 const PAGES = { "/": "첫 화면", "/about": "소개", "/account/reset": "비밀번호 재설정", "/board-reading": "보드 읽기", "/calculator": "계산기", "/daily": "오늘의 믹스", "/exam": "모의시험", "/hi-low": "하이로", "/learn": "규칙 가이드", "/notes": "오답 노트", "/pot-limit": "팟 리밋", "/privacy": "개인정보처리방침", "/refund": "환불 안내", "/stats": "내 기록", "/store": "상점", "/store/success": "결제 완료 화면", "/terms": "이용약관", "/tools/pot-calculator": "팟 계산기", "/tools/side-pot-calculator": "사이드 팟 계산기" };
 const SIZES = { phone: "휴대폰", tablet: "태블릿", desktop: "컴퓨터", desktophd: "큰 화면 컴퓨터", unknown: "알 수 없음" };
-const FLOW = { "store-view": "상점 보기", "buy-click": "구매 누름", "buy-login": "로그인 필요로 멈춤", "buy-done": "결제 완료", "buy-fail": "결제 실패", "buy-cancel": "결제 취소" };
+const FLOW = { "store-view": "상점 보기", "buy-click": "구매 누름", "transfer-order": "계좌이체 주문", "buy-login": "로그인 필요로 멈춤", "buy-done": "결제 완료", "buy-fail": "결제 실패", "buy-cancel": "결제 취소" };
 const USE = { signup: "가입", login: "로그인", "drill-start": "연습 시작", "drill-finish": "연습 완료", "daily-start": "오늘의 믹스 시작", "daily-finish": "오늘의 믹스 완료", "exam-start": "모의시험 시작", "exam-finish": "모의시험 완료", paywall: "무료 판을 다 씀", share: "결과 공유", installed: "앱 설치" };
 const country = (code) => { try { return new Intl.DisplayNames("ko", { type: "region" }).of(code); } catch { return code || "알 수 없음"; } };
 const source = (name) => (name === "" ? "직접 접속, 알 수 없음" : name === "share" ? "공유 링크" : name);
@@ -245,15 +257,21 @@ function orderCard(o, who) {
   const state = pending ? "pending" : o.status;
   const card = el("div", "order",
     el("div", "top", el("strong", "", (PRODUCTS[o.productId] || o.productId) + ", " + won(o.amount)), el("span", state, STATUS[state])),
-    el("p", "sub", time(o.paidAt) + ", " + ({ portone: "포트원", payapp: "페이앱", toss: "토스" }[o.provider] || o.provider) + (back ? (pending ? ", 환불 요청 " : ", 환불액 ") + won(back) : "")),
+    el("p", "sub", time(o.paidAt) + ", " + ({ portone: "포트원", transfer: "계좌이체", payapp: "페이앱", toss: "토스" }[o.provider] || o.provider) + (back ? (pending ? ", 환불 요청 " : ", 환불액 ") + won(back) : "")),
     el("p", "sub", "주문 번호 ", el("code", "", o.orderId)));
   const actions = el("div", "bar");
-  if (o.status === "paid" && can.amount > 0) actions.append(button(pending ? "환불 다시 요청" : won(can.amount) + " 환불", "danger", async () => {
+  if (o.provider === "transfer" && pending) actions.append(button("송금을 마쳤음", "", async () => {
+    if (!confirm(who + "\\n" + won(pending.amount) + "을 손님 계좌로 보냈나요? 환불 완료로 바꿉니다.")) return;
+    await api("refund-sent", { orderId: o.orderId });
+    await refresh();
+    say("환불 완료로 바꿨습니다.");
+  }));
+  else if (o.status === "paid" && can.amount > 0) actions.append(button(pending ? "환불 다시 요청" : won(can.amount) + " 환불", "danger", async () => {
     if (!confirm(who + "\\n" + won(can.amount) + "을 환불하고 " + (can.credits > 0 ? num(can.credits) + " 크레딧을 회수합니다." : "이용권을 끝냅니다.") + " 되돌릴 수 없습니다.")) return;
     let d;
     try { d = await api("refund", { orderId: o.orderId }); } catch (e) { await refresh(); throw e; }
     await refresh();
-    say(won(d.amount) + "을 환불했습니다.");
+    say(d.send ? won(d.amount) + "을 손님 계좌로 보낸 뒤 송금을 마쳤음을 눌러 주세요. 크레딧은 회수해 두었습니다." : won(d.amount) + "을 환불했습니다.");
   }));
   else if (o.status === "paid") card.append(el("p", "sub", "환불할 수 있는 금액이 없습니다."));
   if (o.provider === "portone") actions.append(button("포트원과 맞추기", "plain", async () => {
@@ -355,6 +373,7 @@ const BODY = `
 <main id="app" hidden>
 <div id="home">
 <form id="search" class="gap"><label>손님 찾기 <input id="q" required maxlength="254" autocomplete="off" placeholder="이메일, 주문 번호, 계정 번호"></label><button>찾기</button></form>
+<section id="waiting" aria-labelledby="h-waiting" hidden><h3 id="h-waiting">입금 확인 대기</h3><p class="sub gap">은행 앱에서 이름과 금액이 맞는 입금을 확인한 뒤 눌러 주세요.</p><div id="waiting-list"></div></section>
 <section id="alerts" aria-labelledby="h-alerts" hidden><h3 id="h-alerts">확인할 문제</h3><div id="alert-list"></div></section>
 <dl class="figures gap" id="summary"></dl>
 <section aria-labelledby="h-recent"><div class="bar head"><h3 id="h-recent">최근 주문</h3><button id="reload" class="plain" type="button">새로 고침</button></div><div id="recent"></div></section>

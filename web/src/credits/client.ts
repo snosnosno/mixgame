@@ -2,24 +2,21 @@
  * Talks to the credits server (web/server). Without NEXT_PUBLIC_CREDITS_API the app runs in local
  * mode: the same ledger rules on the device, no purchases (plan/adr/0005-credits-server.md).
  */
-import { payMethodsFrom, windowFor, type PayMethod } from "./payMethods";
+import { windowFor, type PayMethod, type WindowMethod } from "./payMethods";
 import { authEnabled } from "@/auth/supabase";
-import { PAYMENTS_ON } from "./enabled";
+import { STORE_ID, TRANSFER_ON, WAYS } from "./enabled";
 import { sanitizeEntries, type Entry } from "./ledger";
 
 export const CREDITS_API = (process.env.NEXT_PUBLIC_CREDITS_API ?? "").replace(/\/+$/, "");
-/** PortOne's store and channel (both public). Purchases need them and the server. */
-const STORE_ID = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? "";
-const CHANNEL_KEY = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY ?? "";
 /** The ways to pay the store shows, first one picked. */
-export const METHODS = payMethodsFrom(process.env.NEXT_PUBLIC_PORTONE_METHODS);
+export const METHODS: readonly PayMethod[] = [...WAYS.map((w) => w.method), ...(TRANSFER_ON ? (["transfer"] as const) : [])];
 
 /** The channel is a test one: the real payment window opens but nothing is charged, and the live server gives nothing. The store has to say so. */
-export const TEST_PAYMENTS = PAYMENTS_ON && process.env.NEXT_PUBLIC_PORTONE_TEST === "1";
+export const TEST_PAYMENTS = WAYS.length > 0 && process.env.NEXT_PUBLIC_PORTONE_TEST === "1";
 
 export const remoteMode = () => CREDITS_API !== "";
 /** Buying also needs member login (ADR-0008): the server refuses orders without it. */
-export const canBuy = () => remoteMode() && PAYMENTS_ON && STORE_ID !== "" && CHANNEL_KEY !== "" && authEnabled();
+export const canBuy = () => remoteMode() && METHODS.length > 0 && authEnabled();
 
 export class ApiError extends Error {
   constructor(
@@ -59,6 +56,30 @@ export interface PaidOrder {
   refunded: number;
 }
 
+/** Where a bank transfer goes. */
+export interface Bank {
+  bank: string;
+  number: string;
+  holder: string;
+}
+/** A bank transfer the player has asked for and the operator has not seen yet. */
+export interface Transfer {
+  orderId: string;
+  productId: string;
+  amount: number;
+  /** The name it has to come in under. */
+  payer: string;
+  /** After this the store no longer waits for it. */
+  until: string;
+  bank: Bank;
+}
+function transferOf(v: unknown, bank: unknown): Transfer | null {
+  const o = v as Record<string, unknown> | null;
+  const b = bank as Record<string, unknown> | null;
+  if (!o || !b) return null;
+  return { orderId: String(o.orderId), productId: String(o.productId ?? ""), amount: Number(o.amount), payer: String(o.payer ?? ""), until: String(o.until), bank: { bank: String(b.bank), number: String(b.number), holder: String(b.holder) } };
+}
+
 export const api = {
   createAccount: async () => {
     const r = await request("/v1/accounts", { method: "POST" });
@@ -85,15 +106,24 @@ export const api = {
   },
   earn: async (token: string, source: string, key: string) => sanitizeEntries((await request("/v1/earn", { method: "POST", token, body: { source, key } })).entries),
   spend: async (token: string, sink: string, target: string) => sanitizeEntries((await request("/v1/spend", { method: "POST", token, body: { sink, target } })).entries),
-  orders: async (token: string): Promise<PaidOrder[]> => {
-    const { orders } = await request("/v1/orders", { token });
-    return Array.isArray(orders)
+  orders: async (token: string): Promise<{ paid: PaidOrder[]; waiting: Transfer[] }> => {
+    const { orders, waiting, bank } = await request("/v1/orders", { token });
+    const transfers = Array.isArray(waiting) ? waiting.map((o) => transferOf(o, bank)).filter((o) => o !== null) : [];
+    const paid = Array.isArray(orders)
       ? orders.map((o) => ({ orderId: String(o?.orderId), productId: String(o?.productId ?? ""), credits: Number(o?.credits), amount: Number(o?.amount), paidAt: String(o?.paidAt ?? ""), refunded: Number(o?.refunded) }))
       : [];
+    return { paid, waiting: transfers };
   },
   order: async (token: string, productId: string) => {
     const r = await request("/v1/orders", { method: "POST", token, body: { productId } });
     return { orderId: String(r.orderId), amount: Number(r.amount), credits: Number(r.credits) };
+  },
+  /** Orders by bank transfer: what to send, where, and under which name. */
+  transfer: async (token: string, productId: string, payer: string): Promise<Transfer> => {
+    const r = await request("/v1/orders", { method: "POST", token, body: { productId, method: "transfer", payer } });
+    const t = transferOf(r, r.bank);
+    if (!t) throw new ApiError("server", 502);
+    return t;
   },
   /** Has the server look the payment up. `elsewhere`: it went to the account that ordered, which is not this browser's. */
   confirm: async (token: string, orderId: string) => {
@@ -147,18 +177,20 @@ const plainEmail = (email: string) => (/^[a-z0-9.]+@[a-z0-9.]+$/i.test(email) ? 
  * Opens the payment window. On a phone the player leaves for it and comes back to /store/success/; on
  * a PC it opens inside this page (easy pay: in a popup), and this goes there once paid. `onOpen`: just before it opens.
  */
-export async function openPayment(order: { orderId: string; amount: number; orderName: string }, buyer: Buyer & { email: string }, method: PayMethod, onOpen: () => void) {
+export async function openPayment(order: { orderId: string; amount: number; orderName: string }, buyer: Buyer & { email: string }, method: WindowMethod, onOpen: () => void) {
+  const way = WAYS.find((w) => w.method === method);
+  if (!way) throw new ApiError("providerOff", 503);
   const PortOne = await loadPortOne();
   const result = `${window.location.origin}/store/success/`;
   onOpen();
   const r = await PortOne.requestPayment({
     storeId: STORE_ID,
-    channelKey: CHANNEL_KEY,
+    channelKey: way.channelKey,
     paymentId: order.orderId,
     orderName: order.orderName,
     totalAmount: order.amount,
     currency: "CURRENCY_KRW",
-    ...windowFor(method),
+    ...windowFor(way),
     customer: { fullName: buyer.name.trim(), phoneNumber: buyer.phone.replace(/\D/g, ""), email: plainEmail(buyer.email) },
     redirectUrl: result,
   });

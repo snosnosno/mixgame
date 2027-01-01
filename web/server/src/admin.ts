@@ -1,7 +1,7 @@
 import { refundFor, replay } from "../../src/credits/ledger";
 import { paymentsSql } from "./backup";
 import { bearer, body, error, json, sameText, str } from "./http";
-import { refundedWon, refundOrder, syncOrder, type PaymentContext } from "./payments";
+import { confirmTransfer, refundedWon, refundOrder, refundSent, syncOrder, type PaymentContext } from "./payments";
 import { readVisits, VisitsError } from "./visits";
 import { heldBy } from "./withdraw";
 
@@ -22,8 +22,8 @@ export async function admin(req: Request, token: string | undefined, path: strin
   const b = await body(req);
 
   if (path === "/v1/admin/stats") {
-    const [stats, unspentPaid, orders, alerts] = await Promise.all([store.stats(firstDay(today, b.days)), store.unspentPaid(), store.recentOrders(20), store.alerts()]);
-    return json({ days: stats, unspentPaid, orders, alerts });
+    const [stats, unspentPaid, orders, alerts, waiting] = await Promise.all([store.stats(firstDay(today, b.days)), store.unspentPaid(), store.recentOrders(20), store.alerts(), store.waitingTransfers(at)]);
+    return json({ days: stats, unspentPaid, orders, alerts, waiting });
   }
 
   if (path === "/v1/admin/clear-alert") {
@@ -68,7 +68,18 @@ export async function admin(req: Request, token: string | undefined, path: strin
     const order = await store.order(str(b.orderId, 64));
     if (!order) return error("badOrder", 404);
     const r = await refundOrder(c, order, str(b.reason, 200).trim() || "고객 요청 환불");
-    return r.ok ? json({ credits: r.credits, amount: r.amount }) : json({ error: r.error, code: r.code, message: r.message }, r.status);
+    return r.ok ? json({ credits: r.credits, amount: r.amount, send: r.send }) : json({ error: r.error, code: r.code, message: r.message }, r.status);
+  }
+
+  // Bank transfers: the operator looks at the bank account, and says what came in and what went back.
+  if (path === "/v1/admin/confirm-transfer") {
+    const order = await store.order(str(b.orderId, 64));
+    const result = order ? await confirmTransfer(c, order) : "badOrder";
+    return result === "ok" ? json({ ok: true }) : error(result, 409);
+  }
+  if (path === "/v1/admin/refund-sent") {
+    const order = await store.order(str(b.orderId, 64));
+    return order && (await refundSent(c, order)) ? json({ ok: true }) : error("badOrder", 404);
   }
 
   if (path === "/v1/admin/sync") {

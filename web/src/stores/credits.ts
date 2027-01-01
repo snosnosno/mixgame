@@ -6,8 +6,8 @@ import { localDateString } from "@/drills/daily/daily";
 import { isAvatarId, isCardSkinId, isChipSkinId, isTableSkinId, PRODUCTS, SKINS, type AvatarId, type CardSkinId, type ChipSkinId, type RoundSink, type SkinId, type ThemeId } from "@/credits/catalog";
 import { accessFor, earn as earnLocal, freePlaysLeft, koreaToday, ownsTheme, replay, sanitizeEntries, skinUntil, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
-import type { PayMethod } from "@/credits/payMethods";
-import { api, ApiError, isCancelMessage, openPayment, PaymentStopped, remoteMode, type Buyer } from "@/credits/client";
+import type { WindowMethod } from "@/credits/payMethods";
+import { api, ApiError, isCancelMessage, openPayment, PaymentStopped, remoteMode, type Buyer, type Transfer } from "@/credits/client";
 import { accessToken, auth, authEnabled } from "@/auth/supabase";
 import { useToday } from "@/lib/useToday";
 import { useSettings } from "./settings";
@@ -35,7 +35,9 @@ interface CreditsStore {
   /** Starts a round: pass, today's free round or credits. The same playId again is free. */
   play: (playId: string, sink?: RoundSink) => Promise<CreditResult>;
   /** `detail`: the payment window's own words when it stopped. */
-  buy: (productId: string, orderName: string, buyer: Buyer, method: PayMethod, onOpen: () => void) => Promise<CreditResult & { detail?: string }>;
+  buy: (productId: string, orderName: string, buyer: Buyer, method: WindowMethod, onOpen: () => void) => Promise<CreditResult & { detail?: string }>;
+  /** Orders by bank transfer. The operator gives the product once the money is in. */
+  transfer: (productId: string, payer: string) => Promise<{ ok: true; transfer: Transfer } | { ok: false; error: string }>;
   /** Asks the server whether an order was paid. "waiting": no clear answer yet, asking again is safe. */
   confirm: (orderId: string) => Promise<CreditResult & { credits?: number; productId?: string }>;
   /** Moves this device to another account with its recovery code (remote mode). */
@@ -167,6 +169,17 @@ export const useCredits = create<CreditsStore>()(
           } catch (e) {
             if (e instanceof PaymentStopped) return isCancelMessage(e.message) ? { ok: false, error: "canceled" } : { ok: false, error: "stopped", detail: e.message };
             return fail(e);
+          }
+        },
+
+        transfer: async (productId, payer) => {
+          if (!get().member) return { ok: false, error: "loginRequired" };
+          const token = await get().currentToken();
+          if (!remoteMode() || !token) return { ok: false, error: "noAccount" };
+          try {
+            return { ok: true, transfer: await api.transfer(token, productId, payer) };
+          } catch (e) {
+            return { ok: false, error: e instanceof ApiError ? e.code : "error" };
           }
         },
 

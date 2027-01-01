@@ -7,7 +7,7 @@ import { track } from "@/lib/analytics";
 import type { MessageKey } from "@/i18n/messages";
 import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, type Product, type RoundSink } from "@/credits/catalog";
 import type { Buyer } from "@/credits/client";
-import type { PayMethod } from "@/credits/payMethods";
+import type { WindowMethod } from "@/credits/payMethods";
 import { CREDITS_ENABLED, SKINS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
 import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFreePlaysLeft, useSignupBonus } from "@/stores/credits";
@@ -26,7 +26,7 @@ export function useBuy() {
   const buy = useCredits((s) => s.buy);
   const nameOf = useProductName();
   const errorText = useCreditError();
-  return async (p: Product, buyer: Buyer, method: PayMethod, onOpen: () => void) => {
+  return async (p: Product, buyer: Buyer, method: WindowMethod, onOpen: () => void) => {
     const r = await buy(p.id, `${t("appTitle")} ${nameOf(p)}`, buyer, method, onOpen);
     return r.ok ? "" : r.error === "canceled" ? t("payCanceled") : r.detail ? `${t("payFailed")}: ${r.detail.slice(0, 200)}` : errorText(r.error);
   };
@@ -50,7 +50,7 @@ export function useCreditError() {
   const { t } = useI18n();
   return (code: string) => {
     const key = `creditError_${code}` as MessageKey;
-    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "refundPending"].includes(code) ? key : "creditError_generic");
+    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "refundPending", "tooManyWaiting"].includes(code) ? key : "creditError_generic");
   };
 }
 

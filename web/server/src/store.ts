@@ -14,8 +14,16 @@ export interface D1Like {
   batch(statements: D1Statement[]): Promise<{ meta: { changes: number } }[]>;
 }
 
-/** New orders are "portone"; the others are kept in old orders. */
-export type Provider = "portone" | "payapp" | "toss";
+/** New orders are "portone" or "transfer" (a bank transfer the operator confirms); the others are kept in old orders. */
+export type Provider = "portone" | "transfer" | "payapp" | "toss";
+
+/** Days a bank transfer order is shown to the player as waiting. */
+export const TRANSFER_DAYS = 3;
+/** How long the operator still sees it: money may come in late. */
+const TRANSFER_LATE_DAYS = 14;
+/** An unpaid order's payer name is cleared after this. */
+const PAYER_DAYS = 30;
+const daysBefore = (at: string, days: number) => new Date(Date.parse(at) - days * 86_400_000).toISOString();
 
 export interface Order {
   orderId: string;
@@ -29,6 +37,8 @@ export interface Order {
   provider: Provider;
   createdAt: string;
   paidAt: string | null;
+  /** The name a bank transfer comes in under; null for the others. */
+  payer: string | null;
 }
 
 export interface Refund {
@@ -66,7 +76,7 @@ export interface DayStats {
 }
 type DayRow = Partial<DayStats> & { day: string };
 
-const ORDER = "order_id AS orderId, account_id AS accountId, product_id AS productId, credits, amount, status, payment_key AS paymentKey, provider, created_at AS createdAt, paid_at AS paidAt";
+const ORDER = "order_id AS orderId, account_id AS accountId, product_id AS productId, credits, amount, status, payment_key AS paymentKey, provider, created_at AS createdAt, paid_at AS paidAt, payer";
 const REFUND = "ref, order_id AS orderId, credits, amount, reason, status, at";
 /** Timestamps are UTC; the service's day is Korea's. */
 const DAY = (column: string) => `date(${column}, '+9 hours')`;
@@ -162,15 +172,38 @@ export class Store {
     await this.db.batch(entries.map((e) => this.db.prepare("DELETE FROM ledger WHERE account_id = ? AND reason = ? AND ref = ? AND kind = ?").bind(accountId, e.reason, e.ref, e.kind)));
   }
 
-  async createOrder(o: Pick<Order, "orderId" | "accountId" | "productId" | "credits" | "amount" | "provider">, at: string) {
+  async createOrder(o: Pick<Order, "orderId" | "accountId" | "productId" | "credits" | "amount" | "provider"> & { payer?: string }, at: string) {
     await this.db
-      .prepare("INSERT INTO orders (order_id, account_id, product_id, credits, amount, provider, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'created', ?)")
-      .bind(o.orderId, o.accountId, o.productId, o.credits, o.amount, o.provider, at)
+      .prepare("INSERT INTO orders (order_id, account_id, product_id, credits, amount, provider, payer, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'created', ?)")
+      .bind(o.orderId, o.accountId, o.productId, o.credits, o.amount, o.provider, o.payer ?? null, at)
       .run();
   }
 
   order(orderId: string): Promise<Order | null> {
     return this.db.prepare(`SELECT ${ORDER} FROM orders WHERE order_id = ?`).bind(orderId).first<Order>();
+  }
+
+  /** An account's bank transfers still waiting for the money, newest first. */
+  waitingTransfersOf(accountId: string, at: string): Promise<Order[]> {
+    return this.all<Order>(`SELECT ${ORDER} FROM orders WHERE account_id = ? AND provider = 'transfer' AND status = 'created' AND created_at > ? ORDER BY created_at DESC`, accountId, daysBefore(at, TRANSFER_DAYS));
+  }
+
+  /** The bank transfers the operator may have to confirm, oldest first. Withdrawn accounts too: their money has to go back. */
+  waitingTransfers(at: string): Promise<(Order & { email: string | null })[]> {
+    return this.all(
+      `SELECT ${ORDER}, (SELECT email FROM members m WHERE m.account_id = orders.account_id) AS email
+       FROM orders WHERE provider = 'transfer' AND status = 'created' AND created_at > ? ORDER BY created_at LIMIT 200`,
+      daysBefore(at, TRANSFER_LATE_DAYS),
+    );
+  }
+
+  async setPayer(orderId: string, payer: string) {
+    await this.db.prepare("UPDATE orders SET payer = ? WHERE order_id = ? AND status = 'created'").bind(payer, orderId).run();
+  }
+
+  /** Names on transfers that never came are not kept. */
+  async forgetPayers(at: string) {
+    await this.db.prepare("UPDATE orders SET payer = NULL WHERE payer IS NOT NULL AND status = 'created' AND created_at < ?").bind(daysBefore(at, PAYER_DAYS)).run();
   }
 
   /** An account's orders that were paid, newest first. */
@@ -282,14 +315,14 @@ export class Store {
     await this.db.prepare("DELETE FROM alerts WHERE kind = ?").bind(kind).run();
   }
 
-  /** Every payment and refund with all their columns, for the backup. Accounts without their token. */
+  /** Every payment and refund with all their columns, for the backup. Accounts without their token, orders without the payer's name. */
   async paymentRows(): Promise<{ accounts: Row[]; orders: Row[]; refunds: Row[] }> {
     const [accounts, orders, refunds] = await Promise.all([
       this.all<Row>("SELECT id, 'deleted:' || id AS token_hash, created_at FROM accounts WHERE id IN (SELECT account_id FROM orders WHERE status <> 'created') ORDER BY created_at, id"),
       this.all<Row>("SELECT * FROM orders WHERE status <> 'created' ORDER BY created_at, order_id"),
       this.all<Row>("SELECT refunds.* FROM refunds JOIN orders USING (order_id) WHERE orders.status <> 'created' ORDER BY at, ref"),
     ]);
-    return { accounts, orders, refunds };
+    return { accounts, orders: orders.map((o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== "payer"))), refunds };
   }
 
   /** Bought credits players still hold: what the service owes. */
