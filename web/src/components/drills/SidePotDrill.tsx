@@ -1,5 +1,6 @@
 "use client";
 
+import { sidePotType } from "@/drills/questionTypes";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -268,6 +269,7 @@ export const sidePotUI: DrillUI<SidePotQuestion, SidePotAnswer> = {
   isDone: (_q, a) => a.submitted,
   points: sidePotPoints,
   possible: sidePotPossible,
+  tag: sidePotType,
   Play,
   Review,
 };

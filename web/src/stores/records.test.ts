@@ -23,7 +23,7 @@ describe("applyResult", () => {
   });
 
   it("a round without the clock counts, but sets no best score", () => {
-    const { record, isNewBest } = applyResult({ best: { 4: 7 }, plays: 3, correct: 20, total: 30, lastPlayed: null }, { players: 4, score: 10, total: 10, questions: 10, at: new Date(), untimed: true });
+    const { record, isNewBest } = applyResult({ best: { 4: 7 }, plays: 3, correct: 20, total: 30, lastPlayed: null }, { players: 4, score: 10, total: 10, questions: 10, at: new Date(), unranked: true });
     expect(isNewBest).toBe(false);
     expect(record).toMatchObject({ best: { 4: 7 }, plays: 4, correct: 30, total: 40, perfects: 1 });
   });

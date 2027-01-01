@@ -1,5 +1,6 @@
 "use client";
 
+import { fixedLimitType } from "@/drills/questionTypes";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -229,7 +230,7 @@ export const fixedLimitUI: DrillUI<FLQuestion, FLAnswer> = {
   isDone: (_q, a) => a.value !== null,
   points: fixedLimitPoints,
   possible: () => 1,
-  tag: (q) => (q.answer === "cap" ? "cap" : q.ask),
+  tag: fixedLimitType,
   Play,
   Review,
 };

@@ -103,6 +103,8 @@ export function weakDrills(records: Record<string, DrillRecord>, { minTotal = MI
 }
 
 export interface WeakTag {
+  /** The game it was missed in most: there it is practised. */
+  variant: string;
   drill: string;
   tag: string;
   seen: number;
@@ -113,12 +115,15 @@ export interface WeakTag {
 /** Question types missed most often, added up over every game of the drill. */
 export function weakTags(records: Record<string, DrillRecord>, { minSeen = 5, limit = 5 } = {}): WeakTag[] {
   const sum = new Map<string, WeakTag>();
+  const most = new Map<string, number>();
   for (const [key, r] of Object.entries(records)) {
-    const { drill } = splitKey(key);
+    const { variant, drill } = splitKey(key);
     for (const [tag, c] of Object.entries(r.tags ?? {})) {
       const k = `${drill}/${tag}`;
-      const prev = sum.get(k) ?? { drill, tag, seen: 0, wrong: 0, rate: 0 };
-      sum.set(k, { ...prev, seen: prev.seen + c.seen, wrong: prev.wrong + c.wrong });
+      const prev = sum.get(k) ?? { variant, drill, tag, seen: 0, wrong: 0, rate: 0 };
+      const here = c.wrong > (most.get(k) ?? 0);
+      if (here) most.set(k, c.wrong);
+      sum.set(k, { ...prev, variant: here ? variant : prev.variant, seen: prev.seen + c.seen, wrong: prev.wrong + c.wrong });
     }
   }
   return [...sum.values()]

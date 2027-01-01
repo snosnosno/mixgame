@@ -11,6 +11,7 @@ import { playSound } from "@/lib/sound";
 import { hasSeen, markSeen } from "@/lib/seen";
 import { useBackGuard } from "@/lib/useBackGuard";
 import { fill } from "@/i18n/fill";
+import { focusedKey } from "@/drills/focus";
 import { loadRound, replay, saveRound } from "@/drills/savedRound";
 import { track } from "@/lib/analytics";
 import { createRng, randomSeed } from "@/poker/core/rng";
@@ -30,7 +31,7 @@ import { ShareResult } from "../ShareResult";
 import { usePreloadDeck } from "../PlayingCard";
 import { IconHiLow, IconPlay } from "../Icons";
 import { DrillPause, usePauseHolders } from "@/lib/drillPause";
-import { MissedTags } from "../Weakness";
+import { focusOf, MissedTags, useTagLabel } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
 import { newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
 import { useNotes } from "@/stores/notes";
@@ -49,9 +50,9 @@ const FEEDBACK_MS = 900;
 const UNTIMED_QUESTIONS = 10;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the runner is generic over each drill's own types
-type Played = { n: number; q: any; a: any };
+type Played = { n: number; /** What deals it again. */ key: string; q: any; a: any };
 /** What deals the questions of a round, besides its seed. */
-type Setup = { players: number; bigBlind: number | null; rules: HouseRules };
+type Setup = { players: number; bigBlind: number | null; rules: HouseRules; focus: string | null };
 
 /**
  * Common shell for every drill (DrillRunner, plan/02-architecture.md §4): setup, 60 s timer (or none),
@@ -74,6 +75,11 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [players, setPlayers] = useState(Math.max(minPlayers, Math.min(4, maxPlayers)));
   // Drills with blind levels: the big blind picked on the start screen (null = random).
   const [bigBlind, setBigBlind] = useState<number | null>(null);
+  // A type of question to practise more, from the records or the last result.
+  const [focus, setFocus] = useState<string | null>(null);
+  const tagLabel = useTagLabel();
+  // The address is read: a round that starts by itself waits for what it asks for.
+  const [read, setRead] = useState(false);
   // Without the clock: as picked, and as the round on the table was started.
   const untimed = useSettings((s) => s.untimed);
   const setUntimed = useSettings((s) => s.setUntimed);
@@ -133,13 +139,17 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const n = asked || Math.max(minPlayers, Math.min(maxPlayers, useSettings.getState().players.drill ?? 0));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
     if (Number.isInteger(n) && n >= minPlayers && n <= maxPlayers && (asked || useSettings.getState().players.drill)) setPlayers(n);
+    setRead(true);
+    setFocus(ui.tag ? focusOf(drill, params.get("focus")) : null);
     const bb = Number(params.get("bb"));
     if (def.blindLevels?.some((b) => b.big === bb)) setBigBlind(bb);
-  }, [minPlayers, maxPlayers, def]);
+  }, [minPlayers, maxPlayers, def, ui, drill]);
 
-  const question = (s: string, n: number, setup: Setup = { players, bigBlind, rules: rulesRef.current }): Played => {
-    const q = def.generate(spec, createRng(`${s}:${n}`), { players: setup.players, rules: setup.rules, bigBlind: setup.bigBlind ?? undefined });
-    return { n, q, a: ui.begin(q) };
+  const question = (s: string, n: number, setup: Setup = { players, bigBlind, rules: rulesRef.current, focus }): Played => {
+    const deal = (key: string) => def.generate(spec, createRng(key), { players: setup.players, rules: setup.rules, bigBlind: setup.bigBlind ?? undefined });
+    const key = setup.focus ? focusedKey(s, n, (k) => ui.tag?.(deal(k)) === setup.focus) : `${s}:${n}`;
+    const q = deal(key);
+    return { n, key, q, a: ui.begin(q) };
   };
   const isRight = (p: Played) => ui.points(p.q, p.a) === ui.possible(p.q);
 
@@ -149,7 +159,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const kept = round?.setup;
     if (!round || !kept || kept.players < minPlayers || kept.players > maxPlayers) return null;
     const sd = decodeShortDeck(kept.sd ?? null);
-    const setup: Setup = { players: kept.players, bigBlind: kept.bigBlind, rules: resolveHouseRules(sd ? { shortDeck: sd } : {}) };
+    const setup: Setup = { players: kept.players, bigBlind: kept.bigBlind, rules: resolveHouseRules(sd ? { shortDeck: sd } : {}), focus: ui.tag ? focusOf(drill, kept.focus) : null };
     const log = replay(round.answers, (i) => question(round.seed, i + 1, setup), (p) => (ui.isDone(p.q, p.a) ? isRight(p) : null));
     return log && { seed: round.seed, setup, log, untimed: kept.untimed, remaining: kept.remaining };
   };
@@ -170,7 +180,10 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       score: entries.reduce((s, p) => s + ui.points(p.q, p.a), 0),
       total: entries.reduce((s, p) => s + ui.possible(p.q), 0),
       // Question types for the weakness analysis (drills that tag their questions).
-      tags: ui.tag ? entries.map((p, i) => ({ tag: ui.tag!(p.q), correct: results[i] })) : [],
+      tags: entries.flatMap((p, i) => {
+        const tag = ui.tag?.(p.q);
+        return tag ? [{ tag, correct: results[i] }] : [];
+      }),
       results,
       streak: streaks.at(-1) ?? 0,
       bestStreak: Math.max(0, ...streaks),
@@ -178,7 +191,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   };
   const { score, total, tags, results, streak, bestStreak } = tally(log);
 
-  const finish = (entries: readonly Played[], seats: number, noClock: boolean) => {
+  const finish = (entries: readonly Played[], seats: number, unranked: boolean) => {
     go("over");
     saveRound(name, null);
     setMilestone(null);
@@ -186,7 +199,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setExplain(false);
     const r = tally(entries);
     const before = progressNow();
-    const newBest = submitResult(variant, drill, { players: seats, score: r.score, total: r.total, tags: r.tags, streak: r.bestStreak, questions: entries.length, untimed: noClock });
+    const newBest = submitResult(variant, drill, { players: seats, score: r.score, total: r.total, tags: r.tags, streak: r.bestStreak, questions: entries.length, unranked });
     const after = progressNow();
     setIsNewBest(newBest);
     setRewards({ before, after });
@@ -195,7 +208,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   };
 
   // useCountdown keeps the latest callback, so this sees the final score.
-  const timer = useCountdown(phase === "playing" && !slow && !waiting && !replaying && !hint, () => finish(log, players, false));
+  const timer = useCountdown(phase === "playing" && !slow && !waiting && !replaying && !hint, () => finish(log, players, focus !== null));
 
   /** House rules in a link or a saved round: only where they are not the default. */
   const sdOf = (rules: HouseRules) => (spec.high === "shortDeck" && !isDefaultRules(rules) ? encodeShortDeck(rules.shortDeck) : undefined);
@@ -206,9 +219,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     saveRound(name, {
       seed,
       answers: log.map((p) => ({ a: p.a, right: ui.points(p.q, p.a) === ui.possible(p.q) })),
-      setup: { players, bigBlind, sd: spec.high === "shortDeck" && !isDefaultRules(gameRules) ? encodeShortDeck(gameRules.shortDeck) : undefined, untimed: slow, remaining: timer.remaining },
+      setup: { players, bigBlind, sd: spec.high === "shortDeck" && !isDefaultRules(gameRules) ? encodeShortDeck(gameRules.shortDeck) : undefined, untimed: slow, focus: focus ?? undefined, remaining: timer.remaining },
     });
-  }, [phase, seed, log, timer.remaining, slow, players, bigBlind, gameRules, name, spec, ui]);
+  }, [phase, seed, log, timer.remaining, slow, focus, players, bigBlind, gameRules, name, spec, ui]);
 
   /** Back to the start screen: the round waits there. */
   const leave = () => {
@@ -245,7 +258,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const house = sdOf(rulesRef.current);
     const sd = house ? `&sd=${house}` : "";
     const bb = bigBlind !== null && def.blindLevels ? `&bb=${bigBlind}` : "";
-    window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}${bb}`);
+    window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}${bb}${focus ? `&focus=${focus}` : ""}`);
     table(s, [], untimed);
     setSettled(access === "credit");
     setHint(!hasSeen(drill));
@@ -268,6 +281,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setGameRules(setup.rules);
     setPlayers(setup.players);
     setBigBlind(setup.bigBlind);
+    setFocus(setup.focus);
     table(saved.seed, saved.log, saved.untimed);
     timer.reset(saved.remaining);
     // All answered, and left before the result.
@@ -278,13 +292,13 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   };
 
   // A round that waits is not started over.
-  const auto = useStartNow(`/games/${variant}/${drill}/`, gate, start, () => loadSaved() !== null);
+  const auto = useStartNow(`/games/${variant}/${drill}/`, read ? gate : "wait", start, () => loadSaved() !== null);
 
-  /** What deals question n of this game again (the notebook, ruling reports). */
-  const noteOf = (s: string, n: number, rules: HouseRules): NoteQuestion => ({
+  /** What deals a question of this game again (the notebook, ruling reports). */
+  const noteOf = (key: string, rules: HouseRules): NoteQuestion => ({
     variant,
     drill,
-    seed: `${s}:${n}`,
+    seed: key,
     players,
     sd: sdOf(rules),
     bb: bigBlind ?? undefined,
@@ -306,7 +320,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       milestoneRef.current = setTimeout(() => setMilestone(null), 1400);
     }
     setAnnounce(`${next.n}. ${t(right ? "correctTitle" : "wrongTitle")}`);
-    if (!right) useNotes.getState().miss(noteOf(seed, next.n, rulesRef.current));
+    if (!right) useNotes.getState().miss(noteOf(next.key, rulesRef.current));
     if (!right || slow) {
       setWaiting(true);
       return;
@@ -350,6 +364,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         <ResumeCard
           what={[
             saved.untimed ? fill(t("savedQuestions"), { n: saved.log.length, of: UNTIMED_QUESTIONS }) : fill(t("savedSeconds"), { n: saved.remaining }),
+            saved.setup.focus && tagLabel(drill, saved.setup.focus),
             maxPlayers > minPlayers && fill(t("dealSavedPlayers"), { n: saved.setup.players }),
           ].filter(Boolean).join(" · ")}
           busy={starting || resuming}
@@ -367,7 +382,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
           steps={steps}
           note={noteFor(untimed)}
-          highScore={untimed ? undefined : best}
+          highScore={untimed || focus ? undefined : best}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
               <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={starting || resuming || short} onClick={start}>
@@ -388,6 +403,17 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
                 useSettings.getState().setPlayers("drill", n);
               }} min={minPlayers} max={maxPlayers} />}
           {def.blindLevels && <BlindPicker levels={def.blindLevels} value={bigBlind} onChange={setBigBlind} />}
+          {focus && (
+            <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-gold-400/60 bg-gold-400/10 px-4 py-2 text-left">
+              <p className="min-w-0 flex-1">
+                <span className="block font-bold">{fill(t("focusTitle"), { type: tagLabel(drill, focus) })}</span>
+                <span className="block break-keep text-[13px] leading-snug text-white/75">{t("focusHint")}</span>
+              </p>
+              <button type="button" className="min-h-11 shrink-0 text-sm font-bold text-gold-300 underline underline-offset-4" onClick={() => setFocus(null)}>
+                {t("focusOff")}
+              </button>
+            </div>
+          )}
           {clockSwitch(untimed, setUntimed)}
         </StartScreen>
       )}
@@ -427,7 +453,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
               onExplain={setExplain}
               onNext={nextQuestion}
               nextLabel={slow && log.length >= UNTIMED_QUESTIONS ? t("seeResult") : undefined}
-              report={seed ? noteOf(seed, current.n, gameRules) : undefined}
+              report={noteOf(current.key, gameRules)}
             />
           </FirstHint>
         </DrillPause.Provider>
@@ -439,7 +465,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           attempts={total}
           highScore={record?.best[players] ?? 0}
           isNewHigh={isNewBest}
-          untimed={slow ? { right: results.filter(Boolean).length, questions: results.length } : undefined}
+          untimed={slow || focus ? { right: results.filter(Boolean).length, questions: results.length } : undefined}
           onPlayAgain={() => start()}
           busy={starting}
           onSetup={() => go("start")}
@@ -447,7 +473,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
         >
           {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
           <RewardedAdButton quiet />
-          {total > 0 && today && !slow && (
+          {total > 0 && today && !slow && !focus && (
             <ShareResult
               eyebrow={common ? t("appTitle") : spec.name[lang]}
               title={drillName}
@@ -486,13 +512,21 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
               </ol>
             </div>
           )}
-          <MissedTags drill={drill} answers={tags} />
+          <MissedTags
+            drill={drill}
+            answers={tags}
+            disabled={starting}
+            onFocus={(tag) => {
+              setFocus(tag);
+              go("start");
+            }}
+          />
           <AdBanner />
         </GameOverPanel>
       )}
 
       {phase === "review" && reviewed && (
-        <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} report={seed ? noteOf(seed, reviewed.n, gameRules) : undefined}>
+        <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} report={noteOf(reviewed.key, gameRules)}>
           <ui.Review key={reviewed.n} spec={spec} q={reviewed.q} a={reviewed.a} />
           <p className="text-center text-xs text-white/60">
             {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}{maxPlayers > minPlayers ? ` · ${t("playersN").replace("{n}", String(players))}` : ""}
