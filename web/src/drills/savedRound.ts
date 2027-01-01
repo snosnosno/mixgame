@@ -16,6 +16,8 @@ export interface RoundSetup {
   sd?: string;
   /** Without the clock: a fixed number of questions. */
   untimed: boolean;
+  /** The type of question practised more (drills/focus.ts). */
+  focus?: string;
   /** Seconds left on the clock. */
   remaining: number;
 }
@@ -50,7 +52,7 @@ export function unpack(text: string | null, now: number): SavedRound | null {
     if (raw.setup === undefined) return round;
     const s = raw.setup;
     if (!isCount(s?.players, 10) || !(s.bigBlind === null || isCount(s.bigBlind, 1e9)) || !isCount(s.remaining, 3600) || typeof s.untimed !== "boolean") return null;
-    return { ...round, setup: { players: s.players, bigBlind: s.bigBlind, untimed: s.untimed, remaining: s.remaining, ...(typeof s.sd === "string" ? { sd: s.sd } : {}) } };
+    return { ...round, setup: { players: s.players, bigBlind: s.bigBlind, untimed: s.untimed, remaining: s.remaining, ...(typeof s.sd === "string" ? { sd: s.sd } : {}), ...(typeof s.focus === "string" ? { focus: s.focus } : {}) } };
   } catch {
     return null;
   }

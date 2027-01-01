@@ -463,6 +463,7 @@ export const ko = {
   statsWeakNone: "연습마다 {n}문제 이상 풀면 나옵니다.",
   statsAccuracyOf: "정확도 {acc}% · {total}문제",
   statsTagTitle: "자주 틀리는 유형",
+  statsTagHint: "누르면 그 유형이 더 자주 나오는 연습을 시작합니다.",
   statsTagLine: "{seen}문제 중 {wrong}개 틀림",
   statsRecent: "최근 플레이",
   statsPlays: "{n}판",
@@ -477,6 +478,10 @@ export const ko = {
   statsDaily: "오늘의 믹스",
   statsNotPlayed: "기록 없음",
   resultMissed: "틀린 유형",
+  focusMore: "더 풀기",
+  focusTitle: "집중 연습: {type}",
+  focusHint: "이 유형이 더 자주 나옵니다. 최고 점수에는 들어가지 않습니다.",
+  focusOff: "전체로",
 
   // Phase 7: side pots, payouts, side-pot calculator
   sidePotDrillDescription: "메인팟과 사이드팟을 나누세요. 팟마다 금액과 자격자를 넣습니다.",
@@ -1751,6 +1756,7 @@ export const en: Record<MessageKey, string> = {
   statsWeakNone: "Shows after {n} questions per drill.",
   statsAccuracyOf: "{acc}% accuracy · {total} questions",
   statsTagTitle: "Most missed",
+  statsTagHint: "Tap one to start a round where it comes up more often.",
   statsTagLine: "{wrong} of {seen} missed",
   statsRecent: "Recently played",
   statsPlays: "{n} plays",
@@ -1765,6 +1771,10 @@ export const en: Record<MessageKey, string> = {
   statsDaily: "Daily mix",
   statsNotPlayed: "No record",
   resultMissed: "Missed",
+  focusMore: "Practise",
+  focusTitle: "Focus: {type}",
+  focusHint: "This type comes up more often. It does not count for the best score.",
+  focusOff: "All types",
 
   // Phase 7: side pots, payouts, side-pot calculator
   sidePotDrillDescription: "Split the main and side pots: amount and eligible players for each.",
