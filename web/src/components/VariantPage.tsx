@@ -14,6 +14,7 @@ import { PageShell } from "./Shell";
 import { VariantBadges } from "./VariantBadges";
 import { BoardReadingGuide } from "./BoardReadingGuide";
 import { IconChevron, IconDealing, IconInfo } from "./Icons";
+import { DRILL_ICONS } from "./drillIcons";
 import { StartLink } from "./StartLink";
 import { isDealt } from "@/dealing/games";
 import { groupFor, groupVariants, isCommonDrill } from "@/lib/groups";
@@ -36,7 +37,7 @@ function GroupSwitch({ id }: { id: string }) {
             aria-current={on ? "page" : undefined}
             title={v.name[lang]}
             className={`flex min-h-11 flex-1 items-center justify-center rounded-xl px-2 text-[15px] font-bold transition ${
-              on ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"
+              on ? "bg-gold-400/15 text-gold-200 ring-1 ring-inset ring-gold-400/60" : "text-white/70 hover:bg-white/10 hover:text-white"
             }`}
           >
             {v.short}
@@ -89,7 +90,7 @@ function ShortDeckChips() {
           </button>
         )}
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-white/55">{t("shortDeckRuleNote")}</p>
+      <p className="mt-2 text-[13px] leading-relaxed text-white/65">{t("shortDeckRuleNote")}</p>
     </fieldset>
   );
 }
@@ -107,19 +108,22 @@ export function VariantPage({ id }: { id: string }) {
     <PageShell title={spec.name[lang]}>
       <GroupSwitch id={id} />
       {isDealt(id) && (
-        <StartLink href={`/dealing/?game=${id}`} className="group mb-5 flex min-h-16 items-center gap-3 rounded-2xl border border-gold-400/35 bg-gold-400/10 px-4 py-3 transition hover:border-gold-400/70 active:scale-[0.99]">
-          <IconDealing className="h-8 w-8 shrink-0 text-gold-300" />
+        <StartLink href={`/dealing/?game=${id}`} className="tile-gold group mb-5 flex min-h-16 items-center gap-3 px-3 py-3">
+          <span className="icon-box h-10 w-10">
+            <IconDealing className="h-6 w-6" />
+          </span>
           <span className="flex-1">
-            <span className="block text-lg font-extrabold tracking-tight">{t("dealing")}</span>
-            <span className="block text-xs text-white/75">{t("homeHint_dealing")}</span>
+            <span className="block text-base font-extrabold tracking-tight">{t("dealing")}</span>
+            <span className="block text-[13px] text-white/75">{t("homeHint_dealing")}</span>
           </span>
           <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
         </StartLink>
       )}
-      <h2 className="eyebrow mb-2 px-1">{t("drills")}</h2>
+      <h2 className="section-title mb-2 px-1">{t("drills")}</h2>
       <ul className="flex flex-col gap-2">
         {playableDrills(spec).filter((d) => !isCommonDrill(id, d)).map((d) => {
           const name = t(`drill_${d}` as MessageKey);
+          const Icon = DRILL_ICONS[d];
           const home = drillHome(id, d);
           const rec = records[recordKey(home, d)];
           const best = rec ? Math.max(0, ...Object.values(rec.best)) : 0;
@@ -128,11 +132,14 @@ export function VariantPage({ id }: { id: string }) {
             <li key={d}>
               <StartLink
                 href={`/games/${home}/${d}/`}
-                className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] px-4 py-3 shadow-lift transition hover:border-gold-400/40 active:scale-[0.99]"
+                className="tile group flex min-h-16 items-center gap-3 px-3 py-3"
               >
+                <span className="icon-box h-10 w-10">
+                  <Icon className="h-6 w-6" />
+                </span>
                 <span className="flex-1">
-                  <span className="block text-lg font-extrabold tracking-tight">{name}</span>
-                  <span className="block text-xs text-white/75">{t(`drillHint_${d}` as MessageKey)}</span>
+                  <span className="block text-base font-extrabold tracking-tight">{name}</span>
+                  <span className="block text-[13px] text-white/75">{t(`drillHint_${d}` as MessageKey)}</span>
                   {home !== id && <span className="block text-xs font-bold text-gold-200">{t("sharedDrill").replace("{game}", getVariant(home).short)}</span>}
                 </span>
                 {rec && rec.plays > 0 && (
@@ -154,7 +161,7 @@ export function VariantPage({ id }: { id: string }) {
             {t("houseRules")}: {spec.high !== "shortDeck" || isDefaultRules(rules) ? t("aptRules") : t("customRules")}
           </span>
         </div>
-        <h2 className="eyebrow mb-2">{t("rulesSummary")}</h2>
+        <h2 className="section-title mb-2">{t("rulesSummary")}</h2>
         <ul className="space-y-1.5 text-[15px] leading-snug text-white/85">
           {lines.map((l) => (
             <li key={l} className="flex gap-2">

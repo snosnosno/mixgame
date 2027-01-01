@@ -15,10 +15,10 @@ export function Challenge() {
   const missed = useNotes((s) => s.notes.length);
   return (
     <PageShell title={t("tabChallenge")} icon={<IconCrown className="h-5 w-5" />} tab="challenge">
-      <div className="flex flex-col gap-3">
-        <p className="break-keep px-1 text-sm leading-snug text-white/75">{t("challengeIntro")}</p>
+      <div className="grid gap-3 lg:grid-cols-[1.25fr_1fr] lg:items-start lg:gap-x-6">
+        <p className="break-keep px-1 text-sm leading-snug text-white/75 lg:col-span-2">{t("challengeIntro")}</p>
         <DailyCard />
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
           <li>
             <LinkRow href="/exam/" title={t("examTitle")} hint={fill(t("homeHint_exam"), { n: EXAM_QUESTIONS, pass: PASS_PERCENT })} Icon={IconCrown} />
           </li>

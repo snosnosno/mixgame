@@ -11,7 +11,7 @@ import { getVariant } from "@/poker/variants/registry";
 import { useCreditToday, useCredits, useSignupBonus } from "@/stores/credits";
 import { CREDITS_ENABLED, CREDITS_FROM } from "@/credits/enabled";
 import { SettingsButtons } from "../Shell";
-import { TabBar } from "../TabBar";
+import { TabBar, TopMenu } from "../TabBar";
 import { useProgressStats } from "../Progress";
 import { AdBanner, CreditChip, PlayCost, SignupCard, WelcomeCard } from "../credits/Credits";
 import { BusinessFooter } from "../BusinessInfo";
@@ -121,7 +121,7 @@ export function Home({ version }: { version: string }) {
   const untimed = useSettings((s) => s.untimed);
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div data-home className="flex min-h-dvh flex-col">
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-5 pt-2 flat:max-w-5xl lg:max-w-5xl">
         <header className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
@@ -129,6 +129,7 @@ export function Home({ version }: { version: string }) {
             <img src="/logo.svg" alt="" width={36} height={36} className={`h-8 w-8 shrink-0 sm:h-9 sm:w-9 ${CREDITS_ENABLED ? "max-[429px]:hidden" : "max-[379px]:hidden"}`} />
             <h1 className="whitespace-nowrap text-lg font-black leading-tight tracking-tight sm:text-xl">{t("appTitle")}</h1>
           </span>
+          <TopMenu tab="table" />
           <div className="flex shrink-0 gap-1 sm:gap-1.5">
             <CreditChip />
             <SettingsButtons />
@@ -160,7 +161,7 @@ export function Home({ version }: { version: string }) {
           <div className="flex flex-col gap-3">
             <section aria-labelledby="drills-title">
               <div className="mb-1.5 flex items-center justify-between gap-3 px-1">
-                <h2 id="drills-title" className="eyebrow">
+                <h2 id="drills-title" className="text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300">
                   {t("homeDrills")}
                 </h2>
                 <PlayCost today={today} sink={untimed ? "untimed" : "play"} />

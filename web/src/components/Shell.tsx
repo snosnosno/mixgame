@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useSettings } from "@/stores/settings";
 import { GAME_SECONDS } from "@/lib/useCountdown";
 import { useHydrated } from "@/lib/useHydrated";
 import type { MessageKey } from "@/i18n/messages";
 import { streakHeat } from "@/stores/progress";
-import { TabBar, type Tab } from "./TabBar";
-import { IconBack, IconClose, IconGlobe, IconSoundOff, IconSoundOn } from "./Icons";
+import { TabBar, TopMenu, type Tab } from "./TabBar";
+import { IconBack, IconClose, IconGear, IconGlobe, IconSoundOff, IconSoundOn } from "./Icons";
 import { Fold } from "./Fold";
 import { Steps } from "./FirstHint";
 
@@ -42,7 +42,7 @@ export function PageShell({
   titleTag?: "h1" | "p";
   /** What is on screen (phase, question): a new one starts at the top, not where the last one was scrolled to. */
   view?: string;
-  /** Play screens: more room on a computer. */
+  /** Play screens: more room on a computer, and only the sound within reach. */
   wide?: boolean;
   /** One of the four main pages: the menu instead of a way back. */
   tab?: Tab;
@@ -55,11 +55,11 @@ export function PageShell({
     lastView.current = view;
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [view]);
-  const width = wide ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
+  const width = wide || tab ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
   return (
     <div className="flex min-h-dvh w-full flex-col">
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/70 backdrop-blur-xl">
-        <div className={`mx-auto flex h-16 w-full flat:h-12 ${width} items-center gap-2 ${tab ? "px-4 sm:px-6" : "px-3"}`}>
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/85 backdrop-blur-xl">
+        <div className={`mx-auto flex h-16 w-full flat:h-12 ${width} items-center gap-2 ${tab ? "px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]" : "px-3"}`}>
           {tab ? null : onBack ? (
             <button type="button" onClick={onBack} className={iconBtn} aria-label={t("back")}>
               <IconBack />
@@ -69,7 +69,7 @@ export function PageShell({
               <IconBack />
             </Link>
           )}
-          <Title className={`flex min-w-0 flex-1 items-center gap-2 font-bold tracking-tight ${wide ? "text-xl" : "text-[17px]"}`}>
+          <Title className={`flex min-w-0 flex-1 items-center gap-2 font-bold tracking-tight ${wide || tab ? "text-xl font-black" : "text-[17px]"}`}>
             {game ? (
               <span className="min-w-0">
                 {/* Long names (double board HI/LO) go smaller and onto two lines instead of being cut. */}
@@ -81,15 +81,16 @@ export function PageShell({
               </span>
             ) : (
               <>
-                {icon && <span className="text-gold-400">{icon}</span>}
-                <span className="line-clamp-2 break-keep leading-tight">{title}</span>
+                {icon && <span className="shrink-0 text-gold-400">{icon}</span>}
+                <span className={tab ? "whitespace-nowrap" : "line-clamp-2 break-keep leading-tight"}>{title}</span>
               </>
             )}
           </Title>
-          {right ?? <SettingsButtons />}
+          {tab && <TopMenu tab={tab} />}
+          <div className="flex shrink-0 justify-end gap-1.5">{right ?? (wide ? <SoundButton /> : <SettingsButton />)}</div>
         </div>
       </header>
-      <main className={`mx-auto flex w-full ${width} flex-1 flex-col px-3 pb-8 pt-4 has-[[data-dock],[data-dock-room]]:pb-0 sm:has-[[data-dock],[data-dock-room]]:pb-4 [@media(max-height:760px)]:pt-2 flat:pt-1! sm:px-5`}>{children}</main>
+      <main className={`mx-auto flex w-full ${width} flex-1 flex-col pb-8 pt-4 has-[[data-dock],[data-dock-room]]:pb-0 sm:has-[[data-dock],[data-dock-room]]:pb-4 [@media(max-height:760px)]:pt-2 flat:pt-1! ${tab ? "px-4 sm:px-6 lg:pt-6" : "px-3 sm:px-5"}`}>{children}</main>
       {tab && <TabBar tab={tab} />}
     </div>
   );
@@ -148,6 +149,19 @@ export function Modal({
   );
 }
 
+/** During a round: only the sound. */
+export function SoundButton() {
+  const { t } = useI18n();
+  const sound = useSettings((s) => s.sound);
+  const setSound = useSettings((s) => s.setSound);
+  return (
+    <button type="button" className={iconBtn} onClick={() => setSound(!sound)} aria-pressed={sound} aria-label={`${t("sound")} ${sound ? t("on") : t("off")}`}>
+      {sound ? <IconSoundOn /> : <IconSoundOff className="h-5 w-5 text-white/50" />}
+    </button>
+  );
+}
+
+/** Home: sound and language side by side. */
 export function SettingsButtons() {
   const { lang, t } = useI18n();
   const setLang = useSettings((s) => s.setLang);
@@ -172,7 +186,48 @@ export function SettingsButtons() {
   );
 }
 
-/** Score chip + countdown shown while a timed game runs. */
+const LANGS = [
+  { id: "ko", name: "한국어" },
+  { id: "en", name: "English" },
+] as const;
+
+/** Sound and language, in one window opened from the header of every page. */
+export function SettingsButton() {
+  const { lang, t } = useI18n();
+  const setLang = useSettings((s) => s.setLang);
+  const sound = useSettings((s) => s.sound);
+  const setSound = useSettings((s) => s.setSound);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {/* Named in both languages: whoever cannot read this page has to find it. */}
+      <button type="button" className={iconBtn} onClick={() => setOpen(true)} aria-label={`${t("settingsTitle")} · Language`}>
+        <IconGear />
+      </button>
+      <Modal open={open} title={t("settingsTitle")} onClose={() => setOpen(false)}>
+        <div className="flex flex-col divide-y divide-felt-950/10">
+          <button type="button" role="switch" aria-checked={sound} onClick={() => setSound(!sound)} className="flex min-h-14 items-center justify-between gap-3 text-left font-bold text-felt-950">
+            {t("sound")}
+            <span aria-hidden className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition ${sound ? "justify-end bg-felt-600" : "justify-start bg-felt-950/25"}`}>
+              <span className="size-5 rounded-full bg-white shadow" />
+            </span>
+          </button>
+          <div role="group" aria-label={t("language")} className="flex min-h-14 flex-wrap items-center justify-between gap-3 py-2">
+            <span className="font-bold text-felt-950">{lang === "ko" ? "언어 · Language" : "Language · 언어"}</span>
+            <span className="flex gap-1 rounded-xl bg-felt-950/10 p-1">
+              {LANGS.map((l) => (
+                <button key={l.id} type="button" lang={l.id} aria-pressed={l.id === lang} onClick={() => setLang(l.id)} className={`h-11 rounded-lg px-4 text-sm font-bold transition ${l.id === lang ? "bg-felt-700 text-white" : "text-felt-950/75 hover:bg-felt-950/10"}`}>
+                  {l.name}
+                </button>
+              ))}
+            </span>
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
 /** Streak chip colors as the streak heats up (stores/progress.ts streakHeat). */
 const HEAT_TONE = [
   "bg-gold-400/20 text-gold-200",
@@ -186,7 +241,7 @@ export function StreakBanner({ streak }: { streak: number }) {
   const { t } = useI18n();
   const heat = Math.max(1, streakHeat(streak));
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-[5.25rem] z-40 flex justify-center">
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-[4.25rem] z-40 flex justify-center">
       <div className={`animate-combo rounded-full px-5 py-2 text-center text-lg font-black tracking-tight shadow-lift ${HEAT_TONE[heat]}`}>
         🔥 {t("streakN").replace("{n}", String(streak))} · {t(`streakHot_${heat}` as MessageKey)}
       </div>
@@ -194,16 +249,16 @@ export function StreakBanner({ streak }: { streak: number }) {
   );
 }
 
+/** Score and countdown (or which question) over the table of a running round. */
 export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0, count }: { score: number; remaining: number; total?: number; streak?: number; /** Without the clock: which question of how many. */ count?: { n: number; of: number } }) {
   const { t } = useI18n();
   const low = !count && remaining <= 10;
-  const r = 15;
-  const c = 2 * Math.PI * r;
+  const figure = "tabular shrink-0 text-xl font-extrabold leading-none";
   return (
-    <div className="mb-3 flex items-center gap-3 [@media(max-height:760px)]:mb-2 flat:mb-1!">
-      <div className="panel flex items-baseline gap-2 px-4 py-2 [@media(max-height:760px)]:py-1.5 flat:py-0.5!">
-        <span className="eyebrow">{t("score")}</span>
-        <span key={score} className="tabular animate-pop text-2xl font-extrabold leading-none text-gold-300">
+    <div className="mb-2 flex h-9 items-center gap-3 px-1 [@media(max-height:760px)]:mb-1.5 [@media(max-height:760px)]:h-8 flat:mb-1! flat:h-7!">
+      <div className="flex items-center gap-1.5">
+        <span className="text-[13px] font-bold text-white/70">{t("score")}</span>
+        <span key={score} data-score className={`${figure} animate-pop text-gold-300`}>
           {score}
         </span>
         {streak >= 2 && (
@@ -213,34 +268,19 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0, 
           </span>
         )}
       </div>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/35">
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/40">
         <div
-          className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${low ? "bg-lose" : "bg-gradient-to-r from-gold-500 to-gold-300"}`}
+          className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${low ? "bg-lose" : "bg-gold-400"}`}
           style={{ width: `${(count ? count.n / count.of : remaining / total) * 100}%` }}
         />
       </div>
       {count ? (
-        <span className="tabular panel shrink-0 px-3 py-1.5 text-sm font-extrabold text-gold-200">
+        <span className="tabular shrink-0 text-base font-extrabold text-white">
           {count.n} / {count.of}
         </span>
       ) : (
-        <div className={`relative h-12 w-12 shrink-0 [@media(max-height:760px)]:h-10 [@media(max-height:760px)]:w-10 flat:h-8! flat:w-8! ${low ? "animate-shake text-lose" : "text-gold-300"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
-          <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-            <circle cx="18" cy="18" r={r} fill="rgb(0 0 0 / 0.35)" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
-            <circle
-              cx="18"
-              cy="18"
-              r={r}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray={c}
-              strokeDashoffset={c * (1 - remaining / total)}
-              className="transition-[stroke-dashoffset] duration-1000 ease-linear"
-            />
-          </svg>
-          <span className="tabular absolute inset-0 flex items-center justify-center text-sm font-extrabold">{remaining}</span>
+        <div className={`${figure} min-w-7 text-right ${low ? "animate-shake text-lose" : "text-white"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
+          {remaining}
         </div>
       )}
     </div>
@@ -261,7 +301,7 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
             onClick={() => onChange(n)}
             aria-pressed={value === n}
             className={`tabular h-11 rounded-xl text-lg font-bold transition ${options.length > 6 ? "w-10" : "w-12"} ${
-              value === n ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950 shadow-md" : "text-white/70 hover:bg-white/10 hover:text-white"
+              value === n ? "bg-gold-400/15 text-gold-200 ring-1 ring-inset ring-gold-400/60" : "text-white/70 hover:bg-white/10 hover:text-white"
             }`}
           >
             {n}
@@ -325,7 +365,7 @@ export function StartScreen({
     <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col items-center gap-5 text-center [@media(max-height:760px)]:mt-0 [@media(max-height:760px)]:gap-4">
       <div className="flex flex-col items-center gap-3">
         {/* On a small phone its room goes to the start button. */}
-        <div className="flex [@media(max-height:760px)]:hidden h-16 w-16 items-center justify-center rounded-2xl border border-gold-400/40 bg-gold-400/10 text-gold-300 shadow-[0_0_40px_-10px_rgb(233_185_73/0.6)]">
+        <div className="flex [@media(max-height:760px)]:hidden h-16 w-16 items-center justify-center rounded-2xl bg-gold-400/12 text-gold-300">
           {icon}
         </div>
         <h2 className="text-2xl font-extrabold tracking-tight">{title}</h2>

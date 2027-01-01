@@ -27,7 +27,7 @@ test("a drill left in the middle goes on where it was: after going back, and aft
   await started(page);
   await page.clock.runFor(4000);
   await untilMiss(page);
-  const [left, score] = [await seconds(page), await page.locator(".panel .text-gold-300").first().innerText()];
+  const [left, score] = [await seconds(page), await page.locator("[data-score]").innerText()];
   expect(left).toBeLessThan(60);
 
   // The browser's own back (a swipe on a phone) keeps the page, like the button on it.
@@ -38,12 +38,12 @@ test("a drill left in the middle goes on where it was: after going back, and aft
   await tableUp(page);
   expect(await seconds(page)).toBeGreaterThanOrEqual(left - 20); // a slow machine needs a while to look
   expect(await seconds(page)).toBeLessThanOrEqual(left);
-  await expect(page.locator(".panel .text-gold-300").first()).toHaveText(score);
+  await expect(page.locator("[data-score]")).toHaveText(score);
 
   await page.reload();
   await resume(page).click();
   await tableUp(page);
-  await expect(page.locator(".panel .text-gold-300").first()).toHaveText(score);
+  await expect(page.locator("[data-score]")).toHaveText(score);
   expect(await seconds(page)).toBeLessThanOrEqual(left);
 
   // Played to the end, nothing waits any more.

@@ -184,9 +184,23 @@ body {
   background-image:
     /* fine felt grain */
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    /* table light + vignette */
-    radial-gradient(ellipse 90% 70% at 50% 28%, var(--color-felt-600) 0%, var(--color-felt-800) 48%, var(--color-felt-950) 100%);
+    /* a low light from above: the page stays quiet, so the cards and the one gold button stand out */
+    radial-gradient(ellipse 110% 55% at 50% 0%, var(--color-felt-800) 0%, var(--color-felt-900) 75%);
   background-attachment: fixed;
+}
+
+/* Home keeps the brighter table light and the deeper brass of its one big button. */
+body:has([data-home]) {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 90% 70% at 50% 28%, var(--color-felt-600) 0%, var(--color-felt-800) 48%, var(--color-felt-950) 100%);
+}
+[data-home] .btn-primary {
+  background: linear-gradient(180deg, var(--color-gold-300), var(--color-gold-500));
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 -2px 0 rgb(0 0 0 / 0.15) inset, 0 6px 16px -6px rgb(209 155 42 / 0.8);
+}
+[data-home] .btn-primary:hover {
+  background: linear-gradient(180deg, var(--color-gold-200), var(--color-gold-400));
 }
 
 ::selection {
@@ -219,13 +233,18 @@ body {
     duration-150 active:translate-y-px active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45
     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300;
 }
-/* Main call to action: brass */
+/* Main call to action: brass, one on a screen. Grey until it can be pressed. */
 @utility btn-primary {
-  @apply btn text-felt-950;
-  background: linear-gradient(180deg, var(--color-gold-300), var(--color-gold-500));
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 -2px 0 rgb(0 0 0 / 0.15) inset, 0 6px 16px -6px rgb(209 155 42 / 0.8);
+  @apply btn text-felt-950 disabled:opacity-100;
+  background: linear-gradient(180deg, var(--color-gold-300), var(--color-gold-400));
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.45) inset, 0 4px 12px -6px rgb(0 0 0 / 0.6);
   &:hover:not(:disabled) {
-    background: linear-gradient(180deg, var(--color-gold-200), var(--color-gold-400));
+    background: linear-gradient(180deg, var(--color-gold-200), var(--color-gold-300));
+  }
+  &:disabled {
+    background: rgb(255 255 255 / 0.1);
+    box-shadow: none;
+    color: rgb(255 255 255 / 0.55);
   }
 }
 /* Secondary: light outline on felt */
@@ -236,11 +255,26 @@ body {
   @apply btn border border-white/10 bg-white/[0.07] text-white/90 hover:bg-white/[0.14];
 }
 @utility panel {
-  @apply rounded-2xl border border-white/10 bg-felt-950/45 backdrop-blur-md;
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, var(--shadow-lift);
+  @apply rounded-2xl bg-felt-850 ring-1 ring-inset ring-white/[0.07];
+}
+/* A surface that is pressed: a step lighter than a panel. */
+@utility tile {
+  @apply rounded-2xl bg-felt-800 ring-1 ring-inset ring-white/[0.07] transition hover:bg-felt-700 hover:ring-gold-400/40 active:scale-[0.985];
+}
+/* The one thing of a page set apart without being a gold button. */
+@utility tile-gold {
+  @apply rounded-2xl bg-gold-400/12 ring-1 ring-inset ring-gold-400/40 transition hover:bg-gold-400/20 active:scale-[0.985];
+}
+/* The square behind an icon that starts a row or a tile. */
+@utility icon-box {
+  @apply flex shrink-0 items-center justify-center rounded-xl bg-gold-400/12 text-gold-300;
+}
+/* The name of a group of things on a page. */
+@utility section-title {
+  @apply text-[15px] font-extrabold tracking-tight text-white;
 }
 @utility eyebrow {
-  @apply text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300;
+  @apply text-xs font-bold uppercase tracking-wide text-gold-300;
 }
 @utility input {
   @apply w-full rounded-xl border border-white/12 bg-felt-950/60 px-4 py-3 text-lg font-semibold tabular text-white

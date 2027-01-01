@@ -37,7 +37,7 @@ test("home: the picked game brings its drills, stays picked, and its table comes
   await page.reload();
   await expect(pick.getByRole("button", { name: "5카드 PLO", exact: true })).toHaveAttribute("aria-pressed", "true");
   // The pot-limit drill is shared with PLO.
-  await expect(page.getByRole("link", { name: /^벳 금액/ })).toHaveAttribute("href", "/games/plo/potLimit/");
+  await expect(page.getByRole("link", { name: /^POT! 금액/ })).toHaveAttribute("href", "/games/plo/potLimit/");
   await expect(page.locator("[data-home-table]")).toHaveAttribute("data-home-table", "3d", { timeout: 30_000 });
   await page.getByRole("link", { name: "인원·상황 고르기" }).click();
   await expect(page.getByRole("combobox", { name: "종목" })).toHaveValue("plo5");

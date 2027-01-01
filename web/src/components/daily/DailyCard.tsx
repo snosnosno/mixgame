@@ -21,11 +21,10 @@ export function DailyCard() {
   return (
     <Link
       href="/daily/"
-      className="group relative block overflow-hidden rounded-[24px] border border-gold-400/35 bg-gradient-to-br from-gold-400/20 via-felt-800/60 to-draw/40 p-4 shadow-lift transition hover:border-gold-300/70 active:scale-[0.99] sm:p-5"
+      className="tile-gold group block p-4 sm:p-5"
     >
-      <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-stud/30 blur-2xl" />
-      <span className="relative flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-ivory to-ivory-edge text-felt-800 shadow-card">
+      <span className="flex items-start gap-3">
+        <span className="icon-box h-11 w-11">
           <IconCalendar className="h-7 w-7" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
@@ -40,22 +39,22 @@ export function DailyCard() {
               </span>
             )}
           </span>
-          <span className="text-xs text-white/65">{t("dailyTagline")}</span>
+          <span className="text-[13px] text-white/75">{t("dailyTagline")}</span>
         </span>
         <IconChevron className="mt-3 h-5 w-5 shrink-0 text-white/50 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
       </span>
-      <span className="relative mt-3 flex flex-wrap gap-1" aria-label={t("dailyRotation")}>
+      <span className="mt-3 flex flex-wrap gap-1" aria-label={t("dailyRotation")}>
         {(plan?.segments ?? []).map((s, i) => {
           const spec = getVariant(s.variant);
           return (
-            <span key={s.variant} className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tracking-wide ${FAMILY_DOT[spec.family]}`}>
+            <span key={s.variant} className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-extrabold tracking-wide ${FAMILY_DOT[spec.family]}`}>
               <span className="tabular opacity-60">{i + 1}</span>
               {spec.short}
             </span>
           );
         })}
       </span>
-      <span className="relative mt-3 flex items-center justify-between gap-3 rounded-2xl bg-felt-950/45 px-3 py-2">
+      <span className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-felt-950/50 py-2 pl-3 pr-2">
         <span className="text-sm">
           <span className="eyebrow mr-2">{t("dailyTodayBest")}</span>
           <b className="tabular text-gold-300">{record ? `${record.score} / ${record.total} · ${formatDuration(record.ms)}` : <span className="font-semibold text-white/55">{t("dailyNotPlayed")}</span>}</b>

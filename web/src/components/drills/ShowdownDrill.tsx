@@ -213,7 +213,7 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
             {t("noLow")}
           </button>
         )}
-        <button type="button" className="btn-primary min-h-12 min-w-32 flex-1 flat:flex-none disabled:opacity-40 sm:max-w-64" disabled={ans.picks.length === 0} onClick={onConfirm}>
+        <button type="button" className="btn-primary min-h-12 min-w-32 flex-1 flat:flex-none sm:max-w-64" disabled={ans.picks.length === 0} onClick={onConfirm}>
           {t("confirm")}
           {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>

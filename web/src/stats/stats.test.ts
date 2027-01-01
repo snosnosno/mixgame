@@ -29,7 +29,7 @@ describe("stats aggregation (S12)", () => {
     const specs = ["plo", "stud"].map(getVariant);
     const drillsOf = (s: VariantSpec): DrillId[] => (s.id === "plo" ? ["showdown", "potLimit"] : ["showdown", "bringIn"]);
     const g = statsGrid(records, specs, drillsOf);
-    expect(g.drills).toEqual(["showdown", "potLimit", "bringIn"]);
+    expect(g.drills).toEqual(["showdown", "noLimit", "bringIn"]);
     expect(g.rows.map((r) => r.variant)).toEqual(["plo", "stud"]);
     expect(g.rows[0].cells[0]).toEqual({ variant: "plo", drill: "showdown", accuracy: 0.9, best: 12, plays: 3, lastPlayed: "2026-12-05T10:00:00.000Z" });
     expect(g.rows[0].cells[2]).toBeNull();
@@ -41,8 +41,8 @@ describe("stats aggregation (S12)", () => {
   it("the bet amounts are one column, whatever the betting structure of the game", () => {
     const specs = ["nlhe", "plo", "27td"].map(getVariant);
     const g = statsGrid(records, specs, playableDrills);
-    const at = g.drills.findIndex((d) => d === "potLimit");
-    expect(g.drills).not.toContain("noLimit");
+    const at = g.drills.findIndex((d) => d === "noLimit");
+    expect(g.drills).not.toContain("potLimit");
     expect(g.drills).not.toContain("fixedLimit");
     expect(g.rows.map((r) => r.cells[at]?.drill)).toEqual(["noLimit", "potLimit", "fixedLimit"]);
     // No game has two of them: one of its records would be left out.
