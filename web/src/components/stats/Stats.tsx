@@ -17,6 +17,7 @@ import { Fold } from "../Fold";
 import { IconChips, IconDealing, IconStats } from "../Icons";
 import { StartLink } from "../StartLink";
 import { LinkRow } from "../LinkRow";
+import { RecordsFile } from "./RecordsFile";
 import { useTagLabel } from "../Weakness";
 import { BadgeGrid, RankCard } from "../Progress";
 import { progressStats } from "@/stores/progress";
@@ -246,6 +247,8 @@ export function Stats() {
         </Fold>
 
         <BadgeGrid stats={progress} />
+
+        <RecordsFile />
 
         <section aria-labelledby="settings-title" className="flex flex-col gap-2">
           <h2 id="settings-title" className="eyebrow px-1">
