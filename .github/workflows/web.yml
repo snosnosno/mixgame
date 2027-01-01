@@ -36,6 +36,7 @@ jobs:
         env: &public-env
           NEXT_PUBLIC_CREDITS_ENABLED: ${{ vars.NEXT_PUBLIC_CREDITS_ENABLED }}
           NEXT_PUBLIC_CREDITS_FROM: ${{ vars.NEXT_PUBLIC_CREDITS_FROM }}
+          NEXT_PUBLIC_SKINS_ENABLED: ${{ vars.NEXT_PUBLIC_SKINS_ENABLED }}
           NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
           NEXT_PUBLIC_PAYMENT_PROVIDER: ${{ vars.NEXT_PUBLIC_PAYMENT_PROVIDER }}
           NEXT_PUBLIC_PORTONE_STORE_ID: ${{ vars.NEXT_PUBLIC_PORTONE_STORE_ID }}
@@ -61,6 +62,7 @@ jobs:
         env: # *public-env with credits and test payments forced on (Actions has no YAML merge keys)
           NEXT_PUBLIC_CREDITS_ENABLED: "1"
           NEXT_PUBLIC_CREDITS_FROM: ${{ vars.NEXT_PUBLIC_CREDITS_FROM }}
+          NEXT_PUBLIC_SKINS_ENABLED: ${{ vars.NEXT_PUBLIC_SKINS_ENABLED }}
           NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
           NEXT_PUBLIC_PAYMENT_PROVIDER: portone
           NEXT_PUBLIC_PORTONE_STORE_ID: store-29ac63ad-0353-4724-a129-f809257aee00
@@ -126,6 +128,7 @@ jobs:
           CI: "true"
           NEXT_PUBLIC_CREDITS_ENABLED: "1"
           NEXT_PUBLIC_REWARDED_AD_UNIT: /1/e2e
+          NEXT_PUBLIC_SKINS_ENABLED: "1"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

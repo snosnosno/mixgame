@@ -15,8 +15,8 @@ const PRECACHE = {"version":"dev","core":[],"extra":[]};
 
 const PREFIX = "dm-";
 const CACHE = PREFIX + PRECACHE.version;
-/** Never change for a given URL, so a copy from an older cache is as good as a download. */
-const IMMUTABLE = /^\/(_next\/static|cards|fonts)\//;
+/** Never change for a given URL (a redrawn skin gets a new file name), so a copy from an older cache is as good as a download. */
+const IMMUTABLE = /^\/(_next\/static|cards|fonts|skins)\//;
 
 async function fromOlderCache(url) {
   if (!IMMUTABLE.test(url)) return undefined;

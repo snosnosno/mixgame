@@ -5,23 +5,29 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, PRODUCTS, type RoundSink } from "@/credits/catalog";
+import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, type Product, type RoundSink } from "@/credits/catalog";
 import type { Buyer } from "@/credits/client";
 import type { PayMethod } from "@/credits/payMethods";
-import { CREDITS_ENABLED } from "@/credits/enabled";
+import { CREDITS_ENABLED, SKINS_ENABLED } from "@/credits/enabled";
 import { REWARDED_ENABLED, showRewardedAd, type RewardedOutcome } from "@/ads/rewarded";
 import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFreePlaysLeft, useSignupBonus } from "@/stores/credits";
 
 export const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLocaleString("ko-KR")}원` : `₩${n.toLocaleString("en-US")}`);
 
+/** What a product is called in the store, on the pay sheet and in the payment window. */
+export function useProductName() {
+  const { t } = useI18n();
+  return (p: Product) => (p.kind === "pass" ? t("passTitle") : p.kind === "skin" ? `${t(`skin_${p.item}`)} ${t("skinPass").replace("{n}", String(p.days))}` : t("creditsN").replace("{n}", String(p.credits)));
+}
+
 /** Opens the payment window for a product; the result is an error message, or "" while leaving for it. */
 export function useBuy() {
   const { t } = useI18n();
   const buy = useCredits((s) => s.buy);
+  const nameOf = useProductName();
   const errorText = useCreditError();
-  return async (p: (typeof PRODUCTS)[number], buyer: Buyer, method: PayMethod, onOpen: () => void) => {
-    const item = p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
-    const r = await buy(p.id, `${t("appTitle")} ${item}`, buyer, method, onOpen);
+  return async (p: Product, buyer: Buyer, method: PayMethod, onOpen: () => void) => {
+    const r = await buy(p.id, `${t("appTitle")} ${nameOf(p)}`, buyer, method, onOpen);
     return r.ok ? "" : r.error === "canceled" ? t("payCanceled") : r.detail ? `${t("payFailed")}: ${r.detail.slice(0, 200)}` : errorText(r.error);
   };
 }
@@ -123,8 +129,8 @@ export function LockGate() {
             <span aria-hidden>🎁</span> {t("signupBonus").replace("{n}", String(EARN.welcome))}
           </Link>
         )}
-        <Link href="/store/#credits" className={bonus ? "btn-ghost" : "btn-primary"} onClick={rememberPractice}>
-          {t("lockBuyCredits")}
+        <Link href={SKINS_ENABLED ? "/store/#skins" : "/store/#credits"} className={bonus ? "btn-ghost" : "btn-primary"} onClick={rememberPractice}>
+          {t(SKINS_ENABLED ? "lockBuySkins" : "lockBuyCredits")}
         </Link>
         <Link href="/store/#pass" className="btn-ghost" onClick={rememberPractice}>
           {t("lockBuyPass")}

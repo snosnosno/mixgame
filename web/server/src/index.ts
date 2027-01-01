@@ -248,7 +248,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     // A card app may come back in another browser. The credits went to whoever ordered: say so
     // without showing their account.
     if (order.accountId !== accountId) return json({ elsewhere: true });
-    return json({ credits: order.credits, entries: await entries() });
+    return json({ credits: order.credits, productId: order.productId, entries: await entries() });
   }
 
   return error("notFound", 404);

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { replay, type Entry } from "../../src/credits/ledger";
+import { productById, type SkinId } from "../../src/credits/catalog";
+import { replay, skinUntil, type Entry } from "../../src/credits/ledger";
 import { koreaToday } from "../../src/credits/ledger";
 import { handle, keepSupabaseAwake, type Env } from "./index";
 import type { D1Like, D1Statement } from "./store";
@@ -548,6 +549,64 @@ describe("members (ADR-0008)", () => {
     expect((found.json.account as { id: string }).id).toBe(m.id);
     expect((await call("POST", "/v1/admin/delete-account", { admin: true, body: { accountId: m.id } })).json).toEqual({ ok: true });
     expect((await call("GET", "/v1/state", { token: m.token })).status).toBe(401);
+  });
+});
+
+describe("skin passes", () => {
+  const [week, day, month, set] = (["midnight-card-7", "midnight-card-1", "royal-fox-30", "royal-set-7"] as const).map((id) => productById(id)!);
+  const state = (token: string) => call("GET", "/v1/state", { token });
+  const until = async (token: string, id: SkinId) => skinUntil((await state(token)).json.entries as Entry[], id, now.toISOString());
+  const inDays = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString();
+
+  it("a paid pass comes with its credits and says which product it was; bought again it is added on", async () => {
+    const a = await newMember();
+    const made = await order(a.token, { productId: "midnight-card-7" });
+    expect(made.json).toMatchObject({ amount: week.price, credits: week.credits });
+    const orderId = made.json.orderId as string;
+    expect(await until(a.token, "midnight-card")).toBeNull();
+    pay(orderId, { total: week.price });
+    for (let i = 0; i < 2; i++) {
+      expect((await confirm(a.token, orderId)).json).toMatchObject({ credits: week.credits, productId: "midnight-card-7" });
+      await webhook(orderId);
+    }
+    expect(balance(await state(a.token))).toMatchObject({ free: 0, paid: week.credits });
+    expect(await until(a.token, "midnight-card")).toBe(inDays(7));
+    const again = (await order(a.token, { productId: "midnight-card-1" })).json.orderId as string;
+    pay(again, { total: day.price });
+    await confirm(a.token, again);
+    expect(await until(a.token, "midnight-card")).toBe(inDays(8));
+    expect((await order(a.token, { productId: "midnight-card" })).json.error).toBe("badProduct");
+  });
+
+  it("refund: the credits left and the days not begun; the skin comes off", async () => {
+    const a = await buyer(week.id, week.price);
+    await plays(a.token, 8); // three free ones, then five credits
+    expect((await refund(a.orderId)).json).toEqual({ credits: week.credits - 5, amount: week.price - 5 * 39 });
+    expect((await a.state()).total).toBe(0);
+    expect(await until(a.token, "midnight-card")).toBeNull();
+    expect((await refund(a.orderId)).status).toBe(404);
+  });
+
+  it("refund with every credit used still takes the skin; a refusal gives it back", async () => {
+    const a = await buyer(month.id, month.price);
+    await plays(a.token, 3 + month.credits);
+    respond = (url) => (url.endsWith("/cancel") ? Response.json({ type: "FORBIDDEN" }, { status: 403 }) : portone(url));
+    expect((await refund(a.orderId)).json.error).toBe("cancelFailed");
+    expect(await until(a.token, "royal-fox")).toBe(inDays(30));
+    respond = portone;
+    expect((await refund(a.orderId)).json).toEqual({ credits: 0, amount: month.price - month.credits * 39 });
+    expect(await until(a.token, "royal-fox")).toBeNull();
+  });
+
+  it("once it is over and 7 days have passed nothing is refunded here; a cancel at PortOne still takes everything back", async () => {
+    const a = await buyer(set.id, set.price);
+    now = new Date(now.getTime() + 8 * 86_400_000);
+    expect((await refund(a.orderId)).json.error).toBe("nothingToRefund");
+    giveBack(a.orderId, set.price);
+    await webhook(a.orderId);
+    // The token of the first day has run out: read the ledger as the operator does.
+    const { entries } = (await call("POST", "/v1/admin/account", { admin: true, body: { q: a.orderId } })).json as { entries: Entry[] };
+    expect(replay(entries).total).toBe(0);
   });
 });
 

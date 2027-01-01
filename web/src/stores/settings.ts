@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ShortDeckRanking } from "@/poker/eval/high";
 import { resolveHouseRules, type HouseRuleChoices, type HouseRules } from "@/poker/rules/houseRules";
-import type { ThemeId } from "@/credits/catalog";
+import type { AvatarId, CardSkinId, ChipSkinId, ThemeId } from "@/credits/catalog";
 import { applyDaily, applyResult, dailyKey, pruneDaily, recordKey, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord, type Lang, type PersistedV2, type PlayersFor, type TaggedAnswer } from "./records";
 
 export type { Lang } from "./records";
@@ -21,6 +21,13 @@ interface SettingsState extends PersistedV2 {
   /** The picked table theme; useActiveTheme says whether it is owned. */
   theme: ThemeId | null;
   setTheme: (theme: ThemeId | null) => void;
+  /** The picked card back, chips and avatar; useActiveCard, useActiveChips and useActiveAvatar say whether they may be worn. */
+  cardSkin: CardSkinId | null;
+  setCardSkin: (id: CardSkinId | null) => void;
+  chipSkin: ChipSkinId | null;
+  setChipSkin: (id: ChipSkinId | null) => void;
+  avatar: AvatarId | null;
+  setAvatar: (id: AvatarId | null) => void;
   setGame: (game: string) => void;
   setPlayers: (what: PlayersFor, n: number) => void;
   /** Records a finished drill; returns true when it is a new best for that player count. */
@@ -46,6 +53,12 @@ export const useSettings = create<SettingsState>()(
       setUntimed: (untimed) => set({ untimed }),
       theme: null,
       setTheme: (theme) => set({ theme }),
+      cardSkin: null,
+      setCardSkin: (cardSkin) => set({ cardSkin }),
+      chipSkin: null,
+      setChipSkin: (chipSkin) => set({ chipSkin }),
+      avatar: null,
+      setAvatar: (avatar) => set({ avatar }),
       game: null,
       setGame: (game) => set({ game }),
       players: {},
@@ -71,7 +84,7 @@ export const useSettings = create<SettingsState>()(
       skipHydration: true,
       // Saved data is untrusted input (hand edits, old bugs): keep only well-formed fields.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
-      partialize: ({ lang, sound, real, untimed, theme, game, players, records, daily, houseRules }) => ({ lang, sound, real, untimed, theme, game, players, records, daily, houseRules }),
+      partialize: ({ lang, sound, real, untimed, theme, cardSkin, chipSkin, avatar, game, players, records, daily, houseRules }) => ({ lang, sound, real, untimed, theme, cardSkin, chipSkin, avatar, game, players, records, daily, houseRules }),
     },
   ),
 );

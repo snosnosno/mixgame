@@ -14,6 +14,7 @@
 - `web/src/components/home/`: 홈(3D 테이블, 종목 고르기, 구간 연습)과 도전 화면. 메뉴 4개는 `components/TabBar.tsx`이고, `PageShell`에 `tab`을 주면 뒤로 가기 대신 메뉴가 나온다. 홈의 첫 그림은 `public/home-table.webp`
 - `web/src/stores/records.ts`: 저장 구조 `mixgame-v2`와 이전 키 `plo-practice` 마이그레이션(순수 함수). 기록을 파일로 저장하고 합치는 것은 `stores/backup.ts`
 - `web/src/credits/`: 크레딧 원장·가격표(순수 TS, 앱과 서버가 공유). 상태 `web/src/stores/credits.ts`, 화면 `web/src/components/credits/`, 광고 `web/src/ads/`, 서버 `web/server/`(Cloudflare Worker+D1, 포트원·이지페이(KICC), `web/server/README.md`), 결정 `plan/adr/0005-credits-server.md`, `0006-full-paid-operations.md`, `0011-portone.md`, `0007-per-play-credits.md`(판당 1크레딧, 하루 무료 3판, 30일 이용권). 크레딧을 켜면(`NEXT_PUBLIC_CREDITS_ENABLED=1`) 무료 판 뒤의 판마다 크레딧을 쓰므로 e2e는 크레딧이 넉넉한 `e2e/unlocked.json` 저장 상태로 돈다(`e2e/credits.spec.ts`만 빈 상태에서 시작)
+- 스킨(돈으로 사는 카드 뒷면·테이블·칩·아바타의 1일·7일·30일권, 정해진 크레딧을 함께 줌): 상품 `web/src/credits/catalog.ts`, 화면 `components/credits/Skins.tsx`, 그림 `public/skins/`, 카드 뒷면 `components/dealing/cardBackArt.ts`, 설계와 여는 순서 `plan/2027-01-01-skin-shop-design.md`. `NEXT_PUBLIC_SKINS_ENABLED=1`일 때만 보인다
 - `web/src/poker/`: 순수 TS 포커 엔진 (core, eval, variants, rules, betting, showdown). 스펙 `plan/07-engine-spec.md`, 결정 `plan/adr/`
 - `web/`: 현재 앱 (Next.js 16 정적 export, React 19, TypeScript, Tailwind 4, zustand, Vitest)
 - `plan/`: 기획·설계·로드맵 문서

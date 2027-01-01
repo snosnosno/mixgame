@@ -3,7 +3,7 @@
  * replayed from it. The app (local mode) and the credits server run these same functions, so a rule
  * is written and tested once. Entries are never edited; a refund is a new negative entry.
  */
-import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, PASS_DAYS, REFUND_DAYS, isRoundSink, productById, type EarnSource, type RoundSink } from "./catalog";
+import { AD_CAP, AD_GAP_MS, COSTS, CREDIT_WON, EARN, FREE_PLAYS, PASS_DAYS, REFUND_DAYS, isRoundSink, isTableSkinId, productById, type EarnSource, type RoundSink, type SkinId, type ThemeId } from "./catalog";
 
 /** Bought credits ("paid", refundable) are kept apart from earned ones ("free"). */
 export type CreditKind = "free" | "paid";
@@ -37,8 +37,7 @@ export function replay(entries: readonly Entry[]): CreditState {
     if (e.kind === "free") free += e.delta;
     else paid += e.delta;
   }
-  const windows = passWindows(entries);
-  return { free, paid, total: free + paid, passUntil: windows.at(-1)?.end ?? null };
+  return { free, paid, total: free + paid, passUntil: passWindows(entries).at(-1)?.end ?? null };
 }
 
 const DAY_MS = 86_400_000;
@@ -49,29 +48,38 @@ export interface PassWindow {
   end: string;
 }
 
+const isRefundOf = (e: Entry, orderId: string) => e.reason === "refund" && e.ref.startsWith(`${orderId}:`);
+
 /**
- * Unrefunded passes in payment order, each starting when the one before it ends. A refunded pass is
- * not returned but still ran until its refund (none of it if refunded before it started), so the
- * passes after it start no earlier than that.
+ * Unrefunded purchases of one thing in payment order, each starting when the one before it ends. A refunded one is
+ * not returned but still ran until its refund (none of it if refunded before it started), so those
+ * after it start no earlier than that.
  */
-export function passWindows(entries: readonly Entry[]): PassWindow[] {
-  const passes = entries.filter((e) => e.reason === "pass").sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+function windows(entries: readonly Entry[], bought: readonly { orderId: string; at: string; days: number }[]): PassWindow[] {
   const out: PassWindow[] = [];
   let prevEnd = -Infinity;
-  for (const p of passes) {
+  for (const p of [...bought].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
     const start = Math.max(prevEnd, Date.parse(p.at));
-    const end = start + PASS_DAYS * DAY_MS;
-    const refundAt = Math.min(...entries.filter((e) => e.reason === "refund" && e.ref.startsWith(`${p.ref}:`)).map((e) => Date.parse(e.at) || -Infinity));
+    const end = start + p.days * DAY_MS;
+    const refundAt = Math.min(...entries.filter((e) => isRefundOf(e, p.orderId)).map((e) => Date.parse(e.at) || -Infinity));
     if (refundAt === Infinity) {
-      out.push({ orderId: p.ref, start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+      out.push({ orderId: p.orderId, start: new Date(start).toISOString(), end: new Date(end).toISOString() });
       prevEnd = end;
     } else prevEnd = Math.min(end, Math.max(start, refundAt));
   }
   return out;
 }
 
+/** The practice passes ("pass30"). */
+export const passWindows = (entries: readonly Entry[]): PassWindow[] =>
+  windows(entries, entries.filter((e) => e.reason === "pass").map((e) => ({ orderId: e.ref, at: e.at, days: PASS_DAYS })));
+
+const isNow = (w: PassWindow, at: string) => Date.parse(w.start) <= Date.parse(at) && Date.parse(at) < Date.parse(w.end);
+/** Whole days of a pass not begun yet at `at`. */
+const unusedDays = (w: PassWindow, at: string) => Math.floor(Math.max(0, Date.parse(w.end) - Math.max(Date.parse(at), Date.parse(w.start))) / DAY_MS);
+
 /** The pass running at `at`: start included, end excluded. */
-const activePass = (entries: readonly Entry[], at: string) => passWindows(entries).find((w) => Date.parse(w.start) <= Date.parse(at) && Date.parse(at) < Date.parse(w.end));
+const activePass = (entries: readonly Entry[], at: string) => passWindows(entries).find((w) => isNow(w, at));
 
 /** How the next round can be played right now. */
 export type Access = "pass" | "freePlay" | "credit" | "locked";
@@ -147,8 +155,32 @@ export function accessFor(entries: readonly Entry[], today: string, at: string, 
 
 const THEME_ID = /^[a-z0-9-]{1,24}$/;
 
-/** Whether the theme `id` was bought: the app reads its themes here. */
+/** Whether the theme `id` was bought with credits. */
 export const boughtTheme = (entries: readonly Entry[], id: string) => has(entries, "theme", id);
+
+/** A skin order's entry: its ref is "{orderId}@{productId}", so that the ledger alone says what was bought and for how long. */
+const skinEntryOf = (entries: readonly Entry[], orderId: string) => entries.find((e) => e.reason === "skin" && e.ref.startsWith(`${orderId}@`));
+const isRefunded = (entries: readonly Entry[], orderId: string) => entries.some((e) => isRefundOf(e, orderId));
+
+/** The passes for the skin `id`, alone or in a set, one after another. */
+function skinWindows(entries: readonly Entry[], id: SkinId): PassWindow[] {
+  const bought = entries.flatMap((e) => {
+    if (e.reason !== "skin") return [];
+    const cut = e.ref.indexOf("@");
+    const product = productById(e.ref.slice(cut + 1));
+    return product?.kind === "skin" && product.skins.includes(id) ? [{ orderId: e.ref.slice(0, cut), at: e.at, days: product.days }] : [];
+  });
+  return windows(entries, bought);
+}
+
+/** When the skin `id`, in use at `at`, comes off (passes bought on top counted in); null while it is not to be worn. */
+export function skinUntil(entries: readonly Entry[], id: SkinId, at: string): string | null {
+  const all = skinWindows(entries, id);
+  return all.some((w) => isNow(w, at)) ? all.at(-1)!.end : null;
+}
+
+/** Whether the cloth `id` may be used at `at`: a theme bought with credits, or a table skin with a pass running (credits never buy one). */
+export const ownsTheme = (entries: readonly Entry[], id: ThemeId, at: string) => (isTableSkinId(id) ? skinUntil(entries, id, at) !== null : boughtTheme(entries, id));
 
 /** Buys a theme (target: its id), once. Buying again adds nothing. */
 function buyTheme(entries: readonly Entry[], target: string, at: string): LedgerResult {
@@ -175,10 +207,12 @@ export function spend(entries: readonly Entry[], sink: string, playId: string, t
 /** Bought credits for a confirmed order (server only). */
 export const purchaseEntry = (orderId: string, credits: number, at: string): Entry => ({ reason: "purchase", ref: orderId, kind: "paid", delta: credits, at });
 
-/** An entry for a confirmed order (server only): bought credits, or a delta-0 record of a pass. */
+/** An entry for a confirmed order (server only): bought credits, a delta-0 record of a pass, or a skin with the credits that come with it. */
 export function paidEntry(order: { orderId: string; productId: string; credits: number }, at: string): Entry {
   const kind = productById(order.productId)?.kind;
   if (kind === "pass") return { reason: kind, ref: order.orderId, kind: "paid", delta: 0, at };
+  // "paid": spent after the earned ones and owed to the player until then, like bought credits.
+  if (kind === "skin") return { reason: "skin", ref: `${order.orderId}@${order.productId}`, kind: "paid", delta: order.credits, at };
   return purchaseEntry(order.orderId, order.credits, at);
 }
 
@@ -188,7 +222,8 @@ const takenBack = (entries: readonly Entry[], orderId: string) => entries.filter
 /**
  * Refund of an order (plan/08-business.md §4.2). Credits: the bought credits still unspent are taken
  * back and paid back pro rata. Pass: in full within REFUND_DAYS
- * if never used, else the unused whole days. `refunded`: won already given back, which the provider will
+ * if never used, else the unused whole days. Skin pass, within REFUND_DAYS or while it runs: CREDIT_WON for each of its
+ * credits left, and the rest of its price by the unused whole days; the skin goes with it. `refunded`: won already given back, which the provider will
  * not pay again.
  */
 export function refundFor(
@@ -197,15 +232,27 @@ export function refundFor(
   refundedAmount: number,
   at: string,
 ): { credits: number; amount: number } {
-  const kind = productById(order.productId)?.kind;
+  const product = productById(order.productId);
+  const kind = product?.kind;
   const bought = entries.find((e) => e.reason === kind && e.ref === order.orderId);
   const withinWeek = !!bought && Date.parse(at) - Date.parse(bought.at) <= REFUND_DAYS * DAY_MS;
   if (kind === "pass") {
     const w = passWindows(entries).find((x) => x.orderId === order.orderId);
     if (!w) return { credits: 0, amount: 0 };
     if (withinWeek && !entries.some((e) => e.reason === "passPlay" && e.ref.endsWith(`@${order.orderId}`))) return { credits: 0, amount: order.amount };
-    const unusedMs = Math.max(0, Date.parse(w.end) - Math.max(Date.parse(at), Date.parse(w.start)));
-    return { credits: 0, amount: Math.floor((order.amount * Math.floor(unusedMs / DAY_MS)) / PASS_DAYS) };
+    return { credits: 0, amount: Math.floor((order.amount * unusedDays(w, at)) / PASS_DAYS) };
+  }
+  if (product?.kind === "skin") {
+    const skin = skinEntryOf(entries, order.orderId);
+    if (!skin || isRefunded(entries, order.orderId)) return { credits: 0, amount: 0 };
+    // Each skin of a set may have been waiting for an earlier pass of its own.
+    const own = product.skins.map((id) => skinWindows(entries, id).find((w) => w.orderId === order.orderId)!);
+    const over = own.every((w) => Date.parse(w.end) <= Date.parse(at));
+    if (over && Date.parse(at) - Date.parse(skin.at) > REFUND_DAYS * DAY_MS) return { credits: 0, amount: 0 };
+    const credits = Math.max(0, Math.min(order.credits, replay(entries).paid));
+    const looks = order.amount - order.credits * CREDIT_WON;
+    const unused = own.reduce((n, w) => n + unusedDays(w, at), 0) / (own.length * product.days);
+    return { credits, amount: Math.max(0, Math.min(order.amount - refundedAmount, Math.floor(looks * unused) + credits * CREDIT_WON)) };
   }
   if (kind !== "credits") return { credits: 0, amount: 0 };
   const left = order.amount - refundedAmount;

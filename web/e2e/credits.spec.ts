@@ -19,6 +19,8 @@ const seed = (spent: number, freeToday: number) => {
 
 // Credits are off at launch: run these on a build made with NEXT_PUBLIC_CREDITS_ENABLED=1.
 const CREDITS = process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1";
+/** Skins are on sale: the credit packs are not. */
+const SKINS = CREDITS && process.env.NEXT_PUBLIC_SKINS_ENABLED === "1";
 
 const DRILL = "/games/plo/potLimit/";
 const startButton = (page: Page) => page.getByRole("button", { name: "시작", exact: true });
@@ -73,9 +75,10 @@ test("out of credits: the lock screen offers an ad and the store", async ({ page
   else await expect(lock.getByText("광고")).toHaveCount(0);
   await expect(lock.getByRole("link", { name: "30일 이용권" })).toHaveAttribute("href", "/store/#pass");
   await expect(lock.getByRole("link", { name: /오늘의 믹스는 무료로 하기/ })).toHaveAttribute("href", "/daily/");
-  await lock.getByRole("link", { name: "크레딧 사기" }).click();
-  await expect(page).toHaveURL(/\/store\/#credits$/);
-  await expect(page.locator("#credits")).toBeVisible();
+  const sold = SKINS ? "skins" : "credits";
+  await lock.getByRole("link", { name: SKINS ? "스킨 사고 크레딧 받기" : "크레딧 사기" }).click();
+  await expect(page).toHaveURL(new RegExp(`/store/#${sold}$`));
+  await expect(page.locator(`#${sold}`)).toBeVisible();
 });
 
 test("a round left unfinished goes on at no cost, even with no credits left", async ({ page }) => {
@@ -151,7 +154,7 @@ test("home on a phone: the app name stays on one line beside the credit balance"
   }
 });
 
-test("store: two packs and the 30-day pass; buying needs the server", async ({ page }) => {
+test("store: two packs (none once skins sell) and the 30-day pass; buying needs the server", async ({ page }) => {
   test.skip(!CREDITS, "credits are off");
   await page.addInitScript((v) => {
     if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", v);
@@ -159,8 +162,7 @@ test("store: two packs and the 30-day pass; buying needs the server", async ({ p
   await page.goto("/store/");
   await expect(page.getByRole("region", { name: "보유 크레딧" })).toContainText("25");
   const products = [
-    ["#credits", "100 크레딧", "3,900원"],
-    ["#credits", "270 크레딧", "9,900원"],
+    ...(SKINS ? [] : [["#credits", "100 크레딧", "3,900원"], ["#credits", "270 크레딧", "9,900원"]]),
     ["#pass", "30일 이용권", "6,900원"],
   ];
   for (const [section, name, price] of products) {
@@ -168,7 +170,7 @@ test("store: two packs and the 30-day pass; buying needs the server", async ({ p
     await expect(buy).toBeVisible();
     await expect(buy).toBeDisabled();
   }
-  await expect(page.locator("#credits").getByRole("button")).toHaveCount(2);
+  await expect(page.locator("#credits").getByRole("button")).toHaveCount(SKINS ? 0 : 2);
   await expect(page.locator("#noads")).toHaveCount(0);
   // Without a pass the earn list offers the rewarded ad (when the build has one).
   await expect(page.getByRole("region", { name: "크레딧 모으기" }).getByText(/보상형 광고/)).toHaveCount(process.env.NEXT_PUBLIC_REWARDED_AD_UNIT ? 1 : 0);
@@ -374,4 +376,45 @@ test("3D dealing: leaving while the table is still loading costs nothing, and th
   release();
   await page.waitForTimeout(1500);
   await expect(page.getByRole("link", { name: /크레딧 상점: 2 크레딧/ })).toBeVisible();
+});
+
+test("skins: a running pass is put on, extended and taken off; an ended one is for sale again; the table is previewed before buying", async ({ page }) => {
+  test.skip(!SKINS, "skins are off");
+  await page.addInitScript(() => {
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const entries = [
+      { reason: "skin", ref: "dm_e2e_1@midnight-set-7", kind: "paid", delta: 80, at: ago(2) },
+      { reason: "skin", ref: "dm_e2e_2@royal-fox-1", kind: "paid", delta: 5, at: ago(2) },
+    ];
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", JSON.stringify({ state: { entries, accountId: null, token: null }, version: 2 }));
+  });
+  await page.goto("/store/");
+  const skins = page.getByRole("region", { name: "스킨", exact: true });
+  const html = page.locator("html");
+  await expect(skins.getByRole("button", { name: "미드나이트 칩 7일권 3,900원에 연장" })).toBeDisabled();
+  await skins.getByRole("button", { name: "로열", exact: true }).click();
+  // Its day is over: not to be worn, for sale again.
+  await expect(skins.getByRole("button", { name: "여우 딜러 사용" })).toHaveCount(0);
+  await expect(skins.getByRole("button", { name: "여우 딜러 7일권 3,900원에 사기" })).toBeDisabled();
+  await skins.getByRole("button", { name: "30일권", exact: true }).click();
+  await expect(skins.getByRole("button", { name: "로열 세트 30일권 29,900원에 사기" })).toBeDisabled();
+
+  await skins.getByRole("button", { name: "로열 테이블 미리 보기" }).click();
+  await expect(html).toHaveAttribute("data-theme", "royal-table");
+  await skins.getByRole("button", { name: "로열 테이블 그만 보기" }).click();
+  await expect(html).not.toHaveAttribute("data-theme", /./);
+
+  await skins.getByRole("button", { name: "미드나이트", exact: true }).click();
+  for (const name of ["미드나이트 카드", "미드나이트 테이블", "미드나이트 칩", "부엉이 딜러"]) await skins.getByRole("button", { name: `${name} 사용` }).click();
+  await expect(html).toHaveAttribute("data-theme", "midnight-table");
+  await expect(html).toHaveAttribute("data-cards", "midnight-card");
+  await expect(html).toHaveAttribute("data-chips", "midnight-chip");
+  await page.goto("/stats/");
+  await expect(page.locator('[data-avatar="midnight-owl"]')).toBeVisible();
+  await page.goto("/store/");
+  await skins.getByRole("button", { name: "미드나이트 카드 벗기" }).click();
+  await expect(html).not.toHaveAttribute("data-cards", /./);
+
+  await page.goto("/terms/");
+  await expect(page.getByText("함께 받은 크레딧 1개에 39원", { exact: false })).toBeVisible();
 });

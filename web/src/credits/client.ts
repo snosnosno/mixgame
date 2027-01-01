@@ -94,7 +94,7 @@ export const api = {
   /** Has the server look the payment up. `elsewhere`: it went to the account that ordered, which is not this browser's. */
   confirm: async (token: string, orderId: string) => {
     const r = await request("/v1/payments/confirm", { method: "POST", token, body: { orderId } });
-    return { credits: Number(r.credits), elsewhere: r.elsewhere === true, entries: sanitizeEntries(r.entries) };
+    return { credits: Number(r.credits), productId: String(r.productId ?? ""), elsewhere: r.elsewhere === true, entries: sanitizeEntries(r.entries) };
   },
 };
 

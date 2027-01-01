@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
-import { AD_CAP, EARN, PRODUCTS, productById } from "@/credits/catalog";
+import { AD_CAP, EARN, PRODUCTS, productById, type Product } from "@/credits/catalog";
 import { api, canBuy, remoteMode, TEST_PAYMENTS, type PaidOrder } from "@/credits/client";
 import { track } from "@/lib/analytics";
 import { BUSINESS } from "@/lib/business";
@@ -11,12 +11,16 @@ import { useAccess, useCreditToday, useCredits, useCreditState, useSignupBonus }
 import { BusinessFooter } from "../BusinessInfo";
 import { PageShell } from "../Shell";
 import { Themes } from "./Themes";
-import { BuyNotice, RewardedAdButton, useCreditError, won } from "./Credits";
+import { Skins } from "./Skins";
+import { SKINS_ENABLED } from "@/credits/enabled";
+import { BuyNotice, RewardedAdButton, useCreditError, useProductName, won } from "./Credits";
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
 import { PaySheet } from "./PaySheet";
 
-type Product = (typeof PRODUCTS)[number];
+/** Credit packs leave the store once the skins, which come with credits, are on sale. */
+const PACKS_ON_SALE = !SKINS_ENABLED;
+
 const byKind = (kind: Product["kind"]) => PRODUCTS.filter((p) => p.kind === kind);
 const PICK_KEY = "dm-pick";
 const PICK_MS = 3_600_000;
@@ -96,6 +100,7 @@ function ItemSection({
 /** The player's payments with their order numbers, and how to ask for a refund. */
 function Orders() {
   const { lang, t } = useI18n();
+  const nameOf = useProductName();
   const accountId = useCredits((s) => s.accountId);
   const currentToken = useCredits((s) => s.currentToken);
   const [orders, setOrders] = useState<PaidOrder[] | null>(null);
@@ -115,8 +120,8 @@ function Orders() {
   }, [accountId, currentToken]);
   if (!remoteMode() || (!failed && !orders?.length)) return null;
   const orderItem = (o: PaidOrder) => {
-    const kind = productById(o.productId)?.kind;
-    return kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(o.credits));
+    const product = productById(o.productId);
+    return product ? nameOf(product) : t("creditsN").replace("{n}", String(o.credits));
   };
   const mail = (o: PaidOrder) =>
     `mailto:${BUSINESS.email}?subject=${encodeURIComponent(`${t("refundMailTitle")} ${o.orderId}`)}&body=${encodeURIComponent(`${t("orderNo")}: ${o.orderId}\n${t("storeAccount")}: ${accountId ?? ""}\n`)}`;
@@ -233,7 +238,7 @@ export function StoreClosed() {
 /** Ledger entries worth listing: rounds paid by free rounds or a pass move no credits. */
 const SILENT = ["freePlay", "passPlay"];
 
-/** S13: the store — balance, credit packs, the 30-day pass, ways to earn, history and recovery. */
+/** S13: the store — balance, skins or credit packs, the 30-day pass, ways to earn, history and recovery. */
 export function Store() {
   const { lang, t } = useI18n();
   const state = useCreditState();
@@ -253,7 +258,7 @@ export function Store() {
     if (!canBuy() || !member) return;
     const p = productById(takePick());
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this device's storage once the login is there
-    if (p) setPicked(p);
+    if (p && (PACKS_ON_SALE || p.kind !== "credits")) setPicked(p);
   }, [member]);
   const onBuy = (p: Product) => {
     setMessage("");
@@ -311,7 +316,9 @@ export function Store() {
         )}
         <Account notice={loginNotice} />
 
-        <Section id="credits" title={t("storeBuy")} refund="refundCredits">
+        {SKINS_ENABLED && <Skins onBuy={onBuy} />}
+
+        {PACKS_ON_SALE && <Section id="credits" title={t("storeBuy")} refund="refundCredits">
           <ul className="grid grid-cols-2 gap-2">
             {byKind("credits").map((p) => (
               <li key={p.id}>
@@ -329,7 +336,7 @@ export function Store() {
               </li>
             ))}
           </ul>
-        </Section>
+        </Section>}
 
         <ItemSection
           id="pass"

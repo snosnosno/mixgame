@@ -4,9 +4,41 @@
  * are only ever set as text, and the CSP allows nothing but this page's own script and style.
  * Two views: the shop's day (#home) and one customer (#account); the browser's back button moves between them.
  */
-import { PASS_DAYS, PRODUCTS, REPORT_REWARD } from "../../src/credits/catalog";
+import { PASS_DAYS, PRODUCTS, REPORT_REWARD, type SkinItem } from "../../src/credits/catalog";
 
-const PRODUCT_NAMES = Object.fromEntries(PRODUCTS.map((p) => [p.id, p.kind === "pass" ? `${PASS_DAYS}일 이용권` : `${p.credits} 크레딧`]));
+const SKIN_NAMES: Record<SkinItem, string> = {
+  "midnight-card": "미드나이트 카드",
+  "midnight-table": "미드나이트 테이블",
+  "midnight-chip": "미드나이트 칩",
+  "midnight-owl": "부엉이 딜러",
+  "midnight-set": "미드나이트 세트",
+  "royal-card": "로열 카드",
+  "royal-table": "로열 테이블",
+  "royal-chip": "로열 칩",
+  "royal-fox": "여우 딜러",
+  "royal-set": "로열 세트",
+  "dancheong-card": "단청 카드",
+  "dancheong-table": "단청 테이블",
+  "dancheong-chip": "단청 칩",
+  "dancheong-tiger": "호랑이 딜러",
+  "dancheong-set": "단청 세트",
+  "neon-card": "네온 카드",
+  "neon-table": "네온 테이블",
+  "neon-chip": "네온 칩",
+  "neon-cat": "고양이 딜러",
+  "neon-set": "네온 세트",
+  "blossom-card": "벚꽃 카드",
+  "blossom-table": "벚꽃 테이블",
+  "blossom-chip": "벚꽃 칩",
+  "blossom-rabbit": "토끼 딜러",
+  "blossom-set": "벚꽃 세트",
+  "ocean-card": "오션 카드",
+  "ocean-table": "오션 테이블",
+  "ocean-chip": "오션 칩",
+  "ocean-penguin": "펭귄 딜러",
+  "ocean-set": "오션 세트",
+};
+const PRODUCT_NAMES = Object.fromEntries(PRODUCTS.map((p) => [p.id, p.kind === "pass" ? `${PASS_DAYS}일 이용권` : p.kind === "skin" ? `스킨 ${SKIN_NAMES[p.item]} ${p.days}일권 (+${p.credits} 크레딧)` : `${p.credits} 크레딧`]));
 
 const STYLE = `
 :root { color-scheme: light; font: 15px/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #171717; background: #f7f7f7;
@@ -67,7 +99,7 @@ const ERRORS = {
   visitsFailed: "GoatCounter에서 숫자를 받지 못했습니다. 잠시 뒤 기간을 다시 눌러 주세요.",
   hasPurchase: "이용 중인 이용권이 있습니다. 환불한 뒤 삭제해 주세요.",
 };
-const REASONS = { welcome: "가입 환영", daily: "오늘의 믹스", ad: "광고 시청", purchase: "결제 충전", refund: "환불 회수", admin: "운영자 지급", freePlay: "무료 판", passPlay: "이용권 판", play: "연습 한 판", theme: "테마 구매", pass: "이용권 시작" };
+const REASONS = { welcome: "가입 환영", daily: "오늘의 믹스", ad: "광고 시청", purchase: "결제 충전", refund: "환불 회수", admin: "운영자 지급", freePlay: "무료 판", passPlay: "이용권 판", play: "연습 한 판", theme: "테마 구매", pass: "이용권 시작", skin: "스킨 구매" };
 const PRODUCTS = ${JSON.stringify(PRODUCT_NAMES)};
 const STATUS = { paid: "결제 완료", refunded: "환불 완료", pending: "환불 확인 필요" };
 const num = (n) => Number(n).toLocaleString("ko-KR");

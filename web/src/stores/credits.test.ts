@@ -52,11 +52,11 @@ describe("credits store", () => {
         await vi.runAllTimersAsync();
         return { r: await r, calls: confirm.mock.calls.length };
       };
-      confirm.mockRejectedValueOnce(new client.ApiError("offline", 0)).mockRejectedValueOnce(new client.ApiError("waiting", 502)).mockResolvedValueOnce({ credits: 100, elsewhere: false, entries: [] });
-      expect(await run()).toEqual({ r: { ok: true, credits: 100 }, calls: 3 });
+      confirm.mockRejectedValueOnce(new client.ApiError("offline", 0)).mockRejectedValueOnce(new client.ApiError("waiting", 502)).mockResolvedValueOnce({ credits: 100, productId: "c100", elsewhere: false, entries: [] });
+      expect(await run()).toEqual({ r: { ok: true, credits: 100, productId: "c100" }, calls: 3 });
       confirm.mockRejectedValueOnce(new client.ApiError("paymentFailed", 402));
       expect(await run()).toEqual({ r: { ok: false, error: "paymentFailed" }, calls: 1 });
-      confirm.mockResolvedValueOnce({ credits: 0, elsewhere: true, entries: [] });
+      confirm.mockResolvedValueOnce({ credits: 0, productId: "c100", elsewhere: true, entries: [] });
       expect((await run()).r).toEqual({ ok: false, error: "elsewhere" });
       confirm.mockRejectedValue(new client.ApiError("waiting", 502));
       expect(await run()).toEqual({ r: { ok: false, error: "waiting" }, calls: 4 });

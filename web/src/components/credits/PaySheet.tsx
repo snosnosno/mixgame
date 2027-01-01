@@ -3,15 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { PRODUCTS } from "@/credits/catalog";
+import { CREDIT_WON, type Product } from "@/credits/catalog";
 import { loadPortOne, METHODS, type Buyer } from "@/credits/client";
 import type { PayMethod } from "@/credits/payMethods";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { ExplainSheet } from "../ExplainSheet";
-import { useBuy, won } from "./Credits";
+import { useBuy, useProductName, won } from "./Credits";
 
-type Product = (typeof PRODUCTS)[number];
 const BUYER_KEY = "mixgame-buyer";
 const METHOD_KEYS = { card: "payCard", kakaopay: "payKakao", naverpay: "payNaver", tosspay: "payToss", samsungpay: "paySamsung" } as const;
 const isMobile = (v: string) => /^01[016789]\d{7,8}$/.test(v.replace(/[\s-]/g, ""));
@@ -35,6 +34,7 @@ function savedBuyer(): (Buyer & { method?: unknown }) | null {
 export function PaySheet({ product, onClose, onWindowClosed }: { product: Product | null; onClose: () => void; onWindowClosed: (message: string) => void }) {
   const { lang, t } = useI18n();
   const buy = useBuy();
+  const nameOf = useProductName();
   const nameBox = useRef<HTMLInputElement>(null);
   const phoneBox = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
@@ -89,7 +89,7 @@ export function PaySheet({ product, onClose, onWindowClosed }: { product: Produc
     setBusy(false);
   };
 
-  const item = !shown ? "" : shown.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(shown.credits));
+  const item = !shown ? "" : nameOf(shown);
   return (
     <ExplainSheet open={product !== null} title={item} onClose={onClose}>
       <form
@@ -100,6 +100,11 @@ export function PaySheet({ product, onClose, onWindowClosed }: { product: Produc
           void pay();
         }}
       >
+        {shown?.kind === "skin" && (
+          <p className="text-sm leading-snug">
+            <b className="tabular">{t("skinPlus").replace("{n}", String(shown.credits))}</b> · {t("skinRuns").replace("{n}", String(shown.days))} {t("refundSkin").replace("{won}", won(CREDIT_WON, lang))}
+          </p>
+        )}
         {/* One way to pay: nothing to pick. */}
         {METHODS.length > 1 && (
           <fieldset>

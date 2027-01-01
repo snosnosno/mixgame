@@ -3,7 +3,7 @@
  * without a browser; stores/settings.ts wires them into zustand.
  */
 
-import { isThemeId, type ThemeId } from "@/credits/catalog";
+import { isAvatarId, isCardSkinId, isChipSkinId, isThemeId, type AvatarId, type CardSkinId, type ChipSkinId, type ThemeId } from "@/credits/catalog";
 import { drillHome } from "@/poker/variants/registry";
 
 export type Lang = "ko" | "en";
@@ -302,6 +302,10 @@ export function shareRecords(records: Record<string, DrillRecord>): Record<strin
 export interface PersistedState extends PersistedV2 {
   /** The table theme picked in the store; null = the default felt. */
   theme: ThemeId | null;
+  /** The card back, the chips and the avatar picked in the store; null = the default ones, no avatar. */
+  cardSkin: CardSkinId | null;
+  chipSkin: ChipSkinId | null;
+  avatar: AvatarId | null;
   houseRules: { shortDeck?: { flushBeatsFullHouse: boolean; tripsBeatStraight: boolean } | null };
 }
 
@@ -320,6 +324,9 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
   if (typeof raw.real === "boolean") out.real = raw.real;
   if (typeof raw.untimed === "boolean") out.untimed = raw.untimed;
   if (raw.theme === null || isThemeId(raw.theme)) out.theme = raw.theme;
+  if (raw.cardSkin === null || isCardSkinId(raw.cardSkin)) out.cardSkin = raw.cardSkin;
+  if (raw.chipSkin === null || isChipSkinId(raw.chipSkin)) out.chipSkin = raw.chipSkin;
+  if (raw.avatar === null || isAvatarId(raw.avatar)) out.avatar = raw.avatar;
   if (typeof raw.game === "string" && /^\w{1,24}$/.test(raw.game)) out.game = raw.game;
   if (isScoreMap(raw.players)) {
     const { drill, dealing } = raw.players;

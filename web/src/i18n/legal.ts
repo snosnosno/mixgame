@@ -1,5 +1,5 @@
-import { CREDITS_ENABLED } from "@/credits/enabled";
-import { AD_CAP, COSTS, EARN, FREE_PLAYS, PASS_DAYS, productById, REFUND_DAYS, type ProductId } from "@/credits/catalog";
+import { CREDITS_ENABLED, SKINS_ENABLED } from "@/credits/enabled";
+import { AD_CAP, COSTS, CREDIT_WON, EARN, FREE_PLAYS, PASS_DAYS, passesFor, productById, REFUND_DAYS, type ProductId, type SkinItem } from "@/credits/catalog";
 import type { GuideSection } from "./guides";
 
 /**
@@ -16,6 +16,16 @@ const PG = {
   en: "EasyPay (KICC)",
   enCompany: "PortOne Korea and KICC (Korea)",
 };
+
+/** Lines about the skins, only while the store shows them. */
+const ifSkins = (...lines: string[]) => (SKINS_ENABLED ? lines : []);
+/** The credit packs, which stop selling once the skins are on sale. Their refund rule stays for those already bought. */
+const ifPacks = (...lines: string[]) => (SKINS_ENABLED ? [] : lines);
+/** "1일권 500원(5크레딧), 7일권 …" */
+const skinPrices = (item: SkinItem, lang: "ko" | "en") =>
+  passesFor(item)
+    .map((p) => (lang === "ko" ? `${p.days}일권 ${priceKo(p.id)}(${p.credits}크레딧 포함)` : `${p.days} ${p.days === 1 ? "day" : "days"} ${priceEn(p.id)} (with ${p.credits} credits)`))
+    .join(", ");
 
 const creditTerms: Record<"ko" | "en", GuideSection[]> = {
   ko: [
@@ -42,6 +52,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "크레딧은 이 앱 안에서 연습 판과 테이블 테마에만 쓰는 이용권입니다. 현금으로 바꾸거나, 다른 사람에게 보내거나, 선물할 수 없습니다.",
         "무료로 받은 크레딧(적립)과 결제로 산 크레딧(충전)을 따로 기록합니다. 쓸 때는 적립 크레딧부터 차감합니다.",
         `테이블 테마는 하나에 ${COSTS.theme}크레딧이고, 한 번 사면 그 계정에서 계속 씁니다. 화면 색만 바뀌고 문제나 점수에는 영향이 없습니다.`,
+        ...ifSkins("스킨(카드 뒷면, 테이블, 칩, 아바타) 기간권을 사면 상품에 적힌 수만큼 연습 크레딧을 함께 드립니다. 이 크레딧은 충전 크레딧으로 기록하며, 쓰는 순서와 유효기간도 같아서 스킨 기간이 끝나도 남습니다. 스킨은 모양만 바꾸고 문제, 점수, 판정에는 영향이 없습니다."),
         "받는 양은 항목마다 미리 정해져 있고, 무작위로 주는 보상은 없습니다.",
         `보상형 광고(Google Ad Manager 제공)는 그날의 무료 판을 다 쓴 뒤 원할 때만 직접 열어 봅니다. 끝까지 보면 한 번에 ${EARN.ad}크레딧을 적립하며, 하루 ${AD_CAP}번까지 볼 수 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.`,
         "충전 크레딧의 유효기간은 구매일부터 5년, 적립 크레딧은 받은 날부터 1년입니다.",
@@ -50,9 +61,17 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "상품과 가격",
       points: [
-        `크레딧 100: ${priceKo("c100")}`,
-        `크레딧 270: ${priceKo("c270")}`,
+        ...ifPacks(`크레딧 100: ${priceKo("c100")}`, `크레딧 270: ${priceKo("c270")}`),
         `30일 이용권: ${priceKo("pass30")}. 결제한 때부터 ${PASS_DAYS}일 동안 판마다 크레딧을 쓰지 않고, 광고가 나오지 않습니다. 이용권이 남아 있을 때 또 사면 끝나는 날부터 ${PASS_DAYS}일을 이어 붙입니다.`,
+        ...ifSkins(
+          `아바타 스킨: ${skinPrices("midnight-owl", "ko")}`,
+          `칩 스킨: ${skinPrices("midnight-chip", "ko")}`,
+          `카드 뒷면 스킨: ${skinPrices("midnight-card", "ko")}`,
+          `테이블 스킨: ${skinPrices("midnight-table", "ko")}`,
+          `스킨 세트(카드, 테이블, 칩, 아바타): ${skinPrices("midnight-set", "ko")}. 들어 있는 스킨을 이미 쓰고 있어도 가격은 같고, 그 스킨은 기간이 이어집니다.`,
+          "스킨 기간권은 결제한 때부터 표시된 날수(하루는 24시간) 동안 그 계정에서 씁니다. 같은 스킨을 쓰는 중에 또 사면 끝나는 때부터 이어 붙입니다. 기간이 끝나면 기본 모양으로 돌아가고, 자동으로 연장되거나 결제되지 않습니다.",
+          "스킨 기간권은 모양만 바꾸는 상품으로, 연습을 크레딧 없이 하는 30일 이용권과 다릅니다. 다른 사람에게 보내거나 팔 수 없습니다.",
+        ),
       ],
     },
     {
@@ -68,6 +87,11 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         `크레딧 팩: 구매 후 ${REFUND_DAYS}일 안에 충전 크레딧을 쓰지 않았으면 전액 환불합니다. 그 밖에는 남은 충전 크레딧의 비율만큼 결제 금액을 돌려드립니다(원 단위 버림).`,
         `30일 이용권: 결제 후 ${REFUND_DAYS}일 안이고 그 이용권으로 한 판도 하지 않았으면 전액 환불합니다. 그 밖에는(판을 했거나 ${REFUND_DAYS}일이 지났으면) 아직 쓰지 않은 날의 비율만큼 환불합니다(일 단위 내림). 이어 붙여 아직 시작하지 않은 이용권은 전액 환불합니다. 환불하면 그 이용권은 바로 끝납니다.`,
+        ...ifSkins(
+          `스킨 기간권: 결제 후 ${REFUND_DAYS}일 안이거나 기간이 남아 있으면 환불합니다. 결제 금액을 크레딧 몫(함께 받은 크레딧 1개에 ${CREDIT_WON}원)과 스킨 몫(나머지)으로 나누어, 크레딧 몫은 남은 크레딧만큼, 스킨 몫은 아직 시작하지 않은 날의 비율만큼 돌려드립니다(원 단위 버림). 시작한 날은 쓴 날로 세고, 이어 붙여 아직 시작하지 않은 기간권은 스킨 몫을 모두 돌려드립니다. 환불하면 그 기간과 남은 크레딧은 사라집니다.`,
+          "스킨은 결제하면 바로 적용되는 디지털 상품이라, 사기 전에 상점에서 모양을 미리 볼 수 있습니다.",
+          "상품이 표시된 내용과 다르면 받은 날부터 3개월 안, 그 사실을 안 날부터 30일 안에 환불을 신청할 수 있습니다.",
+        ),
         "무료로 받은 크레딧과 하루 무료 판은 환불 대상이 아닙니다. 이미 시작한 판과 산 테마에 쓴 크레딧은 돌려드리지 않습니다.",
         "환불은 상점의 결제 내역에서 '환불 문의'를 누르거나, 주문 번호를 적어 아래 연락처로 신청해 주세요. 결제한 수단으로 취소됩니다.",
       ],
@@ -85,6 +109,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         "가격이나 받는 양을 바꿀 때는 앱에 미리 알립니다. 이미 산 크레딧과 이용권에는 영향이 없습니다.",
         "서비스를 중단할 때는 30일 전에 알리고, 남은 충전 크레딧과 이용권의 남은 날만큼 환불합니다.",
+        ...ifSkins("스킨 기간권도 남은 날만큼 환불합니다."),
       ],
     },
   ],
@@ -112,6 +137,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "Credits are used inside this app for practice rounds and table themes only. They cannot be exchanged for money, sent to someone else, or gifted.",
         "Earned (free) credits and bought credits are kept apart. Earned credits are spent first.",
         `A table theme costs ${COSTS.theme} credits once and stays with the account. It changes colours only, never the questions or scores.`,
+        ...ifSkins("A skin pass (card back, table, chips, avatar) comes with the number of practice credits shown on it. They are kept as bought credits, with the same order of use and the same validity, so they stay after the skin ends. Skins change looks only, never the questions, scores or rulings."),
         "Every reward is a fixed amount; there are no random rewards.",
         `Rewarded ads (served by Google Ad Manager) are offered once the day's free rounds are used and play only when you start one. Watched to the end, each adds ${EARN.ad} credits, up to ${AD_CAP} times a day. They are hidden while a 30-day pass runs.`,
         "Bought credits are valid for 5 years from purchase, earned credits for 1 year.",
@@ -120,9 +146,17 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Products and prices",
       points: [
-        `100 credits: ${priceEn("c100")}`,
-        `270 credits: ${priceEn("c270")}`,
+        ...ifPacks(`100 credits: ${priceEn("c100")}`, `270 credits: ${priceEn("c270")}`),
         `30-day pass: ${priceEn("pass30")}. For ${PASS_DAYS} days from payment, rounds cost no credits and no ads appear. Buying again while one runs adds ${PASS_DAYS} days after it ends.`,
+        ...ifSkins(
+          `Avatar skin: ${skinPrices("midnight-owl", "en")}`,
+          `Chip skin: ${skinPrices("midnight-chip", "en")}`,
+          `Card back skin: ${skinPrices("midnight-card", "en")}`,
+          `Table skin: ${skinPrices("midnight-table", "en")}`,
+          `Skin set (cards, table, chips, avatar): ${skinPrices("midnight-set", "en")}. The price is the same if you already use a skin in it, and that skin is extended.`,
+          "A skin pass runs on the account for the days shown (24 hours each) from payment. The same skin bought again while it runs is added on at the end. When it ends the default look comes back; nothing renews or is charged automatically.",
+          "A skin pass changes looks only and is not the 30-day pass, which covers practice rounds. It cannot be sent or sold to anyone.",
+        ),
       ],
     },
     {
@@ -138,6 +172,11 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         `Credit packs: refunded in full if none of the bought credits were used within ${REFUND_DAYS} days of purchase. Otherwise the unused share of bought credits is refunded pro rata (rounded down to the won).`,
         `30-day pass: refunded in full within ${REFUND_DAYS} days of payment if no round was played with it. Otherwise (a round was played or ${REFUND_DAYS} days have passed) the unused days are refunded pro rata (whole days, rounded down). A pass added after another that has not started yet is refunded in full. A refunded pass ends at once.`,
+        ...ifSkins(
+          `Skin passes: refundable within ${REFUND_DAYS} days of payment or while they run. The price is split into the credits' share (₩${CREDIT_WON} for each credit that came with it) and the skin's share (the rest). The first is refunded for the credits left, the second by the days not yet begun (rounded down to the won). A day that has begun counts as used; a pass added on that has not started yet gets its whole skin share back. The days and the credits left go with the refund.`,
+          "A skin is a digital product that goes on as soon as it is paid for, so the store shows what it looks like before you buy.",
+          "If a product differs from what was shown, you can ask for a refund within 3 months of receiving it and within 30 days of finding out.",
+        ),
         "Free credits and the daily free rounds are not refundable. Credits spent on rounds already started or on themes are not given back.",
         "To ask for a refund, use \"Ask for a refund\" under Payments in the store, or send your order number to the contact below. The payment is canceled on the method used.",
       ],

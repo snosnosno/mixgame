@@ -11,5 +11,8 @@ export const CREDITS_ENABLED = process.env.NEXT_PUBLIC_CREDITS_ENABLED === "1";
 const from = process.env.NEXT_PUBLIC_CREDITS_FROM ?? "";
 export const CREDITS_FROM = !CREDITS_ENABLED && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : null;
 
+/** Whether the store shows the skins sold for money. Off until the card companies know of them (plan/2027-01-01-skin-shop-design.md). */
+export const SKINS_ENABLED = CREDITS_ENABLED && process.env.NEXT_PUBLIC_SKINS_ENABLED === "1";
+
 /** Whether the store sells, through PortOne (plan/adr/0011-portone.md). Anything but "portone": products are shown but cannot be bought. */
 export const PAYMENTS_ON = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "portone";

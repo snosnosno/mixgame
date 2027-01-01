@@ -9,7 +9,7 @@ import { dispose } from "../dealing/dispose";
 import { Faces } from "../dealing/faces";
 import { buildButton, buildLights, buildTable } from "../dealing/furniture";
 import { closeRenderer, FrameTuner, newRenderer, ROOM_COLOR } from "../dealing/renderer";
-import { cardBack, clothTheme } from "../dealing/textures";
+import { cardBack, cardSkin, chipSkin, clothTheme } from "../dealing/textures";
 import { ChipFlock, type Held } from "./chipFlock";
 
 /** A box on the canvas (px). */
@@ -92,7 +92,7 @@ export class QuizScene {
   private readonly camera = newCamera();
   private readonly renderer;
   private readonly tuner;
-  private readonly back = cardMaterial(cardBack());
+  private readonly back = cardMaterial(cardBack(() => this.wake()));
   private readonly faces: Faces;
   private readonly observer = new ResizeObserver(() => this.lay());
   private cards: QuizCards | null = null;
@@ -100,6 +100,8 @@ export class QuizScene {
   private chips: ChipFlock | null = null;
   private furniture = new Group();
   private table: TableLayout | null = null;
+  private skin = cardSkin();
+  private chipLook = chipSkin();
   private theme: ReturnType<typeof clothTheme> | null = null;
   private button: ReturnType<typeof buildButton> | null = null;
   private size = "";
@@ -174,12 +176,22 @@ export class QuizScene {
 
   /** The table of this shape, and the button at its seat. */
   private dress(at: Arrangement) {
+    if (this.skin !== cardSkin()) {
+      this.skin = cardSkin();
+      this.back.map?.dispose();
+      this.back.map = cardBack(() => this.wake());
+    }
+    if (this.chipLook !== chipSkin()) {
+      this.chipLook = chipSkin();
+      this.chips?.dispose();
+      this.chips = null;
+    }
     const theme = clothTheme();
     if (this.table?.rx !== at.table.rx || this.table.rz !== at.table.rz || this.theme !== theme) {
       this.theme = theme;
       this.scene.remove(this.furniture);
       dispose(this.furniture);
-      this.furniture = new Group().add(buildTable(at.table, []), buildLights(at.table));
+      this.furniture = new Group().add(buildTable(at.table, () => this.wake(), []), buildLights(at.table));
       this.scene.add(this.furniture);
     }
     const now = at.round?.button;

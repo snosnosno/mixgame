@@ -38,8 +38,8 @@ function ellipse(rx: number, rz: number) {
   return new Shape(Array.from({ length: 240 }, (_, i) => rim(rx, rz, (i / 240) * Math.PI * 2)).map(({ x, z }) => new Vector2(x, z)));
 }
 
-/** Felt, wooden racetrack, padded rail and the dark floor around it. `marks`: the places printed on the cloth. */
-export function buildTable(l: TableLayout, marks: readonly Vec[] = zones(l)): Group {
+/** Felt, wooden racetrack, padded rail and the dark floor around it. `marks`: the places printed on the cloth; `shown`: a skin's print has come later. */
+export function buildTable(l: TableLayout, shown: () => void, marks: readonly Vec[] = zones(l)): Group {
   const table = new Group();
   const cloth = new ShapeGeometry(ellipse(l.rx + 1, l.rz + 1), 96);
   const pos = cloth.getAttribute("position");
@@ -52,7 +52,7 @@ export function buildTable(l: TableLayout, marks: readonly Vec[] = zones(l)): Gr
   cloth.rotateX(-Math.PI / 2);
   const top = new Mesh(
     cloth,
-    new MeshPhysicalMaterial({ map: felt(l.rx, l.rz, marks, ZONE), bumpMap: grain("cloth", 26), bumpScale: 0.8, roughness: 1, sheen: 0.22, sheenRoughness: 0.5, sheenColor: new Color(clothColours().sheen) }),
+    new MeshPhysicalMaterial({ map: felt(l.rx, l.rz, marks, ZONE, shown), bumpMap: grain("cloth", 26), bumpScale: 0.8, roughness: 1, sheen: 0.22, sheenRoughness: 0.5, sheenColor: new Color(clothColours().sheen) }),
   );
   top.receiveShadow = true;
 

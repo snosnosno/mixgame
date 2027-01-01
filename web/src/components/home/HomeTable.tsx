@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { homeCards } from "@/dealing/quiz/homeCards";
 import { getVariant } from "@/poker/variants/registry";
-import { useActiveTheme } from "@/stores/credits";
+import { useActiveCard, useActiveTheme } from "@/stores/credits";
 import { leaveTable, tableNow, takeTable } from "../quiz/keeper";
 import type { QuizScene } from "../quiz/quizScene";
 
@@ -18,6 +18,7 @@ export function HomeTable({ game, className = "" }: { game: string; className?: 
   const table = useRef<QuizScene | null>(null);
   const [up, setUp] = useState(false);
   const theme = useActiveTheme();
+  const back = useActiveCard();
   const cards = useMemo(() => homeCards(getVariant(game)), [game]);
 
   const enter = useEffectEvent((scene: QuizScene) => {
@@ -54,12 +55,12 @@ export function HomeTable({ game, className = "" }: { game: string; className?: 
     // After the page has been painted in the theme.
     const frame = requestAnimationFrame(() => show());
     return () => cancelAnimationFrame(frame);
-  }, [cards, theme]);
+  }, [cards, theme, back]);
 
   return (
     <div ref={box} aria-hidden data-home-table={up ? "3d" : "picture"} className={`pointer-events-none relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_center,var(--color-felt-600),var(--color-felt-900)_75%)] ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- static export: no image server */}
-      {!up && !theme && <img src="/home-table.webp" alt="" width={1280} height={576} fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />}
+      {!up && !theme && !back && <img src="/home-table.webp" alt="" width={1280} height={576} fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />}
     </div>
   );
 }
