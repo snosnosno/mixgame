@@ -6,7 +6,7 @@ import { createRng } from "@/poker/core/rng";
  */
 export const FOCUS_SHARE = 0.65;
 /** Rare types take some looking; a type the game never deals must not hang the page. */
-const TRIES = 400;
+const TRIES = 150;
 
 /** The rng seed of question `n` of a round, so that the type comes up in about FOCUS_SHARE of them or more. */
 export function focusedKey(seed: string, n: number, isType: (key: string) => boolean): string {

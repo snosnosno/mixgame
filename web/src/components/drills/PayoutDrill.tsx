@@ -1,5 +1,6 @@
 "use client";
 
+import { payoutType } from "@/drills/questionTypes";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { payoutCards } from "@/dealing/quiz/drillCards";
@@ -621,6 +622,7 @@ export const payoutUI: DrillUI<PayoutQuestion, PayoutAnswer> = {
   isDone: (_q, a) => a.submitted,
   points: payoutPoints,
   possible: payoutPossible,
+  tag: payoutType,
   Play,
   Review,
 };

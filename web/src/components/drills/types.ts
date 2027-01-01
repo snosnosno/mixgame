@@ -12,10 +12,10 @@ export interface DrillUI<Q, A> {
   points(q: Q, a: A): number;
   possible(q: Q): number;
   /**
-   * Optional question type for the weakness analysis (stats, S12), e.g. "lastAggressor".
+   * Optional question type for the weakness analysis (stats, S12), e.g. "lastAggressor"; null for a question of no type worth naming.
    * Its label is the message `tag_<drill>_<tag>`.
    */
-  tag?(q: Q): string;
+  tag?(q: Q): string | null;
   Play: ComponentType<{ spec: VariantSpec; q: Q; a: A; onChange: (a: A) => void }>;
   /** Finished question with answers and the explanation. */
   Review: ComponentType<{ spec: VariantSpec; q: Q; a: A }>;

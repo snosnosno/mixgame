@@ -1,5 +1,6 @@
 "use client";
 
+import { showdownType } from "@/drills/questionTypes";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -375,6 +376,7 @@ export const showdownUI: DrillUI<ShowdownQuestion, ShowdownAttempt> = {
   isDone,
   points: (_q, a) => points(a),
   possible: possiblePoints,
+  tag: showdownType,
   Play,
   Review,
 };

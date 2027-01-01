@@ -180,7 +180,10 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
       score: entries.reduce((s, p) => s + ui.points(p.q, p.a), 0),
       total: entries.reduce((s, p) => s + ui.possible(p.q), 0),
       // Question types for the weakness analysis (drills that tag their questions).
-      tags: ui.tag ? entries.map((p, i) => ({ tag: ui.tag!(p.q), correct: results[i] })) : [],
+      tags: entries.flatMap((p, i) => {
+        const tag = ui.tag?.(p.q);
+        return tag ? [{ tag, correct: results[i] }] : [];
+      }),
       results,
       streak: streaks.at(-1) ?? 0,
       bestStreak: Math.max(0, ...streaks),

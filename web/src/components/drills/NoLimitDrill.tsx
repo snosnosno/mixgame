@@ -1,5 +1,6 @@
 "use client";
 
+import { noLimitType } from "@/drills/questionTypes";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -157,6 +158,7 @@ export const noLimitUI: DrillUI<NLQuestion, NLAnswer> = {
   isDone: (_q, a) => isAnswered(a),
   points: noLimitPoints,
   possible: () => 1,
+  tag: noLimitType,
   Play,
   Review,
 };
