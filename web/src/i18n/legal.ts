@@ -29,7 +29,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "이용 방법",
       points: [
-        "연습은 한 판(연습 1회)을 시작할 때 1크레딧을 씁니다. 결과 화면의 '다시 하기'도 새 한 판입니다.",
+        `연습은 한 판(연습 1회)을 시작할 때 ${COSTS.play}크레딧을 쓰고, '시간 제한 없이 풀기'는 한 판에 ${COSTS.untimed}크레딧을 씁니다. 결과 화면의 '다시 하기'도 새 한 판입니다.`,
         `하루 ${FREE_PLAYS}판은 크레딧 없이 할 수 있습니다(한국 시간 기준 날짜). 판 값은 30일 이용권, 오늘 남은 무료 판, 크레딧 순서로 냅니다.`,
         "판을 시작한 뒤에는 중간에 그만두어도 크레딧이나 무료 판을 돌려드리지 않습니다.",
         "판을 시작하려면 인터넷 연결이 필요합니다. 오프라인에서는 판을 시작할 수 없습니다.",
@@ -43,7 +43,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "무료로 받은 크레딧(적립)과 결제로 산 크레딧(충전)을 따로 기록합니다. 쓸 때는 적립 크레딧부터 차감합니다.",
         `테이블 테마는 하나에 ${COSTS.theme}크레딧이고, 한 번 사면 그 계정에서 계속 씁니다. 화면 색만 바뀌고 문제나 점수에는 영향이 없습니다.`,
         "받는 양은 항목마다 미리 정해져 있고, 무작위로 주는 보상은 없습니다.",
-        `보상형 광고(Google Ad Manager 제공)는 그날의 무료 판을 다 쓴 뒤 원할 때만 직접 열어 봅니다. 끝까지 보면 한 번에 ${EARN.ad}크레딧(${EARN.ad / COSTS.play}판)을 적립하며, 하루 ${AD_CAP}번까지 볼 수 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.`,
+        `보상형 광고(Google Ad Manager 제공)는 그날의 무료 판을 다 쓴 뒤 원할 때만 직접 열어 봅니다. 끝까지 보면 한 번에 ${EARN.ad}크레딧을 적립하며, 하루 ${AD_CAP}번까지 볼 수 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.`,
         "충전 크레딧의 유효기간은 구매일부터 5년, 적립 크레딧은 받은 날부터 1년입니다.",
       ],
     },
@@ -99,8 +99,8 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "How it works",
       points: [
-        "Starting a round (one practice) costs 1 credit. \"Play again\" on the results screen is a new round.",
-        `${FREE_PLAYS} rounds a day need no credits (the date in Korea). A round is paid by a 30-day pass first, then today's free rounds, then a credit.`,
+        `Starting a round (one practice) costs ${COSTS.play} credit, or ${COSTS.untimed} credits with "No time limit" on. "Play again" on the results screen is a new round.`,
+        `${FREE_PLAYS} rounds a day need no credits (the date in Korea). A round is paid by a 30-day pass first, then today's free rounds, then credits.`,
         "A round that has started is not given back, even if you stop halfway.",
         "Starting a round needs an internet connection. Rounds cannot start offline.",
         "Today's mix, the calculators, the board reading guide and the rules summaries need no credits.",
@@ -113,7 +113,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         "Earned (free) credits and bought credits are kept apart. Earned credits are spent first.",
         `A table theme costs ${COSTS.theme} credits once and stays with the account. It changes colours only, never the questions or scores.`,
         "Every reward is a fixed amount; there are no random rewards.",
-        `Rewarded ads (served by Google Ad Manager) are offered once the day's free rounds are used and play only when you start one. Watched to the end, each adds ${EARN.ad} credits (${EARN.ad / COSTS.play} rounds), up to ${AD_CAP} times a day. They are hidden while a 30-day pass runs.`,
+        `Rewarded ads (served by Google Ad Manager) are offered once the day's free rounds are used and play only when you start one. Watched to the end, each adds ${EARN.ad} credits, up to ${AD_CAP} times a day. They are hidden while a 30-day pass runs.`,
         "Bought credits are valid for 5 years from purchase, earned credits for 1 year.",
       ],
     },

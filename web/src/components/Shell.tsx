@@ -194,9 +194,9 @@ export function StreakBanner({ streak }: { streak: number }) {
   );
 }
 
-export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }: { score: number; remaining: number; total?: number; streak?: number }) {
+export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0, count }: { score: number; remaining: number; total?: number; streak?: number; /** Without the clock: which question of how many. */ count?: { n: number; of: number } }) {
   const { t } = useI18n();
-  const low = remaining <= 10;
+  const low = !count && remaining <= 10;
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
@@ -216,27 +216,33 @@ export function StatusBar({ score, remaining, total = GAME_SECONDS, streak = 0 }
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/35">
         <div
           className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${low ? "bg-lose" : "bg-gradient-to-r from-gold-500 to-gold-300"}`}
-          style={{ width: `${(remaining / total) * 100}%` }}
+          style={{ width: `${(count ? count.n / count.of : remaining / total) * 100}%` }}
         />
       </div>
-      <div className={`relative h-12 w-12 shrink-0 [@media(max-height:760px)]:h-10 [@media(max-height:760px)]:w-10 flat:h-8! flat:w-8! ${low ? "animate-shake text-lose" : "text-gold-300"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
-        <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-          <circle cx="18" cy="18" r={r} fill="rgb(0 0 0 / 0.35)" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
-          <circle
-            cx="18"
-            cy="18"
-            r={r}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeDasharray={c}
-            strokeDashoffset={c * (1 - remaining / total)}
-            className="transition-[stroke-dashoffset] duration-1000 ease-linear"
-          />
-        </svg>
-        <span className="tabular absolute inset-0 flex items-center justify-center text-sm font-extrabold">{remaining}</span>
-      </div>
+      {count ? (
+        <span className="tabular panel shrink-0 px-3 py-1.5 text-sm font-extrabold text-gold-200">
+          {count.n} / {count.of}
+        </span>
+      ) : (
+        <div className={`relative h-12 w-12 shrink-0 [@media(max-height:760px)]:h-10 [@media(max-height:760px)]:w-10 flat:h-8! flat:w-8! ${low ? "animate-shake text-lose" : "text-gold-300"}`} role="timer" aria-label={`${t("remainingTime")} ${remaining}${t("seconds")}`}>
+          <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
+            <circle cx="18" cy="18" r={r} fill="rgb(0 0 0 / 0.35)" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
+            <circle
+              cx="18"
+              cy="18"
+              r={r}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={c}
+              strokeDashoffset={c * (1 - remaining / total)}
+              className="transition-[stroke-dashoffset] duration-1000 ease-linear"
+            />
+          </svg>
+          <span className="tabular absolute inset-0 flex items-center justify-center text-sm font-extrabold">{remaining}</span>
+        </div>
+      )}
     </div>
   );
 }

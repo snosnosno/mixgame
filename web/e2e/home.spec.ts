@@ -124,7 +124,7 @@ test("old high scores carry over to the new records", async ({ page }) => {
       localStorage.setItem("plo-practice", JSON.stringify({ state: { lang: "ko", sound: true, highScores: { board: { 3: 12 }, hilo: {}, pot: {} } }, version: 1 }));
   });
   await page.goto("/games/plo/showdown/?players=3");
-  await expect(page.getByText("최고 점수").locator("..")).toContainText("12");
+  await expect(page.getByText("최고 점수", { exact: true }).locator("..")).toContainText("12");
 });
 
 test("damaged saved data does not break the app", async ({ page }) => {
@@ -178,7 +178,12 @@ test("a practice starts with one tap from home, and explains itself over the tab
   await expect(clock).toHaveText("60");
   await hint.getByRole("button", { name: "알겠습니다" }).click();
   await expect(clock).not.toHaveText("60");
-  // Going home and in again: straight to the table.
+  // Going home and in again: the round left waits, and another practice goes straight to the table.
+  await page.goto("/");
+  await tile.click();
+  await expect(page.getByRole("button", { name: "이어서 하기" })).toBeVisible();
+  await expect(clock).toHaveCount(0);
+  await page.evaluate(() => localStorage.removeItem("mixgame-round:nlhe/showdown"));
   await page.goto("/");
   await tile.click();
   await expect(clock).toBeVisible();

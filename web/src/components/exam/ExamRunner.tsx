@@ -4,12 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import { playSound } from "@/lib/sound";
+import { useBackGuard } from "@/lib/useBackGuard";
+import { loadRound, replay, saveRound } from "@/drills/savedRound";
 import { getVariant } from "@/poker/variants/registry";
 import { EXAM_GAMES, EXAM_QUESTIONS, examPlan, examResult, isExamSeed, PASS_PERCENT, randomExamSeed, type ExamPlan } from "@/drills/exam/exam";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { PageShell } from "../Shell";
 import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
+import { ResumeCard } from "../ResumeCard";
+import { table3DReady } from "../quiz/keeper";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCheck, IconCrown, IconPlay } from "../Icons";
@@ -22,6 +26,29 @@ import { drillName, makeQuestion, marks, noteMiss, noteQuestion, uiOf, type Play
 type Phase = "start" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
 const MISS_MS = 2500;
+const SAVED = "exam";
+
+/** The i-th question of an exam (0-based), or null after the last one. */
+function questionAt(plan: ExamPlan, i: number): Played | null {
+  for (const [segment, s] of plan.segments.entries()) {
+    if (i < s.questions) return makeQuestion(plan, segment, i + 1);
+    i -= s.questions;
+  }
+  return null;
+}
+const isRight = (plan: ExamPlan, p: Played) => {
+  const ui = uiOf(plan, p.segment);
+  return ui.points(p.q, p.a) === ui.possible(p.q);
+};
+
+/** The exam left unfinished, with its questions dealt again. */
+function loadExam(): { plan: ExamPlan; log: Played[] } | null {
+  const round = loadRound(SAVED);
+  if (!round || !isExamSeed(round.seed)) return null;
+  const plan = examPlan(round.seed);
+  const log = replay(round.answers, (i) => questionAt(plan, i)!, (p) => (uiOf(plan, p.segment).isDone(p.q, p.a) ? isRight(plan, p) : null));
+  return log && { plan, log };
+}
 
 /** Mock exam: a seeded mix of every group, then a pass or not. */
 export function ExamRunner() {
@@ -33,6 +60,9 @@ export function ExamRunner() {
   const [log, setLog] = useState<Played[]>([]);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [announce, setAnnounce] = useState("");
+  const [saved, setSaved] = useState<ReturnType<typeof loadExam>>(null);
+  const [resuming, setResuming] = useState(false);
+  const [no3d, setNo3d] = useState(false);
   const phaseRef = useRef<Phase>("start");
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const urlSeed = useRef<string | null>(null);
@@ -44,11 +74,44 @@ export function ExamRunner() {
   useEffect(() => {
     const s = new URLSearchParams(window.location.search).get("seed");
     if (isExamSeed(s)) urlSeed.current = s;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the storage after hydration
+    setSaved(loadExam());
   }, []);
 
   const go = (p: Phase) => {
     phaseRef.current = p;
     setPhase(p);
+  };
+
+  const keep = (p: ExamPlan, entries: readonly Played[]) => saveRound(SAVED, { seed: p.seed, answers: entries.map((e) => ({ a: e.a, right: isRight(p, e) })) });
+
+  const finish = (p: ExamPlan, entries: readonly Played[]) => {
+    saveRound(SAVED, null);
+    const r = examResult(marks(p, entries));
+    if (r.passed) setTimeout(() => playSound("fanfare"), 250);
+    track("exam-finish", r.passed ? "pass" : "fail");
+    go("over");
+  };
+
+  /** Paid for already: it goes on with the next question. */
+  const resume = async () => {
+    if (!saved || resuming) return;
+    setResuming(true);
+    const ready = await table3DReady();
+    setResuming(false);
+    setNo3d(!ready);
+    if (!ready) return;
+    const { plan: p, log: entries } = saved;
+    setSaved(null);
+    setPlan(p);
+    setLog(entries);
+    setAnnounce("");
+    window.history.replaceState(null, "", `?seed=${p.seed}`);
+    const next = questionAt(p, entries.length);
+    // All answered, and left before the result.
+    if (!next) return finish(p, entries);
+    setCurrent(next);
+    go("playing");
   };
 
   const start = async (seed?: string) => {
@@ -62,6 +125,9 @@ export function ExamRunner() {
     const p = examPlan(s);
     setPlan(p);
     setLog([]);
+    setSaved(null);
+    // From here on it is paid for.
+    keep(p, []);
     setAnnounce("");
     setCurrent(makeQuestion(p, 0, 1));
     track("exam-start");
@@ -76,28 +142,27 @@ export function ExamRunner() {
     if (!ui.isDone(next.q, a)) return;
     const entries = [...log, next];
     setLog(entries);
-    const right = ui.points(next.q, a) === ui.possible(next.q);
+    keep(plan, entries);
+    const right = isRight(plan, next);
     playSound(right ? "correct" : "wrong");
     if (!right) noteMiss(plan, next);
     setAnnounce(`${entries.length}. ${t(right ? "correctTitle" : "wrongTitle")}`);
     timerRef.current = setTimeout(() => {
       if (phaseRef.current !== "playing") return;
-      const seg = plan.segments[next.segment];
-      if (next.n < seg.questions) setCurrent(makeQuestion(plan, next.segment, next.n + 1));
-      else if (next.segment + 1 < plan.segments.length) setCurrent(makeQuestion(plan, next.segment + 1, 1));
-      else {
-        const r = examResult(marks(plan, entries));
-        if (r.passed) setTimeout(() => playSound("fanfare"), 250);
-        track("exam-finish", r.passed ? "pass" : "fail");
-        go("over");
-      }
+      const following = questionAt(plan, entries.length);
+      if (following) setCurrent(following);
+      else finish(plan, entries);
     }, right ? FEEDBACK_MS : MISS_MS);
   };
 
   const leave = () => {
     clearTimeout(timerRef.current);
-    go(phase === "review" ? "over" : "start");
+    if (phase === "review") return go("over");
+    // The exam waits on the start screen.
+    setSaved(loadExam());
+    go("start");
   };
+  useBackGuard(phase === "playing", leave);
 
   const shown = plan && phase === "playing" && current ? plan.segments[current.segment] : plan && phase === "review" && log[reviewIndex] ? plan.segments[log[reviewIndex].segment] : null;
   const shownSpec = shown && getVariant(shown.variant);
@@ -114,6 +179,12 @@ export function ExamRunner() {
       view={`${phase}:${current?.segment}:${current?.n}`}
       wide={phase === "playing"}
     >
+      {phase === "start" && saved && <ResumeCard what={`${t("examTitle")} ${saved.log.length}/${EXAM_QUESTIONS}`} busy={starting || resuming} onResume={() => void resume()} />}
+      {phase === "start" && no3d && (
+        <p role="alert" className="mb-3 text-center text-sm font-bold text-red-200">
+          {t("dealNo3d")}
+        </p>
+      )}
       {phase === "start" && waiting && <StartWait />}
       {phase === "start" && locked && <LockGate />}
       {phase === "start" && !waiting && !locked && (
@@ -134,7 +205,7 @@ export function ExamRunner() {
                 </li>
               ))}
           </ul>
-          <button type="button" className="btn-primary text-lg" disabled={starting} onClick={() => void start()}>
+          <button type="button" className="btn-primary text-lg" disabled={starting || resuming} onClick={() => void start()}>
             <IconPlay className="h-4 w-4" /> {t("startGame")}
           </button>
           {CREDITS_ENABLED && (

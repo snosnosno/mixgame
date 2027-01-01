@@ -12,8 +12,8 @@ import type { DRILL_UI } from "./index";
 
 type UI = NonNullable<(typeof DRILL_UI)[keyof typeof DRILL_UI]>;
 
-/** A question on the table. A missed one waits: its explanation is one tap away, and "next" moves on. */
-export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, explain, onExplain, onNext, report }: {
+/** A question on the table. A missed one (without the clock: every one) waits: its explanation is one tap away, and "next" moves on. */
+export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, explain, onExplain, onNext, nextLabel, report }: {
   /** One for each question dealt. */
   id: string | number;
   ui: UI;
@@ -29,11 +29,14 @@ export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, exp
   explain: boolean;
   onExplain: (on: boolean) => void;
   onNext: () => void;
+  /** "Next question", unless there is none. */
+  nextLabel?: string;
   /** For a ruling report from the explanation. */
   report?: NoteQuestion;
 }) {
   const { t } = useI18n();
   const area = useRef<HTMLDivElement>(null);
+  const next = { go: onNext, label: nextLabel ?? t("nextQuestion") };
 
   // Keyboard and screen reader users stay in the question: when the focused control goes away (a new
   // question, the next half of a split pot), focus moves to the question instead of the page top.
@@ -42,7 +45,7 @@ export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, exp
     if (!el || el === document.body) area.current?.focus({ preventScroll: true });
   }, [id, a, explain]);
 
-  // After a miss the verdict is the last thing in the question: bring it up above the bottom bar.
+  // While it waits the verdict is the last thing in the question: bring it up above the bottom bar.
   useEffect(() => {
     if (!waiting) return;
     const frame = requestAnimationFrame(() => area.current?.scrollIntoView({ block: "end", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
@@ -54,7 +57,7 @@ export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, exp
       <div ref={area} tabIndex={-1} data-first={first || undefined} className={`peer ${PLAY_AREA} scroll-mb-28 outline-none ${waiting ? "[&_[data-dock]]:static [&_[data-dock-room]]:hidden" : ""}`}>
         {explain ? (
           <AutoExplain.Provider value>
-            <ExplainNext.Provider value={onNext}>
+            <ExplainNext.Provider value={next}>
               <ExplainExtra.Provider value={report ? <ReportLink q={report} tone="light" /> : null}>
                 <ui.Review key={`r${id}`} spec={spec} q={q} a={a} />
               </ExplainExtra.Provider>
@@ -71,7 +74,7 @@ export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, exp
             {t(explain ? "backToTable" : "showExplain")}
           </button>
           <button type="button" className="btn-primary flex-[1.4]" onClick={onNext} autoFocus>
-            {t("nextQuestion")} <IconChevron className="h-4 w-4" />
+            {next.label} <IconChevron className="h-4 w-4" />
           </button>
         </div>
       )}

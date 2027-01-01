@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
@@ -27,6 +27,7 @@ import { progressNow, type Rewards } from "../Progress";
 import { Modal, PageShell, PlayerCountPicker, StartScreen } from "../Shell";
 import { ChipDrill, ChipResult } from "./ChipDrill";
 import { DealingTable } from "./DealingTable";
+import { ResumeCard } from "../ResumeCard";
 import { RealSwitch } from "./RealSwitch";
 import { HandResult, type Result } from "./HandResult";
 
@@ -100,7 +101,8 @@ export function DealingPractice() {
   }, []);
 
   const here = useRef(false);
-  useEffect(() => {
+  // A layout effect: gone at once with the page, not a moment after the address changed.
+  useLayoutEffect(() => {
     here.current = true;
     return () => {
       here.current = false;
@@ -226,15 +228,11 @@ export function DealingPractice() {
   return (
     <PageShell title={t("dealing")} wide={phase === "playing"} view={phase} onBack={phase === "playing" ? leave : undefined}>
       {phase === "start" && saved && (
-        <section aria-label={t("dealSaved")} className="panel mx-auto mb-4 flex w-full max-w-md flex-col items-center gap-2 p-4 text-center">
-          <p className="font-bold">
-            {t("dealSaved")}: {"counted" in saved ? `${t("dealKind_chips")} ${saved.counted.length}/${ROUND}` : `${getVariant(saved.game).name[lang]} · ${fill(t("dealSavedPlayers"), { n: saved.state.players })}`}
-          </p>
-          <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => void resume()}>
-            <IconPlay className="h-4 w-4" /> {t("dealResume")}
-          </button>
-          <p className="break-keep text-sm text-white/75">{t("dealSavedNote")}</p>
-        </section>
+        <ResumeCard
+          what={"counted" in saved ? `${t("dealKind_chips")} ${saved.counted.length}/${ROUND}` : `${getVariant(saved.game).name[lang]} · ${fill(t("dealSavedPlayers"), { n: saved.state.players })}`}
+          busy={busy}
+          onResume={() => void resume()}
+        />
       )}
       {phase === "start" && (gate === "wait" || auto) && <StartWait />}
       {phase === "start" && gate === "locked" && !auto && <LockGate />}
