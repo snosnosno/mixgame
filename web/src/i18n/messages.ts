@@ -39,6 +39,7 @@ export const ko = {
   review: "다시 보기",
   answer: "정답",
   previous: "이전",
+  reviewMissed: "틀린 문제만 {n}",
   next: "다음",
 
   // Hi/Low
@@ -1445,6 +1446,7 @@ export const en: Record<MessageKey, string> = {
   review: "Review",
   answer: "Answer",
   previous: "Prev",
+  reviewMissed: "Missed only {n}",
   next: "Next",
 
   noLow: "No low",

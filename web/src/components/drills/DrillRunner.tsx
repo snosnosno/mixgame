@@ -380,14 +380,14 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
       {phase === "start" && gate === "open" && !auto && (
         <StartScreen
-          icon={<Icon className="h-9 w-9" />}
+          icon={<Icon className="h-7 w-7" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
           steps={steps}
           note={noteFor(untimed)}
           highScore={untimed || focus ? undefined : best}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
-              <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={starting || resuming || short} onClick={start}>
+              <button type="button" className="btn-primary w-full text-lg" disabled={starting || resuming || short} onClick={start}>
                 <IconPlay className="h-4 w-4" /> {t("startGame")}
               </button>
               <PlayCost today={creditDay} sink={sink} />
@@ -473,23 +473,15 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           onSetup={() => go("start")}
           onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
-          {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
-          <RewardedAdButton quiet />
-          {total > 0 && today && !slow && !focus && (
-            <ShareResult
-              eyebrow={common ? t("appTitle") : spec.name[lang]}
-              title={drillName}
-              score={score}
-              total={total}
-              facts={[
-                { label: t("accuracy"), value: `${Math.round((score / total) * 100)}%` },
-                { label: t("bestStreak"), value: String(bestStreak) },
-              ]}
-              date={today}
-              path={`/games/${variant}/${drill}/`}
-              event={[variant, drill]}
-            />
-          )}
+          <MissedTags
+            drill={drill}
+            answers={tags}
+            disabled={starting}
+            onFocus={(tag) => {
+              setFocus(tag);
+              go("start");
+            }}
+          />
           {results.length > 0 && (
             <div className="w-full">
               <p className="eyebrow mb-1.5">
@@ -514,21 +506,29 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
               </ol>
             </div>
           )}
-          <MissedTags
-            drill={drill}
-            answers={tags}
-            disabled={starting}
-            onFocus={(tag) => {
-              setFocus(tag);
-              go("start");
-            }}
-          />
+          {rewards && <ResultRewards score={score} total={total} before={rewards.before} after={rewards.after} />}
+          <RewardedAdButton quiet />
+          {total > 0 && today && !slow && !focus && (
+            <ShareResult
+              eyebrow={common ? t("appTitle") : spec.name[lang]}
+              title={drillName}
+              score={score}
+              total={total}
+              facts={[
+                { label: t("accuracy"), value: `${Math.round((score / total) * 100)}%` },
+                { label: t("bestStreak"), value: String(bestStreak) },
+              ]}
+              date={today}
+              path={`/games/${variant}/${drill}/`}
+              event={[variant, drill]}
+            />
+          )}
           <AdBanner />
         </GameOverPanel>
       )}
 
       {phase === "review" && reviewed && (
-        <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} report={noteOf(reviewed.key, gameRules)}>
+        <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} right={results} report={noteOf(reviewed.key, gameRules)}>
           <ui.Review key={reviewed.n} spec={spec} q={reviewed.q} a={reviewed.a} />
           <p className="text-center text-xs text-white/60">
             {t("seed")} <span className="tabular font-mono">{seed}</span> · {t("question")} {reviewed.n}{maxPlayers > minPlayers ? ` · ${t("playersN").replace("{n}", String(players))}` : ""}

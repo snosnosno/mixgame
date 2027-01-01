@@ -262,7 +262,7 @@ export function ExamRunner() {
           const spec = getVariant(s.variant);
           const ui = uiOf(plan, p.segment);
           return (
-            <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} report={noteQuestion(plan, p)}>
+            <ReviewNav index={reviewIndex} total={log.length} onChange={setReviewIndex} onExit={() => go("over")} right={marks(plan, log).map((m) => m.score === m.possible)} report={noteQuestion(plan, p)}>
               <p className="flex items-center justify-center gap-2 text-sm font-bold text-white/80">
                 <VariantBadges spec={spec} /> {drillName(t, s.drill)}
               </p>

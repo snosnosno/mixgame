@@ -180,6 +180,9 @@ body {
   padding-right: env(safe-area-inset-right);
   color: #f4f1e8;
   letter-spacing: -0.01em;
+  /* Korean breaks between words, not inside them; only what has no room at all is cut. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
   background-color: var(--color-felt-900);
   background-image:
     /* fine felt grain */

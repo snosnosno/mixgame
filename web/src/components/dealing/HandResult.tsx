@@ -100,6 +100,14 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
           </div>
         ))}
       </dl>
+      <div className="flex gap-2">
+        <button type="button" className="btn-ghost flex-1" disabled={busy} onClick={onSetup}>
+          {t("dealSetup")}
+        </button>
+        <button type="button" className="btn-primary flex-[1.4]" disabled={busy} onClick={onNew}>
+          <IconPlay className="h-4 w-4" /> {t("dealAgain")}
+        </button>
+      </div>
       {rewards && <ResultRewards {...rewards} />}
       <ol className="divide-y divide-white/10">
         {result.stages.map((s) => (
@@ -137,14 +145,6 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
         ))}
       </ol>
       <RealSwitch />
-      <div className="flex gap-2">
-        <button type="button" className="btn-ghost flex-1" disabled={busy} onClick={onSetup}>
-          {t("dealSetup")}
-        </button>
-        <button type="button" className="btn-primary flex-[1.4]" disabled={busy} onClick={onNew}>
-          <IconPlay className="h-4 w-4" /> {t("dealAgain")}
-        </button>
-      </div>
     </div>
   );
 }

@@ -30,14 +30,14 @@ export function GameOverPanel({
   onReview?: () => void;
   /** Other players or blinds, where there is a choice. */
   onSetup?: () => void;
-  /** More under the score (e.g. the weakness summary, S9). */
+  /** More under the buttons (e.g. the weakness summary, S9). */
   children?: ReactNode;
 }) {
   const { t } = useI18n();
   const accuracy = attempts > 0 ? Math.round((score / attempts) * 100) : 0;
   const avatar = useActiveAvatar();
   return (
-    <div className="panel mx-auto mt-6 flex w-full max-w-sm animate-pop flex-col items-center gap-4 px-6 pb-6 pt-7 text-center">
+    <div className="panel mx-auto mt-2 flex w-full max-w-md animate-pop flex-col items-center gap-4 px-5 pb-5 pt-6 text-center">
       {avatar && <Avatar id={avatar} className="-mb-2 h-20 w-20" />}
       <p className="eyebrow">{t(untimed ? "untimedOver" : "gameOver")}</p>
       <div>
@@ -57,7 +57,6 @@ export function GameOverPanel({
           <dd className="tabular mt-1 text-2xl font-extrabold">{untimed ? `${untimed.right}/${untimed.questions}` : highScore}</dd>
         </div>
       </dl>
-      {children}
       <div className="flex w-full gap-2">
         {onReview && attempts > 0 && (
           <button type="button" className="btn-ghost flex-1" onClick={onReview}>
@@ -69,10 +68,11 @@ export function GameOverPanel({
         </button>
       </div>
       {onSetup && (
-        <button type="button" className="-my-1 min-h-11 px-3 text-sm font-bold text-white/75 underline underline-offset-4 hover:text-white" disabled={busy} onClick={onSetup}>
+        <button type="button" className="-my-2 min-h-11 px-3 text-sm font-bold text-white/75 underline underline-offset-4 hover:text-white" disabled={busy} onClick={onSetup}>
           {t("drillSetup")}
         </button>
       )}
+      {children}
     </div>
   );
 }
