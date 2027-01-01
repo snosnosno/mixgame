@@ -7,8 +7,8 @@ import Link from "next/link";
 import { PageShell } from "../Shell";
 import { BusinessPanel } from "../BusinessInfo";
 
-/** The credit terms changed with table themes (3.14.0); the free terms did not. */
-const CREDIT_TERMS_DATE = "2026-12-23";
+/** The credit terms changed with the price of a round without the clock; the free terms did not. */
+const CREDIT_TERMS_DATE = "2027-01-01";
 export const TERMS_DATE = CREDITS_ENABLED ? CREDIT_TERMS_DATE : "2026-12-13";
 export const PRIVACY_DATE = "2026-12-20";
 

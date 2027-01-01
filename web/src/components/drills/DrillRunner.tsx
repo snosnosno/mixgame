@@ -21,6 +21,8 @@ import { BlindPicker, PageShell, PlayerCountPicker, StartScreen, StatusBar, Stre
 import { FirstHint } from "../FirstHint";
 import { ResumeCard } from "../ResumeCard";
 import { Switch } from "../Switch";
+import { COSTS } from "@/credits/catalog";
+import { CREDITS_ENABLED } from "@/credits/enabled";
 import { table3DReady } from "../quiz/keeper";
 import { GameOverPanel } from "../GameOver";
 import { ReviewNav } from "../ReviewNav";
@@ -94,9 +96,12 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [rewards, setRewards] = useState<{ before: ProgressStats; after: ProgressStats } | null>(null);
   // A streak milestone banner (3, 5, 10 … in a row), cleared after a moment.
   const [milestone, setMilestone] = useState<number | null>(null);
-  // With credits on, each round is paid when it starts: pass, today's free rounds, then a credit.
+  // With credits on, each round is paid when it starts: pass, today's free rounds, then credits.
   const today = useToday();
-  const { creditDay, gate, starting, startError, begin } = usePaidStart();
+  const sink = untimed ? "untimed" : "play";
+  const { creditDay, gate, access, short, starting, startError, begin } = usePaidStart({ sink });
+  // Paid in credits: the kind of round is settled, the clock can't be switched any more.
+  const [settled, setSettled] = useState(false);
   const milestoneRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [resuming, setResuming] = useState(false);
@@ -242,6 +247,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     const bb = bigBlind !== null && def.blindLevels ? `&bb=${bigBlind}` : "";
     window.history.replaceState(null, "", `?seed=${s}&players=${players}${sd}${bb}`);
     table(s, [], untimed);
+    setSettled(access === "credit");
     setHint(!hasSeen(drill));
     setCurrent(question(s, 1));
     timer.reset();
@@ -329,7 +335,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const reviewed = log[reviewIndex];
   const steps = t(`steps_${drill}` as MessageKey).split("|");
   const noteFor = (noClock: boolean) => `${t(ui.pointRule)} · ${noClock ? fill(t("untimedHowto"), { n: UNTIMED_QUESTIONS }) : t("startHowto")}`;
-  const clockSwitch = (on: boolean, onChange: (on: boolean) => void) => <Switch on={on} onChange={onChange} title={t("untimed")} hint={fill(t("untimedHint"), { n: UNTIMED_QUESTIONS })} />;
+  const clockSwitch = (on: boolean, onChange: (on: boolean) => void) => <Switch on={on} onChange={onChange} title={t("untimed")} hint={`${fill(t("untimedHint"), { n: UNTIMED_QUESTIONS })}${CREDITS_ENABLED ? ` ${fill(t("untimedCost"), { n: COSTS.untimed })}` : ""}`} />;
 
   return (
     <PageShell
@@ -364,10 +370,11 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           highScore={untimed ? undefined : best}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
-              <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={starting || resuming} onClick={start}>
+              <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={starting || resuming || short} onClick={start}>
                 <IconPlay className="h-4 w-4" /> {t("startGame")}
               </button>
-              <PlayCost today={creditDay} />
+              <PlayCost today={creditDay} sink={sink} />
+              {short && <p className="text-balance break-keep text-sm text-white/80">{fill(t("untimedShort"), { n: COSTS.play })}</p>}
               {(no3d || startError) && (
                 <p role="alert" className="text-sm font-bold text-red-200">
                   {no3d ? t("dealNo3d") : startError}
@@ -398,7 +405,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             title={drillName}
             steps={steps}
             note={noteFor(slow)}
-            extra={clockSwitch(slow, (on) => {
+            extra={!settled && clockSwitch(slow, (on) => {
               setUntimed(on);
               setSlow(on);
             })}

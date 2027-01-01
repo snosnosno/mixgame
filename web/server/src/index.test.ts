@@ -302,6 +302,18 @@ describe("visits (GoatCounter)", () => {
 });
 
 describe("earning and spending", () => {
+  it("a round without the clock costs two credits once the free rounds are used", async () => {
+    const a = await newMember();
+    await call("POST", "/v1/earn", { token: a.token, body: { source: "daily", key: "2026-12-12" } }); // 3 credits
+    await plays(a.token, 3);
+    const untimed = (id: string) => call("POST", "/v1/spend", { token: a.token, body: { sink: "untimed", target: id } });
+    expect(balance(await untimed("slow0001")).total).toBe(1);
+    expect(balance(await untimed("slow0001")).total).toBe(1); // sent again: paid once
+    const short = await untimed("slow0002");
+    expect([short.status, short.json.error, balance(short).total]).toEqual([409, "insufficient", 1]);
+    expect((await play(a.token, "plain0001")).status).toBe(200);
+  });
+
   it("applies the shared rules with Korea's date", async () => {
     const a = await newMember();
     expect(balance(await call("POST", "/v1/earn", { token: a.token, body: { source: "welcome" } })).free).toBe(30);

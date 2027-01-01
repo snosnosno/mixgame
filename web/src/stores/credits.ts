@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
-import { PRODUCTS, type ThemeId } from "@/credits/catalog";
+import { PRODUCTS, type RoundSink, type ThemeId } from "@/credits/catalog";
 import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import type { PayMethod } from "@/credits/payMethods";
@@ -32,8 +32,8 @@ interface CreditsStore {
   refresh: () => Promise<void>;
   earn: (source: string, key?: string) => Promise<CreditResult>;
   spend: (sink: string, target?: string) => Promise<CreditResult>;
-  /** Starts a round: pass, today's free round or a credit. The same playId again is free. */
-  play: (playId: string) => Promise<CreditResult>;
+  /** Starts a round: pass, today's free round or credits. The same playId again is free. */
+  play: (playId: string, sink?: RoundSink) => Promise<CreditResult>;
   /** `detail`: the payment window's own words when it stopped. */
   buy: (productId: string, orderName: string, buyer: Buyer, method: PayMethod, onOpen: () => void) => Promise<CreditResult & { detail?: string }>;
   /** Asks the server whether an order was paid. "waiting": no clear answer yet, asking again is safe. */
@@ -143,13 +143,13 @@ export const useCredits = create<CreditsStore>()(
           return { ok: true };
         },
 
-        play: async (playId) => {
+        play: async (playId, sink = "play") => {
           // The first visit was offline, so there is no account yet: try once more before giving up.
           if (remoteMode() && !get().token && !get().member) {
             await get().init();
             if (!get().token) return { ok: false, error: "offline" };
           }
-          return get().spend("play", playId);
+          return get().spend(sink, playId);
         },
 
         buy: async (productId, orderName, buyer, method, onOpen) => {
@@ -270,11 +270,11 @@ export const newPlayId = () => Array.from(crypto.getRandomValues(new Uint8Array(
 
 /** How the next round would be paid; "free" with credits off, null while the date is unknown (not locked). */
 // shortcut: decided at render time, so the screen doesn't flip at the exact moment a pass ends (play re-checks the time, so nothing is charged wrongly); add a timer at passUntil if players notice.
-export function useAccess(today: string | null): Access | "free" | null {
+export function useAccess(today: string | null, sink: RoundSink = "play"): Access | "free" | null {
   const entries = useCredits((s) => s.entries);
   if (!CREDITS_ENABLED) return "free";
   if (!today) return null;
-  return accessFor(entries, today, new Date().toISOString());
+  return accessFor(entries, today, new Date().toISOString(), sink);
 }
 
 /** Today's free rounds left. */

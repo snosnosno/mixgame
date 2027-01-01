@@ -17,9 +17,10 @@ export type ProductId = (typeof PRODUCTS)[number]["id"];
 export const productById = (id: unknown) => PRODUCTS.find((p) => p.id === id) ?? null;
 
 /**
- * What credits buy: one practice round; a table theme, once per theme (owner decision 2026-12-22).
+ * What credits buy: one practice round; a round without the clock (owner decision 2027-01-01); a
+ * table theme, once per theme (owner decision 2026-12-22).
  */
-export const COSTS = { play: 1, theme: 50 } as const;
+export const COSTS = { play: 1, untimed: 2, theme: 50 } as const;
 
 /** Credits an operator grants by hand for a ruling report found right (admin page, owner decision 2026-12-22). */
 export const REPORT_REWARD = 20;
@@ -30,6 +31,9 @@ export type ThemeId = (typeof THEMES)[number];
 export const isThemeId = (v: unknown): v is ThemeId => THEMES.some((id) => id === v);
 
 export type SinkId = keyof typeof COSTS;
+/** The sinks that start a round. A pass or a free round covers either kind. */
+export type RoundSink = Exclude<SinkId, "theme">;
+export const isRoundSink = (v: unknown): v is RoundSink => v === "play" || v === "untimed";
 
 /** Rounds a day that cost nothing (the server counts the day in Korea time). */
 export const FREE_PLAYS = 3;
@@ -47,7 +51,7 @@ export const EARN = {
   welcome: 30,
   /** Today's mix finished, once a day. */
   daily: 3,
-  /** A rewarded ad watched to the end: three more rounds, up to AD_CAP a day, AD_GAP_MS apart (owner decision 2026-12-27). */
+  /** A rewarded ad watched to the end: three credits, up to AD_CAP a day, AD_GAP_MS apart (owner decision 2026-12-27). */
   ad: 3,
 } as const;
 

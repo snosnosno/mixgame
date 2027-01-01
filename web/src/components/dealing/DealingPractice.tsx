@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fill } from "@/i18n/fill";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
@@ -101,7 +101,8 @@ export function DealingPractice() {
   }, []);
 
   const here = useRef(false);
-  useEffect(() => {
+  // A layout effect: gone at once with the page, not a moment after the address changed.
+  useLayoutEffect(() => {
     here.current = true;
     return () => {
       here.current = false;

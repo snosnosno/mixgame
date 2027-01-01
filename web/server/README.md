@@ -21,7 +21,7 @@
 | GET | `/v1/state` | Bearer 토큰 | `{accountId, member, entries}`. `member`는 회원이면 `{email}`, 아니면 `null` |
 | POST | `/v1/auth/link` | Bearer 익명 토큰 + `X-Supabase-Token` | 로그인한 Supabase 사용자를 이 기기의 익명 계정에 연결(`linked: "new"`, 익명 토큰은 무효가 되고 환영 크레딧 30을 한 번 줌)하거나, 이미 연결된 계정을 알려 줍니다(`"existing"`). 새로 연결하려면 토큰의 `user_metadata.agreed_at`(가입 동의)이 있어야 합니다 |
 | POST | `/v1/earn` | Bearer 토큰 | `{source, key}` 보상 적립(규칙·상한은 서버가 판정) |
-| POST | `/v1/spend` | Bearer 토큰 | `{sink: "play", target: 판 ID}` 한 판 시작. 이용권 → 오늘 무료 판(한국 날짜로 3판) → 1크레딧 순서로 내고, 같은 판 ID는 한 번만 셉니다 |
+| POST | `/v1/spend` | Bearer 토큰 | `{sink: "play" 또는 "untimed", target: 판 ID}` 한 판 시작. 이용권 → 오늘 무료 판(한국 날짜로 3판) → 1크레딧(`untimed`는 2) 순서로 내고, 같은 판 ID는 한 번만 셉니다 |
 | POST | `/v1/orders` | Bearer 회원 토큰 | `{productId}` → `{orderId, amount, credits}` (가격은 서버 기준). 회원이 아니면 `403 loginRequired` |
 | GET | `/v1/orders` | Bearer 토큰 | 내 결제 내역(주문 번호, 환불액) |
 | POST | `/v1/payments/confirm` | Bearer 토큰 | `{orderId}` 포트원에서 결제를 조회해 충전. 결제되지 않았으면 `402 paymentFailed`, 금액·통화가 다르거나 테스트 결제면 `code: "mismatch"`, 답을 못 받았으면 `502 waiting`(다시 물어도 한 번만 충전). 주문한 계정이 아니면 `{elsewhere: true}`만 답합니다 |

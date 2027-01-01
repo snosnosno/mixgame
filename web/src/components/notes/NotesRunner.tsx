@@ -60,7 +60,7 @@ export function NotesRunner() {
   const phaseRef = useRef<Phase>("start");
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Credits: reviewing missed questions is free (owner decision 2026-12-22); only the ad step applies.
-  const { starting, startError, begin } = usePaidStart(true);
+  const { starting, startError, begin } = usePaidStart({ free: true });
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const go = (p: Phase) => {
