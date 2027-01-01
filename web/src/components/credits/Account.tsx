@@ -13,7 +13,7 @@ import { useCreditError } from "./Credits";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
-const input = "h-11 w-full rounded-lg border border-white/15 bg-black/30 px-3 text-sm";
+const input = "h-11 w-full rounded-lg border border-white/15 bg-black/30 px-3 text-base";
 
 /** Withdrawing, asked once more. What was bought and is left has to be given up knowingly; the server checks it again. */
 function Withdraw({ onDone }: { onDone: () => void }) {
@@ -92,7 +92,7 @@ function SignedIn({ email, onSignOut }: { email: string; onSignOut: () => void }
       <p className="min-w-0 break-all text-sm font-bold">{t("account_signedIn").replace("{email}", email)}</p>
       <button
         type="button"
-        className="btn-ghost h-10 px-3 py-0 text-sm"
+        className="btn-ghost h-11 px-3 py-0 text-sm"
         disabled={busy}
         onClick={async () => {
           setBusy(true);

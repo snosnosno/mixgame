@@ -52,7 +52,7 @@ function Section({ id, title, refund, children }: { id: string; title: string; r
         {title}
       </h2>
       {children}
-      <p className="text-xs leading-snug text-white/60">{t(refund)}</p>
+      <p className="mt-auto text-[13px] leading-snug text-white/70">{t(refund)}</p>
     </section>
   );
 }
@@ -189,14 +189,14 @@ function Recovery() {
           <code className="min-w-0 flex-1 truncate rounded-lg bg-black/40 px-2 py-2 font-mono text-xs">{token}</code>
           <button
             type="button"
-            className="btn-ghost h-10 px-3 py-0 text-sm"
+            className="btn-ghost h-11 px-3 py-0 text-sm"
             onClick={() => void navigator.clipboard?.writeText(token).then(() => setCopied(true))}
           >
             {copied ? t("storeRecoveryCopied") : t("storeRecoveryCopy")}
           </button>
         </div>
       ) : (
-        <button type="button" className="btn-ghost h-10 py-0 text-sm" onClick={() => setShown(true)} disabled={!token}>
+        <button type="button" className="btn-ghost h-11 py-0 text-sm" onClick={() => setShown(true)} disabled={!token}>
           {t("storeRecoveryShow")}
         </button>
       )}
@@ -213,10 +213,10 @@ function Recovery() {
           onChange={(e) => setCode(e.target.value)}
           aria-label={t("storeRestore")}
           placeholder={t("storeRestore")}
-          className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-3 text-sm"
+          className="h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-3 text-base"
           maxLength={200}
         />
-        <button type="submit" className="btn-ghost h-10 px-3 py-0 text-sm" disabled={code.trim().length < 20}>
+        <button type="submit" className="btn-ghost h-11 px-3 py-0 text-sm" disabled={code.trim().length < 20}>
           {t("confirm")}
         </button>
       </form>
@@ -237,6 +237,8 @@ export function StoreClosed() {
 
 /** Ledger entries worth listing: rounds paid by free rounds or a pass move no credits. */
 const SILENT = ["freePlay", "passPlay"];
+/** Lines of the history before "more". */
+const HISTORY_FIRST = 5;
 
 /** S13: the store — balance, skins or credit packs, the 30-day pass, ways to earn, history and recovery. */
 export function Store() {
@@ -248,6 +250,7 @@ export function Store() {
   const bonus = useSignupBonus();
   const passOn = useAccess(today) === "pass";
   const member = useCredits((s) => s.member);
+  const [allHistory, setAllHistory] = useState(false);
   const [loginNotice, setLoginNotice] = useState("");
   const [picked, setPicked] = useState<Product | null>(null);
   /** What went wrong in a payment window that has closed again (on a PC). */
@@ -283,11 +286,9 @@ export function Store() {
 
   return (
     <PageShell title={t("storeTitle")}>
-      <div className="flex flex-col gap-5 break-keep">
-        <p className="px-1 text-sm leading-snug text-white/75">{t("storeIntro")}</p>
-        <p className="px-1 text-sm leading-snug text-white/75">{t("storeNoCash")}</p>
-
-        <section className="panel flex items-center gap-4 px-4 py-4" aria-label={t("storeBalance")}>
+      <div className="flex flex-col gap-4">
+        <section className="panel flex flex-col gap-4 p-4" aria-label={t("storeBalance")}>
+          <div className="flex items-center gap-4">
           <span aria-hidden className="text-4xl">
             🪙
           </span>
@@ -301,9 +302,13 @@ export function Store() {
             <dt>{t("creditsPaid")}</dt>
             <dd className="font-bold text-white/90">{state.paid}</dd>
           </dl>
+          </div>
+          <div className="flex flex-col gap-2 border-t border-white/10 pt-3 text-[13px] leading-relaxed text-white/75">
+            <p>{t("storeIntro")}</p>
+            <p>{t("storeNoCash")}</p>
+          </div>
         </section>
         {!online && <p className="rounded-xl bg-lose/15 px-3 py-2 text-sm text-red-100">{t("storeOffline")}</p>}
-        {!canBuy() && <p className="px-1 text-xs text-white/60">{t("storeBuyUnavailable")}</p>}
         {canBuy() && TEST_PAYMENTS && (
           <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2 text-sm leading-snug">
             {t("storeTestPayments")}
@@ -314,10 +319,15 @@ export function Store() {
             {message}
           </p>
         )}
-        <Account notice={loginNotice} />
+        {!canBuy() && (
+          <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2.5 text-sm leading-snug">
+            {t("storeBuyUnavailable")}
+          </p>
+        )}
 
         {SKINS_ENABLED && <Skins onBuy={onBuy} />}
 
+        <div className={`grid gap-4 ${PACKS_ON_SALE ? "md:grid-cols-2" : ""}`}>
         {PACKS_ON_SALE && <Section id="credits" title={t("storeBuy")} refund="refundCredits">
           <ul className="grid grid-cols-2 gap-2">
             {byKind("credits").map((p) => (
@@ -327,11 +337,12 @@ export function Store() {
                   disabled={!canBuy()}
                   aria-label={t("buyFor").replace("{price}", won(p.price, lang)).replace("{n}", String(p.credits))}
                   onClick={() => onBuy(p)}
-                  className="flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-gold-400/30 bg-gradient-to-b from-gold-400/15 to-transparent px-2 py-3 transition hover:border-gold-300 active:scale-[0.98] disabled:opacity-50"
+                  className="group flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-gold-400/30 bg-gold-400/[0.07] p-2 pt-3 transition enabled:hover:border-gold-300 enabled:active:scale-[0.98]"
                 >
-                  <span className="tabular text-xl font-black text-gold-200">🪙 {p.credits}</span>
-                  <span className="tabular text-sm font-bold">{won(p.price, lang)}</span>
-                  <span className="tabular text-[11px] text-white/60">{t("storePerPlay").replace("{price}", won(Math.round(p.price / p.credits), lang))}</span>
+                  <span className="tabular text-2xl font-black text-gold-200">🪙 {p.credits}</span>
+                  <span className="tabular text-xs text-white/70">{t("storePerPlay").replace("{price}", won(Math.round(p.price / p.credits), lang))}</span>
+                  {/* The price stays easy to read while nothing can be bought yet. */}
+                  <span className="tabular mt-1.5 flex h-11 w-full items-center justify-center rounded-xl bg-white/10 text-base font-extrabold text-white group-enabled:bg-gold-400 group-enabled:text-felt-950">{won(p.price, lang)}</span>
                 </button>
               </li>
             ))}
@@ -349,10 +360,15 @@ export function Store() {
           onBuy={onBuy}
         />
 
+        </div>
+
         <BuyNotice />
+
+        <Account notice={loginNotice} />
 
         <Themes />
 
+        <div className="grid items-start gap-4 md:grid-cols-2">
         <section className="panel p-4" aria-labelledby="earn-title">
           <h2 id="earn-title" className="mb-2 text-lg font-extrabold">
             {t("storeEarn")}
@@ -382,12 +398,12 @@ export function Store() {
             <ol className="space-y-1 text-sm">
               {[...history]
                 .reverse()
-                .slice(0, 20)
+                .slice(0, allHistory ? 20 : HISTORY_FIRST)
                 .map((e, i) => (
-                  <li key={`${e.reason}|${e.ref}|${e.kind}|${i}`} className="flex justify-between gap-3">
+                  <li key={`${e.reason}|${e.ref}|${e.kind}|${i}`} className="flex justify-between gap-3 py-0.5">
                     <span className="text-white/80">
                       {t(`reason_${e.reason}` as MessageKey) || e.reason}
-                      <span className="tabular ml-2 text-xs text-white/45">{e.at.slice(0, 10)}</span>
+                      <span className="tabular ml-2 text-xs text-white/60">{e.at.slice(0, 10)}</span>
                     </span>
                     {/* A pass purchase moves no credits: no number. */}
                     {e.delta !== 0 && (
@@ -400,7 +416,13 @@ export function Store() {
                 ))}
             </ol>
           )}
+          {!allHistory && history.length > HISTORY_FIRST && (
+            <button type="button" className="mt-1 min-h-11 text-sm font-bold text-gold-300 underline underline-offset-4" onClick={() => setAllHistory(true)}>
+              {t("storeHistoryMore")}
+            </button>
+          )}
         </section>
+        </div>
 
         <Orders />
 

@@ -151,7 +151,7 @@ export function PotCalculator() {
               <h3 className="eyebrow mb-1.5">{t("addedBets")}</h3>
               <ol className="space-y-1">
                 {currentBets.map((b, i) => (
-                  <li key={i} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-felt-950/40 py-1 pl-3 pr-1 tabular">
+                  <li key={i} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-felt-950/40 pl-3 tabular">
                     <span className="flex items-center gap-2.5">
                       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-white/70">{i + 1}</span>
                       <span className="font-bold">{formatAmount(b)}</span>
@@ -159,7 +159,7 @@ export function PotCalculator() {
                     <button
                       type="button"
                       aria-label={`${t("bet")} ${i + 1} ✕`}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/50 hover:bg-lose/15 hover:text-lose"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white/50 hover:bg-lose/15 hover:text-lose"
                       onClick={() => removeBet(i)}
                     >
                       <IconClose className="h-4 w-4" />
