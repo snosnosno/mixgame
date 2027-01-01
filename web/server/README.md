@@ -67,7 +67,8 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase의 publishable 키(`sb_publishable_…`, 공개용) | 로그인 없음 → 구매 불가 |
 | `NEXT_PUBLIC_PAYMENT_PROVIDER` | `portone`이면 결제를 엽니다 | 구매 버튼 비활성 |
 | `NEXT_PUBLIC_PORTONE_STORE_ID`, `NEXT_PUBLIC_PORTONE_CHANNEL_KEY` | 포트원 상점 아이디와 채널 키(공개용) | 구매 버튼 비활성 |
-| `NEXT_PUBLIC_PORTONE_METHODS` | KICC와 계약된 결제 수단. `card`, `kakaopay`, `naverpay`, `tosspay`, `samsungpay`를 보여 줄 순서대로 쉼표로 적습니다. KICC 카드 창에는 간편결제가 나오지 않아 하나씩 따로 엽니다 | `card`만 |
+| `NEXT_PUBLIC_PORTONE_METHODS` | KICC와 계약된 결제 수단. `card`, `kakaopay`, `naverpay`, `tosspay`, `samsungpay`를 보여 줄 순서대로 쉼표로 적습니다. KICC 카드 창에는 간편결제가 나오지 않아 하나씩 따로 엽니다. 카카오페이나 토스페이와 직접 계약했으면 `kakaopay=<채널 키>`처럼 그 회사의 채널 키를 붙입니다(카드 채널 키가 없어도 됩니다) | `card`만 |
+| `NEXT_PUBLIC_PORTONE_PG` | 카드 채널이 이니시스면 `inicis` | 약관에 이지페이(KICC)로 적음 |
 | `NEXT_PUBLIC_PORTONE_TEST` | 채널 키가 테스트 채널이면 `1`. 상점에 테스트 결제라고 표시합니다 | 표시 없음 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 배너 광고 없음 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Google Ad Manager 보상형 광고 단위 경로 (예: `/12345678/dealer-master-rewarded`) | 보상형 광고 없음. 설정하면 빌드가 GPT 도메인을 CSP에 넣습니다 |

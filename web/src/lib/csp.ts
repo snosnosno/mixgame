@@ -39,8 +39,8 @@ export const GPT_CSP: Record<string, readonly string[]> = {
   "frame-src": ["https://*.doubleclick.net", "https://*.googlesyndication.com", "https://*.google.com"],
 };
 
-/** PortOne's SDK and KICC's (EasyPay) payment window, added only when NEXT_PUBLIC_PAYMENT_PROVIDER is "portone" (src/credits/client.ts). */
-const PORTONE_HOSTS = ["https://*.portone.io", "https://*.iamport.co", "https://*.easypay.co.kr"];
+/** PortOne's SDK and the payment windows it opens: KICC (EasyPay), KG Inicis, Kakao Pay (kakao.com: its test window) and Toss Pay. Added only when NEXT_PUBLIC_PAYMENT_PROVIDER is "portone" (src/credits/client.ts). */
+const PORTONE_HOSTS = ["https://*.portone.io", "https://*.iamport.co", "https://*.easypay.co.kr", "https://*.inicis.com", "https://*.kakaopay.com", "https://*.kakao.com", "https://*.toss.im"];
 export const PORTONE_CSP: Record<string, readonly string[]> = {
   "script-src": ["https://cdn.portone.io"],
   "connect-src": PORTONE_HOSTS,

@@ -1,4 +1,4 @@
-import { CREDITS_ENABLED, SKINS_ENABLED } from "@/credits/enabled";
+import { CARD_COMPANY, CREDITS_ENABLED, SKINS_ENABLED, WAYS } from "@/credits/enabled";
 import { AD_CAP, COSTS, CREDIT_WON, EARN, FREE_PLAYS, PASS_DAYS, passesFor, productById, REFUND_DAYS, type ProductId, type SkinItem } from "@/credits/catalog";
 import type { GuideSection } from "./guides";
 
@@ -9,12 +9,24 @@ import type { GuideSection } from "./guides";
 const priceKo = (id: ProductId) => `${productById(id)!.price.toLocaleString("ko-KR")}원`;
 const priceEn = (id: ProductId) => `₩${productById(id)!.price.toLocaleString("en-US")}`;
 
-/** The payment provider named in the terms and the privacy policy: PortOne passes payments on to KICC (EasyPay). */
+/** The payment companies named in the terms and the privacy policy: PortOne passes payments on to them. */
+const COMPANIES = {
+  kicc: { ko: "이지페이(KICC)", koCompany: "한국정보통신(주)", en: "EasyPay (KICC)", enCompany: "KICC" },
+  inicis: { ko: "KG이니시스", koCompany: "(주)케이지이니시스", en: "KG Inicis", enCompany: "KG Inicis" },
+  kakaopay: { ko: "카카오페이", koCompany: "(주)카카오페이", en: "Kakao Pay", enCompany: "Kakao Pay" },
+  tosspay: { ko: "토스페이", koCompany: "(주)비바리퍼블리카", en: "Toss Pay", enCompany: "Viva Republica" },
+};
+const used = [
+  ...(WAYS.length === 0 || WAYS.some((w) => !w.own) ? [COMPANIES[CARD_COMPANY]] : []),
+  ...WAYS.filter((w) => w.own).map((w) => COMPANIES[w.method as "kakaopay" | "tosspay"]),
+];
 const PG = {
-  ko: "이지페이(KICC)",
-  koCompany: "(주)코리아포트원, 한국정보통신(주)(국내)",
-  en: "EasyPay (KICC)",
-  enCompany: "PortOne Korea and KICC (Korea)",
+  ko: used.map((c) => c.ko).join(", "),
+  koCompany: `(주)코리아포트원, ${used.map((c) => c.koCompany).join(", ")}(국내)`,
+  en: used.map((c) => c.en).join(", "),
+  enCompany: `PortOne Korea and ${used.map((c) => c.enCompany).join(", ")} (Korea)`,
+  /** Cards need the card channel; a company's own channel takes only its easy pay. */
+  card: WAYS.length === 0 || WAYS.some((w) => w.method === "card"),
 };
 
 /** Lines about the skins, only while the store shows them. */
@@ -55,7 +67,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         ...ifSkins("스킨(카드 뒷면, 테이블, 칩, 아바타) 기간권을 사면 상품에 적힌 수만큼 연습 크레딧을 함께 드립니다. 이 크레딧은 충전 크레딧으로 기록하며, 쓰는 순서와 유효기간도 같아서 스킨 기간이 끝나도 남습니다. 스킨은 모양만 바꾸고 문제, 점수, 판정에는 영향이 없습니다."),
         "받는 양은 항목마다 미리 정해져 있고, 무작위로 주는 보상은 없습니다.",
         `보상형 광고(Google Ad Manager 제공)는 그날의 무료 판을 다 쓴 뒤 원할 때만 직접 열어 봅니다. 끝까지 보면 한 번에 ${EARN.ad}크레딧을 적립하며, 하루 ${AD_CAP}번까지 볼 수 있습니다. 30일 이용권을 쓰는 동안에는 보이지 않습니다.`,
-        "충전 크레딧의 유효기간은 구매일부터 5년, 적립 크레딧은 받은 날부터 1년입니다.",
+        "충전 크레딧의 유효기간은 구매일부터 1년, 적립 크레딧도 받은 날부터 1년입니다.",
       ],
     },
     {
@@ -77,8 +89,9 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "결제",
       points: [
-        `상품은 결제대행사 ${PG.ko}를 통해 카드·간편결제로 삽니다. 가격은 부가가치세를 포함합니다.`,
-        "결제 정보(카드 번호 등)는 이 앱이 저장하지 않습니다.",
+        "가격은 부가가치세를 포함합니다.",
+        `${PG.card ? "카드·간편결제" : "간편결제"}는 결제대행사(${PG.ko})를 통해 합니다. 결제 정보(카드 번호 등)는 이 앱이 저장하지 않습니다.`,
+        "상품은 모두 디지털 상품이라 배송이 없고 배송비도 없습니다. 결제가 확인되면 바로 로그인한 계정에 넣어 드리며, 이 사이트에서 바로 쓸 수 있습니다.",
         "만 19세 미만이 법정대리인 동의 없이 결제한 경우 취소할 수 있습니다.",
       ],
     },
@@ -141,7 +154,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         ...ifSkins("A skin pass (card back, table, chips, avatar) comes with the number of practice credits shown on it. They are kept as bought credits, with the same order of use and the same validity, so they stay after the skin ends. Skins change looks only, never the questions, scores or rulings."),
         "Every reward is a fixed amount; there are no random rewards.",
         `Rewarded ads (served by Google Ad Manager) are offered once the day's free rounds are used and play only when you start one. Watched to the end, each adds ${EARN.ad} credits, up to ${AD_CAP} times a day. They are hidden while a 30-day pass runs.`,
-        "Bought credits are valid for 5 years from purchase, earned credits for 1 year.",
+        "Bought credits are valid for 1 year from purchase, earned credits for 1 year from the day you get them.",
       ],
     },
     {
@@ -163,8 +176,9 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
     {
       title: "Payment",
       points: [
-        `Products are bought by card or easy pay through ${PG.en}. Prices include VAT.`,
-        "This app never stores card details.",
+        "Prices include VAT.",
+        `${PG.card ? "Card and easy pay payments go" : "Easy pay payments go"} through ${PG.en}. This app never stores card details.`,
+        "Every product is digital: nothing is shipped and there is no delivery fee. It is added to the account you are logged in to as soon as the payment is confirmed, and works on this site at once.",
         "A purchase by a minor without a guardian's consent can be canceled.",
       ],
     },

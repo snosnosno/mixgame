@@ -2,24 +2,21 @@
  * Talks to the credits server (web/server). Without NEXT_PUBLIC_CREDITS_API the app runs in local
  * mode: the same ledger rules on the device, no purchases (plan/adr/0005-credits-server.md).
  */
-import { payMethodsFrom, windowFor, type PayMethod } from "./payMethods";
+import { windowFor, type PayMethod } from "./payMethods";
 import { authEnabled } from "@/auth/supabase";
-import { PAYMENTS_ON } from "./enabled";
+import { STORE_ID, WAYS } from "./enabled";
 import { sanitizeEntries, type Entry } from "./ledger";
 
 export const CREDITS_API = (process.env.NEXT_PUBLIC_CREDITS_API ?? "").replace(/\/+$/, "");
-/** PortOne's store and channel (both public). Purchases need them and the server. */
-const STORE_ID = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? "";
-const CHANNEL_KEY = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY ?? "";
 /** The ways to pay the store shows, first one picked. */
-export const METHODS = payMethodsFrom(process.env.NEXT_PUBLIC_PORTONE_METHODS);
+export const METHODS: readonly PayMethod[] = WAYS.map((w) => w.method);
 
 /** The channel is a test one: the real payment window opens but nothing is charged, and the live server gives nothing. The store has to say so. */
-export const TEST_PAYMENTS = PAYMENTS_ON && process.env.NEXT_PUBLIC_PORTONE_TEST === "1";
+export const TEST_PAYMENTS = WAYS.length > 0 && process.env.NEXT_PUBLIC_PORTONE_TEST === "1";
 
 export const remoteMode = () => CREDITS_API !== "";
 /** Buying also needs member login (ADR-0008): the server refuses orders without it. */
-export const canBuy = () => remoteMode() && PAYMENTS_ON && STORE_ID !== "" && CHANNEL_KEY !== "" && authEnabled();
+export const canBuy = () => remoteMode() && WAYS.length > 0 && authEnabled();
 
 export class ApiError extends Error {
   constructor(
@@ -148,17 +145,19 @@ const plainEmail = (email: string) => (/^[a-z0-9.]+@[a-z0-9.]+$/i.test(email) ? 
  * a PC it opens inside this page (easy pay: in a popup), and this goes there once paid. `onOpen`: just before it opens.
  */
 export async function openPayment(order: { orderId: string; amount: number; orderName: string }, buyer: Buyer & { email: string }, method: PayMethod, onOpen: () => void) {
+  const way = WAYS.find((w) => w.method === method);
+  if (!way) throw new ApiError("providerOff", 503);
   const PortOne = await loadPortOne();
   const result = `${window.location.origin}/store/success/`;
   onOpen();
   const r = await PortOne.requestPayment({
     storeId: STORE_ID,
-    channelKey: CHANNEL_KEY,
+    channelKey: way.channelKey,
     paymentId: order.orderId,
     orderName: order.orderName,
     totalAmount: order.amount,
     currency: "CURRENCY_KRW",
-    ...windowFor(method),
+    ...windowFor(way),
     customer: { fullName: buyer.name.trim(), phoneNumber: buyer.phone.replace(/\D/g, ""), email: plainEmail(buyer.email) },
     redirectUrl: result,
   });

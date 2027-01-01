@@ -1,3 +1,5 @@
+import { waysFrom } from "./payMethods";
+
 /**
  * Per-play credits (ADR 0007: a pass, then 3 free rounds a day, then 1 credit a round) and the store.
  * Off unless NEXT_PUBLIC_CREDITS_ENABLED is "1": every round is free.
@@ -16,3 +18,10 @@ export const SKINS_ENABLED = CREDITS_ENABLED && process.env.NEXT_PUBLIC_SKINS_EN
 
 /** Whether the store sells, through PortOne (plan/adr/0011-portone.md). Anything but "portone": products are shown but cannot be bought. */
 export const PAYMENTS_ON = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "portone";
+/** PortOne's card channel (public). An easy pay company with its own contract has its own key in NEXT_PUBLIC_PORTONE_METHODS. */
+const CHANNEL_KEY = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY ?? "";
+export const STORE_ID = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? "";
+/** The ways to pay that open a window. Empty while the store sells nothing through PortOne. */
+export const WAYS = PAYMENTS_ON && STORE_ID !== "" ? waysFrom(process.env.NEXT_PUBLIC_PORTONE_METHODS, CHANNEL_KEY) : [];
+/** Whose contract the card channel is under: named in the terms. */
+export const CARD_COMPANY = process.env.NEXT_PUBLIC_PORTONE_PG === "inicis" ? "inicis" : "kicc";
