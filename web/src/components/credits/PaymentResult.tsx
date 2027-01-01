@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { isCancelMessage } from "@/credits/client";
 import { track } from "@/lib/analytics";
-import { useCredits } from "@/stores/credits";
+import { useCredits, wear } from "@/stores/credits";
+import { productById, type PRODUCTS } from "@/credits/catalog";
 import { PageShell } from "../Shell";
-import { practiceToResume, useCreditError } from "./Credits";
+import { practiceToResume, useCreditError, useProductName } from "./Credits";
 
-type View = { state: "working" } | { state: "done"; credits: number } | { state: "failed"; message: string } | { state: "canceled" } | { state: "waiting" } | { state: "elsewhere" };
+type View = { state: "working" } | { state: "done"; credits: number; product: (typeof PRODUCTS)[number] | null } | { state: "failed"; message: string } | { state: "canceled" } | { state: "waiting" } | { state: "elsewhere" };
 
 /**
  * Where the player comes back to from the payment window: the server looks the payment up, and this
@@ -20,6 +21,7 @@ export function PaymentResult() {
   const ready = useCredits((s) => s.ready);
   const confirm = useCredits((s) => s.confirm);
   const errorText = useCreditError();
+  const nameOf = useProductName();
   const [view, setView] = useState<View>({ state: "working" });
   const [resume, setResume] = useState("/");
   const sent = useRef(false);
@@ -52,7 +54,9 @@ export function PaymentResult() {
         return;
       }
       track(r.ok ? "buy-done" : "buy-fail", r.ok ? ((r.credits ?? 0) > 0 ? "credits" : "item") : "");
-      setView(r.ok ? { state: "done", credits: r.credits ?? 0 } : r.error === "elsewhere" ? { state: "elsewhere" } : { state: "failed", message: errorText(r.error) });
+      const product = productById(r.ok ? r.productId : null);
+      if (product?.kind === "skin") wear(product.skins);
+      setView(r.ok ? { state: "done", credits: r.credits ?? 0, product } : r.error === "elsewhere" ? { state: "elsewhere" } : { state: "failed", message: errorText(r.error) });
       // Drop the order from the address bar so a shared or bookmarked link carries nothing.
       window.history.replaceState(null, "", window.location.pathname);
     });
@@ -62,10 +66,13 @@ export function PaymentResult() {
     <PageShell title={t("payTitle")} backHref="/store/">
       <div className="panel mx-auto mt-8 flex w-full max-w-sm flex-col items-center gap-4 px-6 py-8 text-center" aria-live="polite">
         <span aria-hidden className="text-5xl">
-          {view.state === "working" || view.state === "waiting" || view.state === "elsewhere" ? "⏳" : view.state === "done" ? "🪙" : view.state === "canceled" ? "↩️" : "⚠️"}
+          {view.state === "working" || view.state === "waiting" || view.state === "elsewhere" ? "⏳" : view.state === "done" ? (view.product?.kind === "skin" ? "🎨" : "🪙") : view.state === "canceled" ? "↩️" : "⚠️"}
         </span>
         <p className="text-xl font-black">
           {view.state === "working" && t("payConfirming")}
+          {view.state === "done" && view.product?.kind === "skin" && (
+            <span className="block">{t("payDoneSkin").replace("{name}", nameOf(view.product))}</span>
+          )}
           {view.state === "done" && (view.credits > 0 ? t("payDone").replace("{n}", String(view.credits)) : t("payDoneItem"))}
           {view.state === "failed" && t("payFailed")}
           {view.state === "canceled" && t("payCanceled")}

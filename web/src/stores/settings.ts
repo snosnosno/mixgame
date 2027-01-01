@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ShortDeckRanking } from "@/poker/eval/high";
 import { resolveHouseRules, type HouseRuleChoices, type HouseRules } from "@/poker/rules/houseRules";
-import type { ThemeId } from "@/credits/catalog";
+import type { AvatarId, CardSkinId, ThemeId } from "@/credits/catalog";
 import { applyDaily, applyResult, dailyKey, pruneDaily, recordKey, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord, type Lang, type PersistedV2, type PlayersFor, type TaggedAnswer } from "./records";
 
 export type { Lang } from "./records";
@@ -20,6 +20,11 @@ interface SettingsState extends PersistedV2 {
   /** The picked table theme; useActiveTheme says whether it is owned. */
   theme: ThemeId | null;
   setTheme: (theme: ThemeId | null) => void;
+  /** The picked card back and avatar; useActiveCard and useActiveAvatar say whether they are owned. */
+  cardSkin: CardSkinId | null;
+  setCardSkin: (id: CardSkinId | null) => void;
+  avatar: AvatarId | null;
+  setAvatar: (id: AvatarId | null) => void;
   setGame: (game: string) => void;
   setPlayers: (what: PlayersFor, n: number) => void;
   /** Records a finished drill; returns true when it is a new best for that player count. */
@@ -43,6 +48,10 @@ export const useSettings = create<SettingsState>()(
       setReal: (real) => set({ real }),
       theme: null,
       setTheme: (theme) => set({ theme }),
+      cardSkin: null,
+      setCardSkin: (cardSkin) => set({ cardSkin }),
+      avatar: null,
+      setAvatar: (avatar) => set({ avatar }),
       game: null,
       setGame: (game) => set({ game }),
       players: {},
@@ -68,7 +77,7 @@ export const useSettings = create<SettingsState>()(
       skipHydration: true,
       // Saved data is untrusted input (hand edits, old bugs): keep only well-formed fields.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
-      partialize: ({ lang, sound, real, theme, game, players, records, daily, houseRules }) => ({ lang, sound, real, theme, game, players, records, daily, houseRules }),
+      partialize: ({ lang, sound, real, theme, cardSkin, avatar, game, players, records, daily, houseRules }) => ({ lang, sound, real, theme, cardSkin, avatar, game, players, records, daily, houseRules }),
     },
   ),
 );

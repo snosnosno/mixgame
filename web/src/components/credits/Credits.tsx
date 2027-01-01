@@ -14,14 +14,20 @@ import { useAccess, useAdFree, useCreditToday, useCredits, useCreditState, useFr
 
 export const won = (n: number, lang: "ko" | "en") => (lang === "ko" ? `${n.toLocaleString("ko-KR")}원` : `₩${n.toLocaleString("en-US")}`);
 
+/** What a product is called in the store, on the pay sheet and in the payment window. */
+export function useProductName() {
+  const { t } = useI18n();
+  return (p: (typeof PRODUCTS)[number]) => (p.kind === "pass" ? t("passTitle") : p.kind === "skin" ? t(`skin_${p.id}`) : t("creditsN").replace("{n}", String(p.credits)));
+}
+
 /** Opens the payment window for a product; the result is an error message, or "" while leaving for it. */
 export function useBuy() {
   const { t } = useI18n();
   const buy = useCredits((s) => s.buy);
+  const nameOf = useProductName();
   const errorText = useCreditError();
   return async (p: (typeof PRODUCTS)[number], buyer: Buyer, method: PayMethod, onOpen: () => void) => {
-    const item = p.kind === "pass" ? t("passTitle") : t("creditsN").replace("{n}", String(p.credits));
-    const r = await buy(p.id, `${t("appTitle")} ${item}`, buyer, method, onOpen);
+    const r = await buy(p.id, `${t("appTitle")} ${nameOf(p)}`, buyer, method, onOpen);
     return r.ok ? "" : r.error === "canceled" ? t("payCanceled") : r.detail ? `${t("payFailed")}: ${r.detail.slice(0, 200)}` : errorText(r.error);
   };
 }
@@ -44,7 +50,7 @@ export function useCreditError() {
   const { t } = useI18n();
   return (code: string) => {
     const key = `creditError_${code}` as MessageKey;
-    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin"].includes(code) ? key : "creditError_generic");
+    return t(["insufficient", "already", "offline", "unauthorized", "cap", "tooSoon", "loginRequired", "agreeRequired", "badLogin", "owned"].includes(code) ? key : "creditError_generic");
   };
 }
 

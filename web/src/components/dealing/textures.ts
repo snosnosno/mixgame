@@ -1,6 +1,7 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
-import { isThemeId, type ThemeId } from "@/credits/catalog";
+import { isCardSkinId, isThemeId, type CardSkinId, type ThemeId } from "@/credits/catalog";
 import { CARD, JUMBO } from "@/dealing/layout";
+import { drawCardBack, stock } from "./cardBackArt";
 import { parseCard, rankLabel, type Suit } from "@/poker/core/cards";
 
 /** Every surface is drawn here at start-up, so the table needs no image downloads beyond the card faces. */
@@ -25,17 +26,6 @@ function colour(w: number, h: number, draw: Draw): CanvasTexture {
 
 const CW = 508;
 const CH = Math.round((CW * CARD.h) / CARD.w);
-const CORNER = CW * 0.052;
-
-/** Card stock: off-white with rounded corners; outside the corners stays transparent. */
-function stock(g: CanvasRenderingContext2D, w: number, h: number) {
-  g.beginPath();
-  g.roundRect(0, 0, w, h, CORNER);
-  g.clip();
-  g.fillStyle = "#f6f3ea";
-  g.fillRect(0, 0, w, h);
-}
-
 const RANK_STROKE = 112;
 
 /** The app's own card face. The SVG has no width/height, which some browsers need to draw it. */
@@ -88,61 +78,11 @@ export const jumboFace = (code: string): Texture =>
     suit(w * 0.46, h * 0.46, w * 0.48);
   });
 
-/** A casino back: wine red, white border, fine engraved lattice with a rosette. */
-export function cardBack(): Texture {
-  return colour(CW, CH, (g, w, h) => {
-    stock(g, w, h);
-    const m = w * 0.065;
-    g.beginPath();
-    g.roundRect(m, m, w - 2 * m, h - 2 * m, CORNER * 0.6);
-    g.clip();
-    g.fillStyle = "#7d1420";
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(250,232,214,0.62)";
-    g.lineWidth = 1.7;
-    const step = w / 17;
-    for (let i = -h; i < w + h; i += step) {
-      g.beginPath();
-      g.moveTo(i, 0);
-      g.lineTo(i + h, h);
-      g.moveTo(i, 0);
-      g.lineTo(i - h, h);
-      g.stroke();
-    }
-    g.fillStyle = "rgba(250,232,214,0.7)";
-    for (let y = 0, r = 0; y < h; y += step, r++)
-      for (let x = 0; x < w; x += step) {
-        g.beginPath();
-        g.arc(x, y + step / 2, 2.6, 0, 7);
-        g.fill();
-      }
-    const rosette = (cy: number, R: number) => {
-      g.save();
-      g.translate(w / 2, cy);
-      g.fillStyle = "#7d1420";
-      g.beginPath();
-      g.arc(0, 0, R * 1.08, 0, 7);
-      g.fill();
-      g.strokeStyle = "rgba(250,232,214,0.85)";
-      for (let i = 0; i < 24; i++) {
-        g.rotate(Math.PI / 12);
-        g.beginPath();
-        g.ellipse(R * 0.5, 0, R * 0.5, R * 0.2, 0, 0, 7);
-        g.stroke();
-      }
-      g.lineWidth = 5;
-      g.beginPath();
-      g.arc(0, 0, R * 1.06, 0, 7);
-      g.stroke();
-      g.restore();
-    };
-    rosette(h / 2, w * 0.27);
-    g.strokeStyle = "rgba(250,232,214,0.9)";
-    g.lineWidth = 6;
-    g.beginPath();
-    g.roundRect(m + 9, m + 9, w - 2 * m - 18, h - 2 * m - 18, CORNER * 0.4);
-    g.stroke();
-  });
+/** The back in the card skin picked (`paintCards`), or the casino one. */
+export const cardBack = (): Texture => colour(CW, CH, (g, w, h) => drawCardBack(g, w, h, cardSkin()));
+export function cardSkin(): CardSkinId | null {
+  const id = document.documentElement.dataset.cards;
+  return isCardSkinId(id) ? id : null;
 }
 
 /** Card edges seen from the side of the deck. */
@@ -164,6 +104,8 @@ const CLOTH: Record<ThemeId | "felt", { light: string; dark: string; frame: stri
   felt: { light: "#0f5f3c", dark: "#093f28", frame: "#0b4a2f", sheen: "#3f8f6a", desk: "#14533a" },
   navy: { light: "#1b4180", dark: "#102a58", frame: "#143265", sheen: "#5577b8", desk: "#1a3b72" },
   burgundy: { light: "#7a2038", dark: "#501222", frame: "#5e1729", sheen: "#b0566e", desk: "#6a1c31" },
+  "midnight-table": { light: "#3b2a78", dark: "#150f38", frame: "#241a55", sheen: "#8a78d8", desk: "#2c205f" },
+  "royal-table": { light: "#2f3136", dark: "#101114", frame: "#1b1c20", sheen: "#8c8472", desk: "#24262a" },
 };
 /** The theme the page is painted in (`paintTheme`), also while one is only previewed. */
 export function clothTheme(): keyof typeof CLOTH {

@@ -3,7 +3,7 @@
  * without a browser; stores/settings.ts wires them into zustand.
  */
 
-import { isThemeId, type ThemeId } from "@/credits/catalog";
+import { isAvatarId, isCardSkinId, isThemeId, type AvatarId, type CardSkinId, type ThemeId } from "@/credits/catalog";
 import { drillHome } from "@/poker/variants/registry";
 
 export type Lang = "ko" | "en";
@@ -299,6 +299,9 @@ export function shareRecords(records: Record<string, DrillRecord>): Record<strin
 export interface PersistedState extends PersistedV2 {
   /** The table theme picked in the store; null = the default felt. */
   theme: ThemeId | null;
+  /** The card back and the avatar picked in the store; null = the default back, no avatar. */
+  cardSkin: CardSkinId | null;
+  avatar: AvatarId | null;
   houseRules: { shortDeck?: { flushBeatsFullHouse: boolean; tripsBeatStraight: boolean } | null };
 }
 
@@ -316,6 +319,8 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
   if (typeof raw.sound === "boolean") out.sound = raw.sound;
   if (typeof raw.real === "boolean") out.real = raw.real;
   if (raw.theme === null || isThemeId(raw.theme)) out.theme = raw.theme;
+  if (raw.cardSkin === null || isCardSkinId(raw.cardSkin)) out.cardSkin = raw.cardSkin;
+  if (raw.avatar === null || isAvatarId(raw.avatar)) out.avatar = raw.avatar;
   if (typeof raw.game === "string" && /^\w{1,24}$/.test(raw.game)) out.game = raw.game;
   if (isScoreMap(raw.players)) {
     const { drill, dealing } = raw.players;

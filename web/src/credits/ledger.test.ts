@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as catalog from "./catalog";
-import { AD_CAP, AD_GAP_MS, COSTS, EARN, FREE_PLAYS, PRODUCTS, productById } from "./catalog";
-import { accessFor, boughtTheme, earn, freePlaysLeft, mergeEntries, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
+import { AD_CAP, AD_GAP_MS, COSTS, CREDIT_WON, EARN, FREE_PLAYS, PRODUCTS, productById, SKIN_PRODUCTS, SKINS } from "./catalog";
+import { accessFor, boughtTheme, earn, freePlaysLeft, mergeEntries, ownedSkins, ownsAll, ownsTheme, paidEntry, passWindows, purchaseEntry, refundEntry, refundFor, replay, sanitizeEntries, spend, type Entry } from "./ledger";
 
 const AT = "2026-12-12T03:00:00.000Z";
 const T = "2026-12-12";
@@ -14,11 +14,19 @@ function ok(entries: Entry[], r: ReturnType<typeof earn>): Entry[] {
 const errorOf = (r: ReturnType<typeof earn>) => (r.ok ? "ok" : r.error);
 
 describe("catalogue", () => {
-  it("three products with the agreed kinds and prices", () => {
+  it("the packs, the pass and the skins with the agreed prices", () => {
     expect(PRODUCTS.map((p) => [p.id, p.kind, p.credits, p.price])).toEqual([
       ["c100", "credits", 100, 3900],
       ["c270", "credits", 270, 9900],
       ["pass30", "pass", 0, 6900],
+      ["midnight-card", "skin", 45, 2900],
+      ["midnight-table", "skin", 60, 3900],
+      ["midnight-owl", "skin", 30, 1900],
+      ["midnight-set", "skin", 135, 7900],
+      ["royal-card", "skin", 45, 2900],
+      ["royal-table", "skin", 60, 3900],
+      ["royal-fox", "skin", 30, 1900],
+      ["royal-set", "skin", 135, 7900],
     ]);
     expect(COSTS).toEqual({ play: 1, theme: 50 });
     expect(EARN).toEqual({ welcome: 30, daily: 3, ad: 3 });
@@ -222,5 +230,62 @@ describe("themes", () => {
     const e = ok(rich, spend(rich, "theme", "night-felt", T, AT));
     expect(sanitizeEntries(e)).toEqual(e);
     expect(errorOf(spend(rich, "streakGuard", "2026-12-11", T, AT))).toBe("unknownSink");
+  });
+});
+
+describe("skins", () => {
+  const DAY = 86_400_000;
+  const later = (days: number) => new Date(Date.parse(AT) + days * DAY).toISOString();
+  const order = (orderId: string, productId: string) => {
+    const p = productById(productId)!;
+    return { orderId, productId, credits: p.credits, amount: p.price };
+  };
+  const card = order("dm_c", "midnight-card");
+  const bought = [paidEntry(card, AT)];
+  const used = (n: number): Entry => ({ reason: "play", ref: `${T}#used0001`, kind: "paid", delta: -n, at: AT });
+
+  it("every skin is sold alone and in its set; a set costs less and brings as many credits", () => {
+    for (const s of SKINS) expect(SKIN_PRODUCTS.filter((p) => (p.skins as readonly string[]).includes(s.id)).map((p) => p.skins.length)).toEqual([1, 3]);
+    for (const set of SKIN_PRODUCTS.filter((p) => p.skins.length > 1)) {
+      const parts = set.skins.map((id) => productById(id)!);
+      expect(set.price).toBeLessThan(parts.reduce((n, p) => n + p.price, 0));
+      expect(set.credits).toBe(parts.reduce((n, p) => n + p.credits, 0));
+    }
+  });
+  it("a skin is never the cheapest way to credits, and its used credits never eat up the whole refund", () => {
+    const pack = productById("c100")!;
+    expect(CREDIT_WON).toBe(pack.price / pack.credits);
+    for (const p of SKIN_PRODUCTS) expect(p.credits * CREDIT_WON).toBeLessThan(p.price);
+  });
+  it("buying one brings the skin and its credits, kept as bought ones, and survives the saved-data check", () => {
+    expect(replay(bought)).toMatchObject({ free: 0, paid: 45 });
+    expect([...ownedSkins(bought)]).toEqual(["midnight-card"]);
+    expect([...ownedSkins([paidEntry(order("dm_s", "royal-set"), AT)])]).toEqual(["royal-card", "royal-table", "royal-fox"]);
+    expect(sanitizeEntries(bought)).toEqual(bought);
+    expect(ownedSkins([{ ...bought[0], ref: "dm_c@gone" }]).size).toBe(0);
+  });
+  it("a table skin is not to be had for credits", () => {
+    const rich = [purchaseEntry("dm_a", 100, AT)];
+    expect(ownsTheme(ok(rich, spend(rich, "theme", "midnight-table", T, AT)), "midnight-table")).toBe(false);
+    expect(ownsTheme([paidEntry(order("dm_t", "midnight-table"), AT)], "midnight-table")).toBe(true);
+    expect(ownsTheme(ok(rich, spend(rich, "theme", "navy", T, AT)), "navy")).toBe(true);
+  });
+  it("owning a part does not stop the set; owning every part does", () => {
+    expect(ownsAll(bought, "midnight-card")).toBe(true);
+    expect(ownsAll(bought, "midnight-set")).toBe(false);
+    expect(ownsAll([paidEntry(order("dm_s", "midnight-set"), AT)], "midnight-owl")).toBe(true);
+    expect(ownsAll(bought, "c100")).toBe(false);
+  });
+  it("refund: in full within 7 days, 39 won less for each credit used, nothing later", () => {
+    expect(refundFor(bought, card, 0, later(7))).toEqual({ credits: 45, amount: 2900 });
+    expect(refundFor([...bought, used(10)], card, 0, AT)).toEqual({ credits: 35, amount: 2900 - 390 });
+    expect(refundFor([...bought, used(45)], card, 0, AT)).toEqual({ credits: 0, amount: 2900 - 45 * 39 });
+    expect(refundFor(bought, card, 0, later(7.01))).toEqual({ credits: 0, amount: 0 });
+  });
+  it("a refund takes the skin back, once; another order of the same skin stays", () => {
+    const back = [...bought, used(45), refundEntry("dm_c:0", 0, AT)];
+    expect(ownedSkins(back).size).toBe(0);
+    expect(refundFor(back, card, 1145, AT)).toEqual({ credits: 0, amount: 0 });
+    expect(ownedSkins([...back, paidEntry(order("dm_s", "midnight-set"), AT)]).size).toBe(3);
   });
 });

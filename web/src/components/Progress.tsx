@@ -1,5 +1,7 @@
 "use client";
 
+import { useActiveAvatar } from "@/stores/credits";
+import { Avatar } from "./Avatar";
 import { Fold } from "./Fold";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -58,8 +60,10 @@ export function RankCard({ stats }: { stats: ProgressStats }) {
   const { t } = useI18n();
   const r = rankFor(stats.xp);
   const earned = badgeStates(stats).filter((b) => b.earned);
+  const avatar = useActiveAvatar();
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5" aria-label={t("homeProgress")}>
+      {avatar && <Avatar id={avatar} className="h-14 w-14" />}
       <RankMedal index={r.index} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline justify-between gap-2">

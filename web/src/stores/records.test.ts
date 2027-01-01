@@ -130,6 +130,8 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
       lang: "en",
       sound: false,
       theme: "navy",
+      cardSkin: "royal-card",
+      avatar: "midnight-owl",
       records: { "plo/showdown": good },
       daily: { [dailyKey(day.date, day.mix)]: day },
       houseRules: { shortDeck: { flushBeatsFullHouse: false, tripsBeatStraight: true } },
@@ -144,7 +146,7 @@ describe("sanitizePersisted (damaged or hand-edited storage)", () => {
   it("drops fields of the wrong type instead of crashing the screens", () => {
     expect(sanitizePersisted({ real: true })).toMatchObject({ real: true });
     expect(sanitizePersisted({ real: 1 }).real).toBeUndefined();
-    expect(sanitizePersisted({ lang: "fr", sound: "yes", theme: "neon", game: "../x", players: { drill: 99, dealing: "6" }, records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ players: {}, records: {}, daily: {} });
+    expect(sanitizePersisted({ lang: "fr", sound: "yes", theme: "neon", cardSkin: "royal-table", avatar: "royal-card", game: "../x", players: { drill: 99, dealing: "6" }, records: null, daily: 5, houseRules: { shortDeck: "11" } })).toEqual({ players: {}, records: {}, daily: {} });
   });
 
   it("drops malformed records and keeps the rest", () => {

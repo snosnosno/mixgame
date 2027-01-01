@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { useActiveAvatar } from "@/stores/credits";
+import { Avatar } from "./Avatar";
 import { IconHistory, IconPlay } from "./Icons";
 
 export function GameOverPanel({
@@ -30,8 +32,10 @@ export function GameOverPanel({
 }) {
   const { t } = useI18n();
   const accuracy = attempts > 0 ? Math.round((score / attempts) * 100) : 0;
+  const avatar = useActiveAvatar();
   return (
     <div className="panel mx-auto mt-6 flex w-full max-w-sm animate-pop flex-col items-center gap-4 px-6 pb-6 pt-7 text-center">
+      {avatar && <Avatar id={avatar} className="-mb-2 h-20 w-20" />}
       <p className="eyebrow">{t("gameOver")}</p>
       <div>
         <div className="tabular text-6xl font-black leading-none tracking-tight text-gold-300 drop-shadow">{score}</div>

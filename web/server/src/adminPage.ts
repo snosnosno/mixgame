@@ -4,9 +4,19 @@
  * are only ever set as text, and the CSP allows nothing but this page's own script and style.
  * Two views: the shop's day (#home) and one customer (#account); the browser's back button moves between them.
  */
-import { PASS_DAYS, PRODUCTS, REPORT_REWARD } from "../../src/credits/catalog";
+import { PASS_DAYS, PRODUCTS, REPORT_REWARD, type SkinProduct } from "../../src/credits/catalog";
 
-const PRODUCT_NAMES = Object.fromEntries(PRODUCTS.map((p) => [p.id, p.kind === "pass" ? `${PASS_DAYS}일 이용권` : `${p.credits} 크레딧`]));
+const SKIN_NAMES: Record<SkinProduct["id"], string> = {
+  "midnight-card": "미드나이트 카드",
+  "midnight-table": "미드나이트 테이블",
+  "midnight-owl": "부엉이 딜러",
+  "midnight-set": "미드나이트 세트",
+  "royal-card": "로열 카드",
+  "royal-table": "로열 테이블",
+  "royal-fox": "여우 딜러",
+  "royal-set": "로열 세트",
+};
+const PRODUCT_NAMES = Object.fromEntries(PRODUCTS.map((p) => [p.id, p.kind === "pass" ? `${PASS_DAYS}일 이용권` : p.kind === "skin" ? `스킨 ${SKIN_NAMES[p.id]} (+${p.credits} 크레딧)` : `${p.credits} 크레딧`]));
 
 const STYLE = `
 :root { color-scheme: light; font: 15px/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #171717; background: #f7f7f7;
@@ -67,7 +77,7 @@ const ERRORS = {
   visitsFailed: "GoatCounter에서 숫자를 받지 못했습니다. 잠시 뒤 기간을 다시 눌러 주세요.",
   hasPurchase: "이용 중인 이용권이 있습니다. 환불한 뒤 삭제해 주세요.",
 };
-const REASONS = { welcome: "가입 환영", daily: "오늘의 믹스", ad: "광고 시청", purchase: "결제 충전", refund: "환불 회수", admin: "운영자 지급", freePlay: "무료 판", passPlay: "이용권 판", play: "연습 한 판", theme: "테마 구매", pass: "이용권 시작" };
+const REASONS = { welcome: "가입 환영", daily: "오늘의 믹스", ad: "광고 시청", purchase: "결제 충전", refund: "환불 회수", admin: "운영자 지급", freePlay: "무료 판", passPlay: "이용권 판", play: "연습 한 판", theme: "테마 구매", pass: "이용권 시작", skin: "스킨 구매" };
 const PRODUCTS = ${JSON.stringify(PRODUCT_NAMES)};
 const STATUS = { paid: "결제 완료", refunded: "환불 완료", pending: "환불 확인 필요" };
 const num = (n) => Number(n).toLocaleString("ko-KR");

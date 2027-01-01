@@ -334,3 +334,39 @@ test("3D dealing: leaving while the table is still loading costs nothing, and th
   await page.waitForTimeout(1500);
   await expect(page.getByRole("link", { name: /크레딧 상점: 2 크레딧/ })).toBeVisible();
 });
+
+test("skins: what is bought is put on and taken off; the table is previewed before buying", async ({ page }) => {
+  test.skip(!CREDITS || process.env.NEXT_PUBLIC_SKINS_ENABLED !== "1", "skins are off");
+  await page.addInitScript(() => {
+    const entries = [
+      { reason: "skin", ref: "dm_e2e_1@midnight-set", kind: "paid", delta: 135, at: "2026-12-20T00:00:00.000Z" },
+      { reason: "skin", ref: "dm_e2e_2@royal-fox", kind: "paid", delta: 30, at: "2026-12-20T00:00:00.000Z" },
+      { reason: "refund", ref: "dm_e2e_2:0", kind: "paid", delta: -30, at: "2026-12-21T00:00:00.000Z" },
+    ];
+    if (!localStorage.getItem("mixgame-credits")) localStorage.setItem("mixgame-credits", JSON.stringify({ state: { entries, accountId: null, token: null }, version: 2 }));
+  });
+  await page.goto("/store/");
+  const skins = page.getByRole("region", { name: "스킨", exact: true });
+  const html = page.locator("html");
+  // Bought as a set: nothing of it is for sale any more. The refunded fox is.
+  await expect(skins.getByRole("button", { name: /미드나이트 .*사기/ })).toHaveCount(0);
+  await expect(skins.getByRole("button", { name: "여우 딜러 1,900원에 사기" })).toBeDisabled();
+  await expect(skins.getByRole("button", { name: "로열 세트 7,900원에 사기" })).toBeDisabled();
+
+  await skins.getByRole("button", { name: "로열 테이블 미리 보기" }).click();
+  await expect(html).toHaveAttribute("data-theme", "royal-table");
+  await skins.getByRole("button", { name: "로열 테이블 그만 보기" }).click();
+  await expect(html).not.toHaveAttribute("data-theme", /./);
+
+  for (const name of ["미드나이트 카드", "미드나이트 테이블", "부엉이 딜러"]) await skins.getByRole("button", { name: `${name} 사용` }).click();
+  await expect(html).toHaveAttribute("data-theme", "midnight-table");
+  await expect(html).toHaveAttribute("data-cards", "midnight-card");
+  await page.goto("/stats/");
+  await expect(page.locator('[data-avatar="midnight-owl"]')).toBeVisible();
+  await page.goto("/store/");
+  await skins.getByRole("button", { name: "미드나이트 카드 벗기" }).click();
+  await expect(html).not.toHaveAttribute("data-cards", /./);
+
+  await page.goto("/terms/");
+  await expect(page.getByText("쓴 크레딧 1개에 39원을 뺀 금액", { exact: false })).toBeVisible();
+});

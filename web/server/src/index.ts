@@ -4,7 +4,7 @@
  * code the app runs. plan/adr/0005-credits-server.md has the design, server/README.md the setup.
  */
 import { productById } from "../../src/credits/catalog";
-import { earn, koreaToday, replay, spend, type Entry, type LedgerResult } from "../../src/credits/ledger";
+import { earn, koreaToday, ownsAll, replay, spend, type Entry, type LedgerResult } from "../../src/credits/ledger";
 import { admin } from "./admin";
 import { adminPage } from "./adminPage";
 import { bearer, body, error, json, str } from "./http";
@@ -224,6 +224,8 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     const product = productById(b.productId);
     if (!product) return error("badProduct");
     if (!payments.portone) return error("providerOff", 503);
+    // Paying twice for the same skin would give nothing but its credits.
+    if (ownsAll(await entries(), product.id)) return error("owned", 409);
     const orderId = `dm_${randomId(18)}`;
     await store.createOrder({ orderId, accountId, productId: product.id, credits: product.credits, amount: product.price, provider: "portone" }, at);
     return json({ orderId, amount: product.price, credits: product.credits, productId: product.id }, 201);
@@ -248,7 +250,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     // A card app may come back in another browser. The credits went to whoever ordered: say so
     // without showing their account.
     if (order.accountId !== accountId) return json({ elsewhere: true });
-    return json({ credits: order.credits, entries: await entries() });
+    return json({ credits: order.credits, productId: order.productId, entries: await entries() });
   }
 
   return error("notFound", 404);

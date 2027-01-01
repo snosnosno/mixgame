@@ -105,6 +105,24 @@
   --color-felt-600: #74243b;
   --color-felt-500: #94304d;
 }
+[data-theme="midnight-table"] {
+  --color-felt-950: #0a0719;
+  --color-felt-900: #120d2b;
+  --color-felt-850: #19123a;
+  --color-felt-800: #21184b;
+  --color-felt-700: #2f2366;
+  --color-felt-600: #443488;
+  --color-felt-500: #5d4ab0;
+}
+[data-theme="royal-table"] {
+  --color-felt-950: #08080a;
+  --color-felt-900: #101114;
+  --color-felt-850: #17181c;
+  --color-felt-800: #1f2025;
+  --color-felt-700: #2c2e34;
+  --color-felt-600: #3d3f47;
+  --color-felt-500: #54565f;
+}
 
 /* First question of a game: what can be tapped glows twice. */
 [data-first] [data-tap] {

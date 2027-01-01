@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { replay, type Entry } from "../../src/credits/ledger";
+import { ownedSkins, replay, type Entry } from "../../src/credits/ledger";
 import { koreaToday } from "../../src/credits/ledger";
 import { handle, keepSupabaseAwake, type Env } from "./index";
 import type { D1Like, D1Statement } from "./store";
@@ -536,6 +536,62 @@ describe("members (ADR-0008)", () => {
     expect((found.json.account as { id: string }).id).toBe(m.id);
     expect((await call("POST", "/v1/admin/delete-account", { admin: true, body: { accountId: m.id } })).json).toEqual({ ok: true });
     expect((await call("GET", "/v1/state", { token: m.token })).status).toBe(401);
+  });
+});
+
+describe("skins", () => {
+  const state = (token: string) => call("GET", "/v1/state", { token });
+  const owned = async (token: string) => [...ownedSkins((await state(token)).json.entries as Entry[])];
+
+  it("a paid skin comes with its credits and says which product it was; the same one is not sold twice", async () => {
+    const a = await newMember();
+    const made = await order(a.token, { productId: "midnight-card" });
+    expect(made.json).toMatchObject({ amount: 2900, credits: 45 });
+    const orderId = made.json.orderId as string;
+    expect(await owned(a.token)).toEqual([]);
+    pay(orderId, { total: 2900 });
+    for (let i = 0; i < 2; i++) {
+      expect((await confirm(a.token, orderId)).json).toMatchObject({ credits: 45, productId: "midnight-card" });
+      await webhook(orderId);
+    }
+    expect(balance(await state(a.token))).toMatchObject({ free: 0, paid: 45 });
+    expect(await owned(a.token)).toEqual(["midnight-card"]);
+    expect(await order(a.token, { productId: "midnight-card" })).toMatchObject({ status: 409, json: { error: "owned" } });
+    expect((await order(a.token, { productId: "midnight-set" })).status).toBe(201);
+    expect((await order(a.token, { productId: "royal-card" })).status).toBe(201);
+  });
+
+  it("refund: less 39 won a used credit; the skin and the credits left go, and it can be bought again", async () => {
+    const a = await buyer("midnight-card", 2900);
+    await plays(a.token, 8); // three free ones, then five credits
+    expect((await refund(a.orderId)).json).toEqual({ credits: 40, amount: 2900 - 5 * 39 });
+    expect((await a.state()).total).toBe(0);
+    expect(await owned(a.token)).toEqual([]);
+    expect((await refund(a.orderId)).status).toBe(404);
+    expect((await order(a.token, { productId: "midnight-card" })).status).toBe(201);
+  });
+
+  it("refund with every credit used still takes the skin; a refusal gives it back", async () => {
+    const a = await buyer("royal-fox", 1900);
+    await plays(a.token, 33);
+    respond = (url) => (url.endsWith("/cancel") ? Response.json({ type: "FORBIDDEN" }, { status: 403 }) : portone(url));
+    expect((await refund(a.orderId)).json.error).toBe("cancelFailed");
+    expect(await owned(a.token)).toEqual(["royal-fox"]);
+    respond = portone;
+    expect((await refund(a.orderId)).json).toEqual({ credits: 0, amount: 1900 - 30 * 39 });
+    expect(await owned(a.token)).toEqual([]);
+  });
+
+  it("after 7 days nothing is refunded here; a cancel at PortOne still takes everything back", async () => {
+    const a = await buyer("royal-set", 7900);
+    now = new Date(now.getTime() + 8 * 86_400_000);
+    expect((await refund(a.orderId)).json.error).toBe("nothingToRefund");
+    giveBack(a.orderId, 7900);
+    await webhook(a.orderId);
+    // The token of the first day has run out: read the ledger as the operator does.
+    const { entries } = (await call("POST", "/v1/admin/account", { admin: true, body: { q: a.orderId } })).json as { entries: Entry[] };
+    expect(ownedSkins(entries).size).toBe(0);
+    expect(replay(entries).total).toBe(0);
   });
 });
 

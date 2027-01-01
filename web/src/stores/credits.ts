@@ -3,8 +3,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { localDateString } from "@/drills/daily/daily";
-import { PRODUCTS, type ThemeId } from "@/credits/catalog";
-import { accessFor, boughtTheme, earn as earnLocal, freePlaysLeft, koreaToday, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
+import { isAvatarId, isCardSkinId, isTableSkinId, PRODUCTS, SKINS, type AvatarId, type CardSkinId, type SkinId, type ThemeId } from "@/credits/catalog";
+import { accessFor, earn as earnLocal, freePlaysLeft, koreaToday, ownedSkins, ownsTheme, replay, sanitizeEntries, spend as spendLocal, type Access, type CreditState, type Entry, type LedgerError } from "@/credits/ledger";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import type { PayMethod } from "@/credits/payMethods";
 import { api, ApiError, isCancelMessage, openPayment, PaymentStopped, remoteMode, type Buyer } from "@/credits/client";
@@ -37,7 +37,7 @@ interface CreditsStore {
   /** `detail`: the payment window's own words when it stopped. */
   buy: (productId: string, orderName: string, buyer: Buyer, method: PayMethod, onOpen: () => void) => Promise<CreditResult & { detail?: string }>;
   /** Asks the server whether an order was paid. "waiting": no clear answer yet, asking again is safe. */
-  confirm: (orderId: string) => Promise<CreditResult & { credits?: number }>;
+  confirm: (orderId: string) => Promise<CreditResult & { credits?: number; productId?: string }>;
   /** Moves this device to another account with its recovery code (remote mode). */
   restore: (token: string) => Promise<CreditResult>;
   /** After a Supabase login or sign-up: this device's account becomes the member's (or the member's own is used). */
@@ -178,7 +178,7 @@ export const useCredits = create<CreditsStore>()(
               const r = await api.confirm(token, orderId);
               if (r.elsewhere) return { ok: false, error: "elsewhere" };
               set({ entries: r.entries, online: true });
-              return { ok: true, credits: r.credits };
+              return { ok: true, credits: r.credits, productId: r.productId };
             } catch (e) {
               last = fail(e);
               // A clear answer. Without one the same request is sent again: the server counts it once.
@@ -295,7 +295,7 @@ export function useAdFree(): boolean {
 /** The theme on screen: the picked one, while this account owns it (another account on this device may not). */
 export function useActiveTheme(): ThemeId | null {
   const picked = useSettings((s) => s.theme);
-  const owned = useCredits((s) => picked !== null && boughtTheme(s.entries, picked));
+  const owned = useCredits((s) => picked !== null && ownsTheme(s.entries, picked));
   return CREDITS_ENABLED && owned ? picked : null;
 }
 
@@ -303,6 +303,42 @@ export function useActiveTheme(): ThemeId | null {
 export function paintTheme(id: ThemeId | null) {
   if (id) document.documentElement.dataset.theme = id;
   else delete document.documentElement.dataset.theme;
+}
+
+/** The card back in use: the picked one, while this account owns it. */
+export function useActiveCard(): CardSkinId | null {
+  const picked = useSettings((s) => s.cardSkin);
+  const owned = useCredits((s) => picked !== null && ownedSkins(s.entries).has(picked));
+  return CREDITS_ENABLED && owned ? picked : null;
+}
+
+/** The avatar in use: the picked one, while this account owns it. */
+export function useActiveAvatar(): AvatarId | null {
+  const picked = useSettings((s) => s.avatar);
+  const owned = useCredits((s) => picked !== null && ownedSkins(s.entries).has(picked));
+  return CREDITS_ENABLED && owned ? picked : null;
+}
+
+/** Tells the 3D tables which card back to draw (dealing/textures.ts cardSkin); null is the default one. */
+export function paintCards(id: CardSkinId | null) {
+  if (id) document.documentElement.dataset.cards = id;
+  else delete document.documentElement.dataset.cards;
+}
+
+/** Puts skins on. */
+export function wear(ids: readonly SkinId[]) {
+  const { setTheme, setCardSkin, setAvatar } = useSettings.getState();
+  for (const id of ids) {
+    if (isTableSkinId(id)) setTheme(id);
+    else if (isCardSkinId(id)) setCardSkin(id);
+    else if (isAvatarId(id)) setAvatar(id);
+  }
+}
+
+/** Takes a skin off: back to the default of its place. */
+export function takeOff(id: SkinId) {
+  const { setTheme, setCardSkin, setAvatar } = useSettings.getState();
+  ({ table: () => setTheme(null), card: () => setCardSkin(null), avatar: () => setAvatar(null) })[SKINS.find((s) => s.id === id)!.slot]();
 }
 
 /** Earns one source and returns the credits it added (0 when capped, already earned or offline). */
