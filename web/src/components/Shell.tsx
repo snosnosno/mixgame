@@ -9,7 +9,7 @@ import { useHydrated } from "@/lib/useHydrated";
 import type { MessageKey } from "@/i18n/messages";
 import { streakHeat } from "@/stores/progress";
 import { TabBar, TopMenu, type Tab } from "./TabBar";
-import { IconBack, IconClose, IconGear, IconGlobe, IconSoundOff, IconSoundOn } from "./Icons";
+import { IconBack, IconChevron, IconClose, IconGear, IconGlobe, IconSoundOff, IconSoundOn } from "./Icons";
 import { Fold } from "./Fold";
 import { Steps } from "./FirstHint";
 
@@ -291,16 +291,16 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
   const { t } = useI18n();
   const options = Array.from({ length: max - min + 1 }, (_, i) => min + i);
   return (
-    <fieldset className="flex flex-col items-center gap-2.5">
-      <legend className="eyebrow mb-2.5 text-center">{t("playerCount")}</legend>
-      <div className={`flex rounded-2xl border border-white/10 bg-felt-950/50 p-1 ${options.length > 6 ? "gap-0.5" : "gap-1"}`}>
+    <fieldset className="w-full min-w-0">
+      <legend className="mb-2 text-sm font-bold text-white/80">{t("playerCount")}</legend>
+      <div className="flex gap-0.5 rounded-xl border border-white/10 bg-felt-950/50 p-1">
         {options.map((n) => (
           <button
             key={n}
             type="button"
             onClick={() => onChange(n)}
             aria-pressed={value === n}
-            className={`tabular h-11 rounded-xl text-lg font-bold transition ${options.length > 6 ? "w-10" : "w-12"} ${
+            className={`tabular h-11 min-w-0 flex-1 rounded-lg text-lg font-bold transition ${
               value === n ? "bg-gold-400/15 text-gold-200 ring-1 ring-inset ring-gold-400/60" : "text-white/70 hover:bg-white/10 hover:text-white"
             }`}
           >
@@ -312,31 +312,40 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
   );
 }
 
-/** Blind level for drills that offer one: random (a level drawn per question) or one level, in a dropdown. */
+/** One choice of a start screen out of a list: what it is on the left, the list on the right. */
+export function SelectRow({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: readonly { value: string; name: string }[] }) {
+  return (
+    <label className="flex w-full items-center justify-between gap-3">
+      <span className="shrink-0 text-sm font-bold text-white/80">{label}</span>
+      <span className="relative w-52 min-w-0">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="tabular h-11 w-full appearance-none truncate rounded-xl border border-white/15 bg-felt-950/60 pl-3.5 pr-9 text-base font-bold text-ivory outline-none transition hover:border-gold-400/50 focus-visible:border-gold-400 focus-visible:ring-2 focus-visible:ring-gold-400/30"
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value} className="bg-felt-950 text-ivory">
+              {o.name}
+            </option>
+          ))}
+        </select>
+        <IconChevron className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rotate-90 text-gold-300" />
+      </span>
+    </label>
+  );
+}
+
+/** Blind level for drills that offer one: random (a level drawn per question) or one level. */
 export function BlindPicker({ levels, value, onChange }: { levels: readonly { small: number; big: number }[]; value: number | null; onChange: (big: number | null) => void }) {
   const { t } = useI18n();
   const fmt = (n: number) => n.toLocaleString("en-US");
   return (
-    <label className="flex flex-col items-center gap-2.5">
-      <span className="eyebrow">{t("blindLevel")}</span>
-      <span className="relative">
-        <select
-          value={value ?? ""}
-          onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
-          className="tabular h-11 min-w-48 appearance-none rounded-2xl border border-white/15 bg-felt-950/60 pl-4 pr-10 text-center text-[17px] font-bold text-ivory outline-none transition hover:border-gold-400/50 focus-visible:border-gold-400 focus-visible:ring-2 focus-visible:ring-gold-400/30"
-        >
-          <option value="" className="bg-felt-950 text-ivory">{t("blindRandom")}</option>
-          {levels.map((b) => (
-            <option key={b.big} value={b.big} className="bg-felt-950 text-ivory">
-              {fmt(b.small)} / {fmt(b.big)}
-            </option>
-          ))}
-        </select>
-        <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-300" fill="currentColor">
-          <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" />
-        </svg>
-      </span>
-    </label>
+    <SelectRow
+      label={t("blindLevel")}
+      value={value === null ? "" : String(value)}
+      onChange={(v) => onChange(v === "" ? null : Number(v))}
+      options={[{ value: "", name: t("blindRandom") }, ...levels.map((b) => ({ value: String(b.big), name: `${fmt(b.small)} / ${fmt(b.big)}` }))]}
+    />
   );
 }
 
@@ -362,29 +371,30 @@ export function StartScreen({
   const { t } = useI18n();
   const hydrated = useHydrated();
   return (
-    <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col items-center gap-5 text-center [@media(max-height:760px)]:mt-0 [@media(max-height:760px)]:gap-4">
-      <div className="flex flex-col items-center gap-3">
-        {/* On a small phone its room goes to the start button. */}
-        <div className="flex [@media(max-height:760px)]:hidden h-16 w-16 items-center justify-center rounded-2xl bg-gold-400/12 text-gold-300">
-          {icon}
-        </div>
-        <h2 className="text-2xl font-extrabold tracking-tight">{title}</h2>
-      </div>
-      {/* A choice made before the page listens would be lost, and another round than the picked one started. */}
-      <fieldset disabled={!hydrated} className="contents">
-        {children}
-        {highScore !== undefined && (
-          <div className="flex items-center gap-2 rounded-full border border-gold-400/25 bg-felt-950/40 px-4 py-1.5">
-            <span className="eyebrow">{t("highScore")}</span>
-            <span className="tabular text-lg font-extrabold text-gold-300">{highScore}</span>
+    <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3 [@media(max-height:760px)]:mt-0">
+      <div className="panel flex flex-col gap-4 p-4 sm:p-5">
+        <div className="flex items-center gap-3">
+          <span className="icon-box h-12 w-12">{icon}</span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-balance text-xl font-extrabold leading-tight tracking-tight">{title}</h2>
+            {highScore !== undefined && (
+              <p className="mt-0.5 flex items-baseline gap-1.5 text-sm text-white/70">
+                <span>{t("highScore")}</span>
+                <b className="tabular text-base font-extrabold text-gold-300">{highScore}</b>
+              </p>
+            )}
           </div>
-        )}
-        <div className="flex w-full flex-col gap-2.5 sm:flex-row-reverse sm:justify-center">{actions}</div>
-      </fieldset>
+        </div>
+        {/* A choice made before the page listens would be lost, and another round than the picked one started. */}
+        <fieldset disabled={!hydrated} className="contents">
+          {children}
+          {actions}
+        </fieldset>
+      </div>
       <div className="w-full text-left">
         <Fold title={t("howTo")}>
           <Steps steps={steps} />
-          <p className="break-keep text-[13px] leading-relaxed text-white/75">{note}</p>
+          <p className="text-[13px] leading-relaxed text-white/75">{note}</p>
         </Fold>
       </div>
     </div>

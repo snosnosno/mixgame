@@ -24,7 +24,7 @@ import { useStartNow } from "../credits/useStartNow";
 import { FirstHint } from "../FirstHint";
 import { IconDealing, IconPlay } from "../Icons";
 import { progressNow, type Rewards } from "../Progress";
-import { Modal, PageShell, PlayerCountPicker, StartScreen } from "../Shell";
+import { Modal, PageShell, PlayerCountPicker, SelectRow, StartScreen } from "../Shell";
 import { ChipDrill, ChipResult } from "./ChipDrill";
 import { DealingTable } from "./DealingTable";
 import { ResumeCard } from "../ResumeCard";
@@ -38,8 +38,6 @@ const MAX_PLAYERS = 8;
 /** Hands looked through for the wanted kind before other players sit down. */
 const ON_TRIES = 600;
 const seatsFor = (game: Dealt) => Math.min(MAX_PLAYERS, getVariant(game).maxPlayers);
-const SELECT = "h-11 min-w-48 rounded-2xl border border-white/15 bg-felt-950/60 px-4 text-center text-[17px] font-bold text-ivory transition hover:border-gold-400/50 focus-visible:outline-2 focus-visible:outline-gold-300";
-
 /** Asked once: every 3D canvas made for the question would count against the browser's limit. */
 let webgl: boolean | undefined;
 
@@ -241,13 +239,13 @@ export function DealingPractice() {
       {phase === "start" && gate === "locked" && !auto && <LockGate />}
       {phase === "start" && gate === "open" && !auto && (
         <StartScreen
-          icon={<IconDealing className="h-9 w-9" />}
+          icon={<IconDealing className="h-7 w-7" />}
           title={t("dealing")}
           steps={steps}
           note={note}
           actions={
             <div className="flex w-full flex-col items-center gap-1.5">
-              <button type="button" className="btn-primary w-full text-lg sm:w-auto sm:min-w-44" disabled={busy} onClick={() => void deal()}>
+              <button type="button" className="btn-primary w-full text-lg" disabled={busy} onClick={() => void deal()}>
                 <IconPlay className="h-4 w-4" /> {t("startGame")}
               </button>
               <PlayCost today={creditDay} />
@@ -260,30 +258,10 @@ export function DealingPractice() {
           }
         >
           {/* The hand being started keeps the setup it was started with. */}
-          <fieldset disabled={busy} className="flex flex-col items-center gap-5">
-            {kind !== "chips" && DEALT.length > 1 && (
-              <label className="flex flex-col items-center gap-2.5">
-                <span className="eyebrow">{t("dealGame")}</span>
-                <select value={game} onChange={(e) => play(e.target.value as Dealt)} className={SELECT}>
-                  {DEALT.map((id) => (
-                    <option key={id} value={id} className="bg-felt-950 text-ivory">
-                      {getVariant(id).name[lang]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+          <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
+            {kind !== "chips" && DEALT.length > 1 && <SelectRow label={t("dealGame")} value={game} onChange={(v) => play(v as Dealt)} options={DEALT.map((id) => ({ value: id, name: getVariant(id).name[lang] }))} />}
+            <SelectRow label={t("dealKind")} value={kind} onChange={(v) => setKind(v as Kind)} options={kinds.map((k) => ({ value: k, name: t(`dealKind_${k}`) }))} />
             {kind !== "chips" && <PlayerCountPicker value={players} onChange={seat} max={seatsFor(game)} />}
-            <label className="flex flex-col items-center gap-2.5">
-              <span className="eyebrow">{t("dealKind")}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={SELECT}>
-                {kinds.map((k) => (
-                  <option key={k} value={k} className="bg-felt-950 text-ivory">
-                    {t(`dealKind_${k}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
             {kind !== "chips" && <RealSwitch />}
           </fieldset>
         </StartScreen>
