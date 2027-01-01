@@ -1,7 +1,7 @@
 import type { AvatarId } from "@/credits/catalog";
 import { skinArt } from "./skinArt";
 
-const RING: Record<AvatarId, string> = { "midnight-owl": "#b9aef0", "royal-fox": "#e9c873" };
+const RING: Record<AvatarId, string> = { "midnight-owl": "#b9aef0", "royal-fox": "#e9c873", "dancheong-tiger": "#e0a93e", "neon-cat": "#3fe0f0", "blossom-rabbit": "#f2b8c6", "ocean-penguin": "#e3c272" };
 
 /** The player's picture. Decorative: the rank beside it says who it is. */
 export function Avatar({ id, className = "" }: { id: AvatarId; className?: string }) {

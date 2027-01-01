@@ -389,18 +389,20 @@ test("skins: a running pass is put on, extended and taken off; an ended one is f
   await page.goto("/store/");
   const skins = page.getByRole("region", { name: "스킨", exact: true });
   const html = page.locator("html");
-  await expect(skins.getByRole("button", { name: "미드나이트 칩 7일권 1,500원에 연장" })).toBeDisabled();
+  await expect(skins.getByRole("button", { name: "미드나이트 칩 7일권 3,900원에 연장" })).toBeDisabled();
+  await skins.getByRole("button", { name: "로열", exact: true }).click();
   // Its day is over: not to be worn, for sale again.
   await expect(skins.getByRole("button", { name: "여우 딜러 사용" })).toHaveCount(0);
-  await expect(skins.getByRole("button", { name: "여우 딜러 7일권 1,500원에 사기" })).toBeDisabled();
+  await expect(skins.getByRole("button", { name: "여우 딜러 7일권 3,900원에 사기" })).toBeDisabled();
   await skins.getByRole("button", { name: "30일권", exact: true }).click();
-  await expect(skins.getByRole("button", { name: "로열 세트 30일권 11,900원에 사기" })).toBeDisabled();
+  await expect(skins.getByRole("button", { name: "로열 세트 30일권 29,900원에 사기" })).toBeDisabled();
 
   await skins.getByRole("button", { name: "로열 테이블 미리 보기" }).click();
   await expect(html).toHaveAttribute("data-theme", "royal-table");
   await skins.getByRole("button", { name: "로열 테이블 그만 보기" }).click();
   await expect(html).not.toHaveAttribute("data-theme", /./);
 
+  await skins.getByRole("button", { name: "미드나이트", exact: true }).click();
   for (const name of ["미드나이트 카드", "미드나이트 테이블", "미드나이트 칩", "부엉이 딜러"]) await skins.getByRole("button", { name: `${name} 사용` }).click();
   await expect(html).toHaveAttribute("data-theme", "midnight-table");
   await expect(html).toHaveAttribute("data-cards", "midnight-card");

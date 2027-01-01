@@ -21,8 +21,24 @@ export const SKINS = [
   { id: "royal-table", slot: "table", series: "royal" },
   { id: "royal-chip", slot: "chip", series: "royal" },
   { id: "royal-fox", slot: "avatar", series: "royal" },
+  { id: "dancheong-card", slot: "card", series: "dancheong" },
+  { id: "dancheong-table", slot: "table", series: "dancheong" },
+  { id: "dancheong-chip", slot: "chip", series: "dancheong" },
+  { id: "dancheong-tiger", slot: "avatar", series: "dancheong" },
+  { id: "neon-card", slot: "card", series: "neon" },
+  { id: "neon-table", slot: "table", series: "neon" },
+  { id: "neon-chip", slot: "chip", series: "neon" },
+  { id: "neon-cat", slot: "avatar", series: "neon" },
+  { id: "blossom-card", slot: "card", series: "blossom" },
+  { id: "blossom-table", slot: "table", series: "blossom" },
+  { id: "blossom-chip", slot: "chip", series: "blossom" },
+  { id: "blossom-rabbit", slot: "avatar", series: "blossom" },
+  { id: "ocean-card", slot: "card", series: "ocean" },
+  { id: "ocean-table", slot: "table", series: "ocean" },
+  { id: "ocean-chip", slot: "chip", series: "ocean" },
+  { id: "ocean-penguin", slot: "avatar", series: "ocean" },
 ] as const satisfies readonly { id: string; slot: SkinSlot; series: string }[];
-export const SKIN_SERIES = ["midnight", "royal"] as const;
+export const SKIN_SERIES = ["midnight", "royal", "dancheong", "neon", "blossom", "ocean"] as const;
 export type SkinId = (typeof SKINS)[number]["id"];
 export type CardSkinId = Extract<(typeof SKINS)[number], { slot: "card" }>["id"];
 export type TableSkinId = Extract<(typeof SKINS)[number], { slot: "table" }>["id"];
@@ -53,12 +69,13 @@ export interface SkinProduct {
  * A credit always costs clearly more this way than in a credit pack, and the more so the shorter the pass:
  * buying short passes over and over is no cheap way to credits (ledger.test.ts holds these to it).
  */
+// The 1-day prices are the owner's (2027-01-01); the longer ones follow from them.
 const SKIN_PRICES: Record<SkinSlot | "set", Record<SkinDays, { price: number; credits: number }>> = {
-  avatar: { 1: { price: 500, credits: 5 }, 7: { price: 1500, credits: 15 }, 30: { price: 2900, credits: 35 } },
-  chip: { 1: { price: 500, credits: 5 }, 7: { price: 1500, credits: 15 }, 30: { price: 2900, credits: 35 } },
-  card: { 1: { price: 700, credits: 7 }, 7: { price: 1900, credits: 20 }, 30: { price: 3900, credits: 50 } },
-  table: { 1: { price: 900, credits: 8 }, 7: { price: 2900, credits: 30 }, 30: { price: 5900, credits: 70 } },
-  set: { 1: { price: 1900, credits: 25 }, 7: { price: 5900, credits: 80 }, 30: { price: 11900, credits: 190 } },
+  avatar: { 1: { price: 1500, credits: 15 }, 7: { price: 3900, credits: 40 }, 30: { price: 7900, credits: 90 } },
+  chip: { 1: { price: 1500, credits: 15 }, 7: { price: 3900, credits: 40 }, 30: { price: 7900, credits: 90 } },
+  card: { 1: { price: 1900, credits: 20 }, 7: { price: 4900, credits: 55 }, 30: { price: 9900, credits: 120 } },
+  table: { 1: { price: 2900, credits: 30 }, 7: { price: 6900, credits: 75 }, 30: { price: 13900, credits: 170 } },
+  set: { 1: { price: 5900, credits: 80 }, 7: { price: 13900, credits: 210 }, 30: { price: 29900, credits: 470 } },
 };
 const passesOf = (item: SkinItem, slot: SkinSlot | "set", skins: readonly SkinId[]) => SKIN_DAYS.map((days): SkinProduct => ({ id: `${item}-${days}`, kind: "skin", item, days, skins, ...SKIN_PRICES[slot][days] }));
 export const SKIN_PRODUCTS: readonly SkinProduct[] = SKIN_SERIES.flatMap((series) => {

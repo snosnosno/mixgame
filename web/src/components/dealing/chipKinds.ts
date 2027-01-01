@@ -14,7 +14,7 @@ export const CHIP_KINDS = [
 ] as const;
 
 /** The edge spots and the print of a chip skin. */
-const SKIN_METAL: Record<ChipSkinId, string> = { "midnight-chip": "#dcd9f5", "royal-chip": "#e9c873" };
+const SKIN_METAL: Record<ChipSkinId, string> = { "midnight-chip": "#dcd9f5", "royal-chip": "#e9c873", "dancheong-chip": "#e8b04a", "neon-chip": "#4fe3f2", "blossom-chip": "#f8d3dc", "ocean-chip": "#e8cd86" };
 
 export const chipShape = () => new CylinderGeometry(CHIP.r, CHIP.r, CHIP.h * 0.97, 32);
 

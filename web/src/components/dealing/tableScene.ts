@@ -39,7 +39,7 @@ export abstract class TableScene {
   protected readonly scene = new Scene();
   protected readonly camera = newCamera();
   protected readonly ray = new Raycaster();
-  protected readonly back = cardMaterial(cardBack());
+  protected readonly back = cardMaterial(cardBack(() => this.wake()));
   protected readonly faces: Faces;
   protected readonly deck = buildDeck();
   protected readonly deckTop: Card3D;
@@ -125,7 +125,7 @@ export abstract class TableScene {
       this.layout = this.layFor(tall);
       this.scene.remove(this.furniture);
       dispose(this.furniture);
-      this.furniture = new Group().add(buildTable(this.layout), buildLights(this.layout), (this.button = buildButton(this.layout, this.state.button)));
+      this.furniture = new Group().add(buildTable(this.layout, () => this.wake()), buildLights(this.layout), (this.button = buildButton(this.layout, this.state.button)));
       this.button.visible = !this.layout.stud;
       this.work?.place(this.layout);
       this.bet?.place(this.layout);

@@ -1,6 +1,7 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
-import { isCardSkinId, isChipSkinId, isThemeId, type CardSkinId, type ChipSkinId, type ThemeId } from "@/credits/catalog";
+import { isCardSkinId, isChipSkinId, isTableSkinId, isThemeId, type CardSkinId, type ChipSkinId, type ThemeId } from "@/credits/catalog";
 import { CARD, JUMBO } from "@/dealing/layout";
+import { feltArt, picture, skinArt } from "../skinArt";
 import { drawCardBack, stock } from "./cardBackArt";
 import { parseCard, rankLabel, type Suit } from "@/poker/core/cards";
 
@@ -78,8 +79,21 @@ export const jumboFace = (code: string): Texture =>
     suit(w * 0.46, h * 0.46, w * 0.48);
   });
 
-/** The back in the card skin picked (`paintCards`), or the casino one. */
-export const cardBack = (): Texture => colour(CW, CH, (g, w, h) => drawCardBack(g, w, h, cardSkin()));
+/** Draws on a texture's own canvas again, and shows it. */
+function redraw(t: CanvasTexture, draw: Draw, shown: () => void) {
+  const el = t.image as HTMLCanvasElement;
+  draw(el.getContext("2d")!, el.width, el.height);
+  t.needsUpdate = true;
+  shown();
+}
+
+/** The back in the card skin picked (`paintCards`), or the casino one. `shown`: a skin's picture has come later. */
+export function cardBack(shown: () => void): Texture {
+  const skin = cardSkin();
+  const draw = (img: HTMLImageElement | null): Draw => (g, w, h) => drawCardBack(g, w, h, skin, img);
+  const t: CanvasTexture = colour(CW, CH, draw(skin && picture(skinArt(skin), (img) => redraw(t, draw(img), shown))));
+  return t;
+}
 export function cardSkin(): CardSkinId | null {
   const id = document.documentElement.dataset.cards;
   return isCardSkinId(id) ? id : null;
@@ -106,6 +120,10 @@ const CLOTH: Record<ThemeId | "felt", { light: string; dark: string; frame: stri
   burgundy: { light: "#7a2038", dark: "#501222", frame: "#5e1729", sheen: "#b0566e", desk: "#6a1c31" },
   "midnight-table": { light: "#3b2a78", dark: "#150f38", frame: "#241a55", sheen: "#8a78d8", desk: "#2c205f" },
   "royal-table": { light: "#2f3136", dark: "#101114", frame: "#1b1c20", sheen: "#8c8472", desk: "#24262a" },
+  "dancheong-table": { light: "#17614f", dark: "#082b26", frame: "#0f4439", sheen: "#5aa893", desk: "#145345" },
+  "neon-table": { light: "#23202f", dark: "#08070d", frame: "#14121d", sheen: "#5f7f9c", desk: "#1a1824" },
+  "blossom-table": { light: "#a8586c", dark: "#63293b", frame: "#803d50", sheen: "#e6aebb", desk: "#8d4659" },
+  "ocean-table": { light: "#125c70", dark: "#062a3a", frame: "#0c4152", sheen: "#5aa3b8", desk: "#104e61" },
 };
 /** The theme the page is painted in (`paintTheme`), also while one is only previewed. */
 export function clothTheme(): keyof typeof CLOTH {
@@ -114,12 +132,21 @@ export function clothTheme(): keyof typeof CLOTH {
 }
 export const clothColours = () => CLOTH[clothTheme()];
 
-/** Woven speed cloth with the betting line and the house name printed on. */
-export function felt(rx: number, rz: number, marks: readonly { x: number; z: number }[], size: { w: number; h: number }): Texture {
+/** Woven speed cloth with the betting line and the house name printed on, or a table skin's own picture (`shown`: it has come later). */
+export function felt(rx: number, rz: number, marks: readonly { x: number; z: number }[], size: { w: number; h: number }, shown: () => void): Texture {
   const cloth = clothColours();
+  const skin = clothTheme();
   const w = 2048;
   const h = Math.round((w * rz) / rx);
-  return colour(w, h, (g) => {
+  const print = (g: CanvasRenderingContext2D, img: HTMLImageElement) => {
+    // Within the betting line, in its own proportions.
+    const pw = Math.min(w * 0.46, (h * 0.4 * img.naturalWidth) / img.naturalHeight);
+    const ph = (pw * img.naturalHeight) / img.naturalWidth;
+    g.globalAlpha = 0.85;
+    g.drawImage(img, (w - pw) / 2, (h - ph) / 2, pw, ph);
+    g.globalAlpha = 1;
+  };
+  const t: CanvasTexture = colour(w, h, (g) => {
     const light = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.56);
     light.addColorStop(0, cloth.light);
     light.addColorStop(1, cloth.dark);
@@ -150,6 +177,11 @@ export function felt(rx: number, rz: number, marks: readonly { x: number; z: num
       g.fill();
       g.stroke();
     }
+    if (isTableSkinId(skin)) {
+      const img = picture(feltArt(skin), (late) => redraw(t, (again) => print(again, late), shown));
+      if (img) print(g, img);
+      return;
+    }
     g.fillStyle = "rgba(236,205,132,0.34)";
     g.textAlign = "center";
     g.textBaseline = "middle";
@@ -157,6 +189,7 @@ export function felt(rx: number, rz: number, marks: readonly { x: number; z: num
     g.font = `700 ${(w / (2 * rx)) * Math.min(3.1, rx * 0.047)}px Georgia, serif`;
     g.fillText("D E A L E R   M A S T E R", w / 2, h * 0.375);
   });
+  return t;
 }
 
 /** Height of the weave (felt) or the grain (leather), tiled. */
@@ -208,6 +241,10 @@ export function chipSkin(): ChipSkinId | null {
 const INLAY: Record<ChipSkinId, { ground: string; sign: string }> = {
   "midnight-chip": { ground: "#1a1240", sign: "M6 -16A16 16 0 1 0 15 7A13 13 0 1 1 6 -16Z" },
   "royal-chip": { ground: "#121317", sign: "M-17 12L-21 -10L-9 -1L0 -16L9 -1L21 -10L17 12Z" },
+  "dancheong-chip": { ground: "#0d4a3e", sign: "M0 -18C8 -8 8 4 0 12C-8 4 -8 -8 0 -18ZM-20 -8C-8 -6 -2 4 -1 13C-13 12 -20 4 -20 -8ZM20 -8C8 -6 2 4 1 13C13 12 20 4 20 -8Z" },
+  "neon-chip": { ground: "#0b0a12", sign: "M-17 -18L-7 -9H7L17 -18V4C17 18 -17 18 -17 4Z" },
+  "blossom-chip": { ground: "#8a4257", sign: "M0 -3C-9 -10 -6 -19 0 -15C6 -19 9 -10 0 -3C8 -11 18 -7 15 -1C19 5 9 8 0 -3C9 4 9 15 3 13C0 19 -5 10 0 -3C5 10 0 19 -3 13C-9 15 -9 4 0 -3C-9 8 -19 5 -15 -1C-18 -7 -8 -11 0 -3Z" },
+  "ocean-chip": { ground: "#0a3c4e", sign: "M0 -20L5 -5L20 0L5 5L0 20L-5 5L-20 0L-5 -5Z" },
 };
 
 /** Face of a chip, or of the dealer button when `label` is long. */
