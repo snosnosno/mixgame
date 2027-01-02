@@ -27,7 +27,9 @@ export interface SavedRound {
   answers: readonly SavedAnswer[];
   /** When it was played last (ms). */
   at: number;
-  /** An exam has none: its seed says it all. */
+  /** Today's mix: the time taken so far. */
+  ms?: number;
+  /** An exam and the mix have none: the seed says it all. */
   setup?: RoundSetup;
 }
 
@@ -48,7 +50,7 @@ export function unpack(text: string | null, now: number): SavedRound | null {
     const raw = JSON.parse(text ?? "null");
     if (raw?.v !== VERSION || typeof raw.seed !== "string" || typeof raw.at !== "number" || !(now - raw.at < KEPT_MS)) return null;
     if (!Array.isArray(raw.answers) || raw.answers.length > MOST_ANSWERS || !raw.answers.every((x: SavedAnswer) => typeof x?.right === "boolean")) return null;
-    const round: SavedRound = { seed: raw.seed, at: raw.at, answers: raw.answers.map(({ a, right }: SavedAnswer) => ({ a, right })) };
+    const round: SavedRound = { seed: raw.seed, at: raw.at, answers: raw.answers.map(({ a, right }: SavedAnswer) => ({ a, right })), ...(isCount(raw.ms, KEPT_MS) && { ms: raw.ms }) };
     if (raw.setup === undefined) return round;
     const s = raw.setup;
     if (!isCount(s?.players, 10) || !(s.bigBlind === null || isCount(s.bigBlind, 1e9)) || !isCount(s.remaining, 3600) || typeof s.untimed !== "boolean") return null;

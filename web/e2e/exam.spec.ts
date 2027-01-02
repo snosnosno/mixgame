@@ -9,7 +9,7 @@ test("mock exam: home → start → 20 questions → result, review and the same
   await page.goto("/challenge/");
   await page.getByRole("link", { name: /모의 시험/ }).click();
   await expect(page).toHaveURL(/\/exam\/$/);
-  await expect(page.getByRole("heading", { level: 2, name: "모의 시험" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "모의 시험" })).toBeVisible();
   await expect(page.getByText(/10종목, 20문제/)).toBeVisible();
 
   await page.getByRole("button", { name: "시작", exact: true }).click();

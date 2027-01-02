@@ -1,6 +1,8 @@
 "use client";
 
 import { fixedLimitType } from "@/drills/questionTypes";
+import { fixedLimitSlip } from "@/drills/amountSlip";
+import { SlipNote } from "./SlipNote";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -109,7 +111,7 @@ function Question({ q, done }: { q: FLQuestion; done: boolean }) {
 const answerText = (t: T, v: number | "cap" | null) => (v === null ? "-" : v === "cap" ? t("flCapShort") : formatAmount(v));
 
 /** Why: the unit for this round, the bets counted one by one, then the total or the cap. */
-export function FixedLimitExplain({ q }: { q: FLQuestion }) {
+export function FixedLimitExplain({ q, a }: { q: FLQuestion; a: FLAnswer }) {
   const { t } = useI18n();
   const big = q.unit === q.stakes.big && q.stakes.big !== q.stakes.small;
   const rule: MessageKey = q.family === "board" ? "flRuleBoard" : q.family === "stud" ? "flRuleStud" : q.rounds <= 2 ? "flRuleSingleDraw" : "flRuleDraw";
@@ -121,6 +123,7 @@ export function FixedLimitExplain({ q }: { q: FLQuestion }) {
   else why = fill(t("flWhyRaise"), { bet: q.currentBet, unit: q.unit, answer: q.answer, n: String(q.bets + 1) });
   return (
     <div className="space-y-3">
+      <SlipNote slip={fixedLimitSlip(q, a.value)} value={a.value} />
       <p className="font-semibold">{fill(t(big ? "flUnitBig" : "flUnitSmall"), { round: roundName(t, q), unit: q.unit, small: q.stakes.small })}</p>
       <p className="text-sm">{t(rule)}</p>
       <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("flCountTitle")}>
@@ -217,7 +220,7 @@ function Review({ q, a }: { spec: VariantSpec; q: FLQuestion; a: FLAnswer }) {
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <FixedLimitExplain q={q} />
+        <FixedLimitExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );

@@ -45,9 +45,9 @@ export function GameOverPanel({
         <div className="mt-1 text-sm text-white/60">{t("finalScore")}</div>
       </div>
       {isNewHigh && (
-        <p className="rounded-full border border-gold-400/50 bg-gold-400/15 px-4 py-1 text-sm font-bold text-gold-200">{t("newHighScore")}</p>
+        <p className="rounded-full bg-gold-400/15 px-4 py-1 text-sm font-bold text-gold-200">{t("newHighScore")}</p>
       )}
-      <dl className="grid w-full grid-cols-2 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3">
+      <dl className="grid w-full grid-cols-2 divide-x divide-white/10 rounded-2xl bg-felt-950/40 py-3">
         <div>
           <dt className="eyebrow">{t("accuracy")}</dt>
           <dd className="tabular mt-1 text-2xl font-extrabold">{accuracy}%</dd>

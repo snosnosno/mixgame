@@ -21,7 +21,7 @@ export function DailyCard() {
   return (
     <Link
       href="/daily/"
-      className="tile-gold group block p-4 sm:p-5"
+      className="tile-gold group block p-4"
     >
       <span className="flex items-start gap-3">
         <span className="icon-box h-11 w-11">
@@ -41,7 +41,6 @@ export function DailyCard() {
           </span>
           <span className="text-[13px] text-white/75">{t("dailyTagline")}</span>
         </span>
-        <IconChevron className="mt-3 h-5 w-5 shrink-0 text-white/50 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
       </span>
       <span className="mt-3 flex flex-wrap gap-1" aria-label={t("dailyRotation")}>
         {(plan?.segments ?? []).map((s, i) => {
@@ -54,12 +53,12 @@ export function DailyCard() {
           );
         })}
       </span>
-      <span className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-felt-950/50 py-2 pl-3 pr-2">
+      <span className="mt-3 flex items-center justify-between gap-3">
         <span className="text-sm">
           <span className="eyebrow mr-2">{t("dailyTodayBest")}</span>
           <b className="tabular text-gold-300">{record ? `${record.score} / ${record.total} · ${formatDuration(record.ms)}` : <span className="font-semibold text-white/55">{t("dailyNotPlayed")}</span>}</b>
         </span>
-        <span className="btn-primary h-9 shrink-0 px-4 py-0 text-sm">{t("dailyPlay")}</span>
+        <span className="btn-primary h-10 shrink-0 px-5 py-0 text-sm">{t("dailyPlay")}</span>
       </span>
     </Link>
   );

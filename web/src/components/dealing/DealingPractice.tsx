@@ -23,7 +23,7 @@ import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
 import { useStartNow } from "../credits/useStartNow";
 import { FirstHint } from "../FirstHint";
-import { IconDealing, IconPlay } from "../Icons";
+import { IconPlay } from "../Icons";
 import { progressNow, type Rewards } from "../Progress";
 import { Modal, PageShell, PlayerCountPicker, SelectRow, StartScreen } from "../Shell";
 import { ChipDrill, ChipResult } from "./ChipDrill";
@@ -228,7 +228,7 @@ export function DealingPractice() {
   const note = t(kind === "chips" ? "chipIntro" : isStud(getVariant(game)) ? "dealIntroStud" : isDraw(getVariant(game)) ? "dealIntroDraw" : "dealIntro");
 
   return (
-    <PageShell title={t("dealing")} wide={phase === "playing"} view={phase} onBack={phase === "playing" ? leave : undefined}>
+    <PageShell title={t("dealing")} wide={phase === "playing" && "full"} view={phase} onBack={phase === "playing" ? leave : undefined}>
       {phase === "start" && saved && (
         <ResumeCard
           what={"counted" in saved ? `${t("dealKind_chips")} ${saved.counted.length}/${ROUND}` : `${getVariant(saved.game).name[lang]} · ${fill(t("dealSavedPlayers"), { n: saved.state.players })}`}
@@ -240,7 +240,6 @@ export function DealingPractice() {
       {phase === "start" && gate === "locked" && !auto && <LockGate />}
       {phase === "start" && gate === "open" && !auto && (
         <StartScreen
-          icon={<IconDealing className="h-7 w-7" />}
           title={t("dealing")}
           steps={steps}
           note={note}
@@ -259,7 +258,7 @@ export function DealingPractice() {
           }
         >
           {/* The hand being started keeps the setup it was started with. */}
-          <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
+          <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3.5">
             {kind !== "chips" && DEALT.length > 1 && <SelectRow label={t("dealGame")} value={game} onChange={(v) => play(v as Dealt)} options={DEALT.map((id) => ({ value: id, name: getVariant(id).name[lang] }))} />}
             <SelectRow label={t("dealKind")} value={kind} onChange={(v) => setKind(v as Kind)} options={kinds.map((k) => ({ value: k, name: t(`dealKind_${k}`) }))} />
             {kind !== "chips" && <PlayerCountPicker value={players} onChange={seat} max={seatsFor(game)} />}

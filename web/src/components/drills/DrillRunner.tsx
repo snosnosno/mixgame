@@ -384,7 +384,6 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
       {phase === "start" && gate === "open" && !auto && (
         <StartScreen
-          icon={<Icon className="h-7 w-7" />}
           title={common ? drillName : `${spec.name[lang]} · ${drillName}`}
           steps={steps}
           note={noteFor(untimed)}
@@ -410,7 +409,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
               }} min={minPlayers} max={maxPlayers} />}
           {def.blindLevels && <BlindPicker levels={def.blindLevels} value={bigBlind} onChange={setBigBlind} />}
           {focus && (
-            <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-gold-400/60 bg-gold-400/10 px-4 py-2 text-left">
+            <div className="flex w-full max-w-md items-center gap-3 rounded-2xl bg-gold-400/10 px-4 py-2 text-left">
               <p className="min-w-0 flex-1">
                 <span className="block font-bold">{fill(t("focusTitle"), { type: tagLabel(drill, focus) })}</span>
                 <span className="block break-keep text-[13px] leading-snug text-white/75">{t("focusHint")}</span>
@@ -501,7 +500,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
                       onClick={() => openReview(i)}
                       aria-label={`${t("question")} ${i + 1}: ${t(ok ? "correctTitle" : "wrongTitle")}`}
                       className={`tabular flex h-11 w-11 items-center justify-center rounded-lg text-sm font-extrabold transition active:scale-95 ${
-                        ok ? "bg-win/20 text-win ring-1 ring-win/40" : "bg-lose/25 text-red-200 ring-1 ring-lose/50"
+                        ok ? "bg-win/20 text-win" : "bg-lose/25 text-red-200"
                       }`}
                     >
                       {i + 1}

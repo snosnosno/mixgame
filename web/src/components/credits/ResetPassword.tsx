@@ -56,7 +56,7 @@ export function ResetPassword() {
             <label className="flex flex-col gap-1 text-xs text-white/70">
               {t("account_resetNew")}
               <input
-                className="h-11 w-full rounded-lg border border-white/15 bg-black/30 px-3 text-sm"
+                className="h-11 w-full rounded-lg bg-black/30 px-3 text-sm"
                 type="password"
                 autoComplete="new-password"
                 value={password}

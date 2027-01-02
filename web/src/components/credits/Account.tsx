@@ -13,7 +13,7 @@ import { useCreditError } from "./Credits";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
-const input = "h-11 w-full rounded-lg border border-white/15 bg-black/30 px-3 text-base";
+const input = "h-11 w-full rounded-lg bg-black/30 px-3 text-base";
 
 /** Withdrawing, asked once more. What was bought and is left has to be given up knowingly; the server checks it again. */
 function Withdraw({ onDone }: { onDone: () => void }) {
@@ -39,7 +39,7 @@ function Withdraw({ onDone }: { onDone: () => void }) {
   const { paid, passUntil } = replay(entries);
   const held = refused || paid > 0 || (passUntil !== null && passUntil > at) || SKINS.some((s) => skinUntil(entries, s.id, at) !== null);
   return (
-    <div ref={setBox} tabIndex={-1} role="group" aria-labelledby="withdraw-title" className="flex flex-col gap-3 rounded-xl border border-white/15 p-3 outline-none">
+    <div ref={setBox} tabIndex={-1} role="group" aria-labelledby="withdraw-title" className="flex flex-col gap-3 rounded-xl bg-felt-950/35 p-3 outline-none">
       <h3 id="withdraw-title" className="text-sm font-extrabold">
         {t("account_withdraw")}
       </h3>

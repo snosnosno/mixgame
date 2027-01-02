@@ -76,6 +76,8 @@ export const jumboFace = (code: string): Texture =>
     g.fillText(label, 0, 0);
     g.restore();
     suit(w * 0.03, h * 0.52, strip * 0.95);
+    // Faint: of a card under another a sliver of it stays in sight, and must not read as one more suit.
+    g.globalAlpha = 0.14;
     suit(w * 0.46, h * 0.46, w * 0.48);
   });
 
@@ -132,8 +134,8 @@ export function clothTheme(): keyof typeof CLOTH {
 }
 export const clothColours = () => CLOTH[clothTheme()];
 
-/** Woven speed cloth with the betting line and the house name printed on, or a table skin's own picture (`shown`: it has come later). */
-export function felt(rx: number, rz: number, marks: readonly { x: number; z: number }[], size: { w: number; h: number }, shown: () => void): Texture {
+/** Woven speed cloth with the betting line and the house name printed on, or a table skin's own picture (`shown`: it has come later). `bare`: without the name, where cards to be read would lie on it. */
+export function felt(rx: number, rz: number, marks: readonly { x: number; z: number }[], size: { w: number; h: number }, shown: () => void, bare = false): Texture {
   const cloth = clothColours();
   const skin = clothTheme();
   const w = 2048;
@@ -182,6 +184,7 @@ export function felt(rx: number, rz: number, marks: readonly { x: number; z: num
       if (img) print(g, img);
       return;
     }
+    if (bare) return;
     g.fillStyle = "rgba(236,205,132,0.34)";
     g.textAlign = "center";
     g.textBaseline = "middle";

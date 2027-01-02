@@ -1,5 +1,6 @@
 "use client";
 
+import { potLimitSlip } from "@/drills/amountSlip";
 import { potLimitType } from "@/drills/questionTypes";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
@@ -14,6 +15,7 @@ import { formatAmount, NumPad } from "../NumPad";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
+import { SlipNote } from "./SlipNote";
 import { Task } from "./Task";
 import type { DrillUI } from "./types";
 import { ActionLog, ActionTicker, fillAmounts as fill, SceneTable, seatName, useReplay } from "./SceneTable";
@@ -48,7 +50,7 @@ function Question({ q, watching, done }: { q: PLQuestion; watching?: boolean; do
 }
 
 /** The count, step by step: call first, then raise by the pot (06-house-rules). */
-export function PotLimitExplain({ q }: { q: PLQuestion }) {
+export function PotLimitExplain({ q, a }: { q: PLQuestion; a: PLAnswer }) {
   const { t } = useI18n();
   const v = tableView(q);
   const onTable = v.seats.filter((s) => s.bet > 0);
@@ -72,6 +74,7 @@ export function PotLimitExplain({ q }: { q: PLQuestion }) {
   if (q.allIn) lines.push(fill(t("plWhyAllIn"), { player, total: q.answer }));
   return (
     <div className="space-y-3">
+      <SlipNote slip={potLimitSlip(q, a.value)} value={a.value} />
       <ActionLog q={q} />
       <ol className="space-y-2">
         {lines.map((l, i) => (
@@ -142,7 +145,7 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: PLQuestion; a: PLAnswer 
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <PotLimitExplain q={q} />
+        <PotLimitExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );

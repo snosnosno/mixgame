@@ -15,6 +15,8 @@ describe("an unfinished round on the device", () => {
     const exam = { seed: "K7MQ2XRA", at: 1000, answers: [] };
     expect(unpack(pack(exam), 2000)).toEqual(exam);
     expect(unpack(pack({ ...round, setup: { ...setup, sd: "10" } }), 2000)?.setup?.sd).toBe("10");
+    expect(unpack(pack({ seed: "2026-12-06", at: 1000, answers: [], ms: 61_000 }), 2000)).toEqual({ seed: "2026-12-06", at: 1000, answers: [], ms: 61_000 });
+    expect(unpack(pack({ seed: "2026-12-06", at: 1000, answers: [], ms: -5 }), 2000)).toEqual({ seed: "2026-12-06", at: 1000, answers: [] });
   });
 
   it("is let go when it is old, broken or of another app version", () => {

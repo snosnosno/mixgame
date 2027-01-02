@@ -24,7 +24,7 @@ export function MissedTags({ drill, answers, onFocus, disabled }: { drill: strin
   const misses = sessionMisses(answers);
   if (misses.length === 0) return null;
   return (
-    <div className="w-full rounded-2xl border border-lose/25 bg-lose/[0.08] px-3 py-2.5 text-left">
+    <div className="w-full rounded-2xl bg-lose/[0.08] px-3 py-2.5 text-left">
       <p className="eyebrow mb-1 text-lose/90">{t("resultMissed")}</p>
       <ul className="space-y-0.5 text-sm">
         {misses.map((m) => (

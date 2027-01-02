@@ -8,6 +8,7 @@ import { track } from "@/lib/analytics";
 import { shortDay, useToday } from "@/lib/useToday";
 import { playSound } from "@/lib/sound";
 import { getVariant } from "@/poker/variants/registry";
+import { EXAM_QUESTIONS, PASS_PERCENT } from "@/drills/exam/exam";
 import { localDateString } from "@/drills/daily/daily";
 import { dealNote, dueNotes, NOTE_GAPS, NOTE_SESSION, nextDue, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
 import { useNotes } from "@/stores/notes";
@@ -15,7 +16,8 @@ import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
-import { IconHistory, IconPlay } from "../Icons";
+import { IconCalendar, IconCrown, IconHistory, IconPlay } from "../Icons";
+import { LinkList, LinkRow } from "../LinkRow";
 import { DRILL_UI } from "../drills/index";
 import { QuestionArea } from "../drills/QuestionArea";
 import { AdBanner } from "../credits/Credits";
@@ -35,11 +37,18 @@ function deal(note: NoteEntry): Played {
   return { note, q, a: uiOf(note).begin(q) };
 }
 
+const kindOf = (n: Pick<NoteEntry, "variant" | "drill">) => `${n.variant}/${n.drill}`;
+/** Only one game and drill, or all of them (also when that one has nothing left). */
+const ofKind = (notes: readonly NoteEntry[], kind: string | null) => {
+  const own = notes.filter((n) => kindOf(n) === kind);
+  return own.length > 0 ? own : notes;
+};
+
 /** The notebook by game and drill, most entries first. */
 function summary(notes: readonly NoteEntry[]) {
-  const by = new Map<string, { variant: string; drill: string; n: number }>();
+  const by = new Map<string, { variant: string; drill: NoteEntry["drill"]; n: number }>();
   for (const n of notes) {
-    const k = `${n.variant}/${n.drill}`;
+    const k = kindOf(n);
     by.set(k, { variant: n.variant, drill: n.drill, n: (by.get(k)?.n ?? 0) + 1 });
   }
   return [...by.values()].sort((a, b) => b.n - a.n);
@@ -52,6 +61,10 @@ export function NotesRunner() {
   const notes = useNotes((s) => s.notes);
   const today = useToday();
   const due = today ? dueNotes(notes, today).length : 0;
+  // The game and drill picked in the list: a round of those only.
+  const [kind, setKind] = useState<string | null>(null);
+  const chosen = ofKind(notes, kind);
+  const chosenDue = today ? dueNotes(chosen, today).length : 0;
   const comeback = today && nextDue(notes, today);
   const [phase, setPhase] = useState<Phase>("start");
   const [queue, setQueue] = useState<NoteEntry[]>([]);
@@ -73,9 +86,9 @@ export function NotesRunner() {
     setPhase(p);
   };
 
-  const start = async () => {
+  const start = async (only: string | null) => {
     clearTimeout(timerRef.current);
-    const round = noteSession(useNotes.getState().notes, localDateString(new Date()));
+    const round = noteSession(ofKind(useNotes.getState().notes, only), localDateString(new Date()));
     if (round.length === 0) return go("start");
     const step = await begin(round.some((n) => uiOf(n).table3D));
     if (step === "busy") return;
@@ -129,6 +142,7 @@ export function NotesRunner() {
   const solved = log.filter((p) => p.right).length;
   const left = new Set(notes.map(noteKey));
   const out = log.filter((p) => !left.has(noteKey(p.note))).length;
+  const kinds = summary(notes);
   const resting = comeback && fill(t("notesResting"), { n: notes.length - due, day: shortDay(comeback, lang) });
 
   return (
@@ -141,54 +155,62 @@ export function NotesRunner() {
       view={`${phase}:${index}`}
       wide={phase === "playing"}
     >
-      {phase === "start" && (
-        <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-4 p-5 text-center">
-          <div className="flex flex-col items-center gap-2">
-            <h2 className="text-3xl font-black tracking-tight">{t("notesTitle")}</h2>
-            <p className="text-balance break-keep text-sm leading-relaxed text-white/75">{fill(t("notesIntro"), { a: NOTE_GAPS[0], b: NOTE_GAPS[1], times: NOTE_GAPS.length + 1 })}</p>
+      {phase === "start" && notes.length === 0 && (
+        <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3">
+          <div className="panel flex flex-col gap-3.5 p-4">
+            <p className="text-balance break-keep py-2 text-center text-[15px] leading-relaxed text-white/85">{t("notesEmpty")}</p>
+            <Link href="/" className="btn-primary">
+              {t("notesGoPractice")}
+            </Link>
           </div>
-          {notes.length === 0 ? (
-            <>
-              <p className="rounded-2xl border border-white/10 bg-felt-950/40 px-4 py-4 text-sm font-bold text-white/75">{t("notesEmpty")}</p>
-              <Link href="/" className="btn-primary">
-                {t("notesGoPractice")}
-              </Link>
-            </>
-          ) : (
-            <>
-              <div className="tabular text-center">
-                <p className="text-lg font-extrabold text-gold-300">{due > 0 ? fill(t("notesCount"), { n: due }) : t("notesNone")}</p>
-                {resting && <p className="mt-0.5 text-sm text-white/75">{resting}</p>}
-              </div>
-              <button type="button" className="btn-primary text-lg" disabled={starting} onClick={() => void start()}>
-                <IconPlay className="h-4 w-4" /> {fill(t(due > 0 ? "notesStart" : "notesAhead"), { n: Math.min(NOTE_SESSION, due || notes.length) })}
-              </button>
-              {due === 0 && <p className="-mt-2 text-center text-xs text-white/70">{t("notesAheadHint")}</p>}
-              {startError && (
-                <p role="alert" className="text-sm font-bold text-red-200">
-                  {startError}
-                </p>
-              )}
-              <ul className="space-y-1.5 text-left" aria-label={t("notesByGame")}>
-                {summary(notes).map((s) => {
-                  const spec = getVariant(s.variant);
-                  return (
-                    <li key={`${s.variant}/${s.drill}`} className="flex items-center gap-2.5 rounded-xl bg-felt-950/35 px-3 py-2">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-bold">{spec.name[lang]}</span>
-                        <span className="block truncate text-xs text-white/60">{t(`drill_${s.drill}` as MessageKey)}</span>
-                      </span>
-                      <VariantBadges spec={spec} />
-                      <span className="tabular min-w-5 text-right text-sm font-extrabold text-lose">{s.n}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
+          <LinkList>
+            <li>
+              <LinkRow href="/daily/" title={t("dailyTitle")} hint={t("dailyTagline")} Icon={IconCalendar} />
+            </li>
+            <li>
+              <LinkRow href="/exam/" title={t("examTitle")} hint={fill(t("homeHint_exam"), { n: EXAM_QUESTIONS, pass: PASS_PERCENT })} Icon={IconCrown} />
+            </li>
+          </LinkList>
         </div>
       )}
-
+      {phase === "start" && notes.length > 0 && (
+        <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3.5 p-4">
+          <p className="text-sm leading-relaxed text-white/80">{fill(t("notesIntro"), { a: NOTE_GAPS[0], b: NOTE_GAPS[1], times: NOTE_GAPS.length + 1 })}</p>
+          <div className="tabular">
+            <p className="text-lg font-extrabold text-gold-300">{due > 0 ? fill(t("notesCount"), { n: due }) : t("notesNone")}</p>
+            {resting && <p className="mt-0.5 text-sm text-white/75">{resting}</p>}
+          </div>
+          <button type="button" className="btn-primary text-lg" disabled={starting} onClick={() => void start(kind)}>
+            <IconPlay className="h-4 w-4" /> {fill(t(chosenDue > 0 ? "notesStart" : "notesAhead"), { n: Math.min(NOTE_SESSION, chosenDue || chosen.length) })}
+          </button>
+          {chosenDue === 0 && <p className="-mt-2 text-center text-xs text-white/70">{t("notesAheadHint")}</p>}
+          {startError && (
+            <p role="alert" className="text-sm font-bold text-red-200">
+              {startError}
+            </p>
+          )}
+          {kinds.length > 1 && <p className="-mb-2 text-xs text-white/70">{t("notesPickKind")}</p>}
+          <ul className="divide-y divide-white/[0.07]" aria-label={t("notesByGame")}>
+            {kinds.map((s) => {
+              const spec = getVariant(s.variant);
+              const on = kind === kindOf(s);
+              const Row = kinds.length > 1 ? "button" : "div";
+              return (
+                <li key={kindOf(s)}>
+                  <Row {...(Row === "button" && { type: "button", "aria-pressed": on, onClick: () => setKind(on ? null : kindOf(s)) })} className={`flex w-full items-center gap-3 py-2 text-left ${Row === "button" ? "rounded-xl px-2" : ""} ${on ? "bg-gold-400/15 ring-1 ring-inset ring-gold-400/60" : Row === "button" ? "hover:bg-white/[0.05]" : ""}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-bold">{spec.name[lang]}</span>
+                    <span className="block truncate text-xs text-white/60">{t(`drill_${s.drill}` as MessageKey)}</span>
+                  </span>
+                  <VariantBadges spec={spec} short />
+                  <span className="tabular min-w-5 text-right text-sm font-extrabold text-lose">{s.n}</span>
+                  </Row>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {phase === "playing" && current && (
         <>
@@ -241,7 +263,7 @@ export function NotesRunner() {
               <IconHistory /> {t("review")}
             </button>
             {due > 0 ? (
-              <button type="button" className="btn-primary flex-1" onClick={() => void start()}>
+              <button type="button" className="btn-primary flex-1" onClick={() => void start(chosenDue > 0 ? kind : null)}>
                 <IconPlay className="h-4 w-4" /> {t("notesNext")}
               </button>
             ) : (

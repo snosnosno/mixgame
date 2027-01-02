@@ -57,7 +57,7 @@ export function Themes() {
           const previewing = id !== null && preview === id && !owned;
           const button = "btn-ghost h-11 w-full px-1 py-0 text-sm";
           return (
-            <li key={name} className={`flex flex-col items-center gap-2 rounded-2xl border p-2 text-center ${previewing ? "border-gold-400/60 bg-gold-400/10" : "border-white/10 bg-felt-950/35"}`}>
+            <li key={name} className={`flex flex-col items-center gap-2 rounded-2xl border p-2 text-center ${previewing ? "border-gold-400/60 bg-gold-400/10" : "border-transparent bg-felt-950/35"}`}>
               <span
                 aria-hidden
                 data-theme={id ?? "felt"}

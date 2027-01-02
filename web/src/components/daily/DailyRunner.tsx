@@ -10,6 +10,10 @@ import { useToday } from "@/lib/useToday";
 import { getVariant } from "@/poker/variants/registry";
 import { table3DReady } from "../quiz/keeper";
 import { DAILY_MIX, dailyPlan, type DailyPlan } from "@/drills/daily/daily";
+import { loadRound, replay, saveRound } from "@/drills/savedRound";
+import { fill } from "@/i18n/fill";
+import { useBackGuard } from "@/lib/useBackGuard";
+import { ResumeCard } from "../ResumeCard";
 import { PageShell } from "../Shell";
 import { PLAY_AREA } from "../Dock";
 import { ReviewNav } from "../ReviewNav";
@@ -20,7 +24,7 @@ import { progressNow } from "../Progress";
 import { dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
 import { earnCredits } from "@/stores/credits";
 import { DailyResult, DailyStart, DailyStatus, Interstitial } from "./DailyParts";
-import { drillName, gameAnswers, makeQuestion, marks, noteMiss, noteQuestion, possibleOf, scoreOf, uiOf, type Played } from "./segments";
+import { drillName, gameAnswers, makeQuestion, marks, noteMiss, noteQuestion, possibleOf, questionAt, scoreOf, uiOf, type Played } from "./segments";
 
 type Phase = "start" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
@@ -42,6 +46,21 @@ function useElapsed(running: boolean, since: number) {
   return Math.max(0, now - since);
 }
 
+const SAVED = "daily";
+/** When a mix that has taken `ms` so far would have begun. */
+const startOf = (ms: number) => Date.now() - ms;
+/** Today's mix left unfinished, with its questions dealt again; yesterday's is over. */
+function loadMix(today: string): { plan: DailyPlan; log: Played[]; ms: number } | null {
+  const round = loadRound(SAVED);
+  if (!round || round.seed !== today) return null;
+  const plan = dailyPlan(today);
+  const log = replay(round.answers, (i) => questionAt(plan, i)!, (p) => {
+    const ui = uiOf(plan, p.segment);
+    return ui.isDone(p.q, p.a) ? ui.points(p.q, p.a) === ui.possible(p.q) : null;
+  });
+  return log && { plan, log, ms: round.ms ?? 0 };
+}
+
 /** S11: today's rotation, one short block of questions per game with a game-change card between them. */
 export function DailyRunner() {
   const { lang, t } = useI18n();
@@ -60,6 +79,8 @@ export function DailyRunner() {
   const [reviewIndex, setReviewIndex] = useState(0);
   const [announce, setAnnounce] = useState("");
   const [no3D, setNo3D] = useState(false);
+  const [saved, setSaved] = useState<ReturnType<typeof loadMix>>(null);
+  const [resuming, setResuming] = useState(false);
   const phaseRef = useRef<Phase>("start");
   const logRef = useRef<Played[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -68,6 +89,14 @@ export function DailyRunner() {
   const record = useDailyRecord(shownPlan?.date ?? null, DAILY_MIX);
   const elapsed = useElapsed(phase === "intro" || phase === "playing", startedAt);
   useEffect(() => () => clearTimeout(timerRef.current), []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the storage once the day is known
+  useEffect(() => void (today && setSaved(loadMix(today))), [today]);
+
+  // Kept after every answer and every second.
+  useEffect(() => {
+    if (!plan || (phase !== "intro" && phase !== "playing") || phaseRef.current !== phase) return;
+    saveRound(SAVED, { seed: plan.date, ms: elapsed, answers: log.map((p) => ({ a: p.a, right: scoreOf(plan, p) === possibleOf(plan, p) })) });
+  }, [plan, phase, log, elapsed]);
 
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -102,11 +131,41 @@ export function DailyRunner() {
     setRewards(null);
     setCreditsGained(0);
     setStartedAt(Date.now());
+    setSaved(null);
     track("daily-start", p.mix);
     enter(p, 0);
   };
 
+  /** Goes on with the next question; the time away does not count. */
+  const resume = async () => {
+    if (!saved || resuming) return;
+    setResuming(true);
+    const ready = await table3DReady();
+    setResuming(false);
+    setNo3D(!ready);
+    if (!ready) return;
+    const { plan: p, log: entries, ms } = saved;
+    const since = startOf(ms);
+    setSaved(null);
+    setPlan(p);
+    logRef.current = entries;
+    setLog(entries);
+    setAnnounce("");
+    setIsNewBest(false);
+    setRewards(null);
+    setCreditsGained(0);
+    setStartedAt(since);
+    const next = questionAt(p, entries.length);
+    // All answered, and left before the result.
+    if (!next) return finish(p, entries, since);
+    setCurrent(next);
+    if (next.n === 1) return enter(p, next.segment);
+    setSegment(next.segment);
+    go("playing");
+  };
+
   const finish = (p: DailyPlan, entries: Played[], since: number) => {
+    saveRound(SAVED, null);
     const ms = Date.now() - since;
     setFinalMs(ms);
     const score = entries.reduce((s, e) => s + scoreOf(p, e), 0);
@@ -152,8 +211,12 @@ export function DailyRunner() {
 
   const leave = () => {
     clearTimeout(timerRef.current);
-    go(phase === "review" ? "over" : "start");
+    if (phase === "review") return go("over");
+    // The mix waits on the start screen.
+    if (today) setSaved(loadMix(today));
+    go("start");
   };
+  useBackGuard(phase === "intro" || phase === "playing", leave);
 
   // The game on screen: the header names it large while playing and reviewing.
   const shown = plan && (phase === "intro" || phase === "playing") ? plan.segments[segment] : plan && phase === "review" && log[reviewIndex] ? plan.segments[log[reviewIndex].segment] : null;
@@ -162,6 +225,7 @@ export function DailyRunner() {
 
   return (
     <PageShell title={shown ? drillName(t, shown.drill) : t("dailyTitle")} game={shownSpec ? { short: shownSpec.short, name: shownSpec.name[lang] } : undefined} icon={<IconCalendar className="h-5 w-5" />} backHref="/challenge/" onBack={phase === "start" || phase === "over" ? undefined : leave} view={`${phase}:${segment}:${current?.n}`} wide={phase === "intro" || phase === "playing"}>
+      {phase === "start" && saved && <ResumeCard what={fill(t("savedQuestions"), { n: saved.log.length, of: saved.plan.segments.reduce((n, s) => n + s.questions, 0) })} note={t("savedMixNote")} busy={resuming} onResume={() => void resume()} />}
       {phase === "start" && (
         <DailyStart
           plan={shownPlan}

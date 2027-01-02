@@ -62,13 +62,13 @@ export function Article({
   children?: ReactNode;
 }) {
   return (
-    <article className="grid gap-4 break-keep lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-x-6">
+    <article className="grid gap-3 break-keep lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-x-6">
       <div className="lg:col-span-2">{header}</div>
       {contentsOnPhone && <Contents sections={sections} className="lg:hidden" />}
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="panel min-w-0 divide-y divide-white/[0.07]">
         {sections.map((s, i) => (
-          <section key={s.title} id={sectionId(i)} className="panel scroll-mt-20 p-4 sm:p-5">
-            <h2 className="mb-2.5 text-lg font-extrabold leading-snug">{s.title}</h2>
+          <section key={s.title} id={sectionId(i)} className="scroll-mt-16 p-4 sm:p-5">
+            <h2 className="mb-2 text-[17px] font-extrabold leading-snug">{s.title}</h2>
             <ul className="space-y-2 text-[15px] leading-relaxed text-white/85">
               {s.points.map((p) => (
                 <Point key={p} text={p} />

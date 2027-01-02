@@ -100,6 +100,7 @@ export class QuizScene {
   private chips: ChipFlock | null = null;
   private furniture = new Group();
   private table: TableLayout | null = null;
+  private bare = false;
   private skin = cardSkin();
   private chipLook = chipSkin();
   private theme: ReturnType<typeof clothTheme> | null = null;
@@ -187,11 +188,14 @@ export class QuizScene {
       this.chips = null;
     }
     const theme = clothTheme();
-    if (this.table?.rx !== at.table.rx || this.table.rz !== at.table.rz || this.theme !== theme) {
+    // Hands in rows lie all over the cloth, and its name would show between them.
+    const bare = at.view === "rows";
+    if (this.table?.rx !== at.table.rx || this.table.rz !== at.table.rz || this.theme !== theme || this.bare !== bare) {
       this.theme = theme;
+      this.bare = bare;
       this.scene.remove(this.furniture);
       dispose(this.furniture);
-      this.furniture = new Group().add(buildTable(at.table, () => this.wake(), []), buildLights(at.table));
+      this.furniture = new Group().add(buildTable(at.table, () => this.wake(), [], bare), buildLights(at.table));
       this.scene.add(this.furniture);
     }
     const now = at.round?.button;

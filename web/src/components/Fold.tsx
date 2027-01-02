@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { IconChevron } from "./Icons";
 
-/** A long part of a page, closed until it is wanted. */
+/** A long part of a page, closed until it is wanted. A line of the panel it is in. */
 export function Fold({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <details className="group/fold panel px-4">
+    <details className="group/fold px-4">
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
         <h2 className="flex-1 text-base font-extrabold">{title}</h2>
         {note && <span className="tabular text-[13px] text-white/70">{note}</span>}

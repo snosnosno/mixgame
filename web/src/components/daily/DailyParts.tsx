@@ -21,17 +21,17 @@ import { drillName, marks, type Played } from "./segments";
 export function OrderList({ plan }: { plan: DailyPlan }) {
   const { lang, t } = useI18n();
   return (
-    <ol className="space-y-1.5 text-left">
+    <ol className="divide-y divide-white/[0.07] text-left">
       {plan.segments.map((s, i) => {
         const spec = getVariant(s.variant);
         return (
-          <li key={s.variant} className="flex items-center gap-2.5 rounded-xl bg-felt-950/35 px-3 py-2">
+          <li key={s.variant} className="flex items-center gap-3 py-2">
             <span className="tabular flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold">{i + 1}</span>
             <span className="min-w-0 flex-1">
               <span className="block break-keep text-[15px] font-bold leading-snug">{spec.name[lang]}</span>
               <span className="block truncate text-xs text-white/60">{drillName(t, s.drill)}</span>
             </span>
-            <VariantBadges spec={spec} />
+            <VariantBadges spec={spec} short />
           </li>
         );
       })}
@@ -53,14 +53,13 @@ export function DailyStart({
 }) {
   const { t } = useI18n();
   return (
-    <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-4 p-5 text-center">
+    <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3.5 p-4">
       <div>
         <p className="eyebrow tabular">{plan?.date ?? "…"}</p>
-        <h2 className="mt-1 text-3xl font-black tracking-tight">{t("dailyTitle")}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-white/70">{fill(t("dailyDescription"), { mix: t(`mix_${DAILY_MIX}`), games: plan?.segments.length ?? "…", n: plan?.segments[0]?.questions ?? 3 })}</p>
+        <p className="mt-1 text-sm leading-relaxed text-white/80">{fill(t("dailyDescription"), { mix: t(`mix_${DAILY_MIX}`), games: plan?.segments.length ?? "…", n: plan?.segments[0]?.questions ?? 3 })}</p>
       </div>
-      <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-felt-950/40 px-4 py-2.5">
-        <span className="eyebrow">{t("dailyTodayBest")}</span>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="font-bold text-white/80">{t("dailyTodayBest")}</span>
         <span className="tabular font-extrabold text-gold-300">{best ? `${best.score} / ${best.total} · ${formatDuration(best.ms)}` : <span className="text-white/50">{t("dailyNotPlayed")}</span>}</span>
       </div>
       {/* Start sits above the game list, so it is on the first screen of a phone. */}
@@ -116,7 +115,7 @@ export function Interstitial({ plan, segment }: { plan: DailyPlan; segment: numb
       <p className="text-6xl font-black tracking-tight text-gold-300 drop-shadow">{spec.short}</p>
       <p className="text-balance break-keep text-3xl font-black">{spec.name[lang]}</p>
       <VariantBadges spec={spec} size="md" />
-      <p className="rounded-full border border-white/15 bg-white/[0.06] px-5 py-1.5 text-xl font-extrabold text-white">{drillName(t, s.drill)}</p>
+      <p className="rounded-full bg-white/[0.06] px-5 py-1.5 text-xl font-extrabold text-white">{drillName(t, s.drill)}</p>
     </div>
   );
 }
@@ -160,7 +159,7 @@ export function DailyResult({
       </div>
       {(isNewBest || (rewards?.streak ?? 0) >= 2) && (
         <p className="flex flex-wrap justify-center gap-2">
-          {isNewBest && <span className="rounded-full border border-gold-400/50 bg-gold-400/15 px-4 py-1 text-sm font-bold text-gold-200">{t("dailyNewBest")}</span>}
+          {isNewBest && <span className="rounded-full bg-gold-400/15 px-4 py-1 text-sm font-bold text-gold-200">{t("dailyNewBest")}</span>}
           {rewards && rewards.streak >= 2 && (
             <span className="rounded-full bg-gradient-to-r from-red-500 to-orange-400 px-4 py-1 text-sm font-black text-white">
               🔥 {t("dailyStreakN").replace("{n}", String(rewards.streak))}
@@ -168,7 +167,7 @@ export function DailyResult({
           )}
         </p>
       )}
-      <dl className="grid w-full grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3">
+      <dl className="grid w-full grid-cols-3 divide-x divide-white/10 rounded-2xl bg-felt-950/40 py-3">
         <div>
           <dt className="eyebrow">{t("accuracy")}</dt>
           <dd className="tabular mt-1 text-xl font-extrabold">{total > 0 ? Math.round((score / total) * 100) : 0}%</dd>

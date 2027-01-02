@@ -101,7 +101,7 @@ export function ChipResult({ notes, rewards, busy, onNew, onSetup }: { notes: Co
       <h2 ref={title} tabIndex={-1} className="text-center text-2xl font-black tracking-tight outline-none">
         {t("chipResult")}
       </h2>
-      <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
+      <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-felt-950/40 py-3 text-center">
         {facts.map(([name, value]) => (
           <div key={name} className="flex flex-col-reverse px-1">
             <dt className="break-keep text-xs text-white/70">{name}</dt>

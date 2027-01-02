@@ -1,6 +1,8 @@
 "use client";
 
 import { sidePotType } from "@/drills/questionTypes";
+import { sidePotSlips } from "@/drills/amountSlip";
+import { MyAnswer } from "./SlipNote";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -74,7 +76,7 @@ function PotTabs({ rows, cur, onSelect, onAdd, onRemove }: { rows: SPRow[]; cur:
           const amount = row.amount ? formatAmount(Number(row.amount)) : "—";
           const on = k === cur;
           return (
-            <div key={k} className={`flex flex-1 items-stretch rounded-xl border transition ${on && rows.length > 1 ? "min-w-[7.75rem]" : "min-w-[5.25rem]"} ${on ? "border-gold-400/70 bg-gold-400/[0.12]" : "border-white/10 bg-white/[0.03]"}`}>
+            <div key={k} className={`flex flex-1 items-stretch rounded-xl border transition ${on && rows.length > 1 ? "min-w-[7.75rem]" : "min-w-[5.25rem]"} ${on ? "border-gold-400/70 bg-gold-400/[0.12]" : "border-transparent bg-white/[0.07]"}`}>
               <button
                 type="button"
                 aria-pressed={on}
@@ -228,12 +230,23 @@ function Compare({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
   );
 }
 
-export function SidePotExplain({ q }: { q: SidePotQuestion }) {
+export function SidePotExplain({ q, a }: { q: SidePotQuestion; a: SidePotAnswer }) {
   const { t } = useI18n();
+  const name = (s: number) => seatLabel(t, s);
+  const rows = filledRows(a);
   return (
     <div className="space-y-3">
+      {sidePotSlips(q, a).map((slips, k) =>
+        slips.length === 0 ? null : (
+          <MyAnswer key={k} title={`${t("myAnswer")} · ${potName(t, k)} ${rows[k].amount ? formatAmount(Number(rows[k].amount)) : ""}`}>
+            {slips.map((s) => (
+              <p key={s.kind}>{fillText(t(`spSlip_${s.kind}`), { ...("seats" in s && { players: s.seats.map(name).join(", ") }), ...("amount" in s && { amount: s.amount }) })}</p>
+            ))}
+          </MyAnswer>
+        ),
+      )}
       <p className="text-sm">{t("spHow")}</p>
-      <PotBreakdown result={q.result} name={(s) => seatLabel(t, s)} folded={(s) => q.seats[s].role === "fold"} />
+      <PotBreakdown result={q.result} name={name} folded={(s) => q.seats[s].role === "fold"} />
       <p className="text-sm text-felt-950/70">{t("spRuleSource")}</p>
     </div>
   );
@@ -256,7 +269,7 @@ function Review({ q, a }: { spec: VariantSpec; q: SidePotQuestion; a: SidePotAns
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <SidePotExplain q={q} />
+        <SidePotExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );

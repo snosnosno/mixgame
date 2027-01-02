@@ -81,7 +81,7 @@ export function NumPad({
   });
 
   const key = `tabular flex ${compact ? "h-11 sm:h-13" : "h-13"} [@media(max-height:760px)]:h-10 [@media(max-height:620px)]:h-9! items-center justify-center rounded-xl text-xl font-bold transition active:scale-95 disabled:opacity-40`;
-  const digit = `${key} border border-white/10 bg-white/[0.07] hover:bg-white/[0.14]`;
+  const digit = `${key} bg-white/[0.07] hover:bg-white/[0.14]`;
   const amount = value === "" ? "" : formatAmount(Number(value));
 
   const submitKey = (
@@ -94,7 +94,7 @@ export function NumPad({
       {top}
       <div hidden={hideDisplay} className="mb-2.5 flex items-center gap-1.5 [@media(max-height:760px)]:mb-2">
         {beside}
-        <output aria-live="polite" aria-label={label} className={`flex min-w-0 flex-1 ${compact ? "h-10 sm:h-12" : "h-12"} items-center [@media(max-height:760px)]:h-10 flat:h-9! justify-end rounded-xl border border-gold-400/40 bg-felt-950/60 px-4`}>
+        <output aria-live="polite" aria-label={label} className={`flex min-w-0 flex-1 ${compact ? "h-10 sm:h-12" : "h-12"} items-center [@media(max-height:760px)]:h-10 flat:h-9! justify-end rounded-xl bg-felt-950/60 px-4`}>
           <span className={`tabular text-2xl font-extrabold ${amount ? "text-gold-200" : "text-white/45"}`}>{amount || "0"}</span>
         </output>
       </div>

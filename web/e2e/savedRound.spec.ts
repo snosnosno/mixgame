@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { holdClock, tableUp } from "./helpers";
+import { answerSomething, holdClock, tableUp } from "./helpers";
 
 const DRILL = "/games/27td/drawShortage/?seed=AUDIT1&players=6";
 const resume = (page: Page) => page.getByRole("button", { name: "이어서 하기" });
@@ -120,6 +120,42 @@ test("a mock exam left in the middle goes on with the next question", async ({ p
   await expect(resume(page)).toBeVisible();
   // A record that fits no question is not offered.
   await page.evaluate(() => localStorage.setItem("mixgame-round:exam", JSON.stringify({ v: 1, seed: "K7MQ2XRA", at: Date.now(), answers: [{ a: 3, right: true }] })));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "시작", exact: true })).toBeEnabled();
+  await expect(resume(page)).toHaveCount(0);
+});
+
+test("today's mix left in the middle goes on with its answers and its time; another day's is over", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date("2026-12-06T10:00:00") });
+  await page.goto("/daily/");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("1 / 8 종목");
+  await page.clock.runFor(900);
+  await expect(page.getByText("1 / 3 문제")).toBeVisible();
+  await holdClock(page);
+  for (let k = 0; k < 60 && !(await page.getByText("2 / 3 문제").count()); k++) {
+    await answerSomething(page, k);
+    await page.clock.runFor(700);
+  }
+  await expect(page.getByText("2 / 3 문제")).toBeVisible();
+  const time = await page.getByRole("timer").innerText();
+  await page.goBack();
+  await expect(page.getByText(/24문제 중 1문제/)).toBeVisible();
+  // An hour away is not on its clock.
+  await page.clock.runFor(3_600_000);
+  await page.reload();
+  await resume(page).click();
+  await expect(page.getByText("2 / 3 문제")).toBeVisible();
+  const at = (s: string) => s.trim().split(":").reduce((n, x) => n * 60 + Number(x), 0);
+  await page.clock.runFor(1000);
+  expect(at(await page.getByRole("timer").innerText()) - at(time)).toBeLessThan(10);
+  // The next day brings another mix.
+  await page.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("mixgame-round:daily")!);
+    localStorage.setItem("mixgame-round:daily", JSON.stringify({ ...kept, seed: "2026-12-05" }));
+  });
+  await page.clock.pauseAt(new Date("2026-12-07T10:00:00"));
   await page.reload();
   await expect(page.getByRole("button", { name: "시작", exact: true })).toBeEnabled();
   await expect(resume(page)).toHaveCount(0);

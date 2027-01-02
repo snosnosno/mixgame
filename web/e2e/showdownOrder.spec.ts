@@ -67,7 +67,8 @@ test("records page with nothing saved, then a weak drill from saved records", as
   const weak = page.getByRole("region", { name: "약점" });
   await expect(weak.getByRole("link").first()).toContainText("PLO · POT! 금액");
   await expect(weak).toContainText("4번째 딜부터 첫 액션");
-  await expect(page.getByRole("region", { name: "오늘의 믹스", exact: true })).toContainText("기록 없음");
+  // Today's mix has a box of its own once it has been played.
+  await expect(page.getByRole("region", { name: "오늘의 믹스", exact: true })).toHaveCount(0);
 });
 
 test("showdown order: an all-in means everyone shows at once", async ({ page }) => {

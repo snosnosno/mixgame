@@ -1,6 +1,8 @@
 "use client";
 
 import { payoutType } from "@/drills/questionTypes";
+import { payoutSlip } from "@/drills/amountSlip";
+import { MyAnswer } from "./SlipNote";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { payoutCards } from "@/dealing/quiz/drillCards";
@@ -192,7 +194,7 @@ function Rows({ q, a, active, onSelect, reveal }: { q: PayoutQuestion; a: Payout
               aria-pressed={onSelect && active !== undefined ? active === k : undefined}
               aria-label={`${seatLabel(t, w)} ${formatAmount(amount)}`}
               className={`flex min-h-12 w-full select-none flex-col items-center justify-center rounded-xl border px-1.5 py-1 leading-tight transition disabled:cursor-default ${
-                reveal ? (marks[k] ? "border-win/50 bg-win/10" : "border-lose/50 bg-lose/10") : active === k ? "border-gold-400 bg-gold-400/[0.09] ring-2 ring-gold-400/30" : "border-white/15 bg-white/[0.03]"
+                reveal ? (marks[k] ? "border-win/50 bg-win/10" : "border-lose/50 bg-lose/10") : active === k ? "border-gold-400 bg-gold-400/[0.09] ring-2 ring-gold-400/30" : "border-transparent bg-white/[0.06]"
               }`}
             >
               <span className="whitespace-nowrap text-xs font-extrabold">
@@ -222,7 +224,7 @@ function GiveLine({ q, a, active, onChips }: { q: PayoutQuestion; a: PayoutAnswe
     <p className="mb-2 flex items-center justify-between gap-2 text-sm font-bold">
       <span className="text-gold-200">{fillText(t("poGiveTo"), { player: seatLabel(t, q.winners[active]) })}</span>
       <span className={`tabular ${left < 0 ? "text-lose" : "text-white/70"}`}>{fillText(t(left < 0 ? "poOver" : "poLeft"), { amount: Math.abs(left) })}</span>
-      <button type="button" onClick={onChips} className={`${SMALL} border-white/15 bg-white/[0.04] text-white/80`}>
+      <button type="button" onClick={onChips} className={`${SMALL} border-transparent bg-white/[0.09] text-white/80`}>
         {t("poByChips")}
       </button>
     </p>
@@ -262,16 +264,16 @@ function CutBar({ label, count, now, can, onCut, breaking, onBreaking, onNumber 
       <span className="min-w-[4.25rem] shrink-0 whitespace-nowrap text-xs font-bold text-white/80">{label}</span>
       <div role="group" aria-label={label} className="flex flex-1 gap-1">
         {CUTS.map((n) => (
-          <button key={n} type="button" disabled={!can(n)} aria-pressed={count === n} onClick={() => onCut(n)} className={`tabular min-h-10 flex-1 rounded-lg border text-sm font-black transition disabled:cursor-default disabled:opacity-35 ${count === n ? "border-gold-400 bg-gold-400 text-felt-950" : now ? "border-gold-400/70 bg-gold-400/10 text-gold-200" : "border-white/15 bg-white/[0.04] text-white/80"}`}>
+          <button key={n} type="button" disabled={!can(n)} aria-pressed={count === n} onClick={() => onCut(n)} className={`tabular min-h-10 flex-1 rounded-lg border text-sm font-black transition disabled:cursor-default disabled:opacity-35 ${count === n ? "border-gold-400 bg-gold-400 text-felt-950" : now ? "border-transparent bg-gold-400/15 text-gold-200" : "border-transparent bg-white/[0.09] text-white/80"}`}>
             <span aria-hidden className="font-bold opacity-70">÷</span>
             {n}
           </button>
         ))}
       </div>
-      <button type="button" aria-pressed={breaking} disabled={!onBreaking} onClick={onBreaking} className={`${SMALL} ${breaking ? "border-sky-300 bg-sky-400/25 text-sky-100 ring-2 ring-sky-300/40" : "border-white/15 bg-white/[0.04] text-white/80"}`}>
+      <button type="button" aria-pressed={breaking} disabled={!onBreaking} onClick={onBreaking} className={`${SMALL} ${breaking ? "border-sky-300 bg-sky-400/25 text-sky-100 ring-2 ring-sky-300/40" : "border-transparent bg-white/[0.09] text-white/80"}`}>
         {t("poBreak")}
       </button>
-      <button type="button" onClick={onNumber} className={`${SMALL} border-white/15 bg-white/[0.04] text-white/80`}>
+      <button type="button" onClick={onNumber} className={`${SMALL} border-transparent bg-white/[0.09] text-white/80`}>
         {t("poByNumber")}
       </button>
     </div>
@@ -529,9 +531,10 @@ function CutTree({ q }: { q: PayoutQuestion }) {
 }
 
 /** The working: the cuts, then the chips in the pot, every odd chip and who gets it, and why. */
-export function PayoutExplain({ q }: { q: PayoutQuestion }) {
+export function PayoutExplain({ q, a }: { q: PayoutQuestion; a: PayoutAnswer }) {
   const { t } = useI18n();
   const name = (s: number) => seatLabel(t, s);
+  const slip = payoutSlip(q, a);
   const paid = q.split.sides;
   const lines: string[] = [fillText(t("poChips"), { pot: q.pot, stacks: stacksText(q.stacks) }), fillText(t("poUnitNote"), { unit: q.unit })];
   const boards = q.sides.some((s) => s.board) ? ([1, 2] as const) : ([undefined] as const);
@@ -565,6 +568,11 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
   }
   return (
     <div className="space-y-3">
+      {slip && (
+        <MyAnswer title={t("myAnswer")}>
+          <p>{slip.kind === "even" ? t("poSlip_even") : fillText(t("poSlip_oddChip"), { over: slip.over.map(name).join(", "), under: slip.under.map(name).join(", ") })}</p>
+        </MyAnswer>
+      )}
       <CutTree q={q} />
       <ol className="tabular list-decimal space-y-1 pl-5 text-[15px]">
         {lines.map((l, i) => (
@@ -609,7 +617,7 @@ function Review({ q, a }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswe
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <PayoutExplain q={q} />
+        <PayoutExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );

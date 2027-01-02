@@ -14,7 +14,7 @@ import { Fold } from "./Fold";
 import { Steps } from "./FirstHint";
 
 const iconBtn =
-  "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95 focus-visible:outline-2 focus-visible:outline-gold-300";
+  "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-transparent bg-white/[0.06] [body:has([data-home])_&]:border-white/10 px-2.5 text-sm font-semibold text-white/90 transition hover:bg-white/[0.14] active:scale-95 focus-visible:outline-2 focus-visible:outline-gold-300";
 
 export function PageShell({
   title,
@@ -44,7 +44,8 @@ export function PageShell({
   /** What is on screen (phase, question): a new one starts at the top, not where the last one was scrolled to. */
   view?: string;
   /** Play screens: more room on a computer, and only the sound within reach. */
-  wide?: boolean;
+  /** "full": a table as wide as the screen has room for. */
+  wide?: boolean | "full";
   /** A long text with its contents beside it on a computer. */
   article?: boolean;
   /** One of the four main pages: the menu instead of a way back. */
@@ -58,10 +59,10 @@ export function PageShell({
     lastView.current = view;
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [view]);
-  const width = wide || tab || article ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
+  const width = wide === "full" ? "max-w-3xl lg:max-w-[84rem]" : wide || tab || article ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
   return (
     <div className="flex min-h-dvh w-full flex-col">
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-felt-950/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 bg-felt-950/85 [body:has([data-home])_&]:border-b [body:has([data-home])_&]:border-white/[0.06] backdrop-blur-xl">
         <div className={`mx-auto flex h-16 w-full flat:h-12 ${width} items-center gap-2 ${tab ? "px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]" : "px-3"}`}>
           {tab ? null : onBack ? (
             <button type="button" onClick={onBack} className={iconBtn} aria-label={t("back")}>
@@ -235,8 +236,8 @@ export function SettingsButton() {
 /** Streak chip colors as the streak heats up (stores/progress.ts streakHeat). */
 const HEAT_TONE = [
   "bg-gold-400/20 text-gold-200",
-  "bg-orange-400/25 text-orange-100 ring-1 ring-orange-300/40",
-  "bg-orange-500/35 text-white ring-1 ring-orange-300/60",
+  "bg-orange-400/25 text-orange-100",
+  "bg-orange-500/35 text-white",
   "bg-gradient-to-r from-red-500 to-orange-400 text-white shadow-[0_0_14px_rgb(249_115_22/0.6)]",
 ] as const;
 
@@ -296,8 +297,8 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
   const options = Array.from({ length: max - min + 1 }, (_, i) => min + i);
   return (
     <fieldset className="w-full min-w-0">
-      <legend className="mb-2 text-sm font-bold text-white/80">{t("playerCount")}</legend>
-      <div className="flex gap-0.5 rounded-xl border border-white/10 bg-felt-950/50 p-1">
+      <legend className="mb-1.5 text-sm font-bold text-white/80">{t("playerCount")}</legend>
+      <div className="flex gap-0.5 rounded-xl bg-felt-950/50 p-1">
         {options.map((n) => (
           <button
             key={n}
@@ -305,7 +306,7 @@ export function PlayerCountPicker({ value, onChange, min = 2, max = 6 }: { value
             onClick={() => onChange(n)}
             aria-pressed={value === n}
             className={`tabular h-11 min-w-0 flex-1 rounded-lg text-lg font-bold transition ${
-              value === n ? "bg-gold-400/15 text-gold-200 ring-1 ring-inset ring-gold-400/60" : "text-white/70 hover:bg-white/10 hover:text-white"
+              value === n ? "bg-gold-400/25 text-gold-200" : "text-white/70 hover:bg-white/10 hover:text-white"
             }`}
           >
             {n}
@@ -325,7 +326,7 @@ export function SelectRow({ label, value, onChange, options }: { label: string; 
         <select
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="tabular h-11 w-full appearance-none truncate rounded-xl border border-white/15 bg-felt-950/60 pl-3.5 pr-9 text-base font-bold text-ivory outline-none transition hover:border-gold-400/50 focus-visible:border-gold-400 focus-visible:ring-2 focus-visible:ring-gold-400/30"
+          className="tabular h-11 w-full appearance-none truncate rounded-xl bg-felt-950/60 pl-3.5 pr-9 text-base font-bold text-ivory outline-none transition hover:bg-felt-950/80 focus-visible:ring-2 focus-visible:ring-gold-400/30"
         >
           {options.map((o) => (
             <option key={o.value} value={o.value} className="bg-felt-950 text-ivory">
@@ -355,7 +356,6 @@ export function BlindPicker({ levels, value, onChange }: { levels: readonly { sm
 
 /** The setup of a round: who plays and how. A practice picked from a menu starts without it (lib/startNow.ts). */
 export function StartScreen({
-  icon,
   title,
   steps,
   note,
@@ -363,7 +363,6 @@ export function StartScreen({
   children,
   actions,
 }: {
-  icon: ReactNode;
   title: string;
   /** How it is done: closed here, and shown over the table the first time (FirstHint). */
   steps: readonly string[];
@@ -376,30 +375,28 @@ export function StartScreen({
   const hydrated = useHydrated();
   return (
     <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3 [@media(max-height:760px)]:mt-0">
-      <div className="panel flex flex-col gap-4 p-4 sm:p-5">
-        <div className="flex items-center gap-3">
-          <span className="icon-box h-12 w-12">{icon}</span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-balance text-xl font-extrabold leading-tight tracking-tight">{title}</h2>
-            {highScore !== undefined && (
-              <p className="mt-0.5 flex items-baseline gap-1.5 text-sm text-white/70">
-                <span>{t("highScore")}</span>
-                <b className="tabular text-base font-extrabold text-gold-300">{highScore}</b>
-              </p>
-            )}
-          </div>
+      <div className="panel overflow-hidden">
+        <div className="flex flex-col gap-3.5 p-4">
+          {/* The header has the name already. */}
+          <h2 className="sr-only">{title}</h2>
+          {highScore !== undefined && (
+            <p className="flex items-baseline justify-between gap-3 text-sm font-bold text-white/80">
+              <span>{t("highScore")}</span>
+              <b className="tabular text-xl font-extrabold leading-none text-gold-300">{highScore}</b>
+            </p>
+          )}
+          {/* A choice made before the page listens would be lost, and another round than the picked one started. */}
+          <fieldset disabled={!hydrated} className="contents">
+            {children}
+            {actions}
+          </fieldset>
         </div>
-        {/* A choice made before the page listens would be lost, and another round than the picked one started. */}
-        <fieldset disabled={!hydrated} className="contents">
-          {children}
-          {actions}
-        </fieldset>
-      </div>
-      <div className="w-full text-left">
-        <Fold title={t("howTo")}>
-          <Steps steps={steps} />
-          <p className="text-[13px] leading-relaxed text-white/75">{note}</p>
-        </Fold>
+        <div className="border-t border-white/[0.07] text-left">
+          <Fold title={t("howTo")}>
+            <Steps steps={steps} />
+            <p className="text-[13px] leading-relaxed text-white/75">{note}</p>
+          </Fold>
+        </div>
       </div>
     </div>
   );

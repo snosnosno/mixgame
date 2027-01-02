@@ -18,7 +18,7 @@ export function ExamOver({ plan, log, onReview, onRetake, onNew }: { plan: ExamP
       <p className="eyebrow">
         {t("examTitle")} · {t("examNumber")} {plan.seed}
       </p>
-      <p className={`rounded-full px-5 py-1 text-lg font-black ${r.passed ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950" : "border border-white/20 text-white/85"}`}>{t(r.passed ? "examPassed" : "examFailed")}</p>
+      <p className={`rounded-full px-5 py-1 text-lg font-black ${r.passed ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950" : "bg-white/10 text-white/85"}`}>{t(r.passed ? "examPassed" : "examFailed")}</p>
       <div>
         <div className="tabular text-6xl font-black leading-none tracking-tight text-gold-300 drop-shadow">{r.percent}%</div>
         <div className="mt-1 text-sm text-white/70">
