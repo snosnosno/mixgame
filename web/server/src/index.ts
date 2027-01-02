@@ -7,7 +7,7 @@ import { productById } from "../../src/credits/catalog";
 import { earn, koreaToday, replay, spend, type Entry, type LedgerResult } from "../../src/credits/ledger";
 import { admin } from "./admin";
 import { adminPage } from "./adminPage";
-import { problems, raise } from "./alerts";
+import { problems, raise, tellOperator, type MailLike } from "./alerts";
 import { backupPayments, type KvLike } from "./backup";
 import { bearer, body, error, json, str } from "./http";
 import { syncOrder, type PaymentContext } from "./payments";
@@ -43,6 +43,12 @@ export interface Env {
   SUPABASE_PUBLISHABLE_KEY?: string;
   /** Where the payment backups go (backup.ts). */
   BACKUPS?: KvLike;
+  /** Cloudflare Email Service. With ALERT_TO (the operator's address, a secret: the repository is public) and ALERT_FROM it mails problems. */
+  EMAIL?: MailLike;
+  ALERT_TO?: string;
+  ALERT_FROM?: string;
+  /** Address of the operator page, for the link in that mail (a secret too: the README keeps the address out). */
+  ADMIN_URL?: string;
   /** New accounts per address: each one gets free rounds. */
   LIMIT_ACCOUNTS?: RateLimiter;
   /** Calls with a token, per address, before the token is looked up. Wide: a class shares one address. */
@@ -334,8 +340,18 @@ export async function scheduled(env: Env, deps: Deps = {}): Promise<void> {
   if (failed.length > 0) throw new AggregateError(failed, `scheduled: ${failed.map(String).join("; ")}`);
 }
 
+/** Every few minutes: mail what the operator has not heard of. Not set up: server-watch.yml still tells them, later. */
+export async function watch(env: Env, now = new Date()): Promise<void> {
+  const to = env.ALERT_TO?.trim();
+  if (!env.EMAIL || !to || !env.ALERT_FROM) return;
+  await tellOperator(new Store(env.DB), { via: env.EMAIL, to, from: env.ALERT_FROM, adminUrl: env.ADMIN_URL }, now);
+}
+
+/** wrangler.jsonc has two schedules; this one is for the mail. */
+export const WATCH_CRON = "*/5 * * * *";
+
 const worker = {
   fetch: (req: Request, env: Env) => handle(req, env),
-  scheduled: (_event: unknown, env: Env) => scheduled(env),
+  scheduled: (event: { cron: string }, env: Env) => (event.cron === WATCH_CRON ? watch(env) : scheduled(env)),
 };
 export default worker;
