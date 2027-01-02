@@ -27,6 +27,7 @@ import {
   type ShowdownAttempt,
   type ShowdownQuestion,
 } from "@/drills/showdown/showdown";
+import { missedWinners, wrongPicks, type WrongPick } from "@/drills/showdown/wrongPick";
 import { Badge, type TileState } from "../Table";
 import { QuizTable } from "../quiz/QuizTable";
 import { InPlace } from "../quiz/InPlace";
@@ -39,6 +40,7 @@ import type { DrillUI } from "./types";
 import { useRuleText } from "../useRuleText";
 import { RANK_LABELS } from "@/poker/core/cards";
 import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
+import type { EvalRule } from "@/poker/showdown";
 import { getVariant } from "@/poker/variants/registry";
 import type { HighNotes } from "@/poker/showdownNotes";
 import { oddChipSideFor, type Fraction } from "@/poker/betting/payout";
@@ -223,7 +225,7 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
 }
 
 /** Explanation of one finished question: per half, the winners, their hand, the cards and the rule. */
-export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
+export function ShowdownExplain({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const { lang, t } = useI18n();
   const names = useNames();
   const ruleText = useRuleText();
@@ -258,9 +260,43 @@ export function ShowdownExplain({ q }: { q: ShowdownQuestion }) {
           )}
           <p className="mt-2 text-sm text-felt-950/70">{ruleText(s.rule, rules)}</p>
           {!s.best && <p className="text-sm text-felt-950/70">{t("noLowScoops")}</p>}
+          {wrongPicks(q, a, k, lang).map((p) => (
+            <MyPick key={p.seat} p={p} rule={s.rule} winner={s.winners[0]} told={s.decider?.loser === p.seat} />
+          ))}
+          {missedWinners(q, a, k).length > 0 && <p className="mt-3 border-t border-felt-950/10 pt-2.5 text-sm font-semibold text-red-800">{fill(t("pickMissed"), { players: names(missedWinners(q, a, k)) })}</p>}
         </section>
       ))}
       <Payout q={q} />
+    </div>
+  );
+}
+
+/** The hand the player gave the pot to, and why it does not win. */
+function MyPick({ p, rule, winner, told }: { p: WrongPick; rule: EvalRule; winner: number; /** The lines above say why already. */ told: boolean }) {
+  const { t } = useI18n();
+  const name = (seat: number) => seatLabel(t, seat);
+  const { why } = p;
+  const line =
+    why.kind === "notTwoHole" ? fill(t("pickNotTwoHole"), { hand: why.hand, n: why.hole, m: why.board })
+    : why.kind === "noLow" ? t("pickNoLow")
+    : why.kind === "category" ? `${why.winner} > ${why.loser}`
+    : why.kind === "rank" ? fill(t("pickRank"), { hand: why.name, w: why.winner, l: why.loser })
+    : null;
+  return (
+    <div className="mt-3 border-t border-felt-950/10 pt-2.5">
+      <p className="text-sm font-bold text-red-800">
+        {t("pickMine")} · {name(p.seat)}
+      </p>
+      {p.hand && <p className="text-sm font-semibold">{p.hand}</p>}
+      {p.cards.length > 0 && (
+        <div className="mt-1.5 flex gap-1">
+          {p.cards.map((c) => (
+            <PlayingCard key={c} code={c} width={32} />
+          ))}
+        </div>
+      )}
+      {line && <p className="mt-1.5 text-sm">{line}</p>}
+      {why.kind === "low" && !told && <LowWhy rule={rule as LowRule} why={why.why} winner={winner} loser={p.seat} notes={p.notes.map((note) => ({ seat: p.seat, note }))} name={name} />}
     </div>
   );
 }
@@ -363,7 +399,7 @@ function Review({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <ShowdownExplain q={q} />
+        <ShowdownExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );

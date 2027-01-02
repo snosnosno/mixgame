@@ -1,5 +1,6 @@
 "use client";
 
+import { minRaiseSlip } from "@/drills/amountSlip";
 import { noLimitType } from "@/drills/questionTypes";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import { formatAmount, NumPad } from "../NumPad";
 import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
+import { SlipNote } from "./SlipNote";
 import { Task } from "./Task";
 import type { DrillUI } from "./types";
 import { chipRulingLines, ChipsClose, ChipsText, chipTotalText } from "./ChipsClose";
@@ -33,7 +35,8 @@ function Question({ q, watching, done }: { q: NLQuestion; watching?: boolean; do
 }
 
 /** Why the answer is what it is, as short sentences (the sheet and the feedback strip share these). */
-export function NoLimitExplain({ q }: { q: NLQuestion }) {
+export function NoLimitExplain({ q, a }: { q: NLQuestion; a: NLAnswer }) {
+  const amount = q.kind === "minRaise" && !q.chips && typeof a.value === "number" ? a.value : null;
   const { t } = useI18n();
   const name = seatName;
   const shorts = shortAllIns(q);
@@ -50,6 +53,7 @@ export function NoLimitExplain({ q }: { q: NLQuestion }) {
   if (shorts.length > 0 && !q.chips) lines.push(t("nlWhyShort"));
   return (
     <div className="space-y-3">
+      <SlipNote slip={minRaiseSlip(q, amount)} value={amount} />
       <ActionLog q={q} />
       {q.chips && <ChipsText chips={q.chips} />}
       <ul className="space-y-2">
@@ -145,7 +149,7 @@ function Review({ spec, q, a }: { spec: VariantSpec; q: NLQuestion; a: NLAnswer 
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <NoLimitExplain q={q} />
+        <NoLimitExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );
