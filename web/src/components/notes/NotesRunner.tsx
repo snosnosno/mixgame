@@ -8,12 +8,14 @@ import { track } from "@/lib/analytics";
 import { playSound } from "@/lib/sound";
 import { getVariant } from "@/poker/variants/registry";
 import { dealNote, NOTE_SESSION, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
+import { EXAM_QUESTIONS, PASS_PERCENT } from "@/drills/exam/exam";
 import { useNotes } from "@/stores/notes";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
 import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
-import { IconHistory, IconPlay } from "../Icons";
+import { IconCalendar, IconCrown, IconHistory, IconPlay } from "../Icons";
+import { LinkList, LinkRow } from "../LinkRow";
 import { DRILL_UI } from "../drills/index";
 import { QuestionArea } from "../drills/QuestionArea";
 import { AdBanner } from "../credits/Credits";
@@ -133,47 +135,53 @@ export function NotesRunner() {
       view={`${phase}:${index}`}
       wide={phase === "playing"}
     >
-      {phase === "start" && (
-        <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3.5 p-4">
-          {notes.length > 0 && <p className="text-sm leading-relaxed text-white/80">{fill(t("notesIntro"), { n: NOTE_SESSION })}</p>}
-          {notes.length === 0 ? (
-            <>
-              <p className="py-2 text-center text-[15px] leading-relaxed text-white/85">{t("notesEmpty")}</p>
-              <Link href="/" className="btn-primary">
-                {t("notesGoPractice")}
-              </Link>
-            </>
-          ) : (
-            <>
-              <p className="tabular text-lg font-extrabold text-gold-300">{fill(t("notesCount"), { n: notes.length })}</p>
-              <button type="button" className="btn-primary text-lg" disabled={starting} onClick={() => void start()}>
-                <IconPlay className="h-4 w-4" /> {fill(t("notesStart"), { n: Math.min(NOTE_SESSION, notes.length) })}
-              </button>
-              {startError && (
-                <p role="alert" className="text-sm font-bold text-red-200">
-                  {startError}
-                </p>
-              )}
-              <ul className="divide-y divide-white/[0.07]" aria-label={t("notesByGame")}>
-                {summary(notes).map((s) => {
-                  const spec = getVariant(s.variant);
-                  return (
-                    <li key={`${s.variant}/${s.drill}`} className="flex items-center gap-3 py-2">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-bold">{spec.name[lang]}</span>
-                        <span className="block truncate text-xs text-white/60">{t(`drill_${s.drill}` as MessageKey)}</span>
-                      </span>
-                      <VariantBadges spec={spec} short />
-                      <span className="tabular min-w-5 text-right text-sm font-extrabold text-lose">{s.n}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
+      {phase === "start" && notes.length === 0 && (
+        <div className="mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3">
+          <div className="panel flex flex-col gap-3.5 p-4">
+            <p className="text-balance break-keep py-2 text-center text-[15px] leading-relaxed text-white/85">{t("notesEmpty")}</p>
+            <Link href="/" className="btn-primary">
+              {t("notesGoPractice")}
+            </Link>
+          </div>
+          <LinkList>
+            <li>
+              <LinkRow href="/daily/" title={t("dailyTitle")} hint={t("dailyTagline")} Icon={IconCalendar} />
+            </li>
+            <li>
+              <LinkRow href="/exam/" title={t("examTitle")} hint={fill(t("homeHint_exam"), { n: EXAM_QUESTIONS, pass: PASS_PERCENT })} Icon={IconCrown} />
+            </li>
+          </LinkList>
         </div>
       )}
-
+      {phase === "start" && notes.length > 0 && (
+        <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3.5 p-4">
+          <p className="text-sm leading-relaxed text-white/80">{fill(t("notesIntro"), { n: NOTE_SESSION })}</p>
+          <p className="tabular text-lg font-extrabold text-gold-300">{fill(t("notesCount"), { n: notes.length })}</p>
+          <button type="button" className="btn-primary text-lg" disabled={starting} onClick={() => void start()}>
+            <IconPlay className="h-4 w-4" /> {fill(t("notesStart"), { n: Math.min(NOTE_SESSION, notes.length) })}
+          </button>
+          {startError && (
+            <p role="alert" className="text-sm font-bold text-red-200">
+              {startError}
+            </p>
+          )}
+          <ul className="divide-y divide-white/[0.07]" aria-label={t("notesByGame")}>
+            {summary(notes).map((s) => {
+              const spec = getVariant(s.variant);
+              return (
+                <li key={`${s.variant}/${s.drill}`} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-bold">{spec.name[lang]}</span>
+                    <span className="block truncate text-xs text-white/60">{t(`drill_${s.drill}` as MessageKey)}</span>
+                  </span>
+                  <VariantBadges spec={spec} short />
+                  <span className="tabular min-w-5 text-right text-sm font-extrabold text-lose">{s.n}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {phase === "playing" && current && (
         <>
