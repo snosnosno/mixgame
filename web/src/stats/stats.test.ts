@@ -3,7 +3,7 @@ import { playableDrills } from "@/drills/registry";
 import { VARIANTS, getVariant } from "@/poker/variants/registry";
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 import type { DrillRecord } from "@/stores/records";
-import { accuracyOf, bestOf, heatLevel, playableRecords, recentPlays, sessionMisses, splitKey, statsGrid, summary, weakDrills, weakTags } from "./stats";
+import { accuracyOf, bestOf, heatLevel, playableRecords, recentPlays, sessionMisses, splitKey, statsGrid, summary, weakDrills, weakStages, weakTags } from "./stats";
 
 const rec = (correct: number, total: number, extra: Partial<DrillRecord> = {}): DrillRecord => ({ best: {}, plays: 1, correct, total, lastPlayed: null, ...extra });
 
@@ -78,6 +78,12 @@ describe("stats aggregation (S12)", () => {
       { variant: "stud", drill: "bringIn", tag: "bringIn", seen: 6, wrong: 1, rate: 1 / 6 },
     ]);
     expect(weakTags(records, { minSeen: 7 })).toHaveLength(1);
+  });
+
+  it("weak stages of dealt hands add up over the games, apart from the drills' question types", () => {
+    const dealt = { "plo/dealing": rec(1, 2, { tags: { pot: { seen: 2, wrong: 1 }, flop: { seen: 2, wrong: 0 } } }), "nlhe/dealing": rec(1, 2, { tags: { pot: { seen: 4, wrong: 3 }, river: { seen: 2, wrong: 2 } } }), "gone/dealing": rec(0, 9, { tags: { turn: { seen: 9, wrong: 9 } } }) };
+    expect(weakStages({ ...records, ...dealt }, ["nlhe", "plo", "razz"])).toEqual([{ variant: "nlhe", drill: "dealing", tag: "pot", seen: 6, wrong: 4, rate: 4 / 6 }]);
+    expect(weakTags(playableRecords({ ...records, ...dealt }, VARIANTS, playableDrills)).map((x) => x.drill)).not.toContain("dealing");
   });
 
   it("recent plays, newest first", () => {

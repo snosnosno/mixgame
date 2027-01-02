@@ -442,6 +442,11 @@ test("3D dealing: a hand for two is dealt with the keyboard only", async ({ page
     }
     await expect(result).toBeVisible({ timeout: 100 });
   }).toPass({ timeout: 180_000, intervals: [50] });
+  // Each stage is kept, right or wrong; the skipped shuffle is not.
+  const tags = await page.evaluate(() => JSON.parse(localStorage.getItem("mixgame-v2")!).state.records["nlhe/dealing"].tags);
+  expect(tags.deal).toEqual({ seen: 1, wrong: 1, last: "0" });
+  expect(tags.pot.seen).toBe(1);
+  expect(tags.shuffle).toBeUndefined();
   await page.getByRole("button", { name: "설정 바꾸기" }).click();
   await expect(page.getByRole("button", { name: "2", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);

@@ -134,6 +134,11 @@ export function weakTags(records: Record<string, DrillRecord>, { minSeen = 5, li
     .slice(0, limit);
 }
 
+/** The stages of a dealt hand that went wrong most lately, over every game dealt. Games that are gone are left out. */
+export function weakStages(records: Record<string, DrillRecord>, games: readonly string[]): WeakTag[] {
+  return weakTags(Object.fromEntries(games.flatMap((g) => (records[recordKey(g, "dealing")] ? [[recordKey(g, "dealing"), records[recordKey(g, "dealing")]]] : []))), { minSeen: 3, limit: 3 });
+}
+
 /** Most recently played drills. */
 export function recentPlays(records: Record<string, DrillRecord>, limit = 5): (StatCell & { key: string })[] {
   return Object.entries(records)

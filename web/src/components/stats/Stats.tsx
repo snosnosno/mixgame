@@ -17,6 +17,7 @@ import { Fold } from "../Fold";
 import { IconChips, IconDealing, IconStats } from "../Icons";
 import { StartLink } from "../StartLink";
 import { LinkRow } from "../LinkRow";
+import { DealingStages } from "./DealingStages";
 import { RecordsFile } from "./RecordsFile";
 import { useTagLabel } from "../Weakness";
 import { BadgeGrid, RankCard } from "../Progress";
@@ -124,6 +125,8 @@ export function Stats() {
             </>
           )}
         </section>}
+
+        <DealingStages />
 
         {(sum.plays > 0 || days.length > 0) && <section aria-labelledby="daily-title" className="panel p-4">
           <div className="mb-2 flex items-center justify-between gap-3">
