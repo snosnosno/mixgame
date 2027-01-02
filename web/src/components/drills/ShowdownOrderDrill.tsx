@@ -20,6 +20,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback, type TileState } from "../Table";
 import { IconInfo } from "../Icons";
 import { Task } from "./Task";
+import { useNumberKeys } from "./useNumberKeys";
 import type { DrillUI } from "./types";
 import { drawRoundName, fillAmounts as fill, REPLAY_MS, SkipReplay, useReplay } from "./SceneTable";
 
@@ -225,7 +226,7 @@ function AllFaceUp({ q, a, ready, onPick }: { q: ShowdownOrderQuestion; a: SOAns
     a.pick === null ? "border-transparent bg-white/[0.07] text-white/85" : picked ? (right ? "border-win bg-win/15 text-win" : "border-lose bg-lose/15 text-lose") : right ? "border-win/60 text-win" : "border-transparent text-white/40";
   return (
     <div className="flex justify-center">
-      <button type="button" disabled={!onPick || !ready} onClick={onPick} className={`min-h-12 w-full rounded-xl border px-5 text-[15px] font-bold sm:max-w-64 transition active:scale-95 disabled:cursor-default ${tone}`}>
+      <button type="button" disabled={!onPick || !ready} data-key="0" onClick={onPick} className={`min-h-12 w-full rounded-xl border px-5 text-[15px] font-bold sm:max-w-64 transition active:scale-95 disabled:cursor-default ${tone}`}>
         {t("soAllFaceUp")}
       </button>
     </div>
@@ -239,6 +240,7 @@ function Play({ q, a, onChange }: { spec: VariantSpec; q: ShowdownOrderQuestion;
   const { t } = useI18n();
   const done = a.pick !== null;
   const [ready, setReady] = useState(false);
+  useNumberKeys();
   const replay = useReplay(q.actions.length, done, REPLAY_MS, 0, ready);
   return (
     <>

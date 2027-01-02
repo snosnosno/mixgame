@@ -421,6 +421,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             </div>
           )}
           {clockSwitch(untimed, setUntimed)}
+          {/* A mouse means a keyboard, most likely. Seats called by position have no number. */}
+          {(drill !== "showdownOrder" || spec.family === "stud") && <p className="hidden break-keep text-[13px] text-white/70 pointer-fine:block">{t("keysHint")}</p>}
           <div className="-my-2 -ml-2">
             <RuleButton q={{ variant: spec.id, drill }} />
           </div>

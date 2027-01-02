@@ -176,6 +176,8 @@ export function QuizTable({ cards, seats, lifted, lit, titles, note, piles = {},
           disabled={!onSeat || s.off}
           {...press(seat, !!onSeat && !s.off)}
           data-seat
+          // Seats called by number; those called by position (SB, BTN …) have none.
+          data-key={!s.name || cards.stud ? seat + 1 : undefined}
           data-drop={s.drop}
           aria-current={s.target || undefined}
           aria-pressed={s.picked ?? (onSeat ? s.state === "picked" || s.state === "low" : undefined)}

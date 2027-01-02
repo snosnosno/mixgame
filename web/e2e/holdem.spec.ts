@@ -162,3 +162,28 @@ test("hold'em showdown seats eight players (the table size)", async ({ page }) =
   await expect(page.getByRole("button", { name: /^8번/ })).toBeVisible();
   await expect(page).toHaveURL(/players=8/);
 });
+
+test("number keys pick the seats and Enter confirms, then goes on", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.goto("/games/plo/showdown/?seed=a");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
+  await page.keyboard.press("1");
+  await expect(playerTile(page, 1)).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("1");
+  await expect(playerTile(page, 1)).toHaveAttribute("aria-pressed", "false");
+  // After a tap the seat has the focus: Enter still confirms once a number was pressed.
+  await playerTile(page, 1).click();
+  await page.keyboard.press("2");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-verdict]")).toContainText("오답");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: /^확인/ })).toBeDisabled();
+
+  await page.goto("/games/27td/drawShortage/?seed=a&players=6");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await tableUp(page);
+  await page.keyboard.press("1");
+  await expect(page.locator("[data-verdict]")).toContainText("오답");
+});

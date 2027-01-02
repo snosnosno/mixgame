@@ -2,7 +2,7 @@ import { useRef, type MouseEvent, type PointerEvent } from "react";
 
 /** A press that moved this far is not a tap (px). */
 const STILL = 8;
-/** A click this soon after a tap was let go is the same tap (ms). */
+/** A click on the same place this soon after a tap was let go is the same tap (ms). */
 const SAME = 700;
 
 /**
@@ -11,7 +11,7 @@ const SAME = 700;
  */
 export function usePress(onTap: (i: number) => void) {
   const down = useRef<{ i: number; x: number; y: number } | null>(null);
-  const tapped = useRef(-Infinity);
+  const tapped = useRef({ i: -1, at: -Infinity });
   return (i: number, on: boolean) => ({
     onPointerDown: (e: PointerEvent) => {
       down.current = e.button === 0 ? { i, x: e.clientX, y: e.clientY } : null;
@@ -23,11 +23,11 @@ export function usePress(onTap: (i: number) => void) {
       const p = down.current;
       down.current = null;
       if (!on || p?.i !== i || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= STILL) return;
-      tapped.current = e.timeStamp;
+      tapped.current = { i, at: e.timeStamp };
       onTap(i);
     },
     onClick: (e: MouseEvent) => {
-      if (on && e.timeStamp - tapped.current > SAME) onTap(i);
+      if (on && (tapped.current.i !== i || e.timeStamp - tapped.current.at > SAME)) onTap(i);
     },
   });
 }
