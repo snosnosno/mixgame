@@ -21,6 +21,7 @@ import { seatLabel } from "../PotBreakdown";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
 import { Task } from "./Task";
+import { useNumberKeys } from "./useNumberKeys";
 import type { DrillUI } from "./types";
 
 const STREET_KEYS: Record<BringInQuestion["street"], MessageKey> = { 3: "street3", 4: "street4", 5: "street5", 6: "street6", 7: "street7" };
@@ -122,6 +123,7 @@ export function BringInExplain({ q, a }: { q: BringInQuestion; a: BringInAnswer 
 
 function Play({ q, a, onChange }: { spec: VariantSpec; q: BringInQuestion; a: BringInAnswer; onChange: (a: BringInAnswer) => void }) {
   const done = a.pick !== null;
+  useNumberKeys();
   return (
     <>
       <InPlace done={done} ask={<Ask q={q} done={false} />} verdict={<Verdict q={q} a={a} />} />

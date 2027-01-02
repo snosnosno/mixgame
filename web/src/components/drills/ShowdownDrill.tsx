@@ -36,6 +36,7 @@ import { PlayingCard } from "../PlayingCard";
 import { ExplainSheet } from "../ExplainSheet";
 import { IconInfo } from "../Icons";
 import { Task } from "./Task";
+import { useNumberKeys } from "./useNumberKeys";
 import type { DrillUI } from "./types";
 import { useRuleText } from "../useRuleText";
 import { RANK_LABELS } from "@/poker/core/cards";
@@ -221,11 +222,11 @@ function Prompt({ q, a, onNoWinner, onConfirm }: { q: ShowdownQuestion; a: Showd
         {/* Beside the buttons: a line of its own would make the table jump. */}
         {prev && <p className={`shrink-0 font-semibold ${prev.status === "correct" ? "text-win" : "text-lose"}`}>{halfTag(sides[a.stage - 1], sides)} {prev.status === "correct" ? "✓" : "✗"}</p>}
         {canHaveNoWinner(side.rule) && (
-          <button type="button" className="btn-ghost min-h-12 border-low/40 text-low" onClick={onNoWinner}>
+          <button type="button" className="btn-ghost min-h-12 border-low/40 text-low" data-key="0" onClick={onNoWinner}>
             {t("noLow")}
           </button>
         )}
-        <button type="button" className="btn-primary min-h-12 min-w-32 flex-1 flat:flex-none sm:max-w-64" disabled={ans.picks.length === 0} onClick={onConfirm}>
+        <button type="button" className="btn-primary min-h-12 min-w-32 flex-1 flat:flex-none sm:max-w-64" disabled={ans.picks.length === 0} data-enter onClick={onConfirm}>
           {t("confirm")}
           {ans.picks.length > 1 && <span className="tabular rounded-md bg-felt-950/20 px-1.5 text-sm">{t("split")} {ans.picks.length}</span>}
         </button>
@@ -386,6 +387,7 @@ function HoldemNotes({ notes, board }: { notes: HighNotes; board: number }) {
 
 function Play({ q, a, onChange }: { q: ShowdownQuestion; a: ShowdownAttempt; onChange: (a: ShowdownAttempt) => void }) {
   const done = isDone(q, a);
+  useNumberKeys();
   // The buttons leave their room, so the table stays as it is.
   return (
     <>

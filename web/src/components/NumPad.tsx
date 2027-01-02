@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Dock } from "./Dock";
 import { useI18n } from "@/i18n/useI18n";
 
@@ -59,7 +59,8 @@ export function NumPad({
   const back = () => !disabled && onChange(value.slice(0, -1));
   const submit = () => !disabled && value !== "" && onSubmit();
 
-  useEffect(() => {
+  // Before the pad is painted: a key pressed as soon as it shows is not lost.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Leave keys to other focused controls outside the pad. Digits and Backspace mean nothing to a button, so after

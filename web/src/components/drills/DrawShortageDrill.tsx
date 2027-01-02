@@ -27,6 +27,7 @@ import { IconInfo } from "../Icons";
 import { drawRoundName, fillAmounts as fill } from "./SceneTable";
 import { MyAnswer } from "./SlipNote";
 import { Task } from "./Task";
+import { useNumberKeys } from "./useNumberKeys";
 import type { DrillUI } from "./types";
 
 const NOBODY: readonly number[] = [];
@@ -36,11 +37,11 @@ function ShortageChoices<A extends string>({ actions, labels, answer, pick, onPi
   const { t } = useI18n();
   return (
     <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2 flat:grid-cols-1">
-      {actions.map((x) => {
+      {actions.map((x, i) => {
         const done = pick !== null;
         const tone = !done ? "border-transparent bg-white/[0.07] hover:border-gold-400/60" : x === answer ? "border-win bg-win/15" : x === pick ? "border-lose bg-lose/15" : "border-transparent opacity-60";
         return (
-          <button key={x} type="button" disabled={!onPick} onClick={() => onPick?.(x)} className={`min-h-14 rounded-xl last:odd:col-span-2 flat:col-span-1! flat:min-h-12 border-[1.5px] bg-felt-950/40 px-3 py-2 text-left text-[14px] font-semibold leading-snug transition ${tone}`}>
+          <button key={x} type="button" disabled={!onPick} data-key={i + 1} onClick={() => onPick?.(x)} className={`min-h-14 rounded-xl last:odd:col-span-2 flat:col-span-1! flat:min-h-12 border-[1.5px] bg-felt-950/40 px-3 py-2 text-left text-[14px] font-semibold leading-snug transition ${tone}`}>
             {t(labels[x])}
           </button>
         );
@@ -138,6 +139,7 @@ function Ask({ q, done }: { q: DrawShortageQuestion; done: boolean }) {
 
 function Play({ q, a, onChange }: { spec: VariantSpec; q: DrawShortageQuestion; a: DrawShortageAnswer; onChange: (a: DrawShortageAnswer) => void }) {
   const done = a.pick !== null;
+  useNumberKeys();
   return (
     <>
       <InPlace done={done} ask={<Ask q={q} done={false} />} verdict={<Verdict q={q} a={a} />} />
