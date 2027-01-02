@@ -1,0 +1,6 @@
+.gradle/
+build/
+local.properties
+# The upload key never goes into the repository (README.md).
+keystore.properties
+*.jks

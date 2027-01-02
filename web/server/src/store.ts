@@ -14,8 +14,8 @@ export interface D1Like {
   batch(statements: D1Statement[]): Promise<{ meta: { changes: number } }[]>;
 }
 
-/** New orders are "portone"; the others are kept in old orders. */
-export type Provider = "portone" | "payapp" | "toss";
+/** New orders are "portone" on the web and "play" in the Android app; the others are kept in old orders. */
+export type Provider = "portone" | "play" | "payapp" | "toss";
 
 export interface Order {
   orderId: string;

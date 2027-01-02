@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "site.dealermaster.app",
+      "sha256_cert_fingerprints": ["AC:13:4F:14:8B:92:D4:01:A6:0D:E7:C5:41:6B:77:44:1E:29:65:A7:30:81:0F:89:34:9F:9C:09:F0:45:09:D9"]
+    }
+  }
+]
