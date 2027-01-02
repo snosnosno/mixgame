@@ -96,11 +96,11 @@ export function Stats() {
             <ol className="-mx-4 divide-y divide-white/[0.07]">
               {weak.map((w) => (
                 <li key={`${w.variant}/${w.drill}`}>
-                  <StartLink href={`/games/${w.variant}/${w.drill}/`} className="flex items-center justify-between gap-3 min-h-11 px-4 py-2 transition hover:bg-white/[0.05]">
-                    <span className="min-w-0 truncate font-bold">
+                  <StartLink href={`/games/${w.variant}/${w.drill}/`} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-3 px-4 py-2.5 transition hover:bg-white/[0.05]">
+                    <span className="font-bold">
                       {getVariant(w.variant).short} · {drillName(w.drill)}
                     </span>
-                    <span className="tabular shrink-0 text-sm text-white/80">{fill(t(w.recent ? "statsAccuracyLately" : "statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
+                    <span className="tabular text-sm text-white/80">{fill(t(w.recent ? "statsAccuracyLately" : "statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
                   </StartLink>
                 </li>
               ))}
