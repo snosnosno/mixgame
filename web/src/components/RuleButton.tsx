@@ -18,7 +18,6 @@ function RuleButton({ q, tone }: { q: NoteQuestion; tone: "dark" | "light" }) {
   const router = useRouter();
   const [guide, setGuide] = useState<LearnArticle | null>(null);
   const slug = ruleGuide(getVariant(q.variant), q.drill);
-  if (!slug) return null;
   const open = async () => {
     track("rule-guide", q.variant, q.drill);
     const learn = await import("@/i18n/learn").catch(() => null);

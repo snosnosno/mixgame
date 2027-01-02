@@ -1,13 +1,13 @@
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
 
-/** The rule guide (/learn/<slug>/, i18n/learn.ts) a drill's questions rest on; null where none is written. */
-export function ruleGuide(spec: VariantSpec, drill: DrillId): string | null {
+/** The rule guide (/learn/<slug>/, i18n/learn.ts) a drill's questions rest on. */
+export function ruleGuide(spec: VariantSpec, drill: DrillId): string {
   const hiLo = spec.high !== null && spec.low !== null;
   switch (drill) {
     case "showdown":
       if (hiLo) return "hi-lo-split";
       if (spec.high === null) return "lowball-ranking";
-      return spec.use === "omaha" ? "plo-showdown" : null;
+      return spec.use === "omaha" ? "plo-showdown" : "best-five";
     case "payout":
       return hiLo ? "hi-lo-split" : "odd-chip";
     case "showdownOrder":
@@ -22,7 +22,7 @@ export function ruleGuide(spec: VariantSpec, drill: DrillId): string | null {
       return "nl-min-raise";
     case "fixedLimit":
       return "limit-betting";
-    default:
-      return null;
+    case "drawShortage":
+      return "draw-shortage";
   }
 }

@@ -6,27 +6,20 @@ import { ruleGuide } from "./ruleGuide";
 
 describe("the rule guide of a drill", () => {
   it("is a guide that exists, for every drill there is", () => {
-    const without = new Set<string>();
     for (const { variant, drill } of drillRoutes()) {
-      const slug = ruleGuide(getVariant(variant), drill);
-      if (slug) expect(learnArticle(slug), `${variant}/${drill}`).toBeDefined();
-      else without.add(drill);
+      expect(learnArticle(ruleGuide(getVariant(variant), drill)), `${variant}/${drill}`).toBeDefined();
     }
-    expect([...without].sort()).toEqual(["drawShortage", "showdown"]);
   });
 
-  it("each practice a guide leads to leads back to a guide", () => {
-    for (const a of LEARN_ARTICLES)
-      for (const p of a.practice) {
-        const [, variant, drill] = p.href.match(/^\/games\/([^/]+)\/([^/]+)\/$/) ?? [];
-        if (variant) expect(ruleGuide(getVariant(variant), drill as never), p.href).not.toBeNull();
-      }
+  it("every guide is opened from some drill", () => {
+    const opened = new Set(drillRoutes().map(({ variant, drill }) => ruleGuide(getVariant(variant), drill)));
+    expect(LEARN_ARTICLES.map((a) => a.slug).filter((s) => !opened.has(s))).toEqual([]);
   });
 
   it("goes by how the hand is read", () => {
     const of = (v: string, d: "showdown" | "payout") => ruleGuide(getVariant(v), d);
     expect(["plo", "plo8", "stud8", "razz", "27td", "badugi", "badeucey"].map((v) => of(v, "showdown"))).toEqual(["plo-showdown", "hi-lo-split", "hi-lo-split", "lowball-ranking", "lowball-ranking", "lowball-ranking", "lowball-ranking"]);
-    expect(of("nlhe", "showdown")).toBeNull();
+    expect(["nlhe", "shortdeck", "stud"].map((v) => of(v, "showdown"))).toEqual(["best-five", "best-five", "best-five"]);
     expect([of("nlhe", "payout"), of("plo8", "payout"), of("badeucey", "payout")]).toEqual(["odd-chip", "hi-lo-split", "odd-chip"]);
   });
 });

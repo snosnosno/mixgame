@@ -25,6 +25,9 @@ function Contents({ sections, className = "" }: { sections: Section[]; className
   );
 }
 
+/** Keeps a hand such as A-A-K-9-6 on one line (a word joiner after each dash). */
+const unbroken = (text: string) => text.replace(/\b(?:[AKQJ2-9]|10)(?:-(?:[AKQJ2-9]|10)\b){2,}/g, (hand) => hand.replaceAll("-", "-\u2060"));
+
 /** A point that starts with ① is a step: its number takes the place of the dot. */
 export function Point({ text }: { text: string }) {
   const step = STEPS.indexOf(text[0]) + 1;
@@ -35,7 +38,7 @@ export function Point({ text }: { text: string }) {
       ) : (
         <span aria-hidden className="mt-[0.6rem] h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" />
       )}
-      <span className="min-w-0">{step > 0 ? text.slice(1).trimStart() : text}</span>
+      <span className="min-w-0">{unbroken(step > 0 ? text.slice(1).trimStart() : text)}</span>
     </li>
   );
 }

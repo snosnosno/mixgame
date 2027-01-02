@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LEARN_ARTICLES, learnArticle } from "./learn";
 import { drillRoutes } from "@/drills/registry";
-import { omahaHands } from "@/poker/core/combos";
+import { combinations, omahaHands } from "@/poker/core/combos";
 import { evaluateHigh } from "@/poker/eval/high";
 import { compareLow, evaluateLowA5 } from "@/poker/eval/lowA5";
 import { evaluateLow27 } from "@/poker/eval/low27";
@@ -11,6 +11,7 @@ import { potLimit } from "@/poker/betting/potLimit";
 import { afterRaise, minRaiseTo, postflopRound, preflopRound, raiseEffect } from "@/poker/betting/noLimit";
 import { buildPots } from "@/poker/betting/sidePots";
 import { splitSides } from "@/poker/betting/payout";
+import { countDraw } from "@/drills/drawShortage/drawShortage";
 import { capAmount } from "@/poker/betting/fixedLimit";
 import { firstToAct } from "@/poker/stud";
 
@@ -21,9 +22,9 @@ const text = (slug: string) => {
 };
 
 describe("rule guides: structure", () => {
-  it("has ten articles with unique slugs, both languages in step, and practice links that exist", () => {
-    expect(LEARN_ARTICLES).toHaveLength(10);
-    expect(new Set(LEARN_ARTICLES.map((a) => a.slug)).size).toBe(10);
+  it("has twelve articles with unique slugs, both languages in step, and practice links that exist", () => {
+    expect(LEARN_ARTICLES).toHaveLength(12);
+    expect(new Set(LEARN_ARTICLES.map((a) => a.slug)).size).toBe(12);
     const pages = new Set([...drillRoutes().map((r) => `/games/${r.variant}/${r.drill}/`), "/tools/pot-calculator/", "/tools/side-pot-calculator/"]);
     for (const a of LEARN_ARTICLES) {
       expect(a.slug).toMatch(/^[a-z0-9-]+$/);
@@ -104,6 +105,34 @@ describe("rule guides: worked examples match the engine", () => {
     expect(compareScore(evaluateLow27(eight).score, evaluateLow27(seven).score)).toBeGreaterThan(0);
     expect(compareScore(evaluateBadugi(["KS", "QH", "JD", "10C"]).score, evaluateBadugi(["3S", "2H", "AD", "AC"]).score)).toBeGreaterThan(0);
     expect(evaluateBadugi(["4S", "3H", "2D", "AC"]).cards).toHaveLength(4);
+  });
+
+  it("best-five: the kickers that play and those that do not, a counterfeited pair, and a board everyone plays", () => {
+    const hand = (hole: string[], board: string[]) => best(combinations([...hole, ...board], 5).map((cards) => evaluateHigh(cards)))!;
+    // As people say a hand: what it is made of first, then the kickers.
+    const ranks = (hole: string[], board: string[]) => {
+      const all = hand(hole, board).cards.map((c) => c.slice(0, -1));
+      const worth = (r: string) => all.filter((x) => x === r).length * 20 + "23456789TJQKA".indexOf(r === "10" ? "T" : r);
+      return all.sort((a, b) => worth(b) - worth(a)).join("-");
+    };
+    const dry = ["AH", "KD", "9C", "6S", "4H"];
+    expect(compareScore(hand(["AS", "QD"], dry).score, hand(["AC", "3D"], dry).score)).toBeGreaterThan(0);
+    expect([ranks(["AS", "QD"], dry), ranks(["AC", "3D"], dry)]).toEqual(["A-A-K-Q-9", "A-A-K-9-6"]);
+    expect(compareScore(hand(["AS", "3D"], dry).score, hand(["AC", "2D"], dry).score)).toBe(0);
+    const paired = ["AS", "AD", "9C", "9H", "KC"];
+    expect(compareScore(hand(["8S", "8D"], paired).score, hand(["QS", "JD"], paired).score)).toBe(0);
+    expect(ranks(["8S", "8D"], paired)).toBe("A-A-9-9-K");
+    const broadway = ["10S", "JD", "QC", "KH", "AC"];
+    expect(compareScore(hand(["2S", "2D"], broadway).score, hand(["AS", "AD"], broadway).score)).toBe(0);
+    for (const n of ["A-A-K-Q-9", "A-A-K-9-6", "A-A-9-9-K", "A♥ K♦ 9♣ 6♠ 4♥", "A♠ A♦ 9♣ 9♥ K♣"]) expect(text("best-five")).toContain(n);
+  });
+
+  it("draw-shortage: six players at 2-7 triple draw, 12 drawn first, then 8, 9 or 10", () => {
+    const at = (second: number[]) => countDraw("27td", 5, 2, second.map((n) => ({ draws: [2, n], folded: false })))!;
+    expect(at([2, 2, 2, 2, 0, 0])).toMatchObject({ stub: 9, burns: 1, need: 8, answer: "normal" });
+    expect(at([2, 2, 2, 2, 1, 0])).toMatchObject({ need: 9, answer: "burns" });
+    expect(at([2, 2, 2, 2, 2, 0])).toMatchObject({ need: 10, muck: 12, answer: "muck" });
+    for (const n of ["22장", "12장", "9장이 남습니다"]) expect(text("draw-shortage")).toContain(n);
   });
 
   it("limit-betting: at 200/400 the caps are 1,000 and 2,000", () => {

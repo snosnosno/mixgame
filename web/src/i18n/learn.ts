@@ -668,6 +668,159 @@ export const LEARN_ARTICLES: LearnArticle[] = [
       { href: "/games/27td/fixedLimit/", label: { ko: "2-7 트리플 드로우 리밋 베팅 연습", en: "2-7 triple draw limit practice" } },
     ],
   },
+  {
+    slug: "best-five",
+    title: { ko: "홀덤·스터드 쇼다운 판정법: 7장 중 가장 좋은 5장", en: "Reading hold'em and stud: the best five of seven" },
+    summary: {
+      ko: "홀덤과 스터드는 7장 가운데 가장 좋은 5장으로 겨룹니다. 딜러가 자주 틀리는 키커, 보드 플레이, 사라진 페어를 예시로 정리했습니다.",
+      en: "Hold'em and stud play the best five of seven cards. Kickers, playing the board and counterfeited pairs, with examples.",
+    },
+    sections: {
+      ko: [
+        {
+          title: "기본 규칙",
+          points: [
+            "7장 중 아무 5장이나 씁니다. 홀덤은 홀카드를 2장, 1장만 써도 되고 한 장도 쓰지 않아도 됩니다.",
+            "비교는 언제나 5장입니다. 6번째, 7번째 카드는 승부에 쓰지 않습니다.",
+            "무늬에는 높고 낮음이 없습니다. 5장의 숫자가 모두 같으면 팟을 나눕니다.",
+          ],
+        },
+        {
+          title: "자주 틀리는 경우",
+          points: [
+            "키커: 보드 A♥ K♦ 9♣ 6♠ 4♥에서 A-Q는 A-3을 이깁니다. 5장이 A-A-K-Q-9와 A-A-K-9-6이기 때문입니다.",
+            "쓰이지 않는 키커: 같은 보드에서 A-3과 A-2는 비깁니다. 둘 다 A-A-K-9-6입니다.",
+            "사라진 페어: 보드 A♠ A♦ 9♣ 9♥ K♣에서 8-8과 Q-J는 비깁니다. 둘 다 A-A-9-9-K라서 포켓 페어가 쓰이지 않습니다.",
+            "보드 플레이: 보드 10-J-Q-K-A에 플러시가 없으면 남은 사람 모두가 같은 스트레이트로 팟을 나눕니다.",
+          ],
+        },
+        {
+          title: "딜러의 판정 순서",
+          points: [
+            "① 보드(스터드는 보이는 카드)에서 플러시와 스트레이트, 페어가 가능한지 봅니다.",
+            "② 사람마다 족보를 먼저 정합니다.",
+            "③ 족보가 같으면 5장을 높은 것부터 한 장씩 비교합니다.",
+            "④ 5장이 모두 같으면 비긴 것입니다. 남은 카드를 더 보지 않습니다.",
+          ],
+        },
+        {
+          title: "다른 종목",
+          points: [
+            "숏덱: 이 앱의 기본은 플러시가 풀하우스를, 트리플이 스트레이트를 이깁니다. 매장마다 다르니 시작 전에 확인합니다.",
+            "더블 보드: 보드마다 따로 판정하고 팟을 반씩 나눕니다.",
+          ],
+        },
+      ],
+      en: [
+        {
+          title: "The rule",
+          points: [
+            "Any five of the seven cards play. In hold'em that may be two hole cards, one, or none.",
+            "Hands are always compared on five cards. The sixth and seventh never decide anything.",
+            "Suits are not ranked. Five cards of the same ranks split the pot.",
+          ],
+        },
+        {
+          title: "Common misreads",
+          points: [
+            "The kicker: on A♥ K♦ 9♣ 6♠ 4♥, A-Q beats A-3. The five cards are A-A-K-Q-9 against A-A-K-9-6.",
+            "A kicker that does not play: on the same board A-3 and A-2 split. Both hold A-A-K-9-6.",
+            "A counterfeited pair: on A♠ A♦ 9♣ 9♥ K♣, 8-8 and Q-J split. Both hold A-A-9-9-K, and the pocket pair does not play.",
+            "Playing the board: with 10-J-Q-K-A out and no flush, everyone left splits with the same straight.",
+          ],
+        },
+        {
+          title: "The dealer's order",
+          points: [
+            "① See whether the board (in stud, the cards showing) allows a flush, a straight or a pair.",
+            "② Name each player's hand first.",
+            "③ With the same kind of hand, compare the five cards one by one from the top.",
+            "④ If all five match, it is a tie. Look no further.",
+          ],
+        },
+        {
+          title: "Other games",
+          points: [
+            "Short deck: by default here a flush beats a full house, and trips beat a straight. Rooms differ, so check before the game.",
+            "Double board: judge each board on its own; each takes half the pot.",
+          ],
+        },
+      ],
+    },
+    practice: [
+      { href: "/games/nlhe/showdown/", label: { ko: "홀덤 쇼다운 판정 연습", en: "Hold'em showdown practice" } },
+      { href: "/games/stud/showdown/", label: { ko: "스터드 쇼다운 판정 연습", en: "Stud showdown practice" } },
+    ],
+  },
+  {
+    slug: "draw-shortage",
+    title: { ko: "드로우 게임에서 카드가 모자랄 때", en: "Running out of cards in a draw game" },
+    summary: {
+      ko: "교체할 카드가 덱보다 많으면 무엇부터 섞을까요? 나누기 전에 세는 법과, 번 카드와 먹을 넣는 순서를 정리했습니다. 이 앱이 쓰는 진행 기준입니다.",
+      en: "When players ask for more cards than the deck holds: how to count before dealing, and what goes back in first. This is the procedure the app uses.",
+    },
+    sections: {
+      ko: [
+        {
+          title: "나누기 전에 세기",
+          points: [
+            "필요한 카드는 번 1장에 모두가 바꾸는 장수를 더한 만큼입니다.",
+            "남은 덱이 그만큼 있으면 평소대로 번 1장 뒤에 나눕니다.",
+            "모자라면 나누기 전에 섞습니다. 나누다가 중간에 섞지 않습니다.",
+          ],
+        },
+        {
+          title: "섞는 순서",
+          points: [
+            "① 남은 덱에 번 카드를 먼저 넣어 셉니다.",
+            "② 그래도 모자랄 때만 먹을 넣습니다. 먹은 폴드한 카드와 이전 드로우에서 버린 카드입니다.",
+            "③ 섞은 뒤 번 1장을 하고 나눕니다.",
+            "이번 드로우에서 방금 버린 카드는 넣지 않습니다. 자기가 버린 카드를 다시 받지 않게 하기 위해서입니다.",
+          ],
+        },
+        {
+          title: "예시: 2-7 트리플 드로우, 6명",
+          points: [
+            "5장씩 30장을 나누면 덱은 22장입니다. 첫 드로우에 12장을 바꾸면 번 1장까지 13장이 나가 9장이 남습니다.",
+            "두 번째 드로우에 8장이면 번 1장까지 9장이라 그대로 나눕니다.",
+            "9장이면 10장이 필요합니다. 번 카드 1장을 넣으면 10장이 되어 딱 맞습니다.",
+            "10장이면 11장이 필요해 번 카드로도 모자랍니다. 먹까지 넣습니다.",
+          ],
+        },
+      ],
+      en: [
+        {
+          title: "Count before dealing",
+          points: [
+            "You need one burn plus every card asked for.",
+            "If the deck has that many, burn one and deal as usual.",
+            "If not, shuffle before dealing, not halfway through.",
+          ],
+        },
+        {
+          title: "What goes in first",
+          points: [
+            "① Add the burn cards to what is left of the deck, and count again.",
+            "② Only if that is still short, add the muck: folded hands and the discards of earlier draws.",
+            "③ Shuffle, burn one and deal.",
+            "Cards thrown away for this very draw stay out, so that nobody is dealt their own discard.",
+          ],
+        },
+        {
+          title: "Example: 2-7 triple draw, six players",
+          points: [
+            "Five cards each is 30, which leaves 22. If 12 are drawn first, 13 go with the burn and 9 are left.",
+            "On the second draw, 8 cards and a burn make 9: deal as usual.",
+            "For 9 cards you need 10. The one burn card makes it exactly 10.",
+            "For 10 cards you need 11, too many even with the burn. The muck goes in as well.",
+          ],
+        },
+      ],
+    },
+    practice: [
+      { href: "/games/27td/drawShortage/", label: { ko: "카드 부족 연습", en: "Card shortage practice" } },
+    ],
+  },
 ];
 
 export const learnArticle = (slug: string) => LEARN_ARTICLES.find((a) => a.slug === slug);
