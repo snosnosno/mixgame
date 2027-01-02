@@ -51,7 +51,6 @@ export const ko = {
   // Pot game
   submit: "제출",
   potBetting: "POT! 베팅",
-  invalidNumberError: "숫자를 넣으세요.",
 
   // Calculator
   preflop: "프리플랍",
@@ -61,9 +60,10 @@ export const ko = {
   betRaiseAmount: "베팅/레이즈 금액",
   add: "추가",
   addedBets: "베팅 순서",
-  calculate: "계산",
+  calcNeedBlinds: "블라인드를 넣으면 금액이 나옵니다.",
+  calcNeedPot: "이전 스트리트까지 모인 팟을 넣으면 금액이 나옵니다.",
+  calcPotPractice: "POT! 금액 연습하기",
   reset: "초기화",
-  enterBetAmount: "금액을 넣으세요.",
   potFromPreviousStreets: "이전 스트리트까지의 팟",
   calcOwn: "이미 낸 칩 (선택)",
   calcOwnShort: "내 칩",
@@ -1509,7 +1509,6 @@ export const en: Record<MessageKey, string> = {
 
   submit: "Submit",
   potBetting: "POT! bet",
-  invalidNumberError: "Enter a number.",
 
   preflop: "Preflop",
   postflop: "Postflop",
@@ -1518,9 +1517,10 @@ export const en: Record<MessageKey, string> = {
   betRaiseAmount: "Bet / raise amount",
   add: "Add",
   addedBets: "Bets in order",
-  calculate: "Calculate",
+  calcNeedBlinds: "Enter the blinds to see the amount.",
+  calcNeedPot: "Enter the pot from earlier streets to see the amount.",
+  calcPotPractice: "Practise POT! amounts",
   reset: "Reset",
-  enterBetAmount: "Enter an amount.",
   potFromPreviousStreets: "Pot from previous streets",
   calcOwn: "Already in (optional)",
   calcOwnShort: "mine",
