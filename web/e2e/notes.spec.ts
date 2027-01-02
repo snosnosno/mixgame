@@ -87,3 +87,29 @@ test("a right answer rests the question until its day, and the third one takes i
   await solve();
   await expect(page.getByText("노트에서 뺀 문제 1개, 남은 오답 0문제.")).toBeVisible();
 });
+
+test("a round of one practice only, picked from the list", async ({ page }) => {
+  await page.goto("/notes/");
+  await page.evaluate(() => {
+    const note = (variant: string, drill: string, n: number) => ({ variant, drill, seed: `pick:${n}`, players: 4, at: "2027-01-01T01:00:00.000Z", misses: 1 });
+    const notes = [note("plo", "potLimit", 1), note("plo", "potLimit", 2), note("nlhe", "sidePot", 3)];
+    localStorage.setItem("mixgame-notes", JSON.stringify({ state: { notes }, version: 1 }));
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "3문제 다시 풀기" })).toBeVisible();
+  const row = page.getByRole("list", { name: "종목별 오답" }).getByRole("button", { name: /사이드팟/ });
+  await row.click();
+  await expect(row).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "1문제 다시 풀기" }).click();
+  await expect(page.getByText("1 / 1")).toBeVisible();
+  await missSidePot(page);
+  await page.getByRole("button", { name: /다음 문제/ }).click();
+  // Nothing was lost of the others; the same one again is offered, as it is still due.
+  await expect(page.getByText("노트에서 뺀 문제 0개, 남은 오답 3문제.")).toBeVisible();
+  await page.goBack();
+  await page.goto("/notes/");
+  await expect(row).toHaveAttribute("aria-pressed", "false");
+  await row.click();
+  await row.click();
+  await expect(page.getByRole("button", { name: "3문제 다시 풀기" })).toBeVisible();
+});
