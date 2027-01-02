@@ -18,6 +18,8 @@ export const SKINS_ENABLED = CREDITS_ENABLED && process.env.NEXT_PUBLIC_SKINS_EN
 
 /** Whether the store sells, through PortOne (plan/adr/0011-portone.md). Anything but "portone": products are shown but cannot be bought. */
 export const PAYMENTS_ON = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "portone";
+/** Whether the Android app sells through Google Play (plan/adr/0014-google-play-app.md). Apart from the switch above: inside the app only this one counts. */
+export const PLAY_ON = process.env.NEXT_PUBLIC_PLAY_BILLING === "1";
 /** PortOne's card channel (public). An easy pay company with its own contract has its own key in NEXT_PUBLIC_PORTONE_METHODS. */
 const CHANNEL_KEY = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY ?? "";
 export const STORE_ID = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? "";

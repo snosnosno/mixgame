@@ -91,7 +91,7 @@ const ERRORS = {
   unauthorized: "관리자 토큰이 맞지 않습니다.", notFound: "찾지 못했습니다. 이메일이나 번호를 확인해 주세요.", badOrder: "환불할 수 없는 주문입니다.",
   nothingToRefund: "돌려줄 금액이 없습니다.", busy: "다른 처리와 겹쳤습니다. 다시 눌러 주세요.", tooSoon: "요청이 많습니다. 1분 뒤에 다시 해 주세요.",
   refundPending: "포트원의 답을 받지 못했습니다. 크레딧은 회수해 두었으니 환불을 한 번 더 눌러 주세요. 두 번 환불되지는 않습니다.",
-  cancelFailed: "결제사가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", portoneUnavailable: "포트원에서 결제를 조회하지 못했습니다.",
+  cancelFailed: "결제사가 환불을 거절했습니다. 크레딧은 되돌려 놓았습니다.", portoneUnavailable: "포트원에서 결제를 조회하지 못했습니다.", playUnavailable: "구글 플레이에서 취소 내역을 받지 못했습니다.",
   providerOff: "이 서버로 처리할 수 없는 주문입니다. 포트원 키가 없거나, 전에 페이앱으로 받은 주문입니다(페이앱 판매자 관리에서 처리).",
   badGrant: "지급 내용을 확인해 주세요(1~1000).", hasPaidCredits: "충전 크레딧이 남아 있습니다. 환불한 뒤 삭제해 주세요.",
   visitsOff: "방문 통계 읽기 키(GOATCOUNTER_TOKEN)가 서버에 아직 없습니다. 키를 넣으면 여기에 숫자가 나옵니다.",
@@ -104,6 +104,7 @@ const PRODUCTS = ${JSON.stringify(PRODUCT_NAMES)};
 const STATUS = { paid: "결제 완료", refunded: "환불 완료", pending: "환불 확인 필요" };
 const ALERTS = {
   payment: ["결제 확인 필요", "돈이 오갔는데 크레딧이 맞지 않을 수 있습니다. 아래 주문 번호로 찾아 포트원과 맞춰 주세요. 401이나 403이 보이면 포트원 키를 확인해 주세요."],
+  play: ["구글 플레이 응답 없음", "구글 플레이에서 결제나 취소를 조회하지 못한 일이 있습니다. 서비스 계정 키와 Play Console 권한을 확인해 주세요."],
   portone: ["포트원 응답 없음", "포트원에서 결제를 조회하지 못한 일이 있습니다. 계속되면 포트원 상태를 확인해 주세요."],
   server: ["서버 오류", "요청을 처리하지 못한 일이 있습니다. 계속되면 Cloudflare의 Worker 기록을 확인해 주세요."],
   backup: ["결제 기록 백업 실패", "다음 백업이 성공하면 저절로 사라집니다. 급하면 아래에서 결제 기록을 내려받아 두세요."],
@@ -245,7 +246,7 @@ function orderCard(o, who) {
   const state = pending ? "pending" : o.status;
   const card = el("div", "order",
     el("div", "top", el("strong", "", (PRODUCTS[o.productId] || o.productId) + ", " + won(o.amount)), el("span", state, STATUS[state])),
-    el("p", "sub", time(o.paidAt) + ", " + ({ portone: "포트원", payapp: "페이앱", toss: "토스" }[o.provider] || o.provider) + (back ? (pending ? ", 환불 요청 " : ", 환불액 ") + won(back) : "")),
+    el("p", "sub", time(o.paidAt) + ", " + ({ portone: "포트원", play: "구글 플레이", payapp: "페이앱", toss: "토스" }[o.provider] || o.provider) + (back ? (pending ? ", 환불 요청 " : ", 환불액 ") + won(back) : "")),
     el("p", "sub", "주문 번호 ", el("code", "", o.orderId)));
   const actions = el("div", "bar");
   if (o.status === "paid" && can.amount > 0) actions.append(button(pending ? "환불 다시 요청" : won(can.amount) + " 환불", "danger", async () => {
@@ -255,11 +256,17 @@ function orderCard(o, who) {
     await refresh();
     say(won(d.amount) + "을 환불했습니다.");
   }));
+  else if (o.status === "paid" && o.provider === "play") card.append(el("p", "sub", "환불은 Play Console의 주문 관리에서 합니다(" + o.paymentKey + "). 환불하면 4시간 안에 크레딧이 회수됩니다."));
   else if (o.status === "paid") card.append(el("p", "sub", "환불할 수 있는 금액이 없습니다."));
   if (o.provider === "portone") actions.append(button("포트원과 맞추기", "plain", async () => {
     const { result } = await api("sync", { orderId: o.orderId });
     await refresh();
     say(result === "ok" ? "포트원의 결제 상태와 맞췄습니다." : result === "mismatch" ? "포트원의 결제가 이 주문과 다릅니다(금액 또는 테스트 결제). 포트원에서 확인해 주세요." : "포트원에 완료된 결제가 없습니다.");
+  }));
+  if (o.provider === "play" && o.status === "paid") actions.append(button("구글 환불 확인", "plain", async () => {
+    await api("sync", { orderId: o.orderId });
+    await refresh();
+    say("구글 플레이에서 취소된 결제를 반영했습니다.");
   }));
   if (actions.childNodes.length) card.append(actions);
   return card;

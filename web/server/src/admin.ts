@@ -2,6 +2,7 @@ import { refundFor, replay } from "../../src/credits/ledger";
 import { paymentsSql } from "./backup";
 import { bearer, body, error, json, sameText, str } from "./http";
 import { refundedWon, refundOrder, syncOrder, type PaymentContext } from "./payments";
+import { syncVoided, type PlayAccess } from "./play";
 import { readVisits, VisitsError } from "./visits";
 import { heldBy } from "./withdraw";
 
@@ -15,7 +16,7 @@ function firstDay(today: string, wanted: unknown) {
 }
 
 /** Operator API behind ADMIN_TOKEN: statistics, visits, accounts, refunds, grants. The page is adminPage.ts. */
-export async function admin(req: Request, token: string | undefined, path: string, today: string, c: PaymentContext, visits: { token?: string; ownHosts: string[] }): Promise<Response> {
+export async function admin(req: Request, token: string | undefined, path: string, today: string, c: PaymentContext & { play: PlayAccess | null }, visits: { token?: string; ownHosts: string[] }): Promise<Response> {
   if (!allowed(req, token)) return error("unauthorized", 401);
   if (req.method !== "POST") return error("notFound", 404);
   const { store, at } = c;
@@ -59,7 +60,7 @@ export async function admin(req: Request, token: string | undefined, path: strin
       entries: entries.slice(-100).reverse(),
       orders: orders.map((o) => {
         const own = refunds.filter((r) => r.orderId === o.orderId);
-        return { ...o, refundable: o.status === "paid" ? refundFor(entries, o, refundedWon(own), at) : { credits: 0, amount: 0 }, refunds: own };
+        return { ...o, refundable: o.status === "paid" && o.provider !== "play" ? refundFor(entries, o, refundedWon(own), at) : { credits: 0, amount: 0 }, refunds: own };
       }),
     });
   }
@@ -75,6 +76,14 @@ export async function admin(req: Request, token: string | undefined, path: strin
     const orderId = str(b.orderId, 64);
     const order = await store.order(orderId);
     if (!order) return error("badOrder", 404);
+    if (order.provider === "play" && c.play) {
+      try {
+        await syncVoided(c);
+      } catch {
+        return error("playUnavailable", 502);
+      }
+      return json({ result: "ok" });
+    }
     if (order.provider !== "portone" || !c.portone) return error("providerOff", 503);
     const result = await syncOrder(c, orderId);
     return result === "unanswered" ? error("portoneUnavailable", 502) : json({ result });

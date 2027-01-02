@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Path and passwords of the upload key (README.md). Without it the release build is left unsigned.
+def keyFile = rootProject.file(System.getenv('DM_KEYSTORE_PROPERTIES') ?: 'keystore.properties')
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace = 'site.dealermaster.app'
+    compileSdk = 36
+
+    defaultConfig {
+        // Never changes once it is on Google Play. Also in web/src/credits/play.ts, web/server/wrangler.jsonc and assetlinks.json.
+        applicationId = 'site.dealermaster.app'
+        minSdk = 24 // Android 7, the lowest the library takes
+        targetSdk = 36
+        versionCode = 1 // one more for every upload
+        versionName = '1.0.0'
+    }
+
+    signingConfigs {
+        if (keyFile.exists()) {
+            upload {
+                storeFile = new File(keyFile.parentFile, key.getProperty('storeFile'))
+                storePassword = key.getProperty('storePassword')
+                keyAlias = key.getProperty('keyAlias')
+                keyPassword = key.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (keyFile.exists()) signingConfig = signingConfigs.upload
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    implementation 'com.google.androidbrowserhelper:billing:1.2.0' // Play Billing Library 8
+}

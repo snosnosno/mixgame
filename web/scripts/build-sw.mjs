@@ -38,6 +38,13 @@ if (process.env.NEXT_PUBLIC_PAYMENT_PROVIDER === "portone") {
   console.log("_headers: PortOne and KICC hosts allowed");
 }
 
+// Google Play's billing inside the Android app.
+if (process.env.NEXT_PUBLIC_PLAY_BILLING === "1") {
+  const headersPath = join(out, "_headers");
+  await writeFile(headersPath, addCspSource(await readFile(headersPath, "utf8"), "connect-src", ["https://play.google.com"]));
+  console.log("_headers: Google Play billing allowed");
+}
+
 const files = [];
 for await (const path of walk(out)) {
   const data = await readFile(path);
