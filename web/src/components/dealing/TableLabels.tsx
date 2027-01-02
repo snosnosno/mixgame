@@ -66,7 +66,7 @@ function doing(s: DealState, seat: number, t: T, bare: boolean): string {
 
 /** Called as a function: the scene moves the direct children of its label box. `bare`: no amounts, they are for the dealer to read from the chips. */
 export function TableLabels({ s, t, lang, bare }: { s: DealState; t: T; lang: Lang; bare: boolean }) {
-  const box = "absolute left-0 top-0 flex flex-col items-center whitespace-nowrap rounded-lg px-2 py-0.5 text-[13px] font-bold leading-tight tabular";
+  const box = "absolute left-0 top-0 flex flex-col items-center whitespace-nowrap rounded-lg px-2 py-0.5 text-[13px] font-bold leading-tight tabular lg:text-[15px]";
   const shuffling = s.prep < PREP.length;
   const won = wins(s);
   const rules = rulesOf(s.spec);

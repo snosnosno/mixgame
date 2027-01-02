@@ -227,7 +227,7 @@ export function DealingPractice() {
   const note = t(kind === "chips" ? "chipIntro" : isStud(getVariant(game)) ? "dealIntroStud" : isDraw(getVariant(game)) ? "dealIntroDraw" : "dealIntro");
 
   return (
-    <PageShell title={t("dealing")} wide={phase === "playing"} view={phase} onBack={phase === "playing" ? leave : undefined}>
+    <PageShell title={t("dealing")} wide={phase === "playing" && "full"} view={phase} onBack={phase === "playing" ? leave : undefined}>
       {phase === "start" && saved && (
         <ResumeCard
           what={"counted" in saved ? `${t("dealKind_chips")} ${saved.counted.length}/${ROUND}` : `${getVariant(saved.game).name[lang]} · ${fill(t("dealSavedPlayers"), { n: saved.state.players })}`}

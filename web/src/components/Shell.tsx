@@ -44,7 +44,8 @@ export function PageShell({
   /** What is on screen (phase, question): a new one starts at the top, not where the last one was scrolled to. */
   view?: string;
   /** Play screens: more room on a computer, and only the sound within reach. */
-  wide?: boolean;
+  /** "full": a table as wide as the screen has room for. */
+  wide?: boolean | "full";
   /** A long text with its contents beside it on a computer. */
   article?: boolean;
   /** One of the four main pages: the menu instead of a way back. */
@@ -58,7 +59,7 @@ export function PageShell({
     lastView.current = view;
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [view]);
-  const width = wide || tab || article ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
+  const width = wide === "full" ? "max-w-3xl lg:max-w-[84rem]" : wide || tab || article ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
   return (
     <div className="flex min-h-dvh w-full flex-col">
       <header className="sticky top-0 z-30 bg-felt-950/85 [body:has([data-home])_&]:border-b [body:has([data-home])_&]:border-white/[0.06] backdrop-blur-xl">
