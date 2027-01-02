@@ -48,6 +48,8 @@ export interface Alert {
   detail: string;
   firstAt: string;
   lastAt: string;
+  /** When the operator was last mailed about it. */
+  mailedAt: string | null;
 }
 
 type Row = Record<string, unknown>;
@@ -275,7 +277,11 @@ export class Store {
   }
 
   alerts(): Promise<Alert[]> {
-    return this.all<Alert>("SELECT kind, count, detail, first_at AS firstAt, last_at AS lastAt FROM alerts ORDER BY last_at DESC");
+    return this.all<Alert>("SELECT kind, count, detail, first_at AS firstAt, last_at AS lastAt, mailed_at AS mailedAt FROM alerts ORDER BY last_at DESC");
+  }
+
+  async alertMailed(kind: string, at: string) {
+    await this.db.prepare("UPDATE alerts SET mailed_at = ? WHERE kind = ?").bind(at, kind).run();
   }
 
   async clearAlert(kind: string) {

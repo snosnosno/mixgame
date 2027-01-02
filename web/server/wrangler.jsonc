@@ -11,11 +11,16 @@
     // Supabase project where members log in (plan/adr/0008-member-login.md). Public: tokens are checked against its public keys.
     "SUPABASE_URL": "https://tmktvtyjmaaafnsmyiya.supabase.co",
     // Publishable (public) key, the same one the app ships with. Used by the keep-alive below and when a member withdraws.
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_VBS1xhoxtY7vsztKG3sqWg_QDTeZGmK"
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_VBS1xhoxtY7vsztKG3sqWg_QDTeZGmK",
+    // Mail to the operator (src/alerts.ts): sender, on a domain set up in Cloudflare Email Service.
+    "ALERT_FROM": "alert@dealermaster.site"
   },
   // Supabase pauses a Free project after 7 quiet days, which stops logins and purchases: read its database every 4 hours.
   // The same run saves the payment records to BACKUPS.
-  "triggers": { "crons": ["17 */4 * * *"] },
+  // Every 5 minutes: mail the operator about new problems (WATCH_CRON in src/index.ts).
+  "triggers": { "crons": ["17 */4 * * *", "*/5 * * * *"] },
+  // Mail to an address verified in Cloudflare is free on every plan. No address here: the repository is public (secret ALERT_TO).
+  "send_email": [{ "name": "EMAIL" }],
   // Payment backups (src/backup.ts). No id: the first deploy creates it, later ones keep the one the Worker has.
   "kv_namespaces": [{ "binding": "BACKUPS" }],
   // Per Cloudflare location. Accounts are counted per address: a whole class may start on one Wi-Fi.
@@ -32,5 +37,5 @@
       "migrations_dir": "migrations"
     }
   ]
-  // Secrets (not in this file): ADMIN_TOKEN, PORTONE_API_SECRET and GOATCOUNTER_TOKEN, each with `npx wrangler secret put`.
+  // Secrets (not in this file): ADMIN_TOKEN, PORTONE_API_SECRET, GOATCOUNTER_TOKEN, ALERT_TO and ADMIN_URL, each with `npx wrangler secret put`.
 }

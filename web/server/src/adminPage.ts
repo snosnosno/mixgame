@@ -4,6 +4,7 @@
  * are only ever set as text, and the CSP allows nothing but this page's own script and style.
  * Two views: the shop's day (#home) and one customer (#account); the browser's back button moves between them.
  */
+import { ALERT_TEXT } from "./alerts";
 import { PASS_DAYS, PRODUCTS, REPORT_REWARD, type SkinItem } from "../../src/credits/catalog";
 
 const SKIN_NAMES: Record<SkinItem, string> = {
@@ -102,13 +103,7 @@ const ERRORS = {
 const REASONS = { welcome: "가입 환영", daily: "오늘의 믹스", ad: "광고 시청", purchase: "결제 충전", refund: "환불 회수", admin: "운영자 지급", freePlay: "무료 판", passPlay: "이용권 판", play: "연습 한 판", theme: "테마 구매", pass: "이용권 시작", skin: "스킨 구매" };
 const PRODUCTS = ${JSON.stringify(PRODUCT_NAMES)};
 const STATUS = { paid: "결제 완료", refunded: "환불 완료", pending: "환불 확인 필요" };
-const ALERTS = {
-  payment: ["결제 확인 필요", "돈이 오갔는데 크레딧이 맞지 않을 수 있습니다. 아래 주문 번호로 찾아 포트원과 맞춰 주세요. 401이나 403이 보이면 포트원 키를 확인해 주세요."],
-  portone: ["포트원 응답 없음", "포트원에서 결제를 조회하지 못한 일이 있습니다. 계속되면 포트원 상태를 확인해 주세요."],
-  server: ["서버 오류", "요청을 처리하지 못한 일이 있습니다. 계속되면 Cloudflare의 Worker 기록을 확인해 주세요."],
-  backup: ["결제 기록 백업 실패", "다음 백업이 성공하면 저절로 사라집니다. 급하면 아래에서 결제 기록을 내려받아 두세요."],
-  supabase: ["로그인 서버 확인 실패", "Supabase가 멈췄을 수 있습니다. 다음 확인이 성공하면 저절로 사라집니다."],
-};
+const ALERTS = ${JSON.stringify(ALERT_TEXT)};
 const num = (n) => Number(n).toLocaleString("ko-KR");
 const won = (n) => num(n) + "원";
 const time = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" }) : "-");

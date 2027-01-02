@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { productById, type SkinId } from "../../src/credits/catalog";
 import { replay, skinUntil, type Entry } from "../../src/credits/ledger";
 import { koreaToday } from "../../src/credits/ledger";
-import { handle, keepSupabaseAwake, scheduled, type Env } from "./index";
-import type { D1Like, D1Statement } from "./store";
+import { handle, keepSupabaseAwake, scheduled, watch, WATCH_CRON, type Env } from "./index";
+import { raise, type AlertKind } from "./alerts";
+import { Store, type D1Like, type D1Statement } from "./store";
 
 // node:sqlite (Node 22) runs the real migration, so the SQL is tested too. Typed loosely: @types/node 20 has no types for it.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -280,6 +281,86 @@ describe("alerts", () => {
       expect((await call("POST", "/v1/account/delete", { token: m.token })).status).toBe(500);
     }
     expect(await status()).toEqual({ ok: false, problems: ["server"] });
+  });
+});
+
+describe("mail to the operator", () => {
+  let sent: { to: string; subject: string; text: string }[];
+  const fault = async (kind: string, times = 1) => {
+    for (let i = 0; i < times; i++) await raise(new Store(env.DB), kind as AlertKind, `dm_${kind}`, now.toISOString());
+  };
+  const later = (hours: number) => void (now = new Date(now.getTime() + hours * 3_600_000));
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    sent = [];
+    env.EMAIL = { send: async (m) => void sent.push(m) };
+    env.ALERT_TO = "operator@example.com";
+    env.ALERT_FROM = "alert@example.com";
+    env.ADMIN_URL = "https://api.example/admin";
+  });
+
+  it("tells each problem once, with what to do and where", async () => {
+    await watch(env, now);
+    await fault("server", 2); // not enough to worry yet
+    await watch(env, now);
+    expect(sent).toEqual([]);
+    await fault("server");
+    await fault("payment");
+    await watch(env, now);
+    await watch(env, now);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("operator@example.com");
+    expect(sent[0].subject).toContain("결제 확인 필요");
+    expect(sent[0].subject).toContain("서버 오류");
+    expect(sent[0].text).toContain("dm_payment");
+    expect(sent[0].text).toContain("https://api.example/admin");
+  });
+  it("tells again about a new payment problem after an hour, about the others after a day, and never without news", async () => {
+    await fault("payment");
+    await fault("backup");
+    await watch(env, now);
+    later(0.5);
+    await fault("payment");
+    await watch(env, now);
+    expect(sent).toHaveLength(1);
+    later(0.5); // the one half an hour ago was not told yet
+    await fault("backup");
+    await watch(env, now);
+    expect(sent.map((m) => m.subject)).toEqual([expect.stringContaining("백업"), "[딜러 마스터] 결제 확인 필요"]);
+    later(23);
+    await fault("backup");
+    await watch(env, now);
+    expect(sent[2].subject).toBe("[딜러 마스터] 결제 기록 백업 실패");
+    later(100);
+    await watch(env, now);
+    expect(sent).toHaveLength(3);
+  });
+  it("a problem that was cleared and comes back is told at once", async () => {
+    await fault("payment");
+    await watch(env, now);
+    await call("POST", "/v1/admin/clear-alert", { admin: true, body: { kind: "payment" } });
+    later(0.1);
+    await fault("payment");
+    await watch(env, now);
+    expect(sent).toHaveLength(2);
+  });
+  it("a mail that failed goes out on the next run", async () => {
+    await fault("payment");
+    const { send } = env.EMAIL!;
+    env.EMAIL!.send = async () => Promise.reject(new Error("E_DELIVERY_FAILED"));
+    await expect(watch(env, now)).rejects.toThrow("E_DELIVERY_FAILED");
+    env.EMAIL!.send = send;
+    await watch(env, now);
+    expect(sent).toHaveLength(1);
+  });
+  it("without an address nothing is sent and nothing breaks", async () => {
+    env.ALERT_TO = undefined;
+    await fault("payment");
+    await watch(env, now);
+    expect(sent).toEqual([]);
+  });
+  it("wrangler.jsonc runs it on the schedule the Worker listens for", () => {
+    expect(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8")).toContain(`"${WATCH_CRON}"`);
   });
 });
 
