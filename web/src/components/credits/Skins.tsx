@@ -67,7 +67,7 @@ export function Skins({ onBuy }: { onBuy: (p: SkinProduct) => void }) {
         {t("skinTitle")}
       </h2>
       <p className="text-sm leading-snug text-white/80">{t("skinBody")}</p>
-      <div role="group" aria-label={t("skinDays")} className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-felt-950/50 p-1">
+      <div role="group" aria-label={t("skinDays")} className="grid grid-cols-3 gap-1 rounded-xl bg-felt-950/50 p-1">
         {SKIN_DAYS.map((d) => (
           <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)} className={`h-11 rounded-lg text-sm font-extrabold transition active:scale-95 ${days === d ? "bg-gradient-to-b from-gold-300 to-gold-500 text-felt-950" : "text-white/85 hover:bg-white/10"}`}>
             {pass(d)}
@@ -76,7 +76,7 @@ export function Skins({ onBuy }: { onBuy: (p: SkinProduct) => void }) {
       </div>
       <div role="group" aria-label={t("skinSeries")} className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {SKIN_SERIES.map((name) => (
-          <button key={name} type="button" aria-pressed={series === name} onClick={() => setSeries(name)} className={`flex flex-col items-center gap-1 rounded-2xl border px-1 py-2 text-sm font-extrabold transition active:scale-95 ${series === name ? "border-gold-300 bg-gold-400/15 text-gold-100" : "border-white/10 text-white/80 hover:border-gold-400/40"}`}>
+          <button key={name} type="button" aria-pressed={series === name} onClick={() => setSeries(name)} className={`flex flex-col items-center gap-1 rounded-2xl border px-1 py-2 text-sm font-extrabold transition active:scale-95 ${series === name ? "border-gold-300 bg-gold-400/15 text-gold-100" : "border-transparent text-white/80 hover:border-gold-400/40"}`}>
             <Avatar id={avatarOf(name)} className="h-14 w-14" />
             {t(`skinSeries_${name}`)}
           </button>
@@ -86,7 +86,7 @@ export function Skins({ onBuy }: { onBuy: (p: SkinProduct) => void }) {
         <h3 id={`skins-${series}`} className="font-extrabold text-gold-200">
           {t(`skinSeries_${series}`)}
         </h3>
-        <div className="flex flex-col gap-3 rounded-2xl border border-gold-400/40 bg-gold-400/10 p-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 rounded-2xl bg-gold-400/10 p-3 sm:flex-row sm:items-center">
           <span aria-hidden className="relative block h-36 shrink-0 overflow-hidden rounded-xl sm:w-72">
             {/* eslint-disable-next-line @next/next/no-img-element -- static export: no image server */}
             <img src={skinArt(`${series}-table`)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
@@ -111,7 +111,7 @@ export function Skins({ onBuy }: { onBuy: (p: SkinProduct) => void }) {
             const until = skinUntil(entries, id, now);
             const on = worn.includes(id);
             return (
-              <li key={id} className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-felt-950/35 p-3 text-center">
+              <li key={id} className="flex flex-col items-center gap-2 rounded-2xl bg-felt-950/35 p-3 text-center">
                 <SkinPicture id={id} />
                 <span className="flex flex-1 flex-col">
                   <b className="leading-tight">{nameOf(id)}</b>

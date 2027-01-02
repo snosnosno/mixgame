@@ -14,7 +14,7 @@ import { PageShell } from "../Shell";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { useActiveTheme, useCreditState } from "@/stores/credits";
 import { Fold } from "../Fold";
-import { IconChips, IconDealing, IconStats } from "../Icons";
+import { IconStats } from "../Icons";
 import { StartLink } from "../StartLink";
 import { LinkRow } from "../LinkRow";
 import { RecordsFile } from "./RecordsFile";
@@ -53,23 +53,25 @@ export function Stats() {
 
   return (
     <PageShell title={t("statsTitle")} icon={<IconStats className="h-5 w-5" />} tab="records">
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
-        <div className="flex flex-col gap-4">
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-3">
+        <div className="panel">
         <RankCard stats={progress} />
-        <dl className="panel grid grid-cols-3 divide-x divide-white/10 py-3 text-center">
+        <dl className="grid grid-cols-3 border-t border-white/[0.07] py-3 text-center">
           <div>
             <dt className="text-[13px] font-bold text-white/70">{t("statsOverall")}</dt>
-            <dd className="tabular mt-1 text-2xl font-extrabold">{sum.accuracy === null ? "-" : `${pct(sum.accuracy)}%`}</dd>
+            <dd className="tabular mt-0.5 text-xl font-extrabold">{sum.accuracy === null ? "-" : `${pct(sum.accuracy)}%`}</dd>
           </div>
           <div>
             <dt className="text-[13px] font-bold text-white/70">{t("statsTotalPlays")}</dt>
-            <dd className="tabular mt-1 text-2xl font-extrabold">{sum.plays}</dd>
+            <dd className="tabular mt-0.5 text-xl font-extrabold">{sum.plays}</dd>
           </div>
           <div>
             <dt className="text-[13px] font-bold text-white/70">{t("statsLastPlayed")}</dt>
-            <dd className="tabular mt-1 text-2xl font-extrabold">{dateText(sum.lastPlayed, lang)}</dd>
+            <dd className="tabular mt-0.5 text-xl font-extrabold">{dateText(sum.lastPlayed, lang)}</dd>
           </div>
         </dl>
+        </div>
 
         {/* Nothing to show yet: say what will be here, and where to begin. */}
         {sum.plays === 0 && (
@@ -89,10 +91,10 @@ export function Stats() {
           {weak.length === 0 ? (
             <p className="text-sm text-white/65">{fill(t("statsWeakNone"), { n: MIN_ATTEMPTS })}</p>
           ) : (
-            <ol className="space-y-1.5">
+            <ol className="-mx-4 divide-y divide-white/[0.07]">
               {weak.map((w) => (
                 <li key={`${w.variant}/${w.drill}`}>
-                  <StartLink href={`/games/${w.variant}/${w.drill}/`} className="flex items-center justify-between gap-3 rounded-xl min-h-11 bg-lose/10 px-3 py-2 ring-1 ring-inset ring-lose/25 transition hover:bg-lose/20">
+                  <StartLink href={`/games/${w.variant}/${w.drill}/`} className="flex items-center justify-between gap-3 min-h-11 px-4 py-2 transition hover:bg-white/[0.05]">
                     <span className="min-w-0 truncate font-bold">
                       {getVariant(w.variant).short} · {drillName(w.drill)}
                     </span>
@@ -106,10 +108,10 @@ export function Stats() {
             <>
               <h3 className="eyebrow mb-1.5 mt-4">{t("statsTagTitle")}</h3>
               <p className="mb-2 break-keep text-[13px] text-white/70">{t("statsTagHint")}</p>
-              <ul className="space-y-1.5 text-sm">
+              <ul className="-mx-4 divide-y divide-white/[0.07] text-sm">
                 {tags.map((x) => (
                   <li key={`${x.drill}/${x.tag}`}>
-                    <StartLink href={`/games/${x.variant}/${x.drill}/?focus=${x.tag}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-2 transition hover:bg-felt-950/55">
+                    <StartLink href={`/games/${x.variant}/${x.drill}/?focus=${x.tag}`} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 transition hover:bg-white/[0.05]">
                       <span className="min-w-0">
                         <span className="text-white/60">
                           {getVariant(x.variant).short} · {drillName(x.drill)} ·{" "}
@@ -125,7 +127,7 @@ export function Stats() {
           )}
         </section>}
 
-        {(sum.plays > 0 || days.length > 0) && <section aria-labelledby="daily-title" className="panel p-4">
+        {days.length > 0 && <section aria-labelledby="daily-title" className="panel p-4">
           <div className="mb-2 flex items-center justify-between gap-3">
             <h2 id="daily-title" className="text-base font-extrabold">
               {t("statsDaily")}
@@ -134,12 +136,9 @@ export function Stats() {
               {t("dailyPlay")}
             </Link>
           </div>
-          {days.length === 0 ? (
-            <p className="text-sm text-white/65">{t("dailyNotPlayed")}</p>
-          ) : (
-            <ul className="space-y-1 text-sm">
+          <ul className="divide-y divide-white/[0.07] text-sm">
               {days.map((d) => (
-                <li key={`${d.date}/${d.mix}`} className="flex justify-between gap-3 rounded-xl bg-felt-950/35 px-3 py-1.5">
+                <li key={`${d.date}/${d.mix}`} className="flex justify-between gap-3 py-2">
                   <span className="tabular">
                     {d.date} · <b>{t(`mix_${d.mix}` as MessageKey)}</b>
                   </span>
@@ -149,11 +148,10 @@ export function Stats() {
                 </li>
               ))}
             </ul>
-          )}
         </section>}
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
         {recent.length > 0 && (
           <section aria-labelledby="recent-title" className="panel p-4">
             <h2 id="recent-title" className="mb-2 text-base font-extrabold">
@@ -179,12 +177,13 @@ export function Stats() {
           </section>
         )}
 
+        <div className="panel divide-y divide-white/[0.07] overflow-hidden">
         <Fold title={t("statsHeatmap")}>
           <p className="mb-2 px-1 text-xs text-white/70">
             {t("statsLegend")}
             <span className="sm:hidden"> {t("statsScrollHint")}</span>
           </p>
-          <div className="overflow-x-auto rounded-2xl border border-white/10 bg-felt-950/40">
+          <div className="overflow-x-auto rounded-2xl bg-felt-950/40">
             <table className="w-full border-separate border-spacing-1 text-center text-xs">
               <thead>
                 <tr>
@@ -217,7 +216,7 @@ export function Stats() {
                               href={`/games/${c.variant}/${c.drill}/`}
                               aria-label={label}
                               title={c.lastPlayed ? `${label} · ${t("statsLastPlayed")} ${dateText(c.lastPlayed, lang)}` : label}
-                              className={`flex h-11 min-w-11 flex-col items-center justify-center rounded-lg leading-tight transition hover:ring-2 hover:ring-gold-300 ${level === null ? "border border-dashed border-white/15 text-white/35" : HEAT[level]}`}
+                              className={`flex h-11 min-w-11 flex-col items-center justify-center rounded-lg leading-tight transition hover:ring-2 hover:ring-gold-300 ${level === null ? "border border-dashed border-transparent bg-white/[0.07] text-white/35" : HEAT[level]}`}
                             >
                               <span className="tabular text-[13px] font-extrabold">{c.accuracy === null ? "·" : pct(c.accuracy)}</span>
                               {c.plays > 0 && <span className="tabular text-[9.5px] opacity-75">×{c.plays}</span>}
@@ -249,11 +248,12 @@ export function Stats() {
         <RecordsFile />
 
         {CREDITS_ENABLED && (
-          <div className="grid gap-2">
-            <LinkRow href="/store/" title={t("storeTitle")} hint={t("creditsN").replace("{n}", String(total))} Icon={IconChips} />
-            <LinkRow href="/store/#themes" title={t("themeTitle")} hint={t(`themeName_${theme ?? "felt"}`)} Icon={IconDealing} />
-          </div>
+          <>
+            <LinkRow href="/store/" title={t("storeTitle")} note={t("creditsN").replace("{n}", String(total))} />
+            <LinkRow href="/store/#themes" title={t("themeTitle")} note={t(`themeName_${theme ?? "felt"}`)} />
+          </>
         )}
+        </div>
         </div>
       </div>
     </PageShell>

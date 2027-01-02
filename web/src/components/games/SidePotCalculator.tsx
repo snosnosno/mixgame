@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { buildPots } from "@/poker/betting/sidePots";
 import { PageShell } from "../Shell";
-import { LinkRow } from "../LinkRow";
+import { LinkList, LinkRow } from "../LinkRow";
 import { IconClose, IconPlus, IconSidePots } from "../Icons";
 import { formatAmount } from "../NumPad";
 import { fillText, PotBreakdown, seatLabel } from "../PotBreakdown";
@@ -66,7 +66,7 @@ export function SidePotCalculator() {
                   aria-pressed={r.folded}
                   aria-label={`${name(k)} ${t("calcFolded")}`}
                   onClick={() => set(k, { folded: !r.folded })}
-                  className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm font-bold transition ${r.folded ? "border-lose/60 bg-lose/20 text-lose" : "border-white/15 text-white/75 hover:bg-white/10"}`}
+                  className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm font-bold transition ${r.folded ? "border-lose/60 bg-lose/20 text-lose" : "border-transparent bg-white/[0.07] text-white/75 hover:bg-white/10"}`}
                 >
                   {t("calcFolded")}
                 </button>
@@ -105,7 +105,7 @@ export function SidePotCalculator() {
               {t("calcExample")}
             </button>
           )}
-          <LinkRow href="/games/nlhe/sidePot/" title={t("calcPractice")} Icon={IconSidePots} />
+          <LinkList><li><LinkRow href="/games/nlhe/sidePot/" title={t("calcPractice")} Icon={IconSidePots} /></li></LinkList>
         </div>
       </div>
     </PageShell>

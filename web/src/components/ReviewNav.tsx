@@ -62,7 +62,7 @@ export function ReviewNav({
                 setMissedOnly(!missedOnly);
                 if (!missedOnly && right[index]) onChange(missed.find((i) => i > index) ?? missed[0]);
               }}
-              className={`tabular h-11 rounded-xl border px-3.5 text-sm font-bold transition ${missedOnly ? "border-gold-400/60 bg-gold-400/15 text-gold-200" : "border-white/15 text-white/80 hover:bg-white/10"}`}
+              className={`tabular h-11 rounded-xl border px-3.5 text-sm font-bold transition ${missedOnly ? "border-transparent bg-gold-400/25 text-gold-200" : "border-transparent bg-white/[0.07] text-white/80 hover:bg-white/10"}`}
             >
               {fill(t("reviewMissed"), { n: missed.length })}
             </button>

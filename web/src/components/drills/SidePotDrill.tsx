@@ -74,7 +74,7 @@ function PotTabs({ rows, cur, onSelect, onAdd, onRemove }: { rows: SPRow[]; cur:
           const amount = row.amount ? formatAmount(Number(row.amount)) : "—";
           const on = k === cur;
           return (
-            <div key={k} className={`flex flex-1 items-stretch rounded-xl border transition ${on && rows.length > 1 ? "min-w-[7.75rem]" : "min-w-[5.25rem]"} ${on ? "border-gold-400/70 bg-gold-400/[0.12]" : "border-white/10 bg-white/[0.03]"}`}>
+            <div key={k} className={`flex flex-1 items-stretch rounded-xl border transition ${on && rows.length > 1 ? "min-w-[7.75rem]" : "min-w-[5.25rem]"} ${on ? "border-gold-400/70 bg-gold-400/[0.12]" : "border-transparent bg-white/[0.07]"}`}>
               <button
                 type="button"
                 aria-pressed={on}

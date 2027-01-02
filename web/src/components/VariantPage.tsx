@@ -15,6 +15,7 @@ import { VariantBadges } from "./VariantBadges";
 import { BoardReadingGuide } from "./BoardReadingGuide";
 import { IconChevron, IconDealing, IconInfo } from "./Icons";
 import { DRILL_ICONS } from "./drillIcons";
+import { LinkList } from "./LinkRow";
 import { StartLink } from "./StartLink";
 import { isDealt } from "@/dealing/games";
 import { groupFor, groupVariants, isCommonDrill } from "@/lib/groups";
@@ -25,7 +26,7 @@ function GroupSwitch({ id }: { id: string }) {
   const siblings = groupVariants(groupFor(id));
   if (siblings.length < 2) return null;
   return (
-    <nav aria-label={t("variantSwitch")} className="mb-3 flex gap-1 rounded-2xl border border-white/10 bg-felt-950/50 p-1">
+    <nav aria-label={t("variantSwitch")} className="mb-3 flex gap-1 rounded-2xl bg-felt-950/50 p-1">
       {siblings.map((v) => {
         const on = v.id === id;
         return (
@@ -37,7 +38,7 @@ function GroupSwitch({ id }: { id: string }) {
             aria-current={on ? "page" : undefined}
             title={v.name[lang]}
             className={`flex min-h-11 flex-1 items-center justify-center rounded-xl px-2 text-[15px] font-bold transition ${
-              on ? "bg-gold-400/15 text-gold-200 ring-1 ring-inset ring-gold-400/60" : "text-white/70 hover:bg-white/10 hover:text-white"
+              on ? "bg-gold-400/25 text-gold-200" : "text-white/70 hover:bg-white/10 hover:text-white"
             }`}
           >
             {v.short}
@@ -65,7 +66,7 @@ function ShortDeckChips() {
   ] as const;
   const changed = !ranking.flushBeatsFullHouse || !ranking.tripsBeatStraight;
   return (
-    <fieldset className="mt-4 rounded-2xl border border-white/10 bg-felt-950/30 px-3 pb-3 pt-2">
+    <fieldset className="mt-4 rounded-2xl bg-felt-950/30 px-3 pb-3 pt-2">
       <legend className="eyebrow px-1">{t("houseRuleOptions")}</legend>
       <div className="flex flex-wrap gap-2">
         {chips.map((c) => {
@@ -77,7 +78,7 @@ function ShortDeckChips() {
               aria-pressed={on}
               onClick={() => setShortDeck({ ...ranking, [c.key]: !on })}
               className={`min-h-11 rounded-full border px-3.5 text-sm font-bold transition active:scale-95 ${
-                on ? "border-gold-400/60 bg-gold-400/15 text-gold-200" : "border-white/15 bg-white/[0.04] text-white/80"
+                on ? "border-transparent bg-gold-400/25 text-gold-200" : "border-transparent bg-white/[0.07] text-white/80"
               }`}
             >
               {t(on ? c.on : c.off)}
@@ -108,7 +109,7 @@ export function VariantPage({ id }: { id: string }) {
     <PageShell title={spec.name[lang]}>
       <GroupSwitch id={id} />
       {isDealt(id) && (
-        <StartLink href={`/dealing/?game=${id}`} className="tile-gold group mb-5 flex min-h-16 items-center gap-3 px-3 py-3">
+        <StartLink href={`/dealing/?game=${id}`} className="tile-gold group mb-3 flex min-h-14 items-center gap-3 px-4 py-2.5">
           <span className="icon-box h-10 w-10">
             <IconDealing className="h-6 w-6" />
           </span>
@@ -119,8 +120,8 @@ export function VariantPage({ id }: { id: string }) {
           <IconChevron className="h-5 w-5 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-gold-300" />
         </StartLink>
       )}
-      <h2 className="section-title mb-2 px-1">{t("drills")}</h2>
-      <ul className="flex flex-col gap-2">
+      <h2 className="sr-only">{t("drills")}</h2>
+      <LinkList>
         {playableDrills(spec).filter((d) => !isCommonDrill(id, d)).map((d) => {
           const name = t(`drill_${d}` as MessageKey);
           const Icon = DRILL_ICONS[d];
@@ -132,14 +133,14 @@ export function VariantPage({ id }: { id: string }) {
             <li key={d}>
               <StartLink
                 href={`/games/${home}/${d}/`}
-                className="tile group flex min-h-16 items-center gap-3 px-3 py-3"
+                className="group flex min-h-14 items-center gap-3 px-4 py-2.5 transition hover:bg-white/[0.05]"
               >
                 <span className="icon-box h-10 w-10">
                   <Icon className="h-6 w-6" />
                 </span>
                 <span className="flex-1">
                   <span className="block text-base font-extrabold tracking-tight">{name}</span>
-                  <span className="block text-[13px] text-white/75">{t(`drillHint_${d}` as MessageKey)}</span>
+                  <span className="block text-[13px] text-white/70">{t(`drillHint_${d}` as MessageKey)}</span>
                   {home !== id && <span className="block text-xs font-bold text-gold-200">{t("sharedDrill").replace("{game}", getVariant(home).short)}</span>}
                 </span>
                 {rec && rec.plays > 0 && (
@@ -153,11 +154,11 @@ export function VariantPage({ id }: { id: string }) {
             </li>
           );
         })}
-      </ul>
-      <section className="panel mt-5 animate-fade-up px-4 py-4">
+      </LinkList>
+      <section className="panel mt-3 px-4 py-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <VariantBadges spec={spec} size="md" />
-          <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs font-semibold text-white/70">
+          <span className="text-[13px] text-white/70">
             {t("houseRules")}: {spec.high !== "shortDeck" || isDefaultRules(rules) ? t("aptRules") : t("customRules")}
           </span>
         </div>

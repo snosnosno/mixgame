@@ -18,7 +18,7 @@ export function Badge({ children, tone }: { children: ReactNode; tone: "gold" | 
 
 /** Result / prompt strip under the table. */
 export function Feedback({ tone, title, children }: { tone: "win" | "lose" | "info"; title?: ReactNode; children?: ReactNode }) {
-  const color = tone === "win" ? "border-win/40 text-win" : tone === "lose" ? "border-lose/40 text-lose" : "border-white/10 text-white/85";
+  const color = tone === "win" ? "border-win/40 text-win" : tone === "lose" ? "border-lose/40 text-lose" : "border-transparent bg-white/[0.07] text-white/85";
   return (
     <div data-verdict className={`panel animate-fade-up border px-4 py-3 text-center ${color}`}>
       {title && <p className="text-lg font-extrabold tracking-tight">{title}</p>}

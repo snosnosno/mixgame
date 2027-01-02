@@ -191,13 +191,13 @@ function Earlier({ q }: { q: ShowdownOrderQuestion }) {
   return (
     <>
       {q.allIn !== null && (
-        <p className="mx-auto mb-2 w-fit max-w-full rounded-2xl border border-orange-300/30 bg-felt-950/50 px-3 py-1.5 text-center text-xs leading-snug text-white/85">
+        <p className="mx-auto mb-2 w-fit max-w-full rounded-2xl bg-felt-950/50 px-3 py-1.5 text-center text-xs leading-snug text-white/85">
           {fill(t("soAllInLine"), { round: previousRoundName(t, q), player: soSeatName(t, q, q.allIn) })}{" "}
           {fill(t(q.actions.length === 0 ? "soAllInNoBet" : "soAllInSideBet"), { final: finalRoundName(t, q) })}
         </p>
       )}
       {q.earlier && (
-        <p className="mx-auto mb-2 w-fit rounded-full border border-white/10 bg-felt-950/50 px-3 py-1 text-center text-xs text-white/75">
+        <p className="mx-auto mb-2 w-fit rounded-full bg-felt-950/50 px-3 py-1 text-center text-xs text-white/75">
           {fill(t("soEarlier"), { round: previousRoundName(t, q), player: soSeatName(t, q, q.earlier.seat), action: stepText(t, q.earlier) })}
         </p>
       )}
@@ -211,7 +211,7 @@ function AllFaceUp({ q, a, ready, onPick }: { q: ShowdownOrderQuestion; a: SOAns
   const picked = a.pick === ALL_FACE_UP;
   const right = q.result.seat === ALL_FACE_UP;
   const tone =
-    a.pick === null ? "border-white/15 text-white/85" : picked ? (right ? "border-win bg-win/15 text-win" : "border-lose bg-lose/15 text-lose") : right ? "border-win/60 text-win" : "border-white/10 text-white/40";
+    a.pick === null ? "border-transparent bg-white/[0.07] text-white/85" : picked ? (right ? "border-win bg-win/15 text-win" : "border-lose bg-lose/15 text-lose") : right ? "border-win/60 text-win" : "border-transparent text-white/40";
   return (
     <div className="flex justify-center">
       <button type="button" disabled={!onPick || !ready} onClick={onPick} className={`min-h-12 w-full rounded-xl border px-5 text-[15px] font-bold sm:max-w-64 transition active:scale-95 disabled:cursor-default ${tone}`}>

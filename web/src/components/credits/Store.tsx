@@ -213,7 +213,7 @@ function Recovery() {
           onChange={(e) => setCode(e.target.value)}
           aria-label={t("storeRestore")}
           placeholder={t("storeRestore")}
-          className="h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-3 text-base"
+          className="h-11 min-w-0 flex-1 rounded-lg bg-black/30 px-3 text-base"
           maxLength={200}
         />
         <button type="submit" className="btn-ghost h-11 px-3 py-0 text-sm" disabled={code.trim().length < 20}>
@@ -310,7 +310,7 @@ export function Store() {
         </section>
         {!online && <p className="rounded-xl bg-lose/15 px-3 py-2 text-sm text-red-100">{t("storeOffline")}</p>}
         {canBuy() && TEST_PAYMENTS && (
-          <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2 text-sm leading-snug">
+          <p role="note" className="rounded-xl bg-gold-400/10 px-3 py-2 text-sm leading-snug">
             {t("storeTestPayments")}
           </p>
         )}
@@ -320,7 +320,7 @@ export function Store() {
           </p>
         )}
         {!canBuy() && (
-          <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2.5 text-sm leading-snug">
+          <p role="note" className="rounded-xl bg-gold-400/10 px-3 py-2.5 text-sm leading-snug">
             {t("storeBuyUnavailable")}
           </p>
         )}
@@ -337,7 +337,7 @@ export function Store() {
                   disabled={!canBuy()}
                   aria-label={t("buyFor").replace("{price}", won(p.price, lang)).replace("{n}", String(p.credits))}
                   onClick={() => onBuy(p)}
-                  className="group flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-gold-400/30 bg-gold-400/[0.07] p-2 pt-3 transition enabled:hover:border-gold-300 enabled:active:scale-[0.98]"
+                  className="group flex h-full w-full flex-col items-center gap-1 rounded-2xl bg-gold-400/[0.07] p-2 pt-3 transition enabled:hover:border-gold-300 enabled:active:scale-[0.98]"
                 >
                   <span className="tabular text-2xl font-black text-gold-200">🪙 {p.credits}</span>
                   <span className="tabular text-xs text-white/70">{t("storePerPlay").replace("{price}", won(Math.round(p.price / p.credits), lang))}</span>

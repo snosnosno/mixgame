@@ -188,7 +188,7 @@ body {
     /* fine felt grain */
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
     /* a low light from above: the page stays quiet, so the cards and the one gold button stand out */
-    radial-gradient(ellipse 110% 55% at 50% 0%, var(--color-felt-800) 0%, var(--color-felt-900) 75%);
+    radial-gradient(ellipse 110% 55% at 50% 0%, var(--color-felt-850) 0%, var(--color-felt-900) 75%);
   background-attachment: fixed;
 }
 
@@ -201,6 +201,13 @@ body:has([data-home]) {
 [data-home] .btn-primary {
   background: linear-gradient(180deg, var(--color-gold-300), var(--color-gold-500));
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 -2px 0 rgb(0 0 0 / 0.15) inset, 0 6px 16px -6px rgb(209 155 42 / 0.8);
+}
+[data-home] .btn-ghost {
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.1);
+}
+[data-home] .btn-ghost:hover {
+  background: rgb(255 255 255 / 0.14);
 }
 [data-home] .btn-primary:hover {
   background: linear-gradient(180deg, var(--color-gold-200), var(--color-gold-400));
@@ -250,23 +257,23 @@ body:has([data-home]) {
     color: rgb(255 255 255 / 0.55);
   }
 }
-/* Secondary: light outline on felt */
+/* Secondary: a light fill. Surfaces and buttons have no outline; one is drawn only for a state (picked place, right, wrong, focus). */
 @utility btn-gold {
-  @apply btn border border-gold-400/60 bg-gold-400/10 text-gold-300 hover:bg-gold-400/20;
+  @apply btn bg-gold-400/15 text-gold-300 hover:bg-gold-400/25;
 }
 @utility btn-ghost {
-  @apply btn border border-white/10 bg-white/[0.07] text-white/90 hover:bg-white/[0.14];
+  @apply btn bg-white/[0.09] text-white/90 hover:bg-white/[0.16];
 }
 @utility panel {
-  @apply rounded-2xl bg-felt-850 ring-1 ring-inset ring-white/[0.07];
+  @apply rounded-2xl bg-felt-800;
 }
-/* A surface that is pressed: a step lighter than a panel. */
+/* A surface of its own that is pressed. Several in a row are one LinkList instead. */
 @utility tile {
-  @apply rounded-2xl bg-felt-800 ring-1 ring-inset ring-white/[0.07] transition hover:bg-felt-700 hover:ring-gold-400/40 active:scale-[0.985];
+  @apply rounded-2xl bg-felt-800 transition hover:bg-felt-700 active:scale-[0.985];
 }
 /* The one thing of a page set apart without being a gold button. */
 @utility tile-gold {
-  @apply rounded-2xl bg-gold-400/12 ring-1 ring-inset ring-gold-400/40 transition hover:bg-gold-400/20 active:scale-[0.985];
+  @apply rounded-2xl bg-gold-400/15 transition hover:bg-gold-400/20 active:scale-[0.985];
 }
 /* The square behind an icon that starts a row or a tile. */
 @utility icon-box {
@@ -280,7 +287,7 @@ body:has([data-home]) {
   @apply text-xs font-bold uppercase tracking-wide text-gold-300;
 }
 @utility input {
-  @apply w-full rounded-xl border border-white/12 bg-felt-950/60 px-4 py-3 text-lg font-semibold tabular text-white
+  @apply w-full rounded-xl border border-transparent bg-felt-950/60 px-4 py-3 text-lg font-semibold tabular text-white
     transition placeholder:font-normal placeholder:text-white/30 focus:border-gold-400 focus:bg-felt-950/80 focus:outline-none
     focus:ring-4 focus:ring-gold-400/15;
 }

@@ -134,14 +134,11 @@ export function NotesRunner() {
       wide={phase === "playing"}
     >
       {phase === "start" && (
-        <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-4 p-5 text-center">
-          <div className="flex flex-col items-center gap-2">
-            <h2 className="text-3xl font-black tracking-tight">{t("notesTitle")}</h2>
-            <p className="text-balance break-keep text-sm leading-relaxed text-white/75">{fill(t("notesIntro"), { n: NOTE_SESSION })}</p>
-          </div>
+        <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3.5 p-4">
+          {notes.length > 0 && <p className="text-sm leading-relaxed text-white/80">{fill(t("notesIntro"), { n: NOTE_SESSION })}</p>}
           {notes.length === 0 ? (
             <>
-              <p className="rounded-2xl border border-white/10 bg-felt-950/40 px-4 py-4 text-sm font-bold text-white/75">{t("notesEmpty")}</p>
+              <p className="py-2 text-center text-[15px] leading-relaxed text-white/85">{t("notesEmpty")}</p>
               <Link href="/" className="btn-primary">
                 {t("notesGoPractice")}
               </Link>
@@ -157,16 +154,16 @@ export function NotesRunner() {
                   {startError}
                 </p>
               )}
-              <ul className="space-y-1.5 text-left" aria-label={t("notesByGame")}>
+              <ul className="divide-y divide-white/[0.07]" aria-label={t("notesByGame")}>
                 {summary(notes).map((s) => {
                   const spec = getVariant(s.variant);
                   return (
-                    <li key={`${s.variant}/${s.drill}`} className="flex items-center gap-2.5 rounded-xl bg-felt-950/35 px-3 py-2">
+                    <li key={`${s.variant}/${s.drill}`} className="flex items-center gap-3 py-2">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-bold">{spec.name[lang]}</span>
                         <span className="block truncate text-xs text-white/60">{t(`drill_${s.drill}` as MessageKey)}</span>
                       </span>
-                      <VariantBadges spec={spec} />
+                      <VariantBadges spec={spec} short />
                       <span className="tabular min-w-5 text-right text-sm font-extrabold text-lose">{s.n}</span>
                     </li>
                   );

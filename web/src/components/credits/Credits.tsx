@@ -117,7 +117,7 @@ export function LockGate() {
   useEffect(() => track("paywall"), []);
   return (
     <div className="panel mx-auto mt-6 flex w-full max-w-md animate-pop flex-col items-center gap-4 px-5 pb-5 pt-6 text-center" role="region" aria-label={t("lockBadge")}>
-      <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gold-400/15 text-3xl ring-1 ring-gold-400/40">
+      <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gold-400/15 text-3xl">
         🔒
       </span>
       <h2 className="text-xl font-black tracking-tight">{t("lockOutTitle")}</h2>
@@ -185,7 +185,7 @@ export function CreditsGained({ n }: { n: number }) {
   const { t } = useI18n();
   if (n <= 0) return null;
   return (
-    <p className="tabular animate-pop rounded-full border border-gold-400/40 bg-gold-400/10 px-4 py-1 text-sm font-extrabold text-gold-200">
+    <p className="tabular animate-pop rounded-full bg-gold-400/10 px-4 py-1 text-sm font-extrabold text-gold-200">
       🪙 {t("creditsGained").replace("{n}", String(n))}
     </p>
   );

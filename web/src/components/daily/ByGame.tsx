@@ -23,7 +23,7 @@ export function ByGame({ plan, marks }: { plan: SegmentPlan; /** One for each qu
           const spec = getVariant(s.variant);
           const full = x.possible > 0 && x.score === x.possible;
           return (
-            <li key={`${s.variant}/${s.drill}`} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 ${x.segment === weakest ? "bg-lose/12 ring-1 ring-lose/30" : "bg-felt-950/35"}`}>
+            <li key={`${s.variant}/${s.drill}`} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 ${x.segment === weakest ? "bg-lose/12" : "bg-felt-950/35"}`}>
               <span className="min-w-0 flex-1 truncate text-sm">
                 <b>{spec.short}</b> <span className="text-white/60">· {drillName(t, s.drill)}</span>
               </span>

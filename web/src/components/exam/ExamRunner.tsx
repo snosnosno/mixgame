@@ -188,19 +188,13 @@ export function ExamRunner() {
       {phase === "start" && waiting && <StartWait />}
       {phase === "start" && locked && <LockGate />}
       {phase === "start" && !waiting && !locked && (
-        <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-4 p-5 text-center">
-          <div className="flex flex-col items-center gap-2">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-gold-400/40 bg-gold-400/10 text-gold-300">
-              <IconCrown className="h-8 w-8" />
-            </span>
-            <h2 className="text-3xl font-black tracking-tight">{t("examTitle")}</h2>
-            <p className="text-balance break-keep text-sm leading-relaxed text-white/75">{fill(t("examIntro"), { games: EXAM_GAMES, n: EXAM_QUESTIONS, pass: PASS_PERCENT })}</p>
-          </div>
-          <ul className="space-y-1.5 text-left">
+        <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-3.5 p-4">
+          <p className="text-[15px] font-bold leading-snug">{fill(t("examIntro"), { games: EXAM_GAMES, n: EXAM_QUESTIONS, pass: PASS_PERCENT })}</p>
+          <ul className="space-y-1.5">
             {t("examRules")
               .split("|")
               .map((r) => (
-                <li key={r} className="flex items-center gap-2.5 rounded-xl bg-felt-950/35 px-3 py-2 text-sm">
+                <li key={r} className="flex items-center gap-2.5 text-sm text-white/85">
                   <IconCheck className="h-4 w-4 shrink-0 text-gold-300" /> {r}
                 </li>
               ))}

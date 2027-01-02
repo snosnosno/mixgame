@@ -41,7 +41,7 @@ const RANK_TONE = [
 
 function RankMedal({ index, className = "h-12 w-12 text-lg" }: { index: number; className?: string }) {
   return (
-    <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b font-black shadow-card ring-1 ring-white/20 ${RANK_TONE[index]} ${className}`}>
+    <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b font-black shadow-card ${RANK_TONE[index]} ${className}`}>
       {index + 1}
     </span>
   );
@@ -62,7 +62,7 @@ export function RankCard({ stats }: { stats: ProgressStats }) {
   const earned = badgeStates(stats).filter((b) => b.earned);
   const avatar = useActiveAvatar();
   return (
-    <div className="panel flex items-center gap-3 px-4 py-4" aria-label={t("homeProgress")}>
+    <div className="flex items-center gap-3 px-4 py-4" aria-label={t("homeProgress")}>
       {avatar && <Avatar id={avatar} className="h-14 w-14" />}
       <RankMedal index={r.index} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -125,7 +125,7 @@ export function ResultRewards({ score, total, before, after }: Rewards) {
   const fresh = newBadges(before, after);
   return (
     <div className="flex w-full flex-col gap-3">
-      <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-felt-950/40 px-3 py-2.5 text-left">
+      <div className="flex items-center gap-3 rounded-2xl bg-felt-950/40 px-3 py-2.5 text-left">
         <span
           className={`flex h-14 w-14 shrink-0 animate-pop items-center justify-center rounded-2xl bg-gradient-to-b text-3xl font-black ${GRADE_TONE[grade]}`}
           aria-label={`${t("gradeLabel")} ${grade}`}
@@ -148,7 +148,7 @@ export function ResultRewards({ score, total, before, after }: Rewards) {
       {fresh.length > 0 && (
         <ul className="flex flex-wrap justify-center gap-2" aria-label={t("badgeNew")}>
           {fresh.map((b) => (
-            <li key={b.id} className="flex animate-pop items-center gap-2 rounded-full border border-gold-400/50 bg-gold-400/15 py-1 pl-1.5 pr-3 text-sm font-bold text-gold-100">
+            <li key={b.id} className="flex animate-pop items-center gap-2 rounded-full bg-gold-400/15 py-1 pl-1.5 pr-3 text-sm font-bold text-gold-100">
               <span aria-hidden className="text-lg leading-none">
                 {b.icon}
               </span>
@@ -182,7 +182,7 @@ export function BadgeGrid({ stats }: { stats: ProgressStats }) {
         {states.map((b) => (
           <li
             key={b.id}
-            className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 ${b.earned ? "border-gold-400/40 bg-gold-400/10" : "border-white/[0.06] bg-white/[0.02]"}`}
+            className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 ${b.earned ? "border-transparent bg-gold-400/12" : "border-transparent bg-white/[0.03]"}`}
           >
             <span aria-hidden className={`text-2xl leading-none ${b.earned ? "" : "opacity-30 grayscale"}`}>
               {b.icon}

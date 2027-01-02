@@ -61,11 +61,11 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
       <div className="text-center">
         <h2 ref={title} tabIndex={-1} className="text-2xl font-black tracking-tight outline-none">
           {t("dealResult")}
-          {result.real && <span className="ml-2 inline-block rounded-full border border-gold-400/50 px-2.5 py-0.5 align-middle text-sm font-bold text-gold-300">{t("dealReal")}</span>}
+          {result.real && <span className="ml-2 inline-block rounded-full bg-gold-400/15 px-2.5 py-0.5 align-middle text-sm font-bold text-gold-300">{t("dealReal")}</span>}
         </h2>
         {!result.byHand && <p className="mt-1 break-keep text-sm text-white/75">{t("dealNotSaved")}</p>}
       </div>
-      <dl className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 px-3">
+      <dl className="divide-y divide-white/10 rounded-2xl bg-felt-950/40 px-3">
         {pots.map((pot) => (
           <div key={pot} className="grid grid-cols-[3.75rem_1fr] gap-2 py-2.5 text-sm">
             <dt className="font-bold">{fill(t(pot === 0 ? "dealPot" : "dealSide"), { n: pot })}</dt>
@@ -92,7 +92,7 @@ export function HandResult({ result, rewards, busy, onNew, onSetup }: { result: 
           </div>
         ))}
       </dl>
-      <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-felt-950/40 py-3 text-center">
+      <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-felt-950/40 py-3 text-center">
         {facts.map(([name, value]) => (
           <div key={name} className="flex flex-col-reverse px-1">
             <dt className="break-keep text-xs text-white/70">{name}</dt>
