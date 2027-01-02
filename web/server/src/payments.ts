@@ -19,12 +19,12 @@ export const refundedWon = (refunds: readonly Refund[]) => refunds.reduce((s, r)
 const nextRef = (orderId: string, refunds: readonly Refund[]) => `${orderId}:${1 + Math.max(-1, ...refunds.map((r) => Number(r.ref.slice(orderId.length + 1))))}`;
 
 /** Records money that went back without us, with the credits it bought. False: another event took the number. */
-async function takeBack(c: PaymentContext, order: Order, amount: number): Promise<boolean> {
+export async function takeBack(c: Pick<PaymentContext, "store" | "at">, order: Order, amount: number, reason = "포트원에서 취소"): Promise<boolean> {
   // The operator may cancel more than is unspent; the balance still never goes below zero.
   const paid = replay(await c.store.entries(order.accountId)).paid;
-  const credits = Math.max(0, Math.min(Math.ceil((order.credits * amount) / order.amount), paid));
+  const credits = Math.max(0, Math.min(order.amount > 0 ? Math.ceil((order.credits * amount) / order.amount) : order.credits, paid));
   const ref = nextRef(order.orderId, await c.store.refunds(order.orderId));
-  return c.store.addRefund(order, { ref, orderId: order.orderId, credits, amount, reason: "포트원에서 취소", status: "done", at: c.at });
+  return c.store.addRefund(order, { ref, orderId: order.orderId, credits, amount, reason, status: "done", at: c.at });
 }
 
 /**
@@ -87,7 +87,7 @@ export type RefundResult = { ok: true; credits: number; amount: number } | { ok:
  */
 export async function refundOrder(c: PaymentContext, order: Order, reason: string): Promise<RefundResult> {
   if (order.status !== "paid") return { ok: false, status: 404, error: "badOrder" };
-  // Orders paid through PayApp before (ADR-0011) are refunded at PayApp by hand.
+  // Google Play orders are refunded in the Play Console (play.ts takes them back here); old PayApp ones at PayApp, by hand.
   if (order.provider !== "portone" || !c.portone) return { ok: false, status: 503, error: "providerOff" };
   const refunds = await c.store.refunds(order.orderId);
   let refund = refunds.find((r) => r.status === "pending");

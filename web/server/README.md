@@ -7,6 +7,7 @@
 - `src/index.ts`: 라우트(`handle`). 원장 규칙은 `../src/credits/`의 앱 코드를 그대로 씁니다.
 - `src/store.ts`: D1 접근(계정·원장·주문·환불)
 - `src/portone.ts`: 포트원 V2 조회·취소 (`plan/adr/0011-portone.md`)
+- `src/play.ts`: 구글 플레이 구매 확인·지급·취소 회수 (`plan/adr/0014-google-play-app.md`)
 - `src/payments.ts`: 환불(크레딧을 먼저 잡고 취소 요청)
 - `src/admin.ts`, `src/adminPage.ts`: 운영자 API와 화면
 - `src/supabaseAuth.ts`: 회원 로그인 토큰(Supabase JWT, ES256/RS256)을 공개키(JWKS)로 검증 (`plan/adr/0008-member-login.md`)
@@ -19,7 +20,7 @@
 | 메서드 | 경로 | 인증 | 내용 |
 |---|---|---|---|
 | GET | `/v1/health` | - | 상태 확인 |
-| GET | `/v1/status` | - | 확인할 문제가 있는지 `{ok, problems}`. 종류만 답합니다(`payment`, `portone`, `server`, `backup`, `supabase`) |
+| GET | `/v1/status` | - | 확인할 문제가 있는지 `{ok, problems}`. 종류만 답합니다(`payment`, `portone`, `server`, `backup`, `supabase`, `play`) |
 | POST | `/v1/accounts` | - | 익명 계정 생성(환영 크레딧은 가입할 때) → `{accountId, token, entries}` |
 | GET | `/v1/state` | Bearer 토큰 | `{accountId, member, entries}`. `member`는 회원이면 `{email}`, 아니면 `null` |
 | POST | `/v1/auth/link` | Bearer 익명 토큰 + `X-Supabase-Token` | 로그인한 Supabase 사용자를 이 기기의 익명 계정에 연결(`linked: "new"`, 익명 토큰은 무효가 되고 환영 크레딧 30을 한 번 줌)하거나, 이미 연결된 계정을 알려 줍니다(`"existing"`). 새로 연결하려면 토큰의 `user_metadata.agreed_at`(가입 동의)이 있어야 합니다 |
@@ -30,7 +31,9 @@
 | GET | `/v1/orders` | Bearer 토큰 | 내 결제 내역(주문 번호, 환불액) |
 | POST | `/v1/payments/confirm` | Bearer 토큰 | `{orderId}` 포트원에서 결제를 조회해 충전. 결제되지 않았으면 `402 paymentFailed`, 금액·통화가 다르거나 테스트 결제면 `code: "mismatch"`, 답을 못 받았으면 `502 waiting`(다시 물어도 한 번만 충전). 주문한 계정이 아니면 `{elsewhere: true}`만 답합니다 |
 | POST | `/v1/webhooks/portone` | - | 포트원 웹훅. 본문은 믿지 않고 주문 번호로 포트원에 조회해 맞춥니다 |
-| POST | `/v1/admin/sync` | Bearer ADMIN_TOKEN | `{orderId}` 주문을 포트원의 결제 상태와 맞추기 → `{result}` |
+| GET | `/v1/play` | - | 안드로이드 앱에서 팔 준비가 됐는지 `{ready}` |
+| POST | `/v1/play/purchases` | Bearer 회원 토큰 | `{purchaseToken}` 구글에 구매를 조회해 충전하고 소비. 같은 구매는 한 번만 충전 |
+| POST | `/v1/admin/sync` | Bearer ADMIN_TOKEN | `{orderId}` 주문을 포트원의 결제 상태와 맞추기(구글 주문이면 구글의 취소 내역 읽기) → `{result}` |
 | GET | `/admin` | - | 운영자 화면(토큰은 화면에서 입력) |
 | POST | `/v1/admin/stats` | Bearer ADMIN_TOKEN | `{days?}` 한국 날짜별 매출·환불·적립·사용, 최근 주문, 확인할 문제 |
 | POST | `/v1/admin/clear-alert` | Bearer ADMIN_TOKEN | `{kind}` 확인한 문제 지우기 |
@@ -70,6 +73,7 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 | `NEXT_PUBLIC_PORTONE_METHODS` | KICC와 계약된 결제 수단. `card`, `kakaopay`, `naverpay`, `tosspay`, `samsungpay`를 보여 줄 순서대로 쉼표로 적습니다. KICC 카드 창에는 간편결제가 나오지 않아 하나씩 따로 엽니다. 카카오페이나 토스페이와 직접 계약했으면 `kakaopay=<채널 키>`처럼 그 회사의 채널 키를 붙입니다(카드 채널 키가 없어도 됩니다) | `card`만 |
 | `NEXT_PUBLIC_PORTONE_PG` | 카드 채널이 이니시스면 `inicis` | 약관에 이지페이(KICC)로 적음 |
 | `NEXT_PUBLIC_PORTONE_TEST` | 채널 키가 테스트 채널이면 `1`. 상점에 테스트 결제라고 표시합니다 | 표시 없음 |
+| `NEXT_PUBLIC_PLAY_BILLING` | `1`이면 안드로이드 앱에서 구글 플레이 결제를 엽니다. 웹의 결제와는 상관없습니다 | 앱 안의 구매 닫힘 |
 | `NEXT_PUBLIC_ADFIT_UNIT` | 카카오 애드핏 광고 단위 ID | 배너 광고 없음 |
 | `NEXT_PUBLIC_REWARDED_AD_UNIT` | Google Ad Manager 보상형 광고 단위 경로 (예: `/12345678/dealer-master-rewarded`) | 보상형 광고 없음. 설정하면 빌드가 GPT 도메인을 CSP에 넣습니다 |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | 문의 메일 (전자상거래법상 표시 의무) | 사업자 정보에 이메일 줄 없음 |
@@ -90,6 +94,19 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
 - **결제했는데 크레딧이 없다는 문의**: 운영자 화면에서 주문을 찾아 "포트원과 맞추기"를 누릅니다.
 - **환불 답을 받지 못했을 때**: "환불 다시 요청"을 누릅니다. 두 번 환불되지 않습니다.
 - **전에 페이앱으로 받은 주문**은 여기서 환불되지 않습니다. 페이앱 판매자 관리에서 처리합니다.
+
+## 구글 플레이로 받기
+안드로이드 앱(`android/`) 안에서만 쓰는 결제입니다. 아래가 모두 끝나야 구매 버튼이 열립니다.
+1. 서버를 먼저, 사이트를 다음에 배포합니다.
+2. Play Console에 앱을 만들고 AAB를 올린 뒤, 앱 서명 키의 SHA-256을 `public/.well-known/assetlinks.json`에 더해 사이트를 다시 배포합니다(`android/README.md`).
+3. 일회성 제품 `c100`, `c270`, `pass30`을 `src/credits/catalog.ts`와 같은 가격으로 등록하고 활성화합니다. 스킨은 상품 번호의 `-`를 `_`로 바꿔 등록합니다.
+4. Google Cloud에서 Google Play Android Developer API를 켜고 서비스 계정을 만든 뒤, Play Console의 사용자 및 권한에서 그 이메일을 초대해 재무 데이터·주문 보기와 주문 관리 권한을 줍니다.
+5. 서비스 계정의 JSON 키를 넣습니다: `npx wrangler secret put PLAY_SERVICE_ACCOUNT -c server/wrangler.jsonc < 키파일.json`
+6. GitHub Variables에 `NEXT_PUBLIC_PLAY_BILLING` = `1`을 넣고 다시 빌드해 배포합니다.
+7. 라이선스 테스터로 사 보고 크레딧이 들어오는지 봅니다. 테스터의 결제는 매출 0원으로 적힙니다.
+
+- **환불**은 Play Console의 주문 관리에서 합니다. 크레딧은 4시간 안에 저절로 회수되고, 운영자 화면의 "구글 환불 확인"을 누르면 바로 회수됩니다.
+- **닫을 때**는 `NEXT_PUBLIC_PLAY_BILLING`을 지우고 다시 배포합니다. 바로 닫으려면 `PLAY_SERVICE_ACCOUNT`를 지웁니다. 그러면 이미 산 구매의 지급과 환불 회수도 멈춥니다.
 
 ## 운영
 - **Supabase 정지 방지**: 무료 플랜은 7일 동안 DB 요청이 적으면 정지됩니다(로그인·구매가 멈춤). Worker가 4시간마다 `cases` 표를 한 번 읽습니다(`wrangler.jsonc`의 `triggers`, `keepSupabaseAwake`). `cases` 표나 anon 조회 권한을 없애면 다른 표로 바꿔야 합니다. 실패는 Cloudflare 대시보드의 Worker → Cron 이벤트에 남습니다. 확실한 보장은 Pro 플랜뿐입니다.

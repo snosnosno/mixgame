@@ -17,6 +17,8 @@ import { BuyNotice, RewardedAdButton, useCreditError, useProductName, won } from
 import { REWARDED_ENABLED } from "@/ads/rewarded";
 import { Account } from "./Account";
 import { PaySheet } from "./PaySheet";
+import { usePlayPurchase, useShop } from "./useShop";
+import { inPlayApp } from "@/credits/play";
 
 /** Credit packs leave the store once the skins, which come with credits, are on sale. */
 const PACKS_ON_SALE = !SKINS_ENABLED;
@@ -61,6 +63,8 @@ function Section({ id, title, refund, children }: { id: string; title: string; r
 function ItemSection({
   id,
   product,
+  price,
+  sold,
   title,
   body,
   refund,
@@ -70,6 +74,9 @@ function ItemSection({
 }: {
   id: string;
   product: Product;
+  price: string;
+  /** Whether it can be bought right now. */
+  sold: boolean;
   title: string;
   body: string;
   refund: MessageKey;
@@ -79,16 +86,15 @@ function ItemSection({
   action: string | null;
   onBuy: (p: Product) => void;
 }) {
-  const { lang } = useI18n();
   return (
     <Section id={id} title={title} refund={refund}>
       <p className="text-sm leading-snug text-white/80">{body}</p>
       {status && action && <p className="text-sm font-bold text-win">{status}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="tabular text-2xl font-black text-gold-200">{won(product.price, lang)}</span>
+        <span className="tabular text-2xl font-black text-gold-200">{price}</span>
         {status && !action && <span className="text-sm font-bold text-win">{status}</span>}
         {action && (
-          <button type="button" className="btn-primary h-11 px-4 py-0 text-sm" aria-label={`${title} ${action}`} disabled={!canBuy()} onClick={() => onBuy(product)}>
+          <button type="button" className="btn-primary h-11 px-4 py-0 text-sm" aria-label={`${title} ${action}`} disabled={!sold} onClick={() => onBuy(product)}>
             {action}
           </button>
         )}
@@ -250,6 +256,8 @@ export function Store() {
   const bonus = useSignupBonus();
   const passOn = useAccess(today) === "pass";
   const member = useCredits((s) => s.member);
+  const shop = useShop();
+  const play = usePlayPurchase(shop.inApp);
   const [allHistory, setAllHistory] = useState(false);
   const [loginNotice, setLoginNotice] = useState("");
   const [picked, setPicked] = useState<Product | null>(null);
@@ -258,7 +266,8 @@ export function Store() {
   useEffect(() => track("store-view"), []);
   // Logged in after picking a product (also back from the confirmation mail): go on to pay for it.
   useEffect(() => {
-    if (!canBuy() || !member) return;
+    // In the Android app Google's sheet opens only from a tap, so the player picks again.
+    if (inPlayApp() || !canBuy() || !member) return;
     const p = productById(takePick());
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this device's storage once the login is there
     if (p && (PACKS_ON_SALE || p.kind !== "credits")) setPicked(p);
@@ -272,7 +281,8 @@ export function Store() {
       document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    setPicked(p);
+    if (shop.inApp) void play.buy(p);
+    else setPicked(p);
   };
   const date = (iso: string) => new Date(iso).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { year: "numeric", month: "long", day: "numeric" });
   const [pass] = byKind("pass");
@@ -309,7 +319,7 @@ export function Store() {
           </div>
         </section>
         {!online && <p className="rounded-xl bg-lose/15 px-3 py-2 text-sm text-red-100">{t("storeOffline")}</p>}
-        {canBuy() && TEST_PAYMENTS && (
+        {!shop.inApp && shop.open && TEST_PAYMENTS && (
           <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2 text-sm leading-snug">
             {t("storeTestPayments")}
           </p>
@@ -319,13 +329,18 @@ export function Store() {
             {message}
           </p>
         )}
-        {!canBuy() && (
+        {play.message && (
+          <p role={play.message.ok ? "status" : "alert"} className={`rounded-xl px-3 py-2 text-sm font-bold ${play.message.ok ? "bg-win/15 text-win" : "bg-lose/15 text-red-100"}`}>
+            {play.message.text}
+          </p>
+        )}
+        {!shop.open && (
           <p role="note" className="rounded-xl border border-gold-400/35 bg-gold-400/10 px-3 py-2.5 text-sm leading-snug">
             {t("storeBuyUnavailable")}
           </p>
         )}
 
-        {SKINS_ENABLED && <Skins onBuy={onBuy} />}
+        {SKINS_ENABLED && <Skins shop={shop} onBuy={onBuy} />}
 
         <div className={`grid gap-4 ${PACKS_ON_SALE ? "md:grid-cols-2" : ""}`}>
         {PACKS_ON_SALE && <Section id="credits" title={t("storeBuy")} refund="refundCredits">
@@ -334,15 +349,15 @@ export function Store() {
               <li key={p.id}>
                 <button
                   type="button"
-                  disabled={!canBuy()}
-                  aria-label={t("buyFor").replace("{price}", won(p.price, lang)).replace("{n}", String(p.credits))}
+                  disabled={!shop.sells(p)}
+                  aria-label={t("buyFor").replace("{price}", shop.price(p)).replace("{n}", String(p.credits))}
                   onClick={() => onBuy(p)}
                   className="group flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-gold-400/30 bg-gold-400/[0.07] p-2 pt-3 transition enabled:hover:border-gold-300 enabled:active:scale-[0.98]"
                 >
                   <span className="tabular text-2xl font-black text-gold-200">🪙 {p.credits}</span>
                   <span className="tabular text-xs text-white/70">{t("storePerPlay").replace("{price}", won(Math.round(p.price / p.credits), lang))}</span>
                   {/* The price stays easy to read while nothing can be bought yet. */}
-                  <span className="tabular mt-1.5 flex h-11 w-full items-center justify-center rounded-xl bg-white/10 text-base font-extrabold text-white group-enabled:bg-gold-400 group-enabled:text-felt-950">{won(p.price, lang)}</span>
+                  <span className="tabular mt-1.5 flex h-11 w-full items-center justify-center rounded-xl bg-white/10 text-base font-extrabold text-white group-enabled:bg-gold-400 group-enabled:text-felt-950">{shop.price(p)}</span>
                 </button>
               </li>
             ))}
@@ -352,17 +367,21 @@ export function Store() {
         <ItemSection
           id="pass"
           product={pass}
+          price={shop.price(pass)}
+          sold={shop.sells(pass)}
           title={t("passTitle")}
           body={t("passBody")}
           refund="refundPass"
           status={passOn && state.passUntil ? t("passUntil").replace("{date}", date(state.passUntil)) : null}
-          action={passOn ? t("passExtend") : t("buyAt").replace("{price}", won(pass.price, lang))}
+          action={passOn ? t("passExtend") : t("buyAt").replace("{price}", shop.price(pass))}
           onBuy={onBuy}
         />
 
         </div>
 
         <BuyNotice />
+        {/* The web pay sheet says this before paying; Google's sheet does not. */}
+        {shop.inApp && <p className="-mt-2 px-1 text-xs leading-relaxed text-white/70">{t("payAgree")} {t("payMinor")}</p>}
 
         <Account notice={loginNotice} />
 
