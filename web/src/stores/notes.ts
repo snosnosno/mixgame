@@ -2,7 +2,8 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { addMiss, resolveNote, sanitizeNotes, type NoteEntry, type NoteQuestion } from "@/drills/notes/notes";
+import { localDateString } from "@/drills/daily/daily";
+import { addMiss, sanitizeNotes, solveNote, type NoteEntry, type NoteQuestion } from "@/drills/notes/notes";
 
 export const NOTES_KEY = "mixgame-notes";
 
@@ -19,7 +20,7 @@ export const useNotes = create<NotesState>()(
     (set) => ({
       notes: [],
       miss: (q) => set((s) => ({ notes: addMiss(s.notes, q, new Date()) })),
-      solve: (q) => set((s) => ({ notes: resolveNote(s.notes, q) })),
+      solve: (q) => set((s) => ({ notes: solveNote(s.notes, q, localDateString(new Date())) })),
       clear: () => set({ notes: [] }),
     }),
     {

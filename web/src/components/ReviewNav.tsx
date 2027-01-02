@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import { IconBack, IconChevron, IconClose } from "./Icons";
 import { Dock } from "./Dock";
-import { ReportLink } from "./ReportLink";
+import { QuestionLinks } from "./RuleButton";
 import type { NoteQuestion } from "@/drills/notes/notes";
 import { ExplainExtra } from "@/lib/drillPause";
 
@@ -71,8 +71,8 @@ export function ReviewNav({
             <IconClose />
           </button>
         </div>
-        <ExplainExtra.Provider value={report ? <ReportLink q={report} tone="light" /> : null}>{children}</ExplainExtra.Provider>
-        {report && <ReportLink q={report} />}
+        <ExplainExtra.Provider value={report ? <QuestionLinks q={report} tone="light" /> : null}>{children}</ExplainExtra.Provider>
+        {report && <QuestionLinks q={report} />}
       </div>
       {total > 1 && (
         <Dock className="flex gap-2">

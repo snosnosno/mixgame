@@ -26,7 +26,12 @@ export interface DrillRecord {
   bestStreak?: number;
   /** Plays with every question right (at least PERFECT_MIN questions). */
   perfects?: number;
+  /** Points scored and possible in the latest plays, oldest first, at most LATELY (absent in older records). A focus round is left out: its questions are harder on purpose. */
+  lately?: [number, number][];
 }
+
+/** How many of the latest plays are kept one by one. */
+export const LATELY = 10;
 
 /** A perfect game needs at least this many questions, so one lucky answer does not count. */
 export const PERFECT_MIN = 8;
@@ -34,6 +39,19 @@ export const PERFECT_MIN = 8;
 export interface TagCount {
   seen: number;
   wrong: number;
+  /** The latest answers, oldest first: "1" right, "0" wrong, at most TAG_RECENT (absent in older records). */
+  last?: string;
+}
+
+/** A weakness is judged by this many latest answers, so practising it away shows. */
+export const TAG_RECENT = 20;
+
+/** Seen and wrong among the latest answers; what older records did not keep in order is filled in at their average. */
+export function recentTag({ seen, wrong, last = "" }: TagCount): { seen: number; wrong: number } {
+  const missed = [...last].filter((x) => x === "0").length;
+  const before = Math.max(0, seen - last.length);
+  const fill = Math.min(before, TAG_RECENT - last.length);
+  return { seen: last.length + fill, wrong: missed + (before > 0 ? Math.round((fill * Math.min(before, Math.max(0, wrong - missed))) / before) : 0) };
 }
 
 /** One finished "today's mix" run: the best per date and rotation is kept (S11). */
@@ -49,6 +67,25 @@ export interface DailyRecord {
   at: string;
 }
 
+/** One mock exam taken: the first result of its number, since the questions are known after that. */
+export interface ExamRecord {
+  seed: string;
+  right: number;
+  questions: number;
+  /** ISO time it was finished. */
+  at: string;
+}
+
+/** The latest exams kept. */
+export const EXAMS_MAX = 200;
+
+/** Joins exams, oldest first: the first result of each number stands. */
+export function joinExams(...lists: (readonly ExamRecord[])[]): ExamRecord[] {
+  const first = new Map<string, ExamRecord>();
+  for (const e of lists.flat().sort((a, b) => a.at.localeCompare(b.at))) if (!first.has(e.seed)) first.set(e.seed, e);
+  return [...first.values()].slice(-EXAMS_MAX);
+}
+
 export interface PersistedV2 {
   lang: Lang | null;
   sound: boolean;
@@ -60,6 +97,8 @@ export interface PersistedV2 {
   records: Record<string, DrillRecord>;
   /** Keyed by dailyKey(date, mix), e.g. "2026-12-06/eightGame". Absent in states saved before Phase 7. */
   daily: Record<string, DailyRecord>;
+  /** Mock exams, oldest first (absent in older states). */
+  exams?: ExamRecord[];
   /** The game picked last on the home page or for a hand. */
   game: string | null;
   /** Players picked last, for the drills and for dealing. */
@@ -85,7 +124,24 @@ export function addTags(prev: Record<string, TagCount> | undefined, answers: rea
   const out: Record<string, TagCount> = { ...prev };
   for (const { tag, correct } of answers) {
     const c = out[tag] ?? { seen: 0, wrong: 0 };
-    out[tag] = { seen: c.seen + 1, wrong: c.wrong + (correct ? 0 : 1) };
+    out[tag] = { seen: c.seen + 1, wrong: c.wrong + (correct ? 0 : 1), last: `${c.last ?? ""}${correct ? 1 : 0}`.slice(-TAG_RECENT) };
+  }
+  return out;
+}
+
+/** An answer in a run of several games (today's mix, the mock exam). */
+export interface GameAnswer extends TaggedAnswer {
+  variant: string;
+  drill: string;
+}
+
+/** Counts a mixed run's answers by type with each game's own practice. Nothing else of the record changes: the run is no play of that practice. */
+export function applyAnswers(records: Record<string, DrillRecord>, answers: readonly GameAnswer[]): Record<string, DrillRecord> {
+  const out = { ...records };
+  for (const a of answers) {
+    const key = recordKey(drillHome(a.variant, a.drill), a.drill);
+    const r = out[key] ?? emptyRecord();
+    out[key] = { ...r, tags: addTags(r.tags, [a]) };
   }
   return out;
 }
@@ -93,7 +149,7 @@ export function addTags(prev: Record<string, TagCount> | undefined, answers: rea
 /** Adds one finished play. Returns the new record and whether the score beat the saved best. */
 export function applyResult(
   record: DrillRecord | undefined,
-  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; /** No best score: that one is for 60 seconds of every type of question. */ unranked?: boolean },
+  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; /** No best score: that one is for 60 seconds of every type of question. */ unranked?: boolean; /** More questions of one type than usual. */ focused?: boolean },
 ): { record: DrillRecord; isNewBest: boolean } {
   const prev = record ?? emptyRecord();
   const isNewBest = !play.unranked && play.score > (prev.best[play.players] ?? 0);
@@ -101,6 +157,7 @@ export function applyResult(
   const bestStreak = Math.max(prev.bestStreak ?? 0, play.streak ?? 0);
   const perfect = (play.questions ?? 0) >= PERFECT_MIN && play.total > 0 && play.score === play.total;
   const perfects = (prev.perfects ?? 0) + (perfect ? 1 : 0);
+  const lately: [number, number][] = play.focused || play.total <= 0 ? (prev.lately ?? []) : [...(prev.lately ?? []), [play.score, play.total] as [number, number]].slice(-LATELY);
   return {
     isNewBest,
     record: {
@@ -112,6 +169,7 @@ export function applyResult(
       ...(tags ? { tags } : {}),
       ...(bestStreak > 0 ? { bestStreak } : {}),
       ...(perfects > 0 ? { perfects } : {}),
+      ...(lately.length > 0 ? { lately } : {}),
     },
   };
 }
@@ -211,11 +269,15 @@ function sanitizeRecord(v: unknown): DrillRecord | null {
   const record: DrillRecord = { best, plays: v.plays, correct: v.correct, total: v.total, lastPlayed };
   if (v.tags !== undefined) {
     const tags: Record<string, TagCount> = {};
-    for (const [tag, c] of entries(v.tags)) if (isScoreMap(c) && isCount(c.seen) && isCount(c.wrong) && c.wrong <= c.seen) tags[tag] = { seen: c.seen, wrong: c.wrong };
+    for (const [tag, c] of entries(v.tags)) if (isScoreMap(c) && isCount(c.seen) && isCount(c.wrong) && c.wrong <= c.seen) tags[tag] = { seen: c.seen, wrong: c.wrong, ...(typeof c.last === "string" && /^[01]+$/.test(c.last) && { last: c.last.slice(-TAG_RECENT) }) };
     record.tags = tags;
   }
   if (isCount(v.bestStreak) && Number.isInteger(v.bestStreak) && v.bestStreak > 0) record.bestStreak = v.bestStreak;
   if (isCount(v.perfects) && Number.isInteger(v.perfects) && v.perfects > 0) record.perfects = v.perfects;
+  if (Array.isArray(v.lately)) {
+    const lately = v.lately.filter((x): x is [number, number] => Array.isArray(x) && x.length === 2 && isCount(x[0]) && isCount(x[1]) && x[1] > 0 && x[0] <= x[1]).slice(-LATELY);
+    if (lately.length > 0) record.lately = lately;
+  }
   return record;
 }
 
@@ -227,6 +289,13 @@ function sanitizeDaily(v: unknown): DailyRecord | null {
   return { date, mix, score, total, ms, plays, at };
 }
 
+function sanitizeExam(v: unknown): ExamRecord | null {
+  if (!isScoreMap(v)) return null;
+  const { seed, right, questions, at } = v;
+  if (typeof seed !== "string" || !/^[A-Z2-9]{8}$/.test(seed) || !isCount(right) || !isCount(questions) || questions < 1 || right > questions || !isIso(at)) return null;
+  return { seed, right, questions, at };
+}
+
 /** Where the one side-pot drill keeps its record (3.1: it no longer exists per game). */
 export const SIDE_POT_KEY = recordKey("nlhe", "sidePot");
 
@@ -235,10 +304,14 @@ function addRecord(into: DrillRecord, r: DrillRecord): DrillRecord {
   const best = { ...into.best };
   for (const [n, v] of Object.entries(r.best)) best[Number(n)] = Math.max(best[Number(n)] ?? 0, v);
   const tags = { ...(into.tags ?? {}) };
-  for (const [t, c] of Object.entries(r.tags ?? {})) tags[t] = { seen: (tags[t]?.seen ?? 0) + c.seen, wrong: (tags[t]?.wrong ?? 0) + c.wrong };
+  for (const [t, c] of Object.entries(r.tags ?? {})) {
+    const last = `${tags[t]?.last ?? ""}${c.last ?? ""}`.slice(-TAG_RECENT);
+    tags[t] = { seen: (tags[t]?.seen ?? 0) + c.seen, wrong: (tags[t]?.wrong ?? 0) + c.wrong, ...(last && { last }) };
+  }
   const last = [into.lastPlayed, r.lastPlayed].filter((x): x is string => !!x).sort().at(-1) ?? null;
   const bestStreak = Math.max(into.bestStreak ?? 0, r.bestStreak ?? 0);
   const perfects = (into.perfects ?? 0) + (r.perfects ?? 0);
+  const lately = [...(into.lately ?? []), ...(r.lately ?? [])].slice(-LATELY);
   return {
     best,
     plays: into.plays + r.plays,
@@ -248,6 +321,7 @@ function addRecord(into: DrillRecord, r: DrillRecord): DrillRecord {
     ...(Object.keys(tags).length ? { tags } : {}),
     ...(bestStreak > 0 ? { bestStreak } : {}),
     ...(perfects > 0 ? { perfects } : {}),
+    ...(lately.length > 0 ? { lately } : {}),
   };
 }
 
@@ -348,6 +422,7 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
     }
     out.daily = daily;
   }
+  if (Array.isArray(raw.exams)) out.exams = joinExams(raw.exams.map(sanitizeExam).filter((e) => e !== null));
   if (isScoreMap(raw.houseRules)) {
     const sd = raw.houseRules.shortDeck;
     if (sd === null || sd === undefined) out.houseRules = {};

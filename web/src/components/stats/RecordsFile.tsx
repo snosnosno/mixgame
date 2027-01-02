@@ -10,8 +10,8 @@ import { useSettings } from "@/stores/settings";
 import { Fold } from "../Fold";
 
 const here = () => {
-  const { records, daily } = useSettings.getState();
-  return { records, daily: daily ?? {}, notes: useNotes.getState().notes };
+  const { records, daily, exams } = useSettings.getState();
+  return { records, daily: daily ?? {}, exams: exams ?? [], notes: useNotes.getState().notes };
 };
 
 const localDate = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -41,8 +41,8 @@ export function RecordsFile() {
     setNote(null);
     const backup = file.size > BACKUP_MAX_BYTES ? null : await file.text().then(readBackup, () => null);
     if (!backup) return setNote("recordsFileBad");
-    const { records, daily, notes } = mergeBackup(here(), backup);
-    useSettings.setState({ records, daily });
+    const { records, daily, exams, notes } = mergeBackup(here(), backup);
+    useSettings.setState({ records, daily, exams });
     useNotes.setState({ notes });
     setNote("recordsFileLoaded");
   };

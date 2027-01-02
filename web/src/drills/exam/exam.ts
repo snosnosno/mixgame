@@ -58,6 +58,14 @@ export function examResult(answers: readonly { score: number; possible: number }
   const questions = answers.length;
   const right = answers.filter((a) => a.possible > 0 && a.score === a.possible).length;
   const percent = questions > 0 ? Math.floor((right / questions) * 100) : 0;
-  return { right, questions, percent, passed: questions > 0 && right * 100 >= PASS_PERCENT * questions };
+  return { right, questions, percent, passed: isPass({ right, questions }) };
 }
 
+
+export const isPass = ({ right, questions }: { right: number; questions: number }) => questions > 0 && right * 100 >= PASS_PERCENT * questions;
+
+/** Exams so far: how many, how many passed, and the last one's percentage. */
+export function examsTaken(exams: readonly { right: number; questions: number }[]): { taken: number; passed: number; last: number } {
+  const last = exams.at(-1);
+  return { taken: exams.length, passed: exams.filter(isPass).length, last: last ? Math.floor((last.right / last.questions) * 100) : 0 };
+}

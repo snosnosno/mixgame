@@ -5,7 +5,7 @@ import { persist } from "zustand/middleware";
 import type { ShortDeckRanking } from "@/poker/eval/high";
 import { resolveHouseRules, type HouseRuleChoices, type HouseRules } from "@/poker/rules/houseRules";
 import type { AvatarId, CardSkinId, ChipSkinId, ThemeId } from "@/credits/catalog";
-import { applyDaily, applyResult, dailyKey, pruneDaily, recordKey, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord, type Lang, type PersistedV2, type PlayersFor, type TaggedAnswer } from "./records";
+import { applyAnswers, applyDaily, applyResult, dailyKey, joinExams, pruneDaily, recordKey, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord, type GameAnswer, type Lang, type PersistedV2, type PlayersFor, type TaggedAnswer } from "./records";
 
 export type { Lang } from "./records";
 export const STORAGE_VERSION = 2;
@@ -31,7 +31,11 @@ interface SettingsState extends PersistedV2 {
   setGame: (game: string) => void;
   setPlayers: (what: PlayersFor, n: number) => void;
   /** Records a finished drill; returns true when it is a new best for that player count. */
-  submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; unranked?: boolean }) => boolean;
+  submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; unranked?: boolean; focused?: boolean }) => boolean;
+  /** Counts a mixed run's answers toward the question types missed most. */
+  submitAnswers: (answers: readonly GameAnswer[]) => void;
+  /** Records a finished mock exam; taking the same number again changes nothing. */
+  submitExam: (exam: { seed: string; right: number; questions: number }) => void;
   /** Records a finished daily mix run; returns true when it is the best of that date and rotation. */
   submitDaily: (run: { date: string; mix: string; score: number; total: number; ms: number }) => boolean;
 }
@@ -43,6 +47,7 @@ export const useSettings = create<SettingsState>()(
       sound: true,
       records: {},
       daily: {},
+      exams: [],
       houseRules: {},
       setShortDeck: (shortDeck) => set((s) => ({ houseRules: { ...s.houseRules, shortDeck } })),
       setLang: (lang) => set({ lang }),
@@ -69,6 +74,8 @@ export const useSettings = create<SettingsState>()(
         set((s) => ({ records: { ...s.records, [key]: record } }));
         return isNewBest;
       },
+      submitAnswers: (answers) => set((s) => ({ records: applyAnswers(s.records, answers) })),
+      submitExam: (exam) => set((s) => ({ exams: joinExams(s.exams ?? [], [{ ...exam, at: new Date().toISOString() }]) })),
       submitDaily: (run) => {
         const key = dailyKey(run.date, run.mix);
         const prev = get().daily[key];
@@ -84,7 +91,7 @@ export const useSettings = create<SettingsState>()(
       skipHydration: true,
       // Saved data is untrusted input (hand edits, old bugs): keep only well-formed fields.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
-      partialize: ({ lang, sound, real, untimed, theme, cardSkin, chipSkin, avatar, game, players, records, daily, houseRules }) => ({ lang, sound, real, untimed, theme, cardSkin, chipSkin, avatar, game, players, records, daily, houseRules }),
+      partialize: ({ lang, sound, real, untimed, theme, cardSkin, chipSkin, avatar, game, players, records, daily, exams, houseRules }) => ({ lang, sound, real, untimed, theme, cardSkin, chipSkin, avatar, game, players, records, daily, exams, houseRules }),
     },
   ),
 );

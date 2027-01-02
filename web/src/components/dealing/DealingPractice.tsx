@@ -9,7 +9,7 @@ import { useBackGuard } from "@/lib/useBackGuard";
 import { randomSeed } from "@/poker/core/rng";
 import { withPrep, type DealState } from "@/dealing/deal";
 import { countReport, ROUND, type CountNote } from "@/dealing/chipWork";
-import { handScore, type Note } from "@/dealing/report";
+import { handScore, stageAnswers, type Note } from "@/dealing/report";
 import { loadHand, saveHand, type Saved } from "@/dealing/saved";
 import { DEALT, isDealt, type Dealt } from "@/dealing/games";
 import { isDraw } from "@/dealing/draw";
@@ -17,6 +17,7 @@ import { isStud } from "@/dealing/stud";
 import { getVariant } from "@/poker/variants/registry";
 import { anyKind, dealHandSoon, paysBigAnte, SCENARIOS, type Scenario } from "@/dealing/scenario";
 import { asReal } from "@/dealing/surprise";
+import type { TaggedAnswer } from "@/stores/records";
 import { useSettings } from "@/stores/settings";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
 import { usePaidStart } from "../credits/usePaidStart";
@@ -180,11 +181,11 @@ export function DealingPractice() {
     setPhase("start");
   };
 
-  const over = (drill: "dealing" | "chipCount", at: number, { score, total }: { score: number; total: number }) => {
+  const over = (drill: "dealing" | "chipCount", at: number, { score, total }: { score: number; total: number }, tags?: readonly TaggedAnswer[]) => {
     saveHand(null);
     const old = progressNow();
     // Chips are counted the same way in every game.
-    submitResult(drill === "chipCount" ? "nlhe" : game, drill, { players: at, score, total, questions: total });
+    submitResult(drill === "chipCount" ? "nlhe" : game, drill, { players: at, score, total, questions: total, tags });
     setRewards({ score, total, before: old, after: progressNow() });
     track("dealing-finish");
     setPhase("over");
@@ -195,7 +196,7 @@ export function DealingPractice() {
     // Limit games change their stakes with every hand, and the stacks with them.
     if (r.spec.betting !== "FL") setStacks(r.real ? end.stacks : undefined);
     setResult(r);
-    if (r.byHand) return over("dealing", players, handScore(r.stages));
+    if (r.byHand) return over("dealing", players, handScore(r.stages), stageAnswers(r.stages));
     // Dealt by the app from end to end: nothing to keep, nothing earned.
     saveHand(null);
     setRewards(null);

@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
 import { track } from "@/lib/analytics";
+import { shortDay, useToday } from "@/lib/useToday";
 import { playSound } from "@/lib/sound";
 import { getVariant } from "@/poker/variants/registry";
-import { dealNote, NOTE_SESSION, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
+import { localDateString } from "@/drills/daily/daily";
+import { dealNote, dueNotes, NOTE_GAPS, NOTE_SESSION, nextDue, noteKey, noteSession, type NoteEntry } from "@/drills/notes/notes";
 import { useNotes } from "@/stores/notes";
 import { PageShell } from "../Shell";
 import { ReviewNav } from "../ReviewNav";
@@ -43,11 +45,14 @@ function summary(notes: readonly NoteEntry[]) {
   return [...by.values()].sort((a, b) => b.n - a.n);
 }
 
-/** Missed-question notebook: the same questions again, oldest first; a right answer takes one out. */
+/** Missed-question notebook: the same questions again, oldest first, until each is right on three days. */
 export function NotesRunner() {
   const { lang, t } = useI18n();
   usePreloadDeck();
   const notes = useNotes((s) => s.notes);
+  const today = useToday();
+  const due = today ? dueNotes(notes, today).length : 0;
+  const comeback = today && nextDue(notes, today);
   const [phase, setPhase] = useState<Phase>("start");
   const [queue, setQueue] = useState<NoteEntry[]>([]);
   const [index, setIndex] = useState(0);
@@ -70,7 +75,7 @@ export function NotesRunner() {
 
   const start = async () => {
     clearTimeout(timerRef.current);
-    const round = noteSession(useNotes.getState().notes);
+    const round = noteSession(useNotes.getState().notes, localDateString(new Date()));
     if (round.length === 0) return go("start");
     const step = await begin(round.some((n) => uiOf(n).table3D));
     if (step === "busy") return;
@@ -122,6 +127,9 @@ export function NotesRunner() {
   const shownNote = phase === "playing" && current ? current.note : phase === "review" && log[reviewIndex] ? log[reviewIndex].note : null;
   const shownSpec = shownNote && getVariant(shownNote.variant);
   const solved = log.filter((p) => p.right).length;
+  const left = new Set(notes.map(noteKey));
+  const out = log.filter((p) => !left.has(noteKey(p.note))).length;
+  const resting = comeback && fill(t("notesResting"), { n: notes.length - due, day: shortDay(comeback, lang) });
 
   return (
     <PageShell
@@ -137,7 +145,7 @@ export function NotesRunner() {
         <div className="panel mx-auto mt-2 flex w-full max-w-md animate-fade-up flex-col gap-4 p-5 text-center">
           <div className="flex flex-col items-center gap-2">
             <h2 className="text-3xl font-black tracking-tight">{t("notesTitle")}</h2>
-            <p className="text-balance break-keep text-sm leading-relaxed text-white/75">{fill(t("notesIntro"), { n: NOTE_SESSION })}</p>
+            <p className="text-balance break-keep text-sm leading-relaxed text-white/75">{fill(t("notesIntro"), { a: NOTE_GAPS[0], b: NOTE_GAPS[1], times: NOTE_GAPS.length + 1 })}</p>
           </div>
           {notes.length === 0 ? (
             <>
@@ -148,10 +156,14 @@ export function NotesRunner() {
             </>
           ) : (
             <>
-              <p className="tabular text-lg font-extrabold text-gold-300">{fill(t("notesCount"), { n: notes.length })}</p>
+              <div className="tabular text-center">
+                <p className="text-lg font-extrabold text-gold-300">{due > 0 ? fill(t("notesCount"), { n: due }) : t("notesNone")}</p>
+                {resting && <p className="mt-0.5 text-sm text-white/75">{resting}</p>}
+              </div>
               <button type="button" className="btn-primary text-lg" disabled={starting} onClick={() => void start()}>
-                <IconPlay className="h-4 w-4" /> {fill(t("notesStart"), { n: Math.min(NOTE_SESSION, notes.length) })}
+                <IconPlay className="h-4 w-4" /> {fill(t(due > 0 ? "notesStart" : "notesAhead"), { n: Math.min(NOTE_SESSION, due || notes.length) })}
               </button>
+              {due === 0 && <p className="-mt-2 text-center text-xs text-white/70">{t("notesAheadHint")}</p>}
               {startError && (
                 <p role="alert" className="text-sm font-bold text-red-200">
                   {startError}
@@ -216,7 +228,7 @@ export function NotesRunner() {
             {solved}
             <span className="text-2xl text-white/60"> / {log.length}</span>
           </div>
-          <p className="text-sm text-white/75">{fill(t("notesResult"), { solved, left: notes.length })}</p>
+          <p className="text-sm text-white/75">{fill(t("notesResult"), { out, left: notes.length })}{resting && ` ${resting}`}</p>
           <div className="flex w-full gap-2">
             <button
               type="button"
@@ -228,7 +240,7 @@ export function NotesRunner() {
             >
               <IconHistory /> {t("review")}
             </button>
-            {notes.length > 0 ? (
+            {due > 0 ? (
               <button type="button" className="btn-primary flex-1" onClick={() => void start()}>
                 <IconPlay className="h-4 w-4" /> {t("notesNext")}
               </button>

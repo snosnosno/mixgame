@@ -72,7 +72,13 @@ test("the clock stands still while the page is not seen", async ({ page }) => {
 test("without the clock: ten questions, every one with its explanation, and no best score", async ({ page }) => {
   await page.goto(DRILL);
   // The first time, how it works is shown before the clock runs: there it can be turned off too.
-  await page.evaluate(() => localStorage.removeItem("mixgame-seen"));
+  await page.evaluate(() => {
+    localStorage.removeItem("mixgame-seen");
+    const saved = JSON.parse(localStorage.getItem("mixgame-v2") ?? '{"state":{"lang":"ko"},"version":2}');
+    saved.state.records = { ...saved.state.records, "27td/drawShortage": { best: {}, plays: 3, correct: 21, total: 30, lastPlayed: "2026-12-30T10:00:00.000Z", lately: [[6, 10], [7, 10], [8, 10]] } };
+    localStorage.setItem("mixgame-v2", JSON.stringify(saved));
+  });
+  await page.reload();
   await started(page);
   const hint = page.getByRole("dialog");
   await hint.getByRole("switch", { name: /시간 제한 없이/ }).click();
@@ -94,6 +100,7 @@ test("without the clock: ten questions, every one with its explanation, and no b
   }
   await expect(page.getByText("연습 끝")).toBeVisible();
   await expect(page.getByText(/^\d+\/10$/)).toBeVisible();
+  await expect(page.getByText("지난 3판 평균 정확도는 70%였습니다.")).toBeVisible();
   // The choice is kept for the next round, and the 60-second best stays as it was.
   await page.getByRole("button", { name: "설정 바꾸기" }).click();
   const clock = page.getByRole("switch", { name: /시간 제한 없이/ });

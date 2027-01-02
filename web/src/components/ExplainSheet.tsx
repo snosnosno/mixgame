@@ -20,7 +20,9 @@ export function ExplainSheet({ open, title, onClose, children }: { open: boolean
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      aria-label={title}
+      // Not when a window opened from inside it closes (the rule guide): React passes that on.
+      onClose={(e) => e.target === ref.current && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       className="mx-auto mb-0 mt-auto max-h-[85dvh] w-full max-w-2xl overflow-hidden rounded-t-3xl border border-black/5 bg-ivory p-0 text-felt-950 shadow-2xl backdrop:bg-felt-950/60 backdrop:backdrop-blur-[2px] open:animate-fade-up"
     >

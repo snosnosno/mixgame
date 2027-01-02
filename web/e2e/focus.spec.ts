@@ -38,3 +38,20 @@ test("a type missed often is practised more: from the records, and again from th
   await expect(page.getByText(/^집중 연습: /)).toBeVisible();
   await expect(start).toBeEnabled();
 });
+
+test("challenge page: the type missed most lately, one tap from a round of it", async ({ page }) => {
+  await page.goto("/challenge/");
+  await expect(page.getByRole("link", { name: /약한 유형/ })).toHaveCount(0);
+  await page.evaluate(() => {
+    // Missed half the time once, but not lately; the other type is the weak one now.
+    const tags = { bringIn: { seen: 40, wrong: 20, last: "1".repeat(20) }, showing: { seen: 6, wrong: 3, last: "010101" } };
+    const records = { "stud/bringIn": { best: {}, plays: 3, correct: 23, total: 46, lastPlayed: null, tags } };
+    localStorage.setItem("mixgame-v2", JSON.stringify({ state: { lang: "ko", sound: false, records, daily: {}, houseRules: {} }, version: 2 }));
+  });
+  await page.reload();
+  const row = page.getByRole("link", { name: /약한 유형/ });
+  await expect(row).toContainText("최근 6문제 중 3개 틀림");
+  await row.click();
+  await expect(page).toHaveURL(/\/games\/stud\/bringIn\/\?focus=showing$/);
+  await expect(page.getByText(/^집중 연습: /)).toBeVisible();
+});
