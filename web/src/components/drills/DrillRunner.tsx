@@ -20,6 +20,7 @@ import type { DrillId } from "@/poker/variants/spec";
 import { drillFor, parseSeed } from "@/drills/registry";
 import { BlindPicker, PageShell, PlayerCountPicker, StartScreen, StatusBar, StreakBanner } from "../Shell";
 import { FirstHint } from "../FirstHint";
+import { RuleButton } from "../RuleButton";
 import { ResumeCard } from "../ResumeCard";
 import { Switch } from "../Switch";
 import { COSTS } from "@/credits/catalog";
@@ -420,6 +421,9 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
             </div>
           )}
           {clockSwitch(untimed, setUntimed)}
+          <div className="-my-2 -ml-2">
+            <RuleButton q={{ variant: spec.id, drill }} />
+          </div>
         </StartScreen>
       )}
 
