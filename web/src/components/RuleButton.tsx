@@ -5,9 +5,8 @@ import { useState } from "react";
 import type { LearnArticle } from "@/i18n/learn";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
-import { getVariant } from "@/poker/variants/registry";
 import type { NoteQuestion } from "@/drills/notes/notes";
-import { ruleGuide } from "@/drills/ruleGuide";
+import { questionGuide } from "@/drills/ruleGuide";
 import { Point } from "./Article";
 import { ReportLink } from "./ReportLink";
 import { Modal } from "./Shell";
@@ -17,8 +16,8 @@ function RuleButton({ q, tone }: { q: NoteQuestion; tone: "dark" | "light" }) {
   const { lang, t } = useI18n();
   const router = useRouter();
   const [guide, setGuide] = useState<LearnArticle | null>(null);
-  const slug = ruleGuide(getVariant(q.variant), q.drill);
   const open = async () => {
+    const slug = questionGuide(q);
     track("rule-guide", q.variant, q.drill);
     const learn = await import("@/i18n/learn").catch(() => null);
     // Not there any more (a new version is out, the page is old): its own page has it, and the round waits.
@@ -55,7 +54,7 @@ function RuleButton({ q, tone }: { q: NoteQuestion; tone: "dark" | "light" }) {
 export function QuestionLinks({ q, tone = "dark" }: { q: NoteQuestion; tone?: "dark" | "light" }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3">
-      <RuleButton key={`${q.variant}/${q.drill}`} q={q} tone={tone} />
+      <RuleButton key={`${q.variant}/${q.drill}/${q.seed}`} q={q} tone={tone} />
       <ReportLink q={q} tone={tone} />
     </div>
   );
