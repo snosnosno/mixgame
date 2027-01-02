@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { progressStats } from "./progress";
-import { addTags, applyDaily, applyResult, dailyKey, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, sanitizePersisted, STORAGE_KEY, type DailyRecord, type DrillRecord } from "./records";
+import { addTags, applyAnswers, applyDaily, applyResult, dailyKey, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, recentTag, sanitizePersisted, STORAGE_KEY, TAG_RECENT, type DailyRecord, type DrillRecord } from "./records";
 
 const legacy = JSON.stringify({
   state: { lang: "en", sound: false, highScores: { board: { 3: 12, 4: 7 }, hilo: { 2: 9 }, pot: {} } },
@@ -38,13 +38,13 @@ describe("question types (Phase 7)", () => {
   it("a record saved before Phase 7 (no tags) takes a play with tags", () => {
     const old: DrillRecord = { best: { 4: 7 }, plays: 3, correct: 20, total: 30, lastPlayed: "2026-12-05T00:00:00.000Z" };
     const { record } = applyResult(old, { players: 4, score: 1, total: 3, at, tags: [{ tag: "a", correct: true }, { tag: "b", correct: false }, { tag: "b", correct: false }] });
-    expect(record.tags).toEqual({ a: { seen: 1, wrong: 0 }, b: { seen: 2, wrong: 2 } });
+    expect(record.tags).toEqual({ a: { seen: 1, wrong: 0, last: "1" }, b: { seen: 2, wrong: 2, last: "00" } });
     expect(record).toMatchObject({ plays: 4, correct: 21, total: 33 });
   });
 
   it("a play without tags leaves the record's shape as it was", () => {
     expect("tags" in applyResult(undefined, { players: 2, score: 1, total: 1, at }).record).toBe(false);
-    expect(addTags({ a: { seen: 2, wrong: 1 } }, [{ tag: "a", correct: false }])).toEqual({ a: { seen: 3, wrong: 2 } });
+    expect(addTags({ a: { seen: 2, wrong: 1 } }, [{ tag: "a", correct: false }])).toEqual({ a: { seen: 3, wrong: 2, last: "0" } });
   });
 });
 
@@ -265,5 +265,38 @@ describe("drills shared between games keep one record", () => {
   it("the games they were played in still count for the badges", () => {
     expect(progressStats({ records: out, daily: {} }).variantsPlayed).toBe(5); // plo, plo5, badugi, 27td, stud
     expect(out["plo5/potLimit"]).toEqual(rec({ lastPlayed: "2026-12-03T00:00:00.000Z" }));
+  });
+});
+
+describe("latest answers by type", () => {
+  const answers = (bits: string) => [...bits].map((b) => ({ tag: "a", correct: b === "1" }));
+
+  it("keeps the latest answers, so practising a weakness away shows", () => {
+    const c = addTags(addTags(undefined, answers("0".repeat(15))), answers("1".repeat(TAG_RECENT))).a;
+    expect(c).toEqual({ seen: 15 + TAG_RECENT, wrong: 15, last: "1".repeat(TAG_RECENT) });
+    expect(recentTag(c)).toEqual({ seen: TAG_RECENT, wrong: 0 });
+  });
+
+  it("fills in older counts at their average", () => {
+    expect(recentTag({ seen: 8, wrong: 4 })).toEqual({ seen: 8, wrong: 4 });
+    expect(recentTag({ seen: 40, wrong: 20 })).toEqual({ seen: 20, wrong: 10 });
+    expect(recentTag(addTags({ a: { seen: 40, wrong: 20 } }, answers("1111110111")).a)).toEqual({ seen: 20, wrong: 6 });
+  });
+
+  it("counts a mixed run by type with each game's own practice, and as nothing else", () => {
+    const answer = { variant: "plo", drill: "showdown", tag: "kicker", correct: false };
+    const before: Record<string, DrillRecord> = { "plo/showdown": { best: { 4: 3 }, plays: 1, correct: 3, total: 4, lastPlayed: null } };
+    const after = applyAnswers(before, [answer, { ...answer, variant: "razz", drill: "bringIn", tag: "bringIn", correct: true }]);
+    expect(after["plo/showdown"]).toEqual({ ...before["plo/showdown"], tags: { kicker: { seen: 1, wrong: 1, last: "0" } } });
+    expect(Object.keys(after)).toHaveLength(2);
+    const stats = (records: Record<string, DrillRecord>) => progressStats({ records, daily: {} });
+    expect(stats(after)).toEqual(stats(before));
+    // Saved and read back unchanged.
+    expect(sanitizePersisted({ records: after }).records).toEqual(after);
+  });
+
+  it("drops a damaged list of answers and keeps the counts", () => {
+    const rec = (last: unknown) => ({ best: {}, plays: 1, correct: 1, total: 2, lastPlayed: null, tags: { a: { seen: 2, wrong: 1, last } } });
+    for (const last of [5, "", "01x"]) expect(sanitizePersisted({ records: { "plo/showdown": rec(last) } }).records!["plo/showdown"].tags).toEqual({ a: { seen: 2, wrong: 1 } });
   });
 });

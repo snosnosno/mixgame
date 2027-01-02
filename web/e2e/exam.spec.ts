@@ -28,6 +28,10 @@ test("mock exam: home → start → 20 questions → result, review and the same
   await expect(page.getByText(/20문제 중 \d+문제 정답 · 합격선 80%/)).toBeVisible();
   // Right answers by game: ten games, two questions each.
   await expect(page.getByRole("region", { name: "종목별", exact: true }).getByText(/^\d\/2$/)).toHaveCount(10);
+  // The answers count toward the question types missed most, and as no play of a practice.
+  const kept = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("mixgame-v2")!).state.records as Record<string, { plays: number; tags?: object }>));
+  expect(kept.filter((r) => r.tags).length).toBeGreaterThan(3);
+  expect(kept.every((r) => r.plays === 0)).toBe(true);
   // Not passed: a game to practise and a retake of the same exam. No certificate either way.
   await expect(page.getByText("수료증")).toHaveCount(0);
   const passed = (await page.getByText("합격", { exact: true }).count()) > 0;

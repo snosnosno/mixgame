@@ -20,7 +20,7 @@ import { progressNow } from "../Progress";
 import { dailyStreak, newBadges, rankFor, type ProgressStats } from "@/stores/progress";
 import { earnCredits } from "@/stores/credits";
 import { DailyResult, DailyStart, DailyStatus, Interstitial } from "./DailyParts";
-import { drillName, makeQuestion, marks, noteMiss, noteQuestion, possibleOf, scoreOf, uiOf, type Played } from "./segments";
+import { drillName, gameAnswers, makeQuestion, marks, noteMiss, noteQuestion, possibleOf, scoreOf, uiOf, type Played } from "./segments";
 
 type Phase = "start" | "intro" | "playing" | "over" | "review";
 /** The game-change card stays this long (plan/03-design.md S11). */
@@ -112,6 +112,8 @@ export function DailyRunner() {
     const score = entries.reduce((s, e) => s + scoreOf(p, e), 0);
     const total = entries.reduce((s, e) => s + possibleOf(p, e), 0);
     const before = progressNow();
+    // The same questions again the same day say little about the types.
+    if (!record) useSettings.getState().submitAnswers(gameAnswers(p, entries));
     const newBest = submitDaily({ date: p.date, mix: p.mix, score, total, ms });
     const after = progressNow();
     setIsNewBest(newBest);

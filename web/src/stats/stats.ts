@@ -1,5 +1,5 @@
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
-import { recordKey, type DrillRecord, type TaggedAnswer } from "@/stores/records";
+import { recentTag, recordKey, type DrillRecord, type TaggedAnswer } from "@/stores/records";
 
 /**
  * Records screen (S12) and weakness analysis: pure aggregation of the saved drill records
@@ -112,13 +112,14 @@ export interface WeakTag {
   rate: number;
 }
 
-/** Question types missed most often, added up over every game of the drill. */
+/** Question types missed most often lately (recentTag), added up over every game of the drill. */
 export function weakTags(records: Record<string, DrillRecord>, { minSeen = 5, limit = 5 } = {}): WeakTag[] {
   const sum = new Map<string, WeakTag>();
   const most = new Map<string, number>();
   for (const [key, r] of Object.entries(records)) {
     const { variant, drill } = splitKey(key);
-    for (const [tag, c] of Object.entries(r.tags ?? {})) {
+    for (const [tag, count] of Object.entries(r.tags ?? {})) {
+      const c = recentTag(count);
       const k = `${drill}/${tag}`;
       const prev = sum.get(k) ?? { variant, drill, tag, seen: 0, wrong: 0, rate: 0 };
       const here = c.wrong > (most.get(k) ?? 0);

@@ -34,6 +34,19 @@ export const PERFECT_MIN = 8;
 export interface TagCount {
   seen: number;
   wrong: number;
+  /** The latest answers, oldest first: "1" right, "0" wrong, at most TAG_RECENT (absent in older records). */
+  last?: string;
+}
+
+/** A weakness is judged by this many latest answers, so practising it away shows. */
+export const TAG_RECENT = 20;
+
+/** Seen and wrong among the latest answers; what older records did not keep in order is filled in at their average. */
+export function recentTag({ seen, wrong, last = "" }: TagCount): { seen: number; wrong: number } {
+  const missed = [...last].filter((x) => x === "0").length;
+  const before = Math.max(0, seen - last.length);
+  const fill = Math.min(before, TAG_RECENT - last.length);
+  return { seen: last.length + fill, wrong: missed + (before > 0 ? Math.round((fill * Math.min(before, Math.max(0, wrong - missed))) / before) : 0) };
 }
 
 /** One finished "today's mix" run: the best per date and rotation is kept (S11). */
@@ -85,7 +98,24 @@ export function addTags(prev: Record<string, TagCount> | undefined, answers: rea
   const out: Record<string, TagCount> = { ...prev };
   for (const { tag, correct } of answers) {
     const c = out[tag] ?? { seen: 0, wrong: 0 };
-    out[tag] = { seen: c.seen + 1, wrong: c.wrong + (correct ? 0 : 1) };
+    out[tag] = { seen: c.seen + 1, wrong: c.wrong + (correct ? 0 : 1), last: `${c.last ?? ""}${correct ? 1 : 0}`.slice(-TAG_RECENT) };
+  }
+  return out;
+}
+
+/** An answer in a run of several games (today's mix, the mock exam). */
+export interface GameAnswer extends TaggedAnswer {
+  variant: string;
+  drill: string;
+}
+
+/** Counts a mixed run's answers by type with each game's own practice. Nothing else of the record changes: the run is no play of that practice. */
+export function applyAnswers(records: Record<string, DrillRecord>, answers: readonly GameAnswer[]): Record<string, DrillRecord> {
+  const out = { ...records };
+  for (const a of answers) {
+    const key = recordKey(drillHome(a.variant, a.drill), a.drill);
+    const r = out[key] ?? emptyRecord();
+    out[key] = { ...r, tags: addTags(r.tags, [a]) };
   }
   return out;
 }
@@ -211,7 +241,7 @@ function sanitizeRecord(v: unknown): DrillRecord | null {
   const record: DrillRecord = { best, plays: v.plays, correct: v.correct, total: v.total, lastPlayed };
   if (v.tags !== undefined) {
     const tags: Record<string, TagCount> = {};
-    for (const [tag, c] of entries(v.tags)) if (isScoreMap(c) && isCount(c.seen) && isCount(c.wrong) && c.wrong <= c.seen) tags[tag] = { seen: c.seen, wrong: c.wrong };
+    for (const [tag, c] of entries(v.tags)) if (isScoreMap(c) && isCount(c.seen) && isCount(c.wrong) && c.wrong <= c.seen) tags[tag] = { seen: c.seen, wrong: c.wrong, ...(typeof c.last === "string" && /^[01]+$/.test(c.last) && { last: c.last.slice(-TAG_RECENT) }) };
     record.tags = tags;
   }
   if (isCount(v.bestStreak) && Number.isInteger(v.bestStreak) && v.bestStreak > 0) record.bestStreak = v.bestStreak;
@@ -235,7 +265,10 @@ function addRecord(into: DrillRecord, r: DrillRecord): DrillRecord {
   const best = { ...into.best };
   for (const [n, v] of Object.entries(r.best)) best[Number(n)] = Math.max(best[Number(n)] ?? 0, v);
   const tags = { ...(into.tags ?? {}) };
-  for (const [t, c] of Object.entries(r.tags ?? {})) tags[t] = { seen: (tags[t]?.seen ?? 0) + c.seen, wrong: (tags[t]?.wrong ?? 0) + c.wrong };
+  for (const [t, c] of Object.entries(r.tags ?? {})) {
+    const last = `${tags[t]?.last ?? ""}${c.last ?? ""}`.slice(-TAG_RECENT);
+    tags[t] = { seen: (tags[t]?.seen ?? 0) + c.seen, wrong: (tags[t]?.wrong ?? 0) + c.wrong, ...(last && { last }) };
+  }
   const last = [into.lastPlayed, r.lastPlayed].filter((x): x is string => !!x).sort().at(-1) ?? null;
   const bestStreak = Math.max(into.bestStreak ?? 0, r.bestStreak ?? 0);
   const perfects = (into.perfects ?? 0) + (r.perfects ?? 0);

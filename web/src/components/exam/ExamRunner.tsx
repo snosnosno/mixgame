@@ -18,10 +18,11 @@ import { usePreloadDeck } from "../PlayingCard";
 import { VariantBadges } from "../VariantBadges";
 import { IconCheck, IconCrown, IconPlay } from "../Icons";
 import { LockGate, PlayCost, StartWait } from "../credits/Credits";
+import { useSettings } from "@/stores/settings";
 import { usePaidStart } from "../credits/usePaidStart";
 import { fill } from "@/i18n/fill";
 import { ExamOver } from "./ExamResult";
-import { drillName, makeQuestion, marks, noteMiss, noteQuestion, uiOf, type Played } from "../daily/segments";
+import { drillName, gameAnswers, makeQuestion, marks, noteMiss, noteQuestion, uiOf, type Played } from "../daily/segments";
 
 type Phase = "start" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
@@ -87,6 +88,7 @@ export function ExamRunner() {
 
   const finish = (p: ExamPlan, entries: readonly Played[]) => {
     saveRound(SAVED, null);
+    useSettings.getState().submitAnswers(gameAnswers(p, entries));
     const r = examResult(marks(p, entries));
     if (r.passed) setTimeout(() => playSound("fanfare"), 250);
     track("exam-finish", r.passed ? "pass" : "fail");
