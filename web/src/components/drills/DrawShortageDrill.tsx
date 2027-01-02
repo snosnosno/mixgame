@@ -17,6 +17,7 @@ import {
   type DrawShortageAnswer,
   type DrawShortageQuestion,
 } from "@/drills/drawShortage/drawShortage";
+import { shortageSlip } from "@/drills/pickSlip";
 import { drawShortageCards } from "@/dealing/quiz/drillCards";
 import { QuizTable, type QuizSeat } from "../quiz/QuizTable";
 import { InPlace } from "../quiz/InPlace";
@@ -24,6 +25,7 @@ import { ExplainSheet } from "../ExplainSheet";
 import { Feedback } from "../Table";
 import { IconInfo } from "../Icons";
 import { drawRoundName, fillAmounts as fill } from "./SceneTable";
+import { MyAnswer } from "./SlipNote";
 import { Task } from "./Task";
 import type { DrillUI } from "./types";
 
@@ -81,11 +83,14 @@ function ShortageTable({ q, after, className }: { q: DrawShortageQuestion; after
 }
 
 /** What is needed, then each pile added in order until there is enough. */
-export function DrawShortageExplain({ q }: { q: DrawShortageQuestion }) {
+export function DrawShortageExplain({ q, a }: { q: DrawShortageQuestion; a: DrawShortageAnswer }) {
   const { t } = useI18n();
   const asked = q.seats.filter((s) => !s.folded).map((s) => s.draws[q.draw - 1]).filter((n) => n > 0);
   const total = q.need + 1;
   const { stub, burns, muck } = q;
+  const slip = shortageSlip(q, a.pick);
+  // The pile the note counts: what was enough already, or what was picked.
+  const from = slip && (slip.pool === stub ? "normal" : "burns");
   const lines = [
     fill(t("dsWhyNeed"), { sum: `(${asked.join(" + ")})`, total }),
     fill(t("dsWhyStub"), { stub }),
@@ -94,6 +99,11 @@ export function DrawShortageExplain({ q }: { q: DrawShortageQuestion }) {
   ];
   return (
     <div className="space-y-3">
+      {slip && a.pick && (
+        <MyAnswer title={`${t("myAnswer")} · ${t(ACTION_KEY[a.pick])}`}>
+          <p>{fill(t(`dsSlip_${slip.kind}`), { from: t(`dsFrom_${from!}`), pool: slip.pool, total, need: q.need })}</p>
+        </MyAnswer>
+      )}
       <ol className="space-y-2">
         {lines.map((l, i) => (
           <li key={l} className="flex gap-2">
@@ -158,7 +168,7 @@ function Review({ q, a }: { spec: VariantSpec; q: DrawShortageQuestion; a: DrawS
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <DrawShortageExplain q={q} />
+        <DrawShortageExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );
