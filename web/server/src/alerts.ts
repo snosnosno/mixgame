@@ -2,13 +2,13 @@ import type { Alert, Store } from "./store";
 
 /**
  * What goes wrong without anyone looking at the screen. "payment": money may have moved without its
- * credits. "portone": PortOne gave no usable answer. "server": a request failed on our side. "backup"
+ * credits. "portone", "play": PortOne or Google Play gave no usable answer. "server": a request failed on our side. "backup"
  * and "supabase": a scheduled job failed (its next success clears it).
  */
-export type AlertKind = "payment" | "portone" | "server" | "backup" | "supabase";
+export type AlertKind = "payment" | "portone" | "play" | "server" | "backup" | "supabase";
 
 /** One lost answer is normal; this many within a day of each other are not. */
-const ENOUGH: Partial<Record<AlertKind, number>> = { portone: 3, server: 3, supabase: 2 };
+const ENOUGH: Partial<Record<AlertKind, number>> = { portone: 3, play: 3, server: 3, supabase: 2 };
 
 /** Writes a problem down. Never throws: the request it happened in has to go on. */
 export async function raise(store: Store, kind: AlertKind, detail: string, at: string): Promise<void> {
@@ -23,6 +23,7 @@ export const problems = (alerts: readonly Alert[]): string[] => alerts.filter((a
 export const ALERT_TEXT: Record<AlertKind, [title: string, help: string]> = {
   payment: ["결제 확인 필요", "돈이 오갔는데 크레딧이 맞지 않을 수 있습니다. 아래 주문 번호로 찾아 포트원과 맞춰 주세요. 401이나 403이 보이면 포트원 키를 확인해 주세요."],
   portone: ["포트원 응답 없음", "포트원에서 결제를 조회하지 못한 일이 있습니다. 계속되면 포트원 상태를 확인해 주세요."],
+  play: ["구글 플레이 응답 없음", "구글 플레이에서 결제나 취소를 조회하지 못한 일이 있습니다. 서비스 계정 키와 Play Console 권한을 확인해 주세요."],
   server: ["서버 오류", "요청을 처리하지 못한 일이 있습니다. 계속되면 Cloudflare의 Worker 기록을 확인해 주세요."],
   backup: ["결제 기록 백업 실패", "다음 백업이 성공하면 저절로 사라집니다. 급하면 운영자 화면에서 결제 기록을 내려받아 두세요."],
   supabase: ["로그인 서버 확인 실패", "Supabase가 멈췄을 수 있습니다. 다음 확인이 성공하면 저절로 사라집니다."],

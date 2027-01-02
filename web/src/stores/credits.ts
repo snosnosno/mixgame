@@ -38,6 +38,8 @@ interface CreditsStore {
   buy: (productId: string, orderName: string, buyer: Buyer, method: PayMethod, onOpen: () => void) => Promise<CreditResult & { detail?: string }>;
   /** Asks the server whether an order was paid. "waiting": no clear answer yet, asking again is safe. */
   confirm: (orderId: string) => Promise<CreditResult & { credits?: number; productId?: string }>;
+  /** Hands out what was bought with Google Play in the Android app. "pending": the player has still to pay. */
+  claimPlay: (purchaseToken: string) => Promise<CreditResult & { credits?: number; productId?: string }>;
   /** Moves this device to another account with its recovery code (remote mode). */
   restore: (token: string) => Promise<CreditResult>;
   /** After a Supabase login or sign-up: this device's account becomes the member's (or the member's own is used). */
@@ -77,6 +79,27 @@ export const useCredits = create<CreditsStore>()(
           if (e instanceof ApiError && e.code === "offline") set({ online: false });
           return fail(e);
         }
+      }
+
+      /** Asks until the server knows what became of a payment, a few times. */
+      async function settle(ask: (token: string) => ReturnType<typeof api.confirm>): Promise<CreditResult & { credits?: number; productId?: string }> {
+        let last: CreditResult = { ok: false, error: "waiting" };
+        for (let i = 0; i < CONFIRM_TRIES; i++) {
+          if (i > 0) await new Promise((r) => setTimeout(r, CONFIRM_EVERY_MS));
+          const token = await get().currentToken();
+          if (!token) return { ok: false, error: get().online ? "noAccount" : "offline" };
+          try {
+            const r = await ask(token);
+            if (r.elsewhere) return { ok: false, error: "elsewhere" };
+            set({ entries: r.entries, online: true });
+            return { ok: true, credits: r.credits, productId: r.productId };
+          } catch (e) {
+            last = fail(e);
+            // A clear answer. Without one the same request is sent again: the server counts it once.
+            if (e instanceof ApiError && !["offline", "waiting", "tooSoon", "server"].includes(e.code)) return last;
+          }
+        }
+        return last;
       }
 
       return {
@@ -170,25 +193,8 @@ export const useCredits = create<CreditsStore>()(
           }
         },
 
-        confirm: async (orderId) => {
-          let last: CreditResult = { ok: false, error: "waiting" };
-          for (let i = 0; i < CONFIRM_TRIES; i++) {
-            if (i > 0) await new Promise((r) => setTimeout(r, CONFIRM_EVERY_MS));
-            const token = await get().currentToken();
-            if (!token) return { ok: false, error: get().online ? "noAccount" : "offline" };
-            try {
-              const r = await api.confirm(token, orderId);
-              if (r.elsewhere) return { ok: false, error: "elsewhere" };
-              set({ entries: r.entries, online: true });
-              return { ok: true, credits: r.credits, productId: r.productId };
-            } catch (e) {
-              last = fail(e);
-              // A clear answer. Without one the same request is sent again: the server counts it once.
-              if (e instanceof ApiError && !["offline", "waiting", "tooSoon", "server"].includes(e.code)) return last;
-            }
-          }
-          return last;
-        },
+        confirm: (orderId) => settle((token) => api.confirm(token, orderId)),
+        claimPlay: (purchaseToken) => settle((token) => api.claimPlay(token, purchaseToken)),
 
         link: async () => {
           const jwt = await accessToken().catch(() => null);

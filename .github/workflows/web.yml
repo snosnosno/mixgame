@@ -39,6 +39,7 @@ jobs:
           NEXT_PUBLIC_SKINS_ENABLED: ${{ vars.NEXT_PUBLIC_SKINS_ENABLED }}
           NEXT_PUBLIC_CREDITS_API: ${{ vars.NEXT_PUBLIC_CREDITS_API }}
           NEXT_PUBLIC_PAYMENT_PROVIDER: ${{ vars.NEXT_PUBLIC_PAYMENT_PROVIDER }}
+          NEXT_PUBLIC_PLAY_BILLING: ${{ vars.NEXT_PUBLIC_PLAY_BILLING }}
           NEXT_PUBLIC_PORTONE_STORE_ID: ${{ vars.NEXT_PUBLIC_PORTONE_STORE_ID }}
           NEXT_PUBLIC_PORTONE_CHANNEL_KEY: ${{ vars.NEXT_PUBLIC_PORTONE_CHANNEL_KEY }}
           NEXT_PUBLIC_PORTONE_METHODS: ${{ vars.NEXT_PUBLIC_PORTONE_METHODS }}
@@ -55,6 +56,7 @@ jobs:
         with:
           name: web-out
           path: web/out
+          include-hidden-files: true # .well-known/assetlinks.json, which ties the Android app to the site
           retention-days: 30
       # The same build with credits and a test payment window on, for the payment provider's review site
       # (deployed by hand to the Pages branch "review": plan/LAUNCH_CHECKLIST.md). Main only, to keep PRs quick.

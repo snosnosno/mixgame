@@ -92,6 +92,13 @@ export const api = {
     const r = await request("/v1/orders", { method: "POST", token, body: { productId } });
     return { orderId: String(r.orderId), amount: Number(r.amount), credits: Number(r.credits) };
   },
+  /** Whether the server can hand out what is bought with Google Play. */
+  playReady: async () => (await request("/v1/play")).ready === true,
+  /** Hands a Google Play purchase over: the server checks it at Google. */
+  claimPlay: async (token: string, purchaseToken: string) => {
+    const r = await request("/v1/play/purchases", { method: "POST", token, body: { purchaseToken } });
+    return { credits: Number(r.credits), productId: String(r.productId ?? ""), elsewhere: r.elsewhere === true, entries: sanitizeEntries(r.entries) };
+  },
   /** Has the server look the payment up. `elsewhere`: it went to the account that ordered, which is not this browser's. */
   confirm: async (token: string, orderId: string) => {
     const r = await request("/v1/payments/confirm", { method: "POST", token, body: { orderId } });

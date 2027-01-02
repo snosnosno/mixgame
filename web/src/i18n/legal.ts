@@ -1,4 +1,4 @@
-import { CARD_COMPANY, CREDITS_ENABLED, SKINS_ENABLED, WAYS } from "@/credits/enabled";
+import { CARD_COMPANY, CREDITS_ENABLED, PLAY_ON, SKINS_ENABLED, WAYS } from "@/credits/enabled";
 import { AD_CAP, COSTS, CREDIT_WON, EARN, FREE_PLAYS, PASS_DAYS, passesFor, productById, REFUND_DAYS, type ProductId, type SkinItem } from "@/credits/catalog";
 import type { GuideSection } from "./guides";
 
@@ -33,6 +33,8 @@ const PG = {
 const ifSkins = (...lines: string[]) => (SKINS_ENABLED ? lines : []);
 /** The credit packs, which stop selling once the skins are on sale. Their refund rule stays for those already bought. */
 const ifPacks = (...lines: string[]) => (SKINS_ENABLED ? [] : lines);
+/** Lines about the Android app, only once it sells. */
+const ifPlay = (...lines: string[]) => (PLAY_ON ? lines : []);
 /** "1일권 500원(5크레딧), 7일권 …" */
 const skinPrices = (item: SkinItem, lang: "ko" | "en") =>
   passesFor(item)
@@ -91,6 +93,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         "가격은 부가가치세를 포함합니다.",
         `${PG.card ? "카드·간편결제" : "간편결제"}는 결제대행사(${PG.ko})를 통해 합니다. 결제 정보(카드 번호 등)는 이 앱이 저장하지 않습니다.`,
+        ...ifPlay("구글 플레이에서 받은 앱 안에서는 Google Play 결제로만 살 수 있습니다. 결제 정보는 Google이 처리하며 이 앱은 받지 않습니다."),
         "상품은 모두 디지털 상품이라 배송이 없고 배송비도 없습니다. 결제가 확인되면 바로 로그인한 계정에 넣어 드리며, 이 사이트에서 바로 쓸 수 있습니다.",
         "만 19세 미만이 법정대리인 동의 없이 결제한 경우 취소할 수 있습니다.",
       ],
@@ -107,6 +110,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         ),
         "무료로 받은 크레딧과 하루 무료 판은 환불 대상이 아닙니다. 이미 시작한 판과 산 테마에 쓴 크레딧은 돌려드리지 않습니다.",
         "환불은 상점의 결제 내역에서 '환불 문의'를 누르거나, 주문 번호를 적어 아래 연락처로 신청해 주세요. 결제한 수단으로 취소됩니다.",
+        ...ifPlay("Google Play로 결제했다면 Google Play에서도 환불을 신청할 수 있습니다. Google이 환불하면 그 결제로 받은 크레딧이나 이용권은 회수됩니다."),
       ],
     },
     {
@@ -178,6 +182,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
       points: [
         "Prices include VAT.",
         `${PG.card ? "Card and easy pay payments go" : "Easy pay payments go"} through ${PG.en}. This app never stores card details.`,
+        ...ifPlay("In the app from Google Play you can pay with Google Play only. Google handles the payment details; this app never receives them."),
         "Every product is digital: nothing is shipped and there is no delivery fee. It is added to the account you are logged in to as soon as the payment is confirmed, and works on this site at once.",
         "A purchase by a minor without a guardian's consent can be canceled.",
       ],
@@ -194,6 +199,7 @@ const creditTerms: Record<"ko" | "en", GuideSection[]> = {
         ),
         "Free credits and the daily free rounds are not refundable. Credits spent on rounds already started or on themes are not given back.",
         "To ask for a refund, use \"Ask for a refund\" under Payments in the store, or send your order number to the contact below. The payment is canceled on the method used.",
+        ...ifPlay("If you paid with Google Play you can also ask Google Play for a refund. Credits or a pass from a payment Google refunds are taken back."),
       ],
     },
     {
@@ -299,6 +305,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
               "크레딧 서버: 익명 계정 번호, 복구 코드의 해시값, 크레딧 적립·사용 내역. 크레딧 잔액 관리와 결제·환불에 씁니다.",
               "회원(구매자): 이메일, 비밀번호(복원할 수 없는 해시값으로만 보관), 가입·로그인 기록, 약관 동의 시각. 로그인, 구매자 확인, 비밀번호 재설정에 씁니다.",
               `결제: 주문번호, 금액, 결제 키, 결제 일시. 결제 승인과 환불에 씁니다. 카드번호 같은 결제 수단 정보는 결제대행사(${PG.ko})가 처리하며 이 앱은 받지 않습니다.`,
+              ...ifPlay("Google Play 결제: 구매 확인값과 주문번호를 Google에 조회해 결제를 확인합니다."),
               "이름, 휴대폰 번호(구매할 때): 결제창을 여는 데 필요해 이메일과 함께 결제대행사에 바로 전달합니다. 서버에는 저장하지 않고, 다음 구매를 위해 이용자의 브라우저에만 기억합니다.",
             ]
           : []),
@@ -405,6 +412,7 @@ export const privacySections: Record<"ko" | "en", GuideSection[]> = {
               "Credits server: an anonymous account number, a hash of the recovery code, and credits earned and spent, to keep the balance and handle payments and refunds.",
               "Members (buyers): email, password (kept only as a hash that can't be reversed), sign-up and login records, and when the terms were accepted. To log in, identify buyers and reset passwords.",
               `Payments: order number, amount, payment key and time, to confirm and refund payments. Card details are handled by ${PG.en}; this app never receives them.`,
+              ...ifPlay("Google Play payments: the purchase token and order number, looked up at Google to confirm the payment."),
               "Name and mobile number (when buying): passed with your email straight to the payment provider, which needs them to open the payment window. Our server does not store them; your own browser remembers them for the next purchase.",
             ]
           : []),

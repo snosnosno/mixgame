@@ -96,6 +96,8 @@ export const PRODUCTS: readonly Product[] = [...PLAIN_PRODUCTS, ...SKIN_PRODUCTS
 
 export type ProductId = Product["id"];
 export const productById = (id: unknown) => PRODUCTS.find((p) => p.id === id) ?? null;
+/** A product's ID in the Google Play Console, which takes no "-". The price there has to be the one here. */
+export const playSku = (id: ProductId) => id.replace(/-/g, "_");
 
 /** What one credit that came with a skin counts for when the skin is refunded after some were used: the price of a credit in the 100 pack (won). */
 export const CREDIT_WON = 39;

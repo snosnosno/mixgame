@@ -25,6 +25,6 @@
 - 구매는 아직 준비 중입니다.
 
 ## 개발
-- PR #85~#120. 결제는 포트원으로 옮겼고([ADR-0011](adr/0011-portone.md), [0013](adr/0013-company-channels.md)), 결제 기록 백업과 운영자 알림이 있습니다([ADR-0012](adr/0012-launch-safety.md)). 스킨 상점은 꺼진 채 들어 있습니다([설계](2027-01-01-skin-shop-design.md)).
+- PR #85~#122. 결제는 포트원으로 옮겼고([ADR-0011](adr/0011-portone.md), [0013](adr/0013-company-channels.md)), 결제 기록 백업과 운영자 알림이 있습니다([ADR-0012](adr/0012-launch-safety.md)). 스킨 상점은 꺼진 채 들어 있습니다([설계](2027-01-01-skin-shop-design.md)). 안드로이드 앱과 구글 결제도 준비만 되어 있습니다([ADR-0014](adr/0014-google-play-app.md)).
 
 이전 변경은 [3.16.0](RELEASE_NOTES_3.16.0.md)를 보세요.
