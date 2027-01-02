@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
 import { buildPots } from "@/poker/betting/sidePots";
 import { getVariant } from "@/poker/variants/registry";
-import { minRaiseSlip, payoutSlip, potLimitSlip, sidePotSlips } from "./amountSlip";
+import { fixedLimitSlip, minRaiseSlip, payoutSlip, potLimitSlip, sidePotSlips } from "./amountSlip";
+import type { FLQuestion } from "./fixedLimit/fixedLimit";
 import { generateMinRaise, type NLQuestion } from "./noLimit/noLimit";
 import { generatePayout } from "./payout/payout";
 import { generatePotLimit, type PLQuestion } from "./potLimit/potLimit";
@@ -51,6 +52,23 @@ describe("where a wrong minimum raise comes from", () => {
     expect(minRaiseSlip(q, 7_000)).toBe("call");
     expect(minRaiseSlip(q, 110_000)).toBe("zeros");
     expect(minRaiseSlip(q, 9_999)).toBeNull();
+  });
+});
+
+describe("where a wrong limit bet comes from", () => {
+  const raise = { ask: "raise", unit: 1000, stakes: { small: 500, big: 1000 }, currentBet: 2000, own: 1000, answer: 3000 } as unknown as FLQuestion;
+  it("names the slip", () => {
+    expect(fixedLimitSlip(raise, 3000)).toBeNull();
+    expect(fixedLimitSlip(raise, "cap")).toBe("notCapped");
+    expect(fixedLimitSlip({ ...raise, answer: "cap" }, 3000)).toBe("capped");
+    expect(fixedLimitSlip(raise, 2500)).toBe("otherUnit");
+    expect(fixedLimitSlip(raise, 1000)).toBe("sizeOnly");
+    // To call, and what would be added with an own bet of 1,000: it cannot be told.
+    expect(fixedLimitSlip(raise, 2000)).toBeNull();
+    expect(fixedLimitSlip({ ...raise, own: 0 }, 2000)).toBe("call");
+    const complete = { ask: "complete", unit: 400, stakes: { small: 400, big: 800, bringIn: 100 }, currentBet: 100, own: 0, answer: 400 } as unknown as FLQuestion;
+    expect(fixedLimitSlip(complete, 500)).toBe("onBringIn");
+    expect(fixedLimitSlip(complete, 800)).toBe("otherUnit");
   });
 });
 

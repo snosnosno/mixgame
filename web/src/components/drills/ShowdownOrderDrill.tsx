@@ -1,6 +1,7 @@
 "use client";
 
 import { Dock, DockRoom } from "../Dock";
+import { MyTag } from "./SlipNote";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -123,10 +124,11 @@ function Verdict({ q, a }: { q: ShowdownOrderQuestion; a: SOAnswer }) {
 }
 
 /** Why that seat: the rule, the final round action by action, and what decided it. */
-export function ShowdownOrderExplain({ q }: { q: ShowdownOrderQuestion }) {
+export function ShowdownOrderExplain({ q, a }: { q: ShowdownOrderQuestion; a: SOAnswer }) {
   const { t, lang } = useI18n();
   const name = (seat: number) => soSeatName(t, q, seat);
   const r = q.result;
+  const mine = (seat: number) => seat === a.pick && seat !== r.seat;
   const low = q.dir === "low";
   const why =
     r.reason === "allIn" ? "soWhyAllIn" : r.reason === "lastAggressor" ? "soWhyAggressor" : r.reason === "leftOfButton" ? "soWhyButton" : low ? "soWhyShowingRazz" : "soWhyShowing";
@@ -147,6 +149,7 @@ export function ShowdownOrderExplain({ q }: { q: ShowdownOrderQuestion }) {
               <span className="text-felt-950/70">
                 <span className="tabular mr-1.5 text-xs text-felt-950/45">{i + 1}</span>
                 {name(s.seat)}
+                {mine(s.seat) && i === q.actions.findLastIndex((x) => x.seat === s.seat) && <MyTag />}
               </span>
               <span className="tabular text-right font-semibold">{stepText(t, s)}</span>
             </li>
@@ -162,6 +165,7 @@ export function ShowdownOrderExplain({ q }: { q: ShowdownOrderQuestion }) {
               <li key={x.s} className={`flex justify-between gap-3 ${x.s === r.seat ? "font-bold text-felt-800" : ""}`}>
                 <span>
                   {name(x.s)} {x.s === r.seat && "←"}
+                  {mine(x.s) && <MyTag />}
                 </span>
                 <span className="tabular">
                   {q.up![x.s]!.map(prettyCard).join(" ")}
@@ -264,7 +268,7 @@ function Review({ q, a }: { spec: VariantSpec; q: ShowdownOrderQuestion; a: SOAn
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <ShowdownOrderExplain q={q} />
+        <ShowdownOrderExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );

@@ -2,6 +2,7 @@
 
 import { bringInType } from "@/drills/questionTypes";
 import { DockRoom } from "../Dock";
+import { MyTag } from "./SlipNote";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -69,7 +70,7 @@ function Verdict({ q, a }: { q: BringInQuestion; a: BringInAnswer }) {
 }
 
 /** Why that seat: the rule for the street, each live seat's face-up hand in order, and the suit tie-break. */
-export function BringInExplain({ q }: { q: BringInQuestion }) {
+export function BringInExplain({ q, a }: { q: BringInQuestion; a: BringInAnswer }) {
   const { t, lang } = useI18n();
   const name = useName();
   const low = q.dir === "low";
@@ -91,6 +92,7 @@ export function BringInExplain({ q }: { q: BringInQuestion }) {
             <li key={x.seat} className={`flex justify-between gap-3 ${x.seat === q.result.seat ? "font-bold text-felt-800" : ""}`}>
               <span>
                 {name(x.seat)} {x.seat === q.result.seat && "←"}
+                {x.seat === a.pick && x.seat !== q.result.seat && <MyTag />}
               </span>
               <span className="tabular">
                 {x.c.map(prettyCard).join(" ")}
@@ -136,7 +138,7 @@ function Review({ q, a }: { spec: VariantSpec; q: BringInQuestion; a: BringInAns
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <BringInExplain q={q} />
+        <BringInExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );

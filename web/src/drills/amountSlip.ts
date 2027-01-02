@@ -1,3 +1,4 @@
+import type { FLAnswer, FLQuestion } from "./fixedLimit/fixedLimit";
 import type { NLQuestion } from "./noLimit/noLimit";
 import type { PayoutAnswer, PayoutQuestion } from "./payout/payout";
 import type { PLQuestion } from "./potLimit/potLimit";
@@ -24,6 +25,11 @@ export type Slip =
   | "sizeOnly" // The raise size, without the bet it is added to.
   | "bigBlind" // One big blind more, after a bigger raise.
   | "call" // The bet to call.
+  // Limit
+  | "capped" // An amount, though the betting is capped.
+  | "notCapped" // The cap, though there are bets left.
+  | "otherUnit" // The small bet for the big one, or the other way round.
+  | "onBringIn" // A complete counted on top of the bring-in.
   | "zeros"; // A zero too many or too few.
 
 function match(value: number | null, answer: number, slips: readonly (readonly [Slip, number | false])[]): Slip | null {
@@ -59,6 +65,22 @@ export function minRaiseSlip(q: NLQuestion, value: number | null): Slip | null {
     ["sizeOnly", bet > 0 && q.lastFull],
     ["bigBlind", bet > 0 && bet + q.blinds.big],
     ["call", bet],
+  ]);
+}
+
+export function fixedLimitSlip(q: FLQuestion, value: FLAnswer["value"]): Slip | null {
+  if (value === null || value === q.answer) return null;
+  if (q.answer === "cap") return "capped";
+  if (value === "cap") return "notCapped";
+  const { small, big, bringIn } = q.stakes;
+  const raise = q.ask === "raise";
+  const other = q.unit === big ? small : big;
+  return match(value, q.answer, [
+    ["otherUnit", other !== q.unit && (raise ? q.currentBet + other : other)],
+    ["onBringIn", q.ask === "complete" && bringIn !== undefined && bringIn + small],
+    ["sizeOnly", raise && q.unit],
+    ["call", q.currentBet],
+    ["addedOnly", q.own > 0 && q.answer - q.own],
   ]);
 }
 
