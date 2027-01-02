@@ -66,3 +66,13 @@ test("the rule behind a question opens over its explanation, and the round goes 
   await page.getByRole("dialog").getByRole("button", { name: /다음 문제/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("the rule of a practice can be read before it starts", async ({ page }) => {
+  await page.goto("/games/stud/bringIn/");
+  await page.getByRole("button", { name: "관련 규칙 보기" }).click();
+  const guide = page.getByRole("dialog", { name: /브링인/ });
+  await expect(guide).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "시작", exact: true })).toBeVisible();
+});

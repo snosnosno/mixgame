@@ -6,18 +6,19 @@ import type { LearnArticle } from "@/i18n/learn";
 import { useI18n } from "@/i18n/useI18n";
 import { track } from "@/lib/analytics";
 import type { NoteQuestion } from "@/drills/notes/notes";
-import { questionGuide } from "@/drills/ruleGuide";
+import { questionGuide, ruleGuide } from "@/drills/ruleGuide";
+import { getVariant } from "@/poker/variants/registry";
 import { Point } from "./Article";
 import { ReportLink } from "./ReportLink";
 import { Modal } from "./Shell";
 
-/** Opens the rule guide the question rests on, over the question: nothing of the round is left. The text is loaded when asked for. */
-function RuleButton({ q, tone }: { q: NoteQuestion; tone: "dark" | "light" }) {
+/** Opens the rule guide of a practice (or of one question of it, with its seed), over the question: nothing of the round is left. The text is loaded when asked for. */
+export function RuleButton({ q, tone = "dark" }: { q: NoteQuestion | Pick<NoteQuestion, "variant" | "drill">; tone?: "dark" | "light" }) {
   const { lang, t } = useI18n();
   const router = useRouter();
   const [guide, setGuide] = useState<LearnArticle | null>(null);
   const open = async () => {
-    const slug = questionGuide(q);
+    const slug = "seed" in q ? questionGuide(q) : ruleGuide(getVariant(q.variant), q.drill);
     track("rule-guide", q.variant, q.drill);
     const learn = await import("@/i18n/learn").catch(() => null);
     // Not there any more (a new version is out, the page is old): its own page has it, and the round waits.
