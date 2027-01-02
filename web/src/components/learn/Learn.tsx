@@ -7,7 +7,7 @@ import { Article } from "../Article";
 import { PageShell } from "../Shell";
 import { GROUPS, groupVariants } from "@/lib/groups";
 import { IconBoardReading, IconCalculator, IconChevron, IconSidePots } from "../Icons";
-import { LinkRow } from "../LinkRow";
+import { LinkList, LinkRow } from "../LinkRow";
 
 /** /learn/, the third page of the menu: calculators, the rules of each game and every rule guide. */
 export function LearnIndex() {
@@ -18,14 +18,14 @@ export function LearnIndex() {
         <div className="flex flex-col gap-5">
           <section aria-labelledby="tools-title">
             <h2 id="tools-title" className="section-title mb-2 px-1">{t("rulesTools")}</h2>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            <LinkList>
               <li>
                 <LinkRow href="/tools/pot-calculator/" title={t("potLimitCalculator")} hint={t("homeHint_potCalc")} Icon={IconCalculator} />
               </li>
               <li>
                 <LinkRow href="/tools/side-pot-calculator/" title={t("sidePotCalculator")} hint={t("homeHint_sidePotCalc")} Icon={IconSidePots} />
               </li>
-            </ul>
+            </LinkList>
           </section>
           <section aria-labelledby="games-title">
             <h2 id="games-title" className="section-title mb-2 px-1">{t("rulesGames")}</h2>
@@ -46,12 +46,11 @@ export function LearnIndex() {
           </section>
         </div>
         <section aria-labelledby="guides-title">
-          <h2 id="guides-title" className="section-title px-1">{t("learnTitle")}</h2>
-          <p className="mb-2 mt-1 px-1 text-sm leading-snug text-white/75">{t("learnIntro")}</p>
-          <ul className="panel divide-y divide-white/[0.07] overflow-hidden">
+          <h2 id="guides-title" className="section-title mb-2 px-1">{t("learnTitle")}</h2>
+          <LinkList>
             {LEARN_ARTICLES.map((a) => (
               <li key={a.slug}>
-                <Link href={`/learn/${a.slug}/`} className="group flex min-h-16 items-center gap-3 px-4 py-2.5 transition hover:bg-white/[0.05]">
+                <Link href={`/learn/${a.slug}/`} className="group flex min-h-14 items-center gap-3 px-4 py-2 transition hover:bg-white/[0.05]">
                   <span className="min-w-0 flex-1">
                     <span className="block font-extrabold leading-snug tracking-tight">{a.title[lang]}</span>
                     <span className="line-clamp-1 text-[13px] leading-snug text-white/70">{a.summary[lang]}</span>
@@ -60,7 +59,7 @@ export function LearnIndex() {
                 </Link>
               </li>
             ))}
-          </ul>
+          </LinkList>
           <p className="mt-3 px-1 text-[13px] text-white/65">{t("learnBasis")}</p>
         </section>
       </div>
@@ -98,10 +97,14 @@ export function LearnPage({ slug }: { slug: string }) {
           </section>
         }
       >
-        <nav aria-label={t("learnAll")} className="grid gap-2 sm:grid-cols-2">
-          {near.map((n) => (
-            <LinkRow key={n.guide.slug} href={`/learn/${n.guide.slug}/`} title={n.guide.title[lang]} hint={n.label} />
-          ))}
+        <nav aria-label={t("learnAll")}>
+          <LinkList>
+            {near.map((n) => (
+              <li key={n.guide.slug}>
+                <LinkRow href={`/learn/${n.guide.slug}/`} title={n.guide.title[lang]} hint={n.label} />
+              </li>
+            ))}
+          </LinkList>
         </nav>
         <p className="px-1 text-[13px] leading-snug text-white/65">{t("learnBasis")}</p>
       </Article>

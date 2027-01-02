@@ -28,7 +28,7 @@ import {
   type ShowdownQuestion,
 } from "@/drills/showdown/showdown";
 import { missedWinners, wrongPicks, type WrongPick } from "@/drills/showdown/wrongPick";
-import { Badge, type TileState } from "../Table";
+import { Badge, Feedback, type TileState } from "../Table";
 import { QuizTable } from "../quiz/QuizTable";
 import { InPlace } from "../quiz/InPlace";
 import { seatLabel } from "../PotBreakdown";
@@ -154,18 +154,28 @@ function Mark({ mark }: { mark: HalfMark }) {
 function Result({ q, a }: { q: ShowdownQuestion; a: ShowdownAttempt }) {
   const { lang, t } = useI18n();
   const names = useNames();
-  const many = q.result.sides.length > FEW_SIDES;
+  const all = explainShowdown(q, lang);
+  const many = all.length > FEW_SIDES;
+  const split = (s: (typeof all)[number]) => (s.winners.length > 1 ? ` (${t("split")})` : "");
+  if (all.length === 1) {
+    const ok = a.answers[0].status === "correct";
+    return (
+      <Feedback tone={ok ? "win" : "lose"} title={t(ok ? "correctTitle" : "wrongTitle")}>
+        {t("answer")}: {all[0].best ? <><b>{names(all[0].winners)}</b>{split(all[0])} · {all[0].best}</> : <b>{t("noLow")}</b>}
+      </Feedback>
+    );
+  }
+  // What is written is the right answer: only the mark before it says how the player did.
   return (
-    <div data-verdict className={`panel animate-fade-up content-center px-3 py-1.5 text-center leading-snug ${many ? "grid grid-cols-2 gap-x-3 text-sm" : "text-[15px] font-semibold"}`}>
-      {explainShowdown(q, lang).map((s, i, all) => {
+    <div data-verdict className={`panel animate-fade-up content-center px-3 py-1.5 text-center leading-snug text-white/90 ${many ? "grid grid-cols-2 gap-x-3 text-sm" : "text-[15px] font-semibold"}`}>
+      {all.map((s, i) => {
         const ok = a.answers[i].status === "correct";
         return (
-          <p key={i} className={ok ? "text-win" : "text-lose"}>
-            <b className="mr-1">
-              {all.length > 1 || s.half === "low" ? `${halfTag(s, all)} ` : ""}
-              {ok ? "✓" : "✗"}
+          <p key={i}>
+            <b className={`mr-1 ${ok ? "text-win" : "text-lose"}`}>
+              {halfTag(s, all)} {ok ? "✓" : "✗"}
             </b>
-            {s.best ? `${names(s.winners)}${s.winners.length > 1 ? ` (${t("split")})` : ""} · ${many ? s.best.split(" · ")[0] : s.best}` : t("noLow")}
+            {s.best ? `${names(s.winners)}${split(s)} · ${many ? s.best.split(" · ")[0] : s.best}` : t("noLow")}
           </p>
         );
       })}

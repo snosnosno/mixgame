@@ -101,7 +101,7 @@ export function PotTask({ s, act }: { s: DealState; act: (a: DealAction) => void
               const mine = chips.filter((c) => c.seat === b.seat && c.pot === null);
               const left = way === "chips" ? mine.reduce((n, c) => n + c.value, 0) : b.amount;
               return (
-                <li key={b.seat} data-bet={b.seat} className={`rounded-xl border border-white/10 bg-white/[0.04] px-2 py-1.5 ${b.folded ? "text-white/70" : "text-white"}`}>
+                <li key={b.seat} data-bet={b.seat} className={`rounded-xl bg-white/[0.04] px-2 py-1.5 ${b.folded ? "text-white/70" : "text-white"}`}>
                   <p className={`tabular flex flex-wrap items-baseline gap-x-1.5 text-[13px] font-bold leading-tight ${way === "chips" ? "justify-between" : "flex-col items-center"}`}>
                     <span>
                       {seatName(b.seat)} {b.folded ? t("nlFold") : b.allIn ? fill(t("dealAllIn"), { to: "" }).trim() : ""}
@@ -119,7 +119,7 @@ export function PotTask({ s, act }: { s: DealState; act: (a: DealAction) => void
             {work.layers.map((_, k) => {
               const place = stackAt(k);
               const name = potName(first + k);
-              const edge = wrong.includes(k) ? "border-red-400 bg-red-500/15" : drag.over === place || now === k ? "border-gold-400 bg-gold-400/10" : "border-white/15 bg-white/[0.04]";
+              const edge = wrong.includes(k) ? "border-red-400 bg-red-500/15" : drag.over === place || now === k ? "border-gold-400 bg-gold-400/10" : "border-transparent bg-white/[0.07]";
               return (
                 <div key={k} data-drop={place} data-wrong={wrong.includes(k) || undefined} className={`flex min-w-0 flex-col rounded-xl border-2 ${edge}`}>
                   <button type="button" aria-pressed={now === k} onClick={() => setNow(k)} className="flex min-h-11 flex-col items-center justify-center rounded-lg px-1 text-center leading-tight focus-visible:outline-2 focus-visible:outline-gold-300">

@@ -112,7 +112,7 @@ export function PotCalculator() {
   };
 
   const tabClass = (v: Tab) =>
-    `flex-1 rounded-xl py-2.5 font-bold transition ${tab === v ? "bg-gold-400/15 text-gold-200 ring-1 ring-inset ring-gold-400/60" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
+    `flex-1 rounded-xl py-2.5 font-bold transition ${tab === v ? "bg-gold-400/25 text-gold-200" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
 
   return (
     <PageShell title={t("potLimitCalculator")} backHref="/learn/" icon={<IconCalculator className="h-5 w-5" />}>
@@ -151,7 +151,7 @@ export function PotCalculator() {
               <h3 className="eyebrow mb-1.5">{t("addedBets")}</h3>
               <ol className="space-y-1">
                 {currentBets.map((b, i) => (
-                  <li key={i} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-felt-950/40 pl-3 tabular">
+                  <li key={i} className="flex items-center justify-between rounded-xl bg-felt-950/40 pl-3 tabular">
                     <span className="flex items-center gap-2.5">
                       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-white/70">{i + 1}</span>
                       <span className="font-bold">{formatAmount(b)}</span>
@@ -188,7 +188,7 @@ export function PotCalculator() {
         </div>
 
         {result && (
-          <div role="status" className="animate-pop overflow-hidden rounded-3xl border border-gold-400/40 bg-ivory text-center text-felt-950 shadow-lift">
+          <div role="status" className="animate-pop overflow-hidden rounded-3xl bg-ivory text-center text-felt-950 shadow-lift">
             <div className="bg-gradient-to-b from-gold-300 to-gold-400 px-4 pb-4 pt-3">
               <h2 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-felt-950/70">{t("potBetting")}</h2>
               <p className="tabular text-5xl font-black tracking-tight">{formatAmount(result.potLimit)}</p>

@@ -18,21 +18,22 @@ const DRILLS = [...new Set(VARIANTS.flatMap((v) => playableDrills(v)).map(column
 export function About() {
   const { t } = useI18n();
   const list = (key: MessageKey) => t(key).split("|");
-  const section = "panel flex flex-col gap-2 p-4 text-left";
+  const section = "flex flex-col gap-2 p-4 text-left";
   return (
     <PageShell title={t("aboutTitle")} icon={<IconInfo className="h-5 w-5" />} backHref="/">
-      <div className="mx-auto flex w-full max-w-xl animate-fade-up flex-col gap-4 pb-4">
+      <div className="mx-auto flex w-full max-w-xl animate-fade-up flex-col gap-3">
         <div className="flex flex-col items-center gap-3 px-2 pt-2 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- static svg logo */}
           <img src="/logo.svg" alt="" width={64} height={64} className="h-16 w-16" />
           <p className="text-balance break-keep text-[15px] leading-relaxed text-white/85">{t("aboutLead")}</p>
-          <p className="tabular rounded-full border border-gold-400/40 bg-gold-400/10 px-4 py-1 text-sm font-extrabold text-gold-200">
+          <p className="tabular rounded-full bg-gold-400/10 px-4 py-1 text-sm font-extrabold text-gold-200">
             {t("aboutStats").replace("{games}", String(VARIANTS.length)).replace("{drills}", String(DRILLS.length))}
           </p>
         </div>
 
+        <div className="panel divide-y divide-white/[0.07]">
         <section className={section}>
-          <h2 className="text-lg font-black">{t("aboutWhoTitle")}</h2>
+          <h2 className="text-[17px] font-extrabold">{t("aboutWhoTitle")}</h2>
           <ul className="space-y-1.5 text-sm leading-snug">
             {list("aboutWho").map((x) => {
               const [who, what] = x.split(": ");
@@ -47,11 +48,11 @@ export function About() {
         </section>
 
         <section className={section}>
-          <h2 className="text-lg font-black">{t("aboutWhatTitle")}</h2>
+          <h2 className="text-[17px] font-extrabold">{t("aboutWhatTitle")}</h2>
           <p className="text-sm text-white/75">{t("aboutWhatIntro")}</p>
           <ul className="flex flex-wrap gap-1.5">
             {DRILLS.map((d) => (
-              <li key={d} className="rounded-full border border-white/12 bg-white/[0.05] px-3 py-1 text-xs font-bold text-white/85">
+              <li key={d} className="rounded-full bg-white/[0.05] px-3 py-1 text-xs font-bold text-white/85">
                 {t(`drill_${d}` as MessageKey)}
               </li>
             ))}
@@ -59,7 +60,7 @@ export function About() {
         </section>
 
         <section className={section}>
-          <h2 className="text-lg font-black">{t("aboutFeaturesTitle")}</h2>
+          <h2 className="text-[17px] font-extrabold">{t("aboutFeaturesTitle")}</h2>
           <ul className="space-y-1.5 text-sm">
             {list("aboutFeatures").map((x) => (
               <li key={x} className="flex items-start gap-2 break-keep">
@@ -71,7 +72,7 @@ export function About() {
         </section>
 
         <section className={section}>
-          <h2 className="text-lg font-black">{t("aboutRulesTitle")}</h2>
+          <h2 className="text-[17px] font-extrabold">{t("aboutRulesTitle")}</h2>
           <p className="break-keep text-sm leading-relaxed text-white/80">{t("aboutRules")}</p>
           <Link href="/learn/" className="text-sm font-bold text-gold-300 underline underline-offset-4">
             {t("learnTitle")}
@@ -80,13 +81,14 @@ export function About() {
 
         {BUSINESS.email && (
           <section className={section}>
-            <h2 className="text-lg font-black">{t("aboutContactTitle")}</h2>
+            <h2 className="text-[17px] font-extrabold">{t("aboutContactTitle")}</h2>
             <p className="break-keep text-sm text-white/80">{t("aboutContact")}</p>
             <a href={`mailto:${BUSINESS.email}`} className="text-sm font-bold text-gold-300 underline underline-offset-4">
               {BUSINESS.email}
             </a>
           </section>
         )}
+        </div>
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <Link href="/daily/" className="btn-primary flex-1">

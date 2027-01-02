@@ -38,7 +38,7 @@ const SCOLD_MS = 3800;
 const END_MS = 900;
 /** The line on top: what to do. On its side it lies in the header. */
 const PROMPT =
-  "break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] text-balance font-bold flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight";
+  "break-keep rounded-2xl bg-black/55 px-4 py-2 text-[15px] lg:text-lg text-balance font-bold flat:fixed flat:left-1/2 flat:top-6 flat:z-40 flat:w-max flat:max-w-[calc(100vw-24rem)] flat:-translate-x-1/2 flat:-translate-y-1/2 flat:bg-transparent flat:p-0 flat:text-sm flat:leading-tight";
 /** Steps where chips are worked with: on a desk over the table, or in front of the dealer. */
 const DESK: readonly DealStep[] = ["count", "announce", "rule", "early", "flash", "read", "potSize", "change", "halve", "split"];
 

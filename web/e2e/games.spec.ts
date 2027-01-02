@@ -188,7 +188,7 @@ test("razz showdown: seven cards a hand, no board, low only", async ({ page }) =
   await playerTile(page, 4).click();
   await holdClock(page);
   await confirmPick(page);
-  await expect(page.locator("[data-verdict]")).toContainText("LOW");
+  await expect(page.locator("[data-verdict]")).toContainText(/정답: \d번/);
 });
 
 test("bring-in drill: pick the seat, the review explains the rule and the hands showing", async ({ page }) => {

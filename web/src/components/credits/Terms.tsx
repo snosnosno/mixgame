@@ -4,7 +4,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { privacySections, refundSections, termsSections } from "@/i18n/legal";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { Article } from "../Article";
-import { LinkRow } from "../LinkRow";
+import { LinkList, LinkRow } from "../LinkRow";
 import { PageShell } from "../Shell";
 import { BusinessPanel } from "../BusinessInfo";
 
@@ -50,10 +50,14 @@ function PolicyPage({ kind }: { kind: PolicyKind }) {
         }
       >
         <BusinessPanel />
-        <nav aria-label={t("otherPolicies")} className="grid gap-2 sm:grid-cols-2">
-          {others.map((o) => (
-            <LinkRow key={o} href={`/${o}/`} title={t(TITLES[o])} />
-          ))}
+        <nav aria-label={t("otherPolicies")}>
+          <LinkList>
+            {others.map((o) => (
+              <li key={o}>
+                <LinkRow href={`/${o}/`} title={t(TITLES[o])} />
+              </li>
+            ))}
+          </LinkList>
         </nav>
       </Article>
     </PageShell>

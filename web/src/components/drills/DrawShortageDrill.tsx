@@ -36,7 +36,7 @@ function ShortageChoices<A extends string>({ actions, labels, answer, pick, onPi
     <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2 flat:grid-cols-1">
       {actions.map((x) => {
         const done = pick !== null;
-        const tone = !done ? "border-white/15 hover:border-gold-400/60" : x === answer ? "border-win bg-win/15" : x === pick ? "border-lose bg-lose/15" : "border-white/10 opacity-60";
+        const tone = !done ? "border-transparent bg-white/[0.07] hover:border-gold-400/60" : x === answer ? "border-win bg-win/15" : x === pick ? "border-lose bg-lose/15" : "border-transparent opacity-60";
         return (
           <button key={x} type="button" disabled={!onPick} onClick={() => onPick?.(x)} className={`min-h-14 rounded-xl last:odd:col-span-2 flat:col-span-1! flat:min-h-12 border-[1.5px] bg-felt-950/40 px-3 py-2 text-left text-[14px] font-semibold leading-snug transition ${tone}`}>
             {t(labels[x])}

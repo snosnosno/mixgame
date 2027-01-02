@@ -24,7 +24,7 @@ export function Beside({ table, done = false, children }: { table: ReactNode; do
   }, [done]);
   return (
     <div className="flex flex-1 flex-col md:grid md:flex-none md:grid-cols-[minmax(0,1.5fr)_minmax(20rem,1fr)] md:items-end md:gap-5 flat:grid! flat:grid-cols-2 flat:items-start flat:gap-3">
-      <div className="flex min-h-36 flex-[1000] flex-col md:h-[calc(100dvh-16rem)] md:max-h-[42rem] md:min-h-80 flat:h-[calc(100dvh-8.6rem)]! flat:min-h-40!">{table}</div>
+      <div className="flex min-h-36 flex-[1000] flex-col md:h-[calc(100dvh-18rem)] md:max-h-[42rem] md:min-h-80 flat:h-[calc(100dvh-8.6rem)]! flat:min-h-40!">{table}</div>
       <div ref={box} className={done ? "flex shrink-0 flex-col justify-center" : "max-md:contents flat:block!"}>{children}</div>
     </div>
   );
