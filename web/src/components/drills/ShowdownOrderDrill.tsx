@@ -1,7 +1,7 @@
 "use client";
 
 import { Dock, DockRoom } from "../Dock";
-import { MyTag } from "./SlipNote";
+import { MyAnswer, MyTag } from "./SlipNote";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -12,6 +12,7 @@ import { describeShowing } from "@/poker/eval/describe";
 import { compareShowing, showing } from "@/poker/stud";
 import { seatPositions } from "@/drills/noLimit/table";
 import { ALL_FACE_UP, liveSeats, showdownOrderPoints, showdownOrderTag, startShowdownOrder, type ShowdownOrderQuestion, type SOAnswer, type SOStep } from "@/drills/showdownOrder/showdownOrder";
+import { orderSlip } from "@/drills/pickSlip";
 import { showdownOrderCards } from "@/dealing/quiz/drillCards";
 import { QuizTable, type QuizSeat } from "../quiz/QuizTable";
 import { InPlace } from "../quiz/InPlace";
@@ -128,6 +129,7 @@ export function ShowdownOrderExplain({ q, a }: { q: ShowdownOrderQuestion; a: SO
   const { t, lang } = useI18n();
   const name = (seat: number) => soSeatName(t, q, seat);
   const r = q.result;
+  const slip = orderSlip(q, a.pick);
   const mine = (seat: number) => seat === a.pick && seat !== r.seat;
   const low = q.dir === "low";
   const why =
@@ -137,6 +139,11 @@ export function ShowdownOrderExplain({ q, a }: { q: ShowdownOrderQuestion; a: SO
   const shows = q.up && q.dir ? live.map((s) => ({ s, show: showing(q.up![s]!, low) })).sort((x, y) => (x.s === r.seat ? -1 : y.s === r.seat ? 1 : compareShowing(y.show, x.show, q.dir!))) : [];
   return (
     <div className="space-y-3">
+      {slip && (
+        <MyAnswer title={`${t("myAnswer")} · ${answerName(t, q, a.pick!)}`}>
+          <p>{t(`soSlip_${slip}`)}</p>
+        </MyAnswer>
+      )}
       <p className="font-semibold">{t(q.family === "stud" ? "soRuleStud" : "soRuleBoard")}</p>
       <p className="text-sm">{t("soRuleAllIn")}</p>
       <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("soFinalRound")}>
@@ -177,7 +184,7 @@ export function ShowdownOrderExplain({ q, a }: { q: ShowdownOrderQuestion; a: SO
         </section>
       )}
       <p className="rounded-xl bg-gold-200/30 p-2.5 text-sm font-semibold">{fill(t(why), { player: name(r.reason === "allIn" ? q.allIn! : r.seat) })}</p>
-      {q.earlier && r.reason !== "lastAggressor" && (
+      {q.earlier && r.reason !== "lastAggressor" && slip !== "earlier" && (
         <p className="rounded-xl bg-gold-200/30 p-2.5 text-sm">{fill(t("soWhyEarlier"), { round: previousRoundName(t, q), player: name(q.earlier.seat) })}</p>
       )}
       {r.tied.length > 1 && r.card && (

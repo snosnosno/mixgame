@@ -2,7 +2,7 @@
 
 import { bringInType } from "@/drills/questionTypes";
 import { DockRoom } from "../Dock";
-import { MyTag } from "./SlipNote";
+import { MyAnswer, MyTag } from "./SlipNote";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
@@ -12,6 +12,7 @@ import { prettyCard } from "@/poker/core/cards";
 import { describeShowing } from "@/poker/eval/describe";
 import { compareShowing, showing } from "@/poker/stud";
 import { bringInPoints, startBringIn, type BringInAnswer, type BringInQuestion } from "@/drills/bringIn/bringIn";
+import { bringInSlip } from "@/drills/pickSlip";
 import { bringInCards } from "@/dealing/quiz/drillCards";
 import { Feedback, type TileState } from "../Table";
 import { QuizTable } from "../quiz/QuizTable";
@@ -80,9 +81,15 @@ export function BringInExplain({ q, a }: { q: BringInQuestion; a: BringInAnswer 
   // First to act at the top, then the rest in the same order (by hand, then the deciding card).
   const order = [...live].sort((x, y) => (x.seat === q.result.seat ? -1 : y.seat === q.result.seat ? 1 : bring ? 0 : compareShowing(y.s, x.s, q.dir)));
   const tied = q.result.tied.length > 1;
+  const slip = bringInSlip(q, a.pick);
   const tieKey: MessageKey = bring ? (low ? "biTieRazz3" : "biTieStud3") : low ? "biTieRazz" : "biTieHigh";
   return (
     <div className="space-y-3">
+      {slip && (
+        <MyAnswer title={`${t("myAnswer")} · ${name(a.pick!)}`}>
+          <p>{t(`biSlip_${slip}`)}</p>
+        </MyAnswer>
+      )}
       <p className="font-semibold">{t(rule)}</p>
       {q.street === 7 && <p className="text-sm">{t("biRule7")}</p>}
       <section className="rounded-2xl bg-felt-950/[0.05] p-3" aria-label={t("biShowingTitle")}>
