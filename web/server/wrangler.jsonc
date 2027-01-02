@@ -12,8 +12,8 @@
     "SUPABASE_URL": "https://tmktvtyjmaaafnsmyiya.supabase.co",
     // Publishable (public) key, the same one the app ships with. Used by the keep-alive below and when a member withdraws.
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_VBS1xhoxtY7vsztKG3sqWg_QDTeZGmK",
-    // Mail to the operator (src/alerts.ts): sender, on a domain set up in Cloudflare Email Service.
-    "ALERT_FROM": "alert@dealermaster.site"
+    // Mail to the operator (src/alerts.ts): sender. A subdomain of its own, so that its strict DMARC never touches the sign-up mails (Resend) from dealermaster.site.
+    "ALERT_FROM": "server@alert.dealermaster.site"
   },
   // Supabase pauses a Free project after 7 quiet days, which stops logins and purchases: read its database every 4 hours.
   // The same run saves the payment records to BACKUPS.

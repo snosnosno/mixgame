@@ -1,6 +1,6 @@
 {
   "name": "dealer-master-web",
-  "version": "3.16.0",
+  "version": "4.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

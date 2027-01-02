@@ -99,7 +99,7 @@ npx wrangler secret put ADMIN_TOKEN -c server/wrangler.jsonc       # 긴 무작�
   - 이용권은 크레딧이 없으므로 원장에 0크레딧 `refund` 항목을 넣어 그 이용권 기간을 멈춥니다. 환불이 대기(`pending`) 중일 때도 이미 멈춰 있습니다. 앞 이용권을 환불하면 뒤에 이어 붙인 이용권은 그 환불 시각부터 이어집니다.
   - 포트원 콘솔에서 직접 취소하면 웹훅으로 크레딧이 회수됩니다.
 - **확인할 문제**: 운영자 화면 맨 위에 나오고, 5분마다 새 문제를 모아 메일로 보냅니다(`tellOperator`). 결제 문제는 1시간, 나머지는 하루가 지난 뒤 또 생기면 다시 보냅니다.
-  - 켜기: Cloudflare Email Service에서 `dealermaster.site`로 보낼 수 있게 하고(`npx wrangler email sending enable dealermaster.site`), 받을 주소를 수신 주소로 확인한 뒤(확인 메일의 링크를 누름) `npx wrangler secret put ALERT_TO -c server/wrangler.jsonc`로 넣습니다. 메일에 운영자 화면 링크를 넣으려면 `ADMIN_URL`(`https://<Worker 주소>/admin`)도 같은 방법으로 넣습니다. 확인된 주소로 보내는 메일은 무료 요금제에서도 무료입니다. 비어 있으면 메일만 가지 않습니다.
+  - 켜기: Cloudflare Email Service에 `alert.dealermaster.site`를 등록하고(`npx wrangler email sending enable alert.dealermaster.site`. 본 도메인을 등록하면 엄격한 DMARC가 붙어 Resend가 보내는 가입 메일에 영향을 줄 수 있음), 받을 주소를 수신 주소로 확인한 뒤(확인 메일의 링크를 누름) `npx wrangler secret put ALERT_TO -c server/wrangler.jsonc`로 넣습니다. 메일에 운영자 화면 링크를 넣으려면 `ADMIN_URL`(`https://<Worker 주소>/admin`)도 같은 방법으로 넣습니다. 확인된 주소로 보내는 메일은 무료 요금제에서도 무료입니다. 비어 있으면 메일만 가지 않습니다.
   - 서버가 아예 멈추면 스스로 메일을 보낼 수 없어 GitHub도 따로 봅니다. `.github/workflows/server-watch.yml`이 30분마다(GitHub가 몇 시간까지 늦추기도 함) `/v1/status`를 읽어 문제가 있거나 서버가 답하지 않으면 GitHub 이슈를 열고 저장소 주인에게 맡깁니다(GitHub가 메일을 보냄). 화면에서 "확인했음"을 누르면 이슈도 닫힙니다. 저장소에 60일 동안 커밋이 없으면 GitHub가 예약 실행을 끄므로 Actions 화면에서 다시 켭니다.
 - **결제 기록 백업**: 4시간마다 결제와 환불을 KV `BACKUPS`에 저장합니다(`payments/daily/<날짜>.sql` 90일, `payments/monthly/<달>.sql` 5년). 운영자 화면의 "결제 기록 내려받기"로 같은 파일을 받습니다. 7일 안의 사고는 D1 Time Travel이 먼저입니다(`npx wrangler d1 time-travel restore`). 백업으로 되살릴 때는 아래 명령을 씁니다. 없는 행만 채우고 있는 행은 바꾸지 않습니다.
   ```bash
