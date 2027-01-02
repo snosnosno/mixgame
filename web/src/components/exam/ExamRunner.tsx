@@ -7,7 +7,7 @@ import { playSound } from "@/lib/sound";
 import { useBackGuard } from "@/lib/useBackGuard";
 import { loadRound, replay, saveRound } from "@/drills/savedRound";
 import { getVariant } from "@/poker/variants/registry";
-import { EXAM_GAMES, EXAM_QUESTIONS, examPlan, examResult, isExamSeed, PASS_PERCENT, randomExamSeed, type ExamPlan } from "@/drills/exam/exam";
+import { EXAM_GAMES, EXAM_QUESTIONS, examPlan, examResult, examsTaken, isExamSeed, PASS_PERCENT, randomExamSeed, type ExamPlan } from "@/drills/exam/exam";
 import { CREDITS_ENABLED } from "@/credits/enabled";
 import { PageShell } from "../Shell";
 import { PLAY_AREA } from "../Dock";
@@ -67,6 +67,7 @@ export function ExamRunner() {
   const phaseRef = useRef<Phase>("start");
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const urlSeed = useRef<string | null>(null);
+  const past = examsTaken(useSettings((s) => s.exams) ?? []);
   // Credits: an exam is paid like one practice round (ADR 0007).
   const { creditDay, gate, starting, startError, begin } = usePaidStart();
   useEffect(() => () => clearTimeout(timerRef.current), []);
@@ -90,6 +91,7 @@ export function ExamRunner() {
     saveRound(SAVED, null);
     useSettings.getState().submitAnswers(gameAnswers(p, entries));
     const r = examResult(marks(p, entries));
+    useSettings.getState().submitExam({ seed: p.seed, right: r.right, questions: r.questions });
     if (r.passed) setTimeout(() => playSound("fanfare"), 250);
     track("exam-finish", r.passed ? "pass" : "fail");
     go("over");
@@ -207,6 +209,7 @@ export function ExamRunner() {
                 </li>
               ))}
           </ul>
+          {past.taken > 0 && <p className="tabular break-keep text-sm text-white/80">{fill(t("examPast"), past)}</p>}
           <button type="button" className="btn-primary text-lg" disabled={starting || resuming} onClick={() => void start()}>
             <IconPlay className="h-4 w-4" /> {t("startGame")}
           </button>

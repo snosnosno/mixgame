@@ -67,6 +67,25 @@ export interface DailyRecord {
   at: string;
 }
 
+/** One mock exam taken: the first result of its number, since the questions are known after that. */
+export interface ExamRecord {
+  seed: string;
+  right: number;
+  questions: number;
+  /** ISO time it was finished. */
+  at: string;
+}
+
+/** The latest exams kept. */
+export const EXAMS_MAX = 200;
+
+/** Joins exams, oldest first: the first result of each number stands. */
+export function joinExams(...lists: (readonly ExamRecord[])[]): ExamRecord[] {
+  const first = new Map<string, ExamRecord>();
+  for (const e of lists.flat().sort((a, b) => a.at.localeCompare(b.at))) if (!first.has(e.seed)) first.set(e.seed, e);
+  return [...first.values()].slice(-EXAMS_MAX);
+}
+
 export interface PersistedV2 {
   lang: Lang | null;
   sound: boolean;
@@ -78,6 +97,8 @@ export interface PersistedV2 {
   records: Record<string, DrillRecord>;
   /** Keyed by dailyKey(date, mix), e.g. "2026-12-06/eightGame". Absent in states saved before Phase 7. */
   daily: Record<string, DailyRecord>;
+  /** Mock exams, oldest first (absent in older states). */
+  exams?: ExamRecord[];
   /** The game picked last on the home page or for a hand. */
   game: string | null;
   /** Players picked last, for the drills and for dealing. */
@@ -268,6 +289,13 @@ function sanitizeDaily(v: unknown): DailyRecord | null {
   return { date, mix, score, total, ms, plays, at };
 }
 
+function sanitizeExam(v: unknown): ExamRecord | null {
+  if (!isScoreMap(v)) return null;
+  const { seed, right, questions, at } = v;
+  if (typeof seed !== "string" || !/^[A-Z2-9]{8}$/.test(seed) || !isCount(right) || !isCount(questions) || questions < 1 || right > questions || !isIso(at)) return null;
+  return { seed, right, questions, at };
+}
+
 /** Where the one side-pot drill keeps its record (3.1: it no longer exists per game). */
 export const SIDE_POT_KEY = recordKey("nlhe", "sidePot");
 
@@ -394,6 +422,7 @@ export function sanitizePersisted(raw: unknown): Partial<PersistedState> {
     }
     out.daily = daily;
   }
+  if (Array.isArray(raw.exams)) out.exams = joinExams(raw.exams.map(sanitizeExam).filter((e) => e !== null));
   if (isScoreMap(raw.houseRules)) {
     const sd = raw.houseRules.shortDeck;
     if (sd === null || sd === undefined) out.houseRules = {};

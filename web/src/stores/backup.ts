@@ -1,5 +1,5 @@
 import { capNotes, noteKey, sanitizeNotes, type NoteEntry } from "@/drills/notes/notes";
-import { applyDaily, pruneDaily, sanitizePersisted, type DailyRecord, type DrillRecord } from "./records";
+import { applyDaily, joinExams, pruneDaily, sanitizePersisted, type DailyRecord, type DrillRecord, type ExamRecord } from "./records";
 
 /**
  * Practice records as a file, to keep or to move to another device (they are saved in this browser
@@ -8,6 +8,7 @@ import { applyDaily, pruneDaily, sanitizePersisted, type DailyRecord, type Drill
 export interface Backup {
   records: Record<string, DrillRecord>;
   daily: Record<string, DailyRecord>;
+  exams: ExamRecord[];
   notes: NoteEntry[];
 }
 
@@ -19,9 +20,9 @@ export const BACKUP_MAX_BYTES = 2_000_000;
 /** A .txt: phones share and open it from any app, which many refuse for .json. */
 export const backupFileName = (date: string) => `dealer-master-records-${date}.txt`;
 
-export const packBackup = ({ records, daily, notes }: Backup, at: Date): string => JSON.stringify({ app: APP, version: VERSION, at: at.toISOString(), records, daily, notes });
+export const packBackup = ({ records, daily, exams, notes }: Backup, at: Date): string => JSON.stringify({ app: APP, version: VERSION, at: at.toISOString(), records, daily, exams, notes });
 
-export const isEmptyBackup = (b: Backup) => Object.keys(b.records).length === 0 && Object.keys(b.daily).length === 0 && b.notes.length === 0;
+export const isEmptyBackup = (b: Backup) => Object.keys(b.records).length === 0 && Object.keys(b.daily).length === 0 && b.exams.length === 0 && b.notes.length === 0;
 
 /** The records in a file, well-formed parts only; null when it is not one of ours or a later version's. */
 export function readBackup(text: string): Backup | null {
@@ -34,8 +35,8 @@ export function readBackup(text: string): Backup | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (r.app !== APP || r.version !== VERSION) return null;
-  const { records = {}, daily = {} } = sanitizePersisted({ records: r.records, daily: r.daily });
-  return { records, daily, notes: sanitizeNotes(r.notes) };
+  const { records = {}, daily = {}, exams = [] } = sanitizePersisted({ records: r.records, daily: r.daily, exams: r.exams });
+  return { records, daily, exams, notes: sanitizeNotes(r.notes) };
 }
 
 /**
@@ -77,6 +78,7 @@ export function mergeBackup(here: Backup, file: Backup): Backup {
   return {
     records: union(here.records, file.records, mergeRecord),
     daily: pruneDaily(union(here.daily, file.daily, mergeDaily)),
+    exams: joinExams(here.exams, file.exams),
     notes: capNotes([...notes.values()].sort((a, b) => a.at.localeCompare(b.at))),
   };
 }

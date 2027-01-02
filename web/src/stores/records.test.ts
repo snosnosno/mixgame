@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { progressStats } from "./progress";
-import { addTags, applyAnswers, applyDaily, applyResult, dailyKey, LATELY, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, recentTag, sanitizePersisted, STORAGE_KEY, TAG_RECENT, type DailyRecord, type DrillRecord } from "./records";
+import { addTags, applyAnswers, applyDaily, applyResult, dailyKey, joinExams, LATELY, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, recentTag, sanitizePersisted, STORAGE_KEY, TAG_RECENT, type DailyRecord, type DrillRecord } from "./records";
 
 const legacy = JSON.stringify({
   state: { lang: "en", sound: false, highScores: { board: { 3: 12, 4: 7 }, hilo: { 2: 9 }, pot: {} } },
@@ -40,6 +40,15 @@ describe("applyResult", () => {
 
   it("a score of zero is never a new best", () => {
     expect(applyResult(undefined, { players: 2, score: 0, total: 4, at }).isNewBest).toBe(false);
+  });
+});
+
+describe("mock exams", () => {
+  const e = (seed: string, day: number, right = 10) => ({ seed, right, questions: 20, at: `2027-01-0${day}T00:00:00.000Z` });
+  it("keeps the first result of each number, and only well-formed ones", () => {
+    expect(joinExams([e("AAAAAAAA", 1)], [e("AAAAAAAA", 2, 20), e("BBBBBBBB", 3)])).toEqual([e("AAAAAAAA", 1), e("BBBBBBBB", 3)]);
+    expect(sanitizePersisted({ exams: [e("AAAAAAAA", 1), e("bad", 1), e("BBBBBBBB", 1, 21), { ...e("CCCCCCCC", 1), at: "x" }, null] }).exams).toEqual([e("AAAAAAAA", 1)]);
+    expect(sanitizePersisted({ exams: "x" })).toEqual({});
   });
 });
 

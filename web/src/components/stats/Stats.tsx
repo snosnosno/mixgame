@@ -18,6 +18,7 @@ import { IconChips, IconDealing, IconStats } from "../Icons";
 import { StartLink } from "../StartLink";
 import { LinkRow } from "../LinkRow";
 import { DealingStages } from "./DealingStages";
+import { ExamHistory } from "./ExamHistory";
 import { RecordsFile } from "./RecordsFile";
 import { useTagLabel } from "../Weakness";
 import { BadgeGrid, RankCard } from "../Progress";
@@ -157,6 +158,7 @@ export function Stats() {
         </div>
 
         <div className="flex flex-col gap-4">
+        <ExamHistory />
         {recent.length > 0 && (
           <section aria-labelledby="recent-title" className="panel p-4">
             <h2 id="recent-title" className="mb-2 text-base font-extrabold">

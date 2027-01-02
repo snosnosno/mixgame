@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { NOTE_MAX, type NoteEntry } from "@/drills/notes/notes";
 import { isEmptyBackup, mergeBackup, packBackup, readBackup, type Backup } from "./backup";
-import type { DailyRecord, DrillRecord } from "./records";
+import type { DailyRecord, DrillRecord, ExamRecord } from "./records";
 
 const at = (day: number) => `2027-01-0${day}T10:00:00.000Z`;
 const rec = (r: Partial<DrillRecord>): DrillRecord => ({ best: {}, plays: 1, correct: 1, total: 2, lastPlayed: at(1), ...r });
 const day = (d: Partial<DailyRecord>): DailyRecord => ({ date: "2027-01-01", mix: "dealersChoice", score: 10, total: 21, ms: 60_000, plays: 1, at: at(1), ...d });
 const note = (n: Partial<NoteEntry>): NoteEntry => ({ variant: "plo", drill: "showdown", seed: "a:1", players: 4, at: at(1), misses: 1, ...n });
-const empty: Backup = { records: {}, daily: {}, notes: [] };
+const exam = (e: Partial<ExamRecord>): ExamRecord => ({ seed: "K7MQ2XRA", right: 17, questions: 20, at: at(1), ...e });
+const empty: Backup = { records: {}, daily: {}, exams: [], notes: [] };
 
 const phone: Backup = {
   records: {
@@ -15,6 +16,7 @@ const phone: Backup = {
     "nlhe/noLimit": rec({}),
   },
   daily: { "2027-01-01/dealersChoice": day({}) },
+  exams: [exam({})],
   notes: [note({}), note({ seed: "b:2", at: at(2) })],
 };
 
@@ -37,6 +39,11 @@ describe("records file", () => {
       expect(merged.records["plo/showdown"]).toEqual({ best: { 4: 15, 6: 3 }, plays: 9, correct: 80, total: 90, tags: { kicker: { seen: 5, wrong: 2 } }, lastPlayed: at(4), bestStreak: 7, perfects: 1 });
       expect(Object.keys(merged.records).sort()).toEqual(["nlhe/noLimit", "plo/showdown", "razz/showdown"]);
     }
+  });
+
+  it("joins the exams: the first result of a number stands", () => {
+    const pc: Backup = { ...empty, exams: [exam({ seed: "AAAA2222", at: at(2) }), exam({ right: 20, at: at(3) })] };
+    for (const merged of [mergeBackup(phone, pc), mergeBackup(pc, phone)]) expect(merged.exams).toEqual([exam({}), exam({ seed: "AAAA2222", at: at(2) })]);
   });
 
   it("keeps the better daily run", () => {
