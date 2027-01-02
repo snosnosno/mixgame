@@ -111,6 +111,7 @@ export const ko = {
   untimedRight: "맞힌 문제",
   seeResult: "결과 보기",
   savedSeconds: "{n}초 남음",
+  savedMixNote: "쉬는 동안의 시간은 기록에 넣지 않습니다. 아래에서 새로 시작하면 이 판은 사라집니다.",
   savedQuestions: "{of}문제 중 {n}문제 풂",
   // 할 일 안내: 시작 화면의 세 단계(보기|누르기|확인)와 문제 위의 한 줄
   steps_showdown: "펼친 카드를 모두 봅니다|이긴 사람의 카드를 누릅니다|'확인'을 누르면 채점합니다",
@@ -1535,6 +1536,7 @@ export const en: Record<MessageKey, string> = {
   untimedRight: "Questions right",
   seeResult: "See the result",
   savedSeconds: "{n} s left",
+  savedMixNote: "The time away is not counted. Starting a new one below lets this one go.",
   savedQuestions: "{n} of {of} answered",
   // What to do: the three steps on the start screen (look|act|check) and the line over each question
   steps_showdown: "Look at all the cards|Tap the winning hand|Press 'OK' to check",

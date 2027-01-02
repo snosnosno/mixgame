@@ -22,21 +22,13 @@ import { useSettings } from "@/stores/settings";
 import { usePaidStart } from "../credits/usePaidStart";
 import { fill } from "@/i18n/fill";
 import { ExamOver } from "./ExamResult";
-import { drillName, gameAnswers, makeQuestion, marks, noteMiss, noteQuestion, uiOf, type Played } from "../daily/segments";
+import { drillName, gameAnswers, makeQuestion, marks, noteMiss, noteQuestion, questionAt, uiOf, type Played } from "../daily/segments";
 
 type Phase = "start" | "playing" | "over" | "review";
 const FEEDBACK_MS = 900;
 const MISS_MS = 2500;
 const SAVED = "exam";
 
-/** The i-th question of an exam (0-based), or null after the last one. */
-function questionAt(plan: ExamPlan, i: number): Played | null {
-  for (const [segment, s] of plan.segments.entries()) {
-    if (i < s.questions) return makeQuestion(plan, segment, i + 1);
-    i -= s.questions;
-  }
-  return null;
-}
 const isRight = (plan: ExamPlan, p: Played) => {
   const ui = uiOf(plan, p.segment);
   return ui.points(p.q, p.a) === ui.possible(p.q);

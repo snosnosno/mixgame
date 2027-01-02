@@ -51,3 +51,12 @@ export function noteQuestion(plan: SegmentPlan, p: Played): NoteQuestion {
 
 /** Keeps a missed question in the notebook (drills/notes), dealt the same way as here. */
 export const noteMiss = (plan: SegmentPlan, p: Played) => useNotes.getState().miss(noteQuestion(plan, p));
+
+/** The i-th question of a mix or an exam (0-based), or null after the last one. */
+export function questionAt(plan: SegmentPlan, i: number): Played | null {
+  for (const [segment, s] of plan.segments.entries()) {
+    if (i < s.questions) return makeQuestion(plan, segment, i + 1);
+    i -= s.questions;
+  }
+  return null;
+}
