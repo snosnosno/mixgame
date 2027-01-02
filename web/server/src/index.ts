@@ -11,6 +11,7 @@ import { problems, raise } from "./alerts";
 import { backupPayments, type KvLike } from "./backup";
 import { bearer, body, error, json, str } from "./http";
 import { syncOrder, type PaymentContext } from "./payments";
+import { claimPurchase, playAccess, syncVoided } from "./play";
 import { Store, type D1Like } from "./store";
 import { jwksFrom, verifyJwt, isJwt, type KeySource } from "./supabaseAuth";
 import { deleteLogin, heldBy } from "./withdraw";
@@ -26,6 +27,10 @@ export interface Env {
   PORTONE_API_SECRET?: string;
   /** "1": payments through a test channel count. Never on the live server: they would hand out credits for free. */
   PORTONE_ALLOW_TEST?: string;
+  /** The Android app's package name. */
+  PLAY_PACKAGE?: string;
+  /** Key file (JSON) of the Google Cloud service account that may read the app's orders, set with `wrangler secret put`. Missing: the Android app sells nothing. */
+  PLAY_SERVICE_ACCOUNT?: string;
   /** Bearer token for /v1/admin/*, set with `wrangler secret put`. */
   ADMIN_TOKEN: string;
   /** GoatCounter API key that may only read statistics, set with `wrangler secret put`. Unset: no visit numbers on the operator page. */
@@ -123,6 +128,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   const path = url.pathname;
   const post = req.method === "POST";
   const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
+  const play = playAccess(env.PLAY_PACKAGE, env.PLAY_SERVICE_ACCOUNT);
   const payments: PaymentContext = { store, portone: env.PORTONE_API_SECRET?.trim() || null, allowTest: env.PORTONE_ALLOW_TEST === "1", at, fetcher };
 
   if (path === "/v1/health") return json({ ok: true });
@@ -146,7 +152,7 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
   if (path === "/admin" && req.method === "GET") return adminPage();
   if (path.startsWith("/v1/admin/")) {
     if (await over(env.LIMIT_API, `admin:${ip}`)) return error("tooSoon", 429);
-    return admin(req, env.ADMIN_TOKEN, path, today, payments, { token: env.GOATCOUNTER_TOKEN?.trim(), ownHosts: allowedOrigins(env).map((o) => new URL(o).host) });
+    return admin(req, env.ADMIN_TOKEN, path, today, { ...payments, play }, { token: env.GOATCOUNTER_TOKEN?.trim(), ownHosts: allowedOrigins(env).map((o) => new URL(o).host) });
   }
 
   // PortOne tells about payments and cancellations. The body only says which order to look up at
@@ -158,6 +164,9 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     if (!orderId || (await store.order(orderId))?.provider !== "portone") return json({ ok: true });
     return (await syncOrder(payments, orderId)) === "unanswered" ? error("portoneUnavailable", 502) : json({ ok: true });
   }
+
+  // The Android app asks before it offers to buy: nobody may pay Google for something this server cannot hand out.
+  if (path === "/v1/play" && req.method === "GET") return json({ ready: play !== null });
 
   // Everything else needs the account's token: a member's Supabase access token, or an anonymous one.
   if (await over(env.LIMIT_IP, ip)) return error("tooSoon", 429);
@@ -278,6 +287,19 @@ async function route(req: Request, env: Env, deps: Deps): Promise<Response> {
     return json({ credits: order.credits, productId: order.productId, entries: await entries() });
   }
 
+  // A purchase made in the Android app, just now or left over from a visit that broke off.
+  if (path === "/v1/play/purchases" && post) {
+    if (!isMember) return error("loginRequired", 403);
+    const purchaseToken = str((await body(req)).purchaseToken, 1000);
+    if (!purchaseToken) return error("badOrder", 404);
+    if (!play) return error("providerOff", 503);
+    const claim = await claimPurchase({ store, play, at, fetcher }, accountId, purchaseToken);
+    if (claim === "pending" || claim === "unanswered") return json({ error: claim === "pending" ? "pending" : "waiting" }, 502);
+    if (claim === "elsewhere") return json({ elsewhere: true });
+    if (typeof claim === "string") return json({ error: "paymentFailed", code: claim }, 402);
+    return json({ credits: claim.order.credits, productId: claim.order.productId, entries: await entries() });
+  }
+
   return error("notFound", 404);
 }
 
@@ -291,13 +313,14 @@ export async function keepSupabaseAwake(env: Env, fetcher: typeof fetch = fetch)
   if (!res.ok) throw new Error(`supabase keep-alive: ${res.status}`);
 }
 
-/** The cron's jobs. One failing does not stop the other; both leave a note for the operator, and the run shows as failed in Cloudflare. */
+/** The cron's jobs. One failing does not stop the others; each leaves a note for the operator, and the run shows as failed in Cloudflare. */
 export async function scheduled(env: Env, deps: Deps = {}): Promise<void> {
   const now = (deps.now ?? (() => new Date()))();
   const store = new Store(env.DB);
   const failed: unknown[] = [];
   for (const [kind, job] of [
     ["supabase", () => keepSupabaseAwake(env, deps.fetcher)],
+    ["play", () => syncVoided({ store, play: playAccess(env.PLAY_PACKAGE, env.PLAY_SERVICE_ACCOUNT), at: now.toISOString(), fetcher: deps.fetcher ?? fetch })],
     ["backup", () => backupPayments(store, env.BACKUPS, now)],
   ] as const) {
     try {

@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { CREDIT_WON, isAvatarId, isTableSkinId, passesFor, SKIN_DAYS, SKIN_SERIES, SKINS, type SkinDays, type SkinId, type SkinItem, type SkinProduct, type TableSkinId } from "@/credits/catalog";
-import { canBuy } from "@/credits/client";
 import { skinUntil } from "@/credits/ledger";
 import { useI18n } from "@/i18n/useI18n";
 import { paintTheme, takeOff, useActiveAvatar, useActiveCard, useActiveChips, useActiveTheme, useCredits, wear } from "@/stores/credits";
 import { Avatar } from "../Avatar";
 import { skinArt } from "../skinArt";
 import { won } from "./Credits";
+import type { useShop } from "./useShop";
 
 const SHAPE = { card: "h-28 w-auto rounded-[6px] shadow-card", chip: "h-24 w-24 drop-shadow-[0_6px_8px_rgb(0_0_0/0.5)]", table: "h-28 w-full rounded-xl object-cover" } as const;
 
@@ -25,7 +25,7 @@ function SkinPicture({ id }: { id: SkinId }) {
 const avatarOf = (series: string) => SKINS.filter((s) => s.series === series).map((s) => s.id).find(isAvatarId)!;
 
 /** Skins sold for money for 1, 7 or 30 days, by series: each part, then the set. What is running is put on, taken off and extended here. */
-export function Skins({ onBuy }: { onBuy: (p: SkinProduct) => void }) {
+export function Skins({ shop, onBuy }: { shop: ReturnType<typeof useShop>; onBuy: (p: SkinProduct) => void }) {
   const { lang, t } = useI18n();
   const entries = useCredits((s) => s.entries);
   const theme = useActiveTheme();
@@ -48,11 +48,11 @@ export function Skins({ onBuy }: { onBuy: (p: SkinProduct) => void }) {
     <button
       type="button"
       className={`${more ? "btn-ghost" : "btn-primary"} tabular h-11 w-full px-2 py-0 text-sm`}
-      aria-label={`${nameOf(p.item)} ${pass(p.days)} ${t(more ? "skinExtend" : "buyAt").replace("{price}", won(p.price, lang))}`}
-      disabled={!canBuy()}
+      aria-label={`${nameOf(p.item)} ${pass(p.days)} ${t(more ? "skinExtend" : "buyAt").replace("{price}", shop.price(p))}`}
+      disabled={!shop.sells(p)}
       onClick={() => onBuy(p)}
     >
-      {more ? t("skinExtend").replace("{price}", won(p.price, lang)) : won(p.price, lang)}
+      {more ? t("skinExtend").replace("{price}", shop.price(p)) : shop.price(p)}
     </button>
   );
   const bonus = (p: SkinProduct) => <span className="tabular text-sm font-extrabold text-gold-200">{t("skinPlus").replace("{n}", String(p.credits))}</span>;
