@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { tapSeats } from "./helpers";
 
 test("rule guides: home → index → a guide → its practice; English follows the language switch", async ({ page }) => {
   await page.goto("/");
@@ -46,4 +47,22 @@ test("long texts: the contents jump to a section below the header, and guides le
   await page.getByRole("navigation", { name: "다른 가이드 보기" }).getByRole("link", { name: /다음 가이드/ }).click();
   await expect(page).toHaveURL(/\/learn\/odd-chip\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/홀수 칩/);
+});
+
+test("the rule behind a question opens over its explanation, and the round goes on", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/games/nlhe/sidePot/?seed=shot&players=5");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  for (const d of "100") await page.getByRole("button", { name: d, exact: true }).click();
+  await tapSeats(page, 1);
+  await page.getByRole("button", { name: "팟 확인" }).click();
+  await page.getByRole("button", { name: "해설", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "관련 규칙 보기" }).click();
+  const guide = page.getByRole("dialog", { name: /사이드팟 계산 방법/ });
+  await expect(guide.getByRole("heading", { name: "만드는 순서" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toHaveCount(0);
+  // Only the guide closed: the explanation is still there, and leads on.
+  await page.getByRole("dialog").getByRole("button", { name: /다음 문제/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

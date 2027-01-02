@@ -26,7 +26,7 @@ function Contents({ sections, className = "" }: { sections: Section[]; className
 }
 
 /** A point that starts with ① is a step: its number takes the place of the dot. */
-function Point({ text }: { text: string }) {
+export function Point({ text }: { text: string }) {
   const step = STEPS.indexOf(text[0]) + 1;
   return (
     <li className="flex gap-2.5">

@@ -124,6 +124,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       // The event comes late: by then the window may be open again.
       onClose={() => !ref.current?.open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}

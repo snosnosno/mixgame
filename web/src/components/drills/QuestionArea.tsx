@@ -7,7 +7,7 @@ import type { NoteQuestion } from "@/drills/notes/notes";
 import type { VariantSpec } from "@/poker/variants/spec";
 import { PLAY_AREA } from "../Dock";
 import { IconChevron } from "../Icons";
-import { ReportLink } from "../ReportLink";
+import { QuestionLinks } from "../RuleButton";
 import type { DRILL_UI } from "./index";
 
 type UI = NonNullable<(typeof DRILL_UI)[keyof typeof DRILL_UI]>;
@@ -58,7 +58,7 @@ export function QuestionArea({ id, ui, spec, q, a, first, onAnswer, waiting, exp
         {explain ? (
           <AutoExplain.Provider value>
             <ExplainNext.Provider value={next}>
-              <ExplainExtra.Provider value={report ? <ReportLink q={report} tone="light" /> : null}>
+              <ExplainExtra.Provider value={report ? <QuestionLinks q={report} tone="light" /> : null}>
                 <ui.Review key={`r${id}`} spec={spec} q={q} a={a} />
               </ExplainExtra.Provider>
             </ExplainNext.Provider>

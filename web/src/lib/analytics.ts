@@ -27,6 +27,7 @@ export type DrillEvent =
   | "daily-start"
   | "daily-finish"
   | "share"
+  | "rule-guide" // /<variant>/<drill>: the rule opened from an explanation
   // Paying funnel (plan/08-business.md §6.1): counts only, never an account, email or amount paid.
   | "paywall" // the lock screen: today's free rounds are used and nothing is left
   | "store-view"
