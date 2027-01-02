@@ -4,7 +4,8 @@ import { useState } from "react";
 import { formatAmount, parseAmount, postflopPotLimit, preflopPotLimit, type CalcResult } from "@/poker/betting/potLimit";
 import { useI18n } from "@/i18n/useI18n";
 import { PageShell } from "../Shell";
-import { IconCalculator, IconClose, IconPlus } from "../Icons";
+import { LinkList, LinkRow } from "../LinkRow";
+import { IconBet, IconCalculator, IconClose, IconPlus } from "../Icons";
 
 type Tab = "preflop" | "postflop";
 
@@ -14,12 +15,14 @@ function NumberField({
   onChange,
   placeholder,
   id,
+  onEnter,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   id: string;
+  onEnter?: () => void;
 }) {
   return (
     <div className="flex-1">
@@ -31,14 +34,18 @@ function NumberField({
         className="input tabular"
         inputMode="numeric"
         autoComplete="off"
-        value={value}
+        value={value === "" ? "" : formatAmount(Number(value))}
         placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value.replace(/[^\d,]/g, ""))}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 9))}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) onEnter?.();
+        }}
       />
     </div>
   );
 }
 
+/** POT! as a tool: the amount follows what is typed, a bet still in its box included. */
 export function PotCalculator() {
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("preflop");
@@ -48,67 +55,45 @@ export function PotCalculator() {
   const [betInput, setBetInput] = useState("");
   const [ownInput, setOwnInput] = useState("");
   const [bets, setBets] = useState<Record<Tab, number[]>>({ preflop: [], postflop: [] });
-  const [result, setResult] = useState<CalcResult | null>(null);
-  const [error, setError] = useState("");
 
   const labels = { sb: "SB", bb: "BB", bet: t("bet"), basePot: t("basePot"), own: t("calcOwnShort") };
   const currentBets = bets[tab];
 
+  const typed = parseAmount(betInput) ?? 0;
+  const allBets = typed > 0 ? [...currentBets, typed] : currentBets;
+  const own = parseAmount(ownInput) ?? 0;
+  const calculate = (): CalcResult | null => {
+    if (tab === "postflop") {
+      const pot = parseAmount(basePot);
+      return pot === null ? null : postflopPotLimit(pot, allBets, labels, own);
+    }
+    const s = parseAmount(sb);
+    const b = parseAmount(bb);
+    return s === null || !b ? null : preflopPotLimit(s, b, allBets, labels, own);
+  };
+  const worked = calculate();
+  // What you already put in is part of the bet you face, never more.
+  const ownTooBig = worked !== null && own > worked.callAmount;
+  const result = ownTooBig ? null : worked;
+
   const switchTab = (next: Tab) => {
     setTab(next);
-    setResult(null);
-    setError("");
     setBetInput("");
     setOwnInput("");
   };
 
   const addBet = () => {
-    const value = parseAmount(betInput);
-    if (value === null || value <= 0) {
-      setError(betInput.trim() === "" ? t("enterBetAmount") : t("invalidNumberError"));
-      return;
-    }
-    setBets((b) => ({ ...b, [tab]: [...b[tab], value] }));
+    if (typed > 0) setBets((b) => ({ ...b, [tab]: [...b[tab], typed] }));
     setBetInput("");
-    setError("");
-    setResult(null);
   };
 
-  const removeBet = (i: number) => {
-    setBets((b) => ({ ...b, [tab]: b[tab].filter((_, k) => k !== i) }));
-    setResult(null);
-  };
-
-  const calculate = () => {
-    // A bet still typed in the box counts too, as in the Flutter app.
-    const pending = parseAmount(betInput);
-    const allBets = pending && pending > 0 ? [...currentBets, pending] : currentBets;
-    const own = ownInput.trim() === "" ? 0 : parseAmount(ownInput);
-    if (own === null) return setError(t("invalidNumberError"));
-    let r: CalcResult;
-    if (tab === "preflop") {
-      const s = parseAmount(sb);
-      const b = parseAmount(bb);
-      if (s === null || b === null || b === 0) return setError(t("invalidNumberError"));
-      r = preflopPotLimit(s, b, allBets, labels, own);
-    } else {
-      const p = parseAmount(basePot);
-      if (p === null) return setError(t("invalidNumberError"));
-      r = postflopPotLimit(p, allBets, labels, own);
-    }
-    // What you already put in is part of the bet you face, never more.
-    if (own > r.callAmount) return setError(t("calcOwnTooBig"));
-    setResult(r);
-    setError("");
-  };
+  const removeBet = (i: number) => setBets((b) => ({ ...b, [tab]: b[tab].filter((_, k) => k !== i) }));
 
   const reset = () => {
     setBets((b) => ({ ...b, [tab]: [] }));
     setBetInput("");
     setOwnInput("");
     setBasePot("");
-    setResult(null);
-    setError("");
   };
 
   const tabClass = (v: Tab) =>
@@ -116,7 +101,7 @@ export function PotCalculator() {
 
   return (
     <PageShell title={t("potLimitCalculator")} backHref="/learn/" icon={<IconCalculator className="h-5 w-5" />}>
-      <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+      <div className="mx-auto grid w-full max-w-md items-start gap-4 md:max-w-none md:grid-cols-2">
         <div role="tablist" className="panel flex gap-1 p-1">
           <button role="tab" aria-selected={tab === "preflop"} type="button" className={tabClass("preflop")} onClick={() => switchTab("preflop")}>
             {t("preflop")}
@@ -126,7 +111,18 @@ export function PotCalculator() {
           </button>
         </div>
 
-        <div className="panel space-y-4 p-4">
+        {/* On a phone the amount stays above the keyboard; on a wide screen it sits beside the boxes. */}
+        <div role="status" className="overflow-hidden rounded-2xl bg-ivory text-felt-950 shadow-lift md:col-start-2 md:row-span-3 md:row-start-1">
+          <div className="flex items-baseline justify-between gap-3 bg-gradient-to-b from-gold-300 to-gold-400 px-4 py-2.5 md:block md:py-5 md:text-center">
+            <h2 className="shrink-0 text-sm font-extrabold">{t("potBetting")}</h2>
+            <p className="tabular min-w-0 text-4xl font-black tracking-tight md:text-6xl">{result ? formatAmount(result.potLimit) : "–"}</p>
+          </div>
+          <p className="tabular min-h-16 whitespace-pre-line break-keep px-4 py-2.5 text-sm leading-relaxed text-felt-950/80">
+            {result ? result.explanation : t(ownTooBig ? "calcOwnTooBig" : tab === "preflop" ? "calcNeedBlinds" : "calcNeedPot")}
+          </p>
+        </div>
+
+        <div className="panel space-y-4 p-4 md:col-start-1">
           {tab === "preflop" ? (
             <div className="flex gap-3">
               <NumberField id="sb" label="SB" value={sb} onChange={setSb} />
@@ -138,8 +134,8 @@ export function PotCalculator() {
 
           <div>
             <div className="flex items-end gap-2">
-              <NumberField id="bet" label={t("betRaiseAmount")} value={betInput} onChange={setBetInput} placeholder={tab === "preflop" ? "2400" : "2500"} />
-              <button type="button" className="btn-gold px-4" onClick={addBet}>
+              <NumberField id="bet" label={t("betRaiseAmount")} value={betInput} onChange={setBetInput} onEnter={addBet} placeholder={tab === "preflop" ? "2400" : "2500"} />
+              <button type="button" className="btn-gold px-4" disabled={typed === 0} onClick={addBet}>
                 <IconPlus className="h-4 w-4" /> {t("add")}
               </button>
             </div>
@@ -175,27 +171,18 @@ export function PotCalculator() {
             <p className="mt-1.5 text-xs text-white/55">{t("calcOwnHint")}</p>
           </div>
 
-          {error && <p className="text-sm text-lose">{error}</p>}
-
-          <div className="flex gap-2">
-            <button type="button" className="btn-ghost flex-1" onClick={reset}>
-              {t("reset")}
-            </button>
-            <button type="button" className="btn-primary flex-[2]" onClick={calculate}>
-              {t("calculate")}
-            </button>
-          </div>
+          <button type="button" className="btn-ghost w-full" onClick={reset}>
+            {t("reset")}
+          </button>
         </div>
 
-        {result && (
-          <div role="status" className="animate-pop overflow-hidden rounded-3xl bg-ivory text-center text-felt-950 shadow-lift">
-            <div className="bg-gradient-to-b from-gold-300 to-gold-400 px-4 pb-4 pt-3">
-              <h2 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-felt-950/70">{t("potBetting")}</h2>
-              <p className="tabular text-5xl font-black tracking-tight">{formatAmount(result.potLimit)}</p>
-            </div>
-            <p className="tabular whitespace-pre-line px-4 py-3 text-left text-sm leading-relaxed text-felt-950/80">{result.explanation}</p>
-          </div>
-        )}
+        <div className="md:col-start-1">
+          <LinkList>
+            <li>
+              <LinkRow href="/games/plo/potLimit/" title={t("calcPotPractice")} Icon={IconBet} />
+            </li>
+          </LinkList>
+        </div>
       </div>
     </PageShell>
   );

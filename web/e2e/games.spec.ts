@@ -141,7 +141,6 @@ test("calculator: a re-raise leaves your own chips out once", async ({ page }) =
   await page.locator("#sb").fill("100");
   await page.locator("#bb").fill("200");
   await page.locator("#own").fill("700");
-  await page.getByRole("button", { name: /계산/ }).click();
   await expect(page.getByRole("status")).toContainText("7,500");
 });
 
@@ -151,8 +150,10 @@ test("calculator: postflop pot 5,000 facing 2,500 → pot raise to 12,500", asyn
   await page.locator("#pot").fill("5000");
   await page.locator("#bet").fill("2500");
   await page.getByRole("button", { name: /추가/ }).click();
-  await page.getByRole("button", { name: /계산/ }).click();
-  await expect(page.getByText("12,500").first()).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("12,500");
+  // A bet still in its box counts too.
+  await page.locator("#bet").fill("12500");
+  await expect(page.getByRole("status")).toContainText("45,000");
 });
 
 test("PLO8 review: each half marked on its own, payout with quartering in the explanation", async ({ page }) => {
