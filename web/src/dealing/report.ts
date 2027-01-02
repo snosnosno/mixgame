@@ -114,11 +114,16 @@ export function report(notes: readonly Note[]): StageReport[] {
 /** Wrong moves, and chores put off. */
 export const mistakesIn = ({ mistakes, left = [] }: StageReport) => [...mistakes, ...left].reduce((n, m) => n + m.count, 0);
 
+const clean = (s: StageReport) => !s.helped && !s.peeked && mistakesIn(s) === 0;
+
 /** The hand as a score: a point for each stage done by hand without a mistake. Skipped stages don't count. */
 export function handScore(stages: readonly StageReport[]): { score: number; total: number } {
   const done = stages.filter((s) => !s.skipped);
-  return { score: done.filter((s) => !s.helped && !s.peeked && mistakesIn(s) === 0).length, total: done.length };
+  return { score: done.filter(clean).length, total: done.length };
 }
+
+/** The stages as answers by type, to find the one that goes wrong most over many hands. */
+export const stageAnswers = (stages: readonly StageReport[]) => stages.filter((s) => !s.skipped).map((s) => ({ tag: s.stage, correct: clean(s) }));
 
 export const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 

@@ -5,11 +5,11 @@ import { ko, type MessageKey } from "@/i18n/messages";
 import { sessionMisses } from "@/stats/stats";
 import type { TaggedAnswer } from "@/stores/records";
 
-/** Label of a question type (DrillUI.tag): the message tag_<drill>_<tag>, or the raw tag if it has none. */
+/** Label of a question type (DrillUI.tag): the message tag_<drill>_<tag> (for a dealt hand the name of its stage), or the raw tag if it has none. */
 export function useTagLabel() {
   const { t } = useI18n();
   return (drill: string, tag: string) => {
-    const key = `tag_${drill}_${tag}`;
+    const key = drill !== "dealing" ? `tag_${drill}_${tag}` : tag.startsWith("street") ? tag : `dealStage_${tag}`;
     return key in ko ? t(key as MessageKey) : tag;
   };
 }

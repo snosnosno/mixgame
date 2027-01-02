@@ -41,6 +41,6 @@ test("ruling report: no link without a support address", async ({ page }) => {
     localStorage.setItem("mixgame-notes", JSON.stringify({ state: { notes: [{ variant: "plo", drill: "showdown", seed: "a:1", players: 4, at: "2026-12-20T10:00:00Z", misses: 1 }] }, version: 1 })),
   );
   await page.reload();
-  await expect(page.getByText("남은 오답 1문제")).toBeVisible();
+  await expect(page.getByText("오늘 풀 오답 1문제")).toBeVisible();
   await expect(page.getByRole("link", { name: /신고하기/ })).toHaveCount(0);
 });

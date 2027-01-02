@@ -1,5 +1,5 @@
 import type { DrillId, VariantSpec } from "@/poker/variants/spec";
-import { recordKey, type DrillRecord, type TaggedAnswer } from "@/stores/records";
+import { recentTag, recordKey, type DrillRecord, type TaggedAnswer } from "@/stores/records";
 
 /**
  * Records screen (S12) and weakness analysis: pure aggregation of the saved drill records
@@ -7,6 +7,12 @@ import { recordKey, type DrillRecord, type TaggedAnswer } from "@/stores/records
  */
 
 export const accuracyOf = (r: Pick<DrillRecord, "correct" | "total"> | undefined): number | null => (r && r.total > 0 ? r.correct / r.total : null);
+
+/** The latest plays added up (stores/records.ts LATELY). */
+export function lately(r: Pick<DrillRecord, "lately"> | undefined): { plays: number; correct: number; total: number } {
+  const plays = r?.lately ?? [];
+  return { plays: plays.length, correct: plays.reduce((s, [c]) => s + c, 0), total: plays.reduce((s, [, n]) => s + n, 0) };
+}
 
 /** Best score over every player count (0 if none). */
 export const bestOf = (r: DrillRecord | undefined) => (r ? Math.max(0, ...Object.values(r.best)) : 0);
@@ -91,13 +97,20 @@ export interface WeakDrill {
   drill: string;
   accuracy: number;
   total: number;
+  /** By the latest plays, not by every play so far. */
+  recent?: true;
 }
 
-/** Lowest-accuracy drills with enough questions answered (perfect drills are never weak). */
+/** Lowest-accuracy drills with enough questions answered lately, or ever where the latest plays are too few (perfect drills are never weak). */
 export function weakDrills(records: Record<string, DrillRecord>, { minTotal = MIN_ATTEMPTS, limit = 3 } = {}): WeakDrill[] {
   return Object.entries(records)
-    .filter(([, r]) => r.total >= minTotal && r.correct < r.total)
-    .map(([key, r]) => ({ ...splitKey(key), accuracy: r.correct / r.total, total: r.total }))
+    .map(([key, r]) => {
+      const late = lately(r);
+      const recent = late.total >= minTotal;
+      const { correct, total } = recent ? late : r;
+      return { ...splitKey(key), accuracy: total > 0 ? correct / total : 1, total, ...(recent && { recent: true as const }) };
+    })
+    .filter((w) => w.total >= minTotal && w.accuracy < 1)
     .sort((a, b) => a.accuracy - b.accuracy || b.total - a.total || `${a.variant}/${a.drill}`.localeCompare(`${b.variant}/${b.drill}`))
     .slice(0, limit);
 }
@@ -112,13 +125,14 @@ export interface WeakTag {
   rate: number;
 }
 
-/** Question types missed most often, added up over every game of the drill. */
+/** Question types missed most often lately (recentTag), added up over every game of the drill. */
 export function weakTags(records: Record<string, DrillRecord>, { minSeen = 5, limit = 5 } = {}): WeakTag[] {
   const sum = new Map<string, WeakTag>();
   const most = new Map<string, number>();
   for (const [key, r] of Object.entries(records)) {
     const { variant, drill } = splitKey(key);
-    for (const [tag, c] of Object.entries(r.tags ?? {})) {
+    for (const [tag, count] of Object.entries(r.tags ?? {})) {
+      const c = recentTag(count);
       const k = `${drill}/${tag}`;
       const prev = sum.get(k) ?? { variant, drill, tag, seen: 0, wrong: 0, rate: 0 };
       const here = c.wrong > (most.get(k) ?? 0);
@@ -131,6 +145,11 @@ export function weakTags(records: Record<string, DrillRecord>, { minSeen = 5, li
     .map((x) => ({ ...x, rate: x.wrong / x.seen }))
     .sort((a, b) => b.rate - a.rate || b.wrong - a.wrong || `${a.drill}/${a.tag}`.localeCompare(`${b.drill}/${b.tag}`))
     .slice(0, limit);
+}
+
+/** The stages of a dealt hand that went wrong most lately, over every game dealt. Games that are gone are left out. */
+export function weakStages(records: Record<string, DrillRecord>, games: readonly string[]): WeakTag[] {
+  return weakTags(Object.fromEntries(games.flatMap((g) => (records[recordKey(g, "dealing")] ? [[recordKey(g, "dealing"), records[recordKey(g, "dealing")]]] : []))), { minSeen: 3, limit: 3 });
 }
 
 /** Most recently played drills. */

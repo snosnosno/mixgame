@@ -22,3 +22,7 @@ export function formatDuration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** "1월 3일" / "Jan 3" for a calendar day "2027-01-03". */
+export const shortDay = (day: string, lang: "ko" | "en") =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-US", { month: lang === "ko" ? "long" : "short", day: "numeric", timeZone: "UTC" });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { choices } from "./choices";
 import { expectedAction, perform, withPrep, type DealState } from "./deal";
 import { buttonSeat, buttonSpot, tableLayout } from "./layout";
-import { clock, handScore, noteOf, report, stageOf, type Note } from "./report";
+import { clock, handScore, noteOf, report, stageAnswers, stageOf, type Note } from "./report";
 import { dealHand, SCENARIOS } from "./scenario";
 import { getVariant } from "@/poker/variants/registry";
 
@@ -85,6 +85,7 @@ describe("the result", () => {
     ]);
     // The skipped shuffle is left out, the deal went wrong: one good stage of two.
     expect(handScore(report(notes))).toEqual({ score: 1, total: 2 });
+    expect(stageAnswers(report(notes))).toEqual([{ tag: "deal", correct: false }, { tag: "preflop", correct: true }]);
     const spread = { seen: 50, of: 52, score: 93 };
     expect(report([noteOf(start, { type: "prep", move: "fan", spread }, null)])[0].spread).toEqual(spread);
     const pitched = (how: "good" | "short") => noteOf(dealt, { type: "card", to: 0, landing: { x: 0, z: 0, miss: 0, how } }, null);

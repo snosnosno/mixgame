@@ -4,6 +4,7 @@ import { APT_HOUSE_RULES } from "@/poker/rules/houseRules";
 import { getVariant } from "@/poker/variants/registry";
 import { drillFor } from "@/drills/registry";
 import type { DailySegment } from "@/drills/daily/daily";
+import type { GameAnswer } from "@/stores/records";
 import { useNotes } from "@/stores/notes";
 import type { NoteQuestion } from "@/drills/notes/notes";
 import { DRILL_UI } from "../drills/index";
@@ -33,6 +34,14 @@ export const possibleOf = (plan: SegmentPlan, p: Played) => uiOf(plan, p.segment
 
 /** Points per answer, for subtotals and pass marks. */
 export const marks = (plan: SegmentPlan, log: readonly Played[]) => log.map((p) => ({ segment: p.segment, score: scoreOf(plan, p), possible: possibleOf(plan, p) }));
+
+/** The answers by question type, for the weakness analysis. */
+export const gameAnswers = (plan: SegmentPlan, log: readonly Played[]): GameAnswer[] =>
+  log.flatMap((p) => {
+    const { variant, drill } = plan.segments[p.segment];
+    const tag = uiOf(plan, p.segment).tag?.(p.q);
+    return tag ? [{ variant, drill, tag, correct: scoreOf(plan, p) === possibleOf(plan, p) }] : [];
+  });
 
 /** What deals this question again (the notebook, ruling reports). */
 export function noteQuestion(plan: SegmentPlan, p: Played): NoteQuestion {

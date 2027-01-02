@@ -17,6 +17,8 @@ import { Fold } from "../Fold";
 import { IconStats } from "../Icons";
 import { StartLink } from "../StartLink";
 import { LinkRow } from "../LinkRow";
+import { DealingStages } from "./DealingStages";
+import { ExamHistory } from "./ExamHistory";
 import { RecordsFile } from "./RecordsFile";
 import { useTagLabel } from "../Weakness";
 import { BadgeGrid, RankCard } from "../Progress";
@@ -98,7 +100,7 @@ export function Stats() {
                     <span className="min-w-0 truncate font-bold">
                       {getVariant(w.variant).short} · {drillName(w.drill)}
                     </span>
-                    <span className="tabular shrink-0 text-sm text-white/80">{fill(t("statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
+                    <span className="tabular shrink-0 text-sm text-white/80">{fill(t(w.recent ? "statsAccuracyLately" : "statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
                   </StartLink>
                 </li>
               ))}
@@ -127,6 +129,8 @@ export function Stats() {
           )}
         </section>}
 
+        <DealingStages />
+
         {days.length > 0 && <section aria-labelledby="daily-title" className="panel p-4">
           <div className="mb-2 flex items-center justify-between gap-3">
             <h2 id="daily-title" className="text-base font-extrabold">
@@ -152,6 +156,7 @@ export function Stats() {
         </div>
 
         <div className="flex flex-col gap-3">
+        <ExamHistory />
         {recent.length > 0 && (
           <section aria-labelledby="recent-title" className="panel p-4">
             <h2 id="recent-title" className="mb-2 text-base font-extrabold">
