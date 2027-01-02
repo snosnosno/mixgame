@@ -5,13 +5,17 @@ import { useI18n } from "@/i18n/useI18n";
 import { fill } from "@/i18n/fill";
 import { getVariant } from "@/poker/variants/registry";
 import { subtotals, weakestSegment } from "@/drills/daily/daily";
+import { dueNotes } from "@/drills/notes/notes";
+import { useToday } from "@/lib/useToday";
 import { useNotes } from "@/stores/notes";
 import { drillName, type SegmentPlan } from "./segments";
 
 /** A result by game, the weakest one marked, and the way to the missed questions. */
 export function ByGame({ plan, marks }: { plan: SegmentPlan; /** One for each question answered. */ marks: readonly { segment: number; score: number; possible: number }[] }) {
   const { lang, t } = useI18n();
-  const missed = useNotes((s) => s.notes.length);
+  const notes = useNotes((s) => s.notes);
+  const today = useToday();
+  const missed = today ? dueNotes(notes, today).length : 0;
   const subs = subtotals(plan, marks);
   const weakest = weakestSegment(subs);
   return (

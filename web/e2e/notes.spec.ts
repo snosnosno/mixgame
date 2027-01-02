@@ -28,7 +28,7 @@ test("missed questions: a miss is noted, dealt again exactly, and stays until it
   await expect(page.getByRole("link", { name: /오답 노트/ })).toContainText("틀린 문제 1개 다시 풀기");
   await page.getByRole("link", { name: /오답 노트/ }).click();
   await expect(page).toHaveURL(/\/notes\/$/);
-  await expect(page.getByText("남은 오답 1문제")).toBeVisible();
+  await expect(page.getByText("오늘 풀 오답 1문제")).toBeVisible();
   await expect(page.getByRole("list", { name: "종목별 오답" })).toContainText("사이드팟");
 
   await page.getByRole("button", { name: "1문제 다시 풀기" }).click();
@@ -47,7 +47,43 @@ test("missed questions: a miss is noted, dealt again exactly, and stays until it
   await page.getByRole("button", { name: "해설", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: /다음 문제/ }).click();
-  await expect(page.getByText("0문제를 노트에서 지웠어요. 남은 오답 1문제.")).toBeVisible();
+  await expect(page.getByText("노트에서 뺀 문제 0개, 남은 오답 1문제.")).toBeVisible();
   await page.getByRole("button", { name: "다시 보기", exact: true }).click();
   await expect(page.getByText(/사이드팟/).first()).toBeVisible();
+});
+
+test("a right answer rests the question until its day, and the third one takes it out", async ({ page }) => {
+  await page.clock.install({ time: new Date("2027-01-02T10:00:00") });
+  const save = (extra: object) =>
+    page.evaluate((e) => {
+      const note = { variant: "nlhe", drill: "sidePot", seed: "shot:1", players: 5, at: "2027-01-01T01:00:00.000Z", misses: 1, ...e };
+      localStorage.setItem("mixgame-notes", JSON.stringify({ state: { notes: [note] }, version: 1 }));
+    }, extra);
+  const solve = async () => {
+    await tableUp(page);
+    for (const [i, [amount, ...seats]] of [["1000", 1, 2, 3, 5], ["2100", 5], ["1800", 3]].entries()) {
+      if (i > 0) await page.getByRole("button", { name: /팟 추가/ }).click();
+      await pad(page, amount as string);
+      await tapSeats(page, ...(seats as number[]));
+    }
+    await page.getByRole("button", { name: "팟 확인" }).click();
+    await page.clock.runFor(1000);
+  };
+  await page.goto("/notes/");
+  await save({});
+  await page.reload();
+  await page.getByRole("button", { name: "1문제 다시 풀기" }).click();
+  await solve();
+  await expect(page.getByText("노트에서 뺀 문제 0개, 남은 오답 1문제. 쉬는 문제 1개, 다음 복습은 1월 3일입니다.")).toBeVisible();
+  await page.goto("/challenge/");
+  await expect(page.getByRole("link", { name: /오답 노트/ })).toContainText("다음 복습 1월 3일");
+  await page.goto("/notes/");
+  await expect(page.getByText("오늘 풀 오답은 다 풀었습니다.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "미리 1문제 풀기" })).toBeVisible();
+
+  await save({ step: 2, due: "2027-01-02" });
+  await page.reload();
+  await page.getByRole("button", { name: "1문제 다시 풀기" }).click();
+  await solve();
+  await expect(page.getByText("노트에서 뺀 문제 1개, 남은 오답 0문제.")).toBeVisible();
 });

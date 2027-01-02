@@ -51,6 +51,17 @@ describe("records file", () => {
     expect(notes.at(-1)).toEqual(note({ at: at(3), misses: 4 }));
   });
 
+  it("keeps the review days of the later miss, or the further one after the same miss", () => {
+    const rested = note({ step: 1, due: "2027-01-05" });
+    const further = note({ step: 2, due: "2027-01-08" });
+    const missed = note({ at: at(4), misses: 2 });
+    const join = (a: NoteEntry, b: NoteEntry) => mergeBackup({ ...empty, notes: [a] }, { ...empty, notes: [b] }).notes;
+    for (const [a, b, want] of [[rested, further, further], [further, missed, missed]] as const) {
+      expect(join(a, b)).toEqual([want]);
+      expect(join(b, a)).toEqual([want]);
+    }
+  });
+
   it("refuses files that are not ours and drops damaged parts", () => {
     for (const text of ["", "hello", "null", "[]", "{}", JSON.stringify({ state: { records: {} }, version: 2 }), packBackup(phone, new Date()).replace('"version":1', '"version":2')]) expect(readBackup(text)).toBeNull();
     const bad = readBackup(JSON.stringify({ app: "dealer-master-records", version: 1, records: { "plo/showdown": { plays: "x" }, __proto__x: 1 }, daily: 3, notes: [{ variant: "nope" }] }))!;

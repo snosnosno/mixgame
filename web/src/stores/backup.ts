@@ -1,4 +1,4 @@
-import { NOTE_MAX, noteKey, sanitizeNotes, type NoteEntry } from "@/drills/notes/notes";
+import { capNotes, noteKey, sanitizeNotes, type NoteEntry } from "@/drills/notes/notes";
 import { applyDaily, pruneDaily, sanitizePersisted, type DailyRecord, type DrillRecord } from "./records";
 
 /**
@@ -64,16 +64,19 @@ function union<T>(a: Record<string, T>, b: Record<string, T>, both: (a: T, b: T)
   return out;
 }
 
+/** The later miss of the two, or after the same miss the one answered right more often since. */
+const fresher = (a: NoteEntry, b: NoteEntry) => (a.at !== b.at ? (a.at > b.at ? a : b) : (b.step ?? 0) > (a.step ?? 0) ? b : a);
+
 /** Adds a file's records to this device's. Nothing here is lost or counted twice. */
 export function mergeBackup(here: Backup, file: Backup): Backup {
   const notes = new Map(here.notes.map((n) => [noteKey(n), n]));
   for (const n of file.notes) {
     const old = notes.get(noteKey(n));
-    notes.set(noteKey(n), old ? { ...old, at: old.at > n.at ? old.at : n.at, misses: Math.max(old.misses, n.misses) } : n);
+    notes.set(noteKey(n), old ? { ...fresher(old, n), misses: Math.max(old.misses, n.misses) } : n);
   }
   return {
     records: union(here.records, file.records, mergeRecord),
     daily: pruneDaily(union(here.daily, file.daily, mergeDaily)),
-    notes: [...notes.values()].sort((a, b) => a.at.localeCompare(b.at)).slice(-NOTE_MAX),
+    notes: capNotes([...notes.values()].sort((a, b) => a.at.localeCompare(b.at))),
   };
 }
