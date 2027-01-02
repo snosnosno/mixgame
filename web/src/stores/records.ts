@@ -26,7 +26,12 @@ export interface DrillRecord {
   bestStreak?: number;
   /** Plays with every question right (at least PERFECT_MIN questions). */
   perfects?: number;
+  /** Points scored and possible in the latest plays, oldest first, at most LATELY (absent in older records). A focus round is left out: its questions are harder on purpose. */
+  lately?: [number, number][];
 }
+
+/** How many of the latest plays are kept one by one. */
+export const LATELY = 10;
 
 /** A perfect game needs at least this many questions, so one lucky answer does not count. */
 export const PERFECT_MIN = 8;
@@ -123,7 +128,7 @@ export function applyAnswers(records: Record<string, DrillRecord>, answers: read
 /** Adds one finished play. Returns the new record and whether the score beat the saved best. */
 export function applyResult(
   record: DrillRecord | undefined,
-  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; /** No best score: that one is for 60 seconds of every type of question. */ unranked?: boolean },
+  play: { players: number; score: number; total: number; at: Date; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; /** No best score: that one is for 60 seconds of every type of question. */ unranked?: boolean; /** More questions of one type than usual. */ focused?: boolean },
 ): { record: DrillRecord; isNewBest: boolean } {
   const prev = record ?? emptyRecord();
   const isNewBest = !play.unranked && play.score > (prev.best[play.players] ?? 0);
@@ -131,6 +136,7 @@ export function applyResult(
   const bestStreak = Math.max(prev.bestStreak ?? 0, play.streak ?? 0);
   const perfect = (play.questions ?? 0) >= PERFECT_MIN && play.total > 0 && play.score === play.total;
   const perfects = (prev.perfects ?? 0) + (perfect ? 1 : 0);
+  const lately: [number, number][] = play.focused || play.total <= 0 ? (prev.lately ?? []) : [...(prev.lately ?? []), [play.score, play.total] as [number, number]].slice(-LATELY);
   return {
     isNewBest,
     record: {
@@ -142,6 +148,7 @@ export function applyResult(
       ...(tags ? { tags } : {}),
       ...(bestStreak > 0 ? { bestStreak } : {}),
       ...(perfects > 0 ? { perfects } : {}),
+      ...(lately.length > 0 ? { lately } : {}),
     },
   };
 }
@@ -246,6 +253,10 @@ function sanitizeRecord(v: unknown): DrillRecord | null {
   }
   if (isCount(v.bestStreak) && Number.isInteger(v.bestStreak) && v.bestStreak > 0) record.bestStreak = v.bestStreak;
   if (isCount(v.perfects) && Number.isInteger(v.perfects) && v.perfects > 0) record.perfects = v.perfects;
+  if (Array.isArray(v.lately)) {
+    const lately = v.lately.filter((x): x is [number, number] => Array.isArray(x) && x.length === 2 && isCount(x[0]) && isCount(x[1]) && x[1] > 0 && x[0] <= x[1]).slice(-LATELY);
+    if (lately.length > 0) record.lately = lately;
+  }
   return record;
 }
 
@@ -272,6 +283,7 @@ function addRecord(into: DrillRecord, r: DrillRecord): DrillRecord {
   const last = [into.lastPlayed, r.lastPlayed].filter((x): x is string => !!x).sort().at(-1) ?? null;
   const bestStreak = Math.max(into.bestStreak ?? 0, r.bestStreak ?? 0);
   const perfects = (into.perfects ?? 0) + (r.perfects ?? 0);
+  const lately = [...(into.lately ?? []), ...(r.lately ?? [])].slice(-LATELY);
   return {
     best,
     plays: into.plays + r.plays,
@@ -281,6 +293,7 @@ function addRecord(into: DrillRecord, r: DrillRecord): DrillRecord {
     ...(Object.keys(tags).length ? { tags } : {}),
     ...(bestStreak > 0 ? { bestStreak } : {}),
     ...(perfects > 0 ? { perfects } : {}),
+    ...(lately.length > 0 ? { lately } : {}),
   };
 }
 

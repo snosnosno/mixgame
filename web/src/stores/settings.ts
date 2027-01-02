@@ -31,7 +31,7 @@ interface SettingsState extends PersistedV2 {
   setGame: (game: string) => void;
   setPlayers: (what: PlayersFor, n: number) => void;
   /** Records a finished drill; returns true when it is a new best for that player count. */
-  submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; unranked?: boolean }) => boolean;
+  submitResult: (variant: string, drill: string, play: { players: number; score: number; total: number; tags?: readonly TaggedAnswer[]; streak?: number; questions?: number; unranked?: boolean; focused?: boolean }) => boolean;
   /** Counts a mixed run's answers toward the question types missed most. */
   submitAnswers: (answers: readonly GameAnswer[]) => void;
   /** Records a finished daily mix run; returns true when it is the best of that date and rotation. */

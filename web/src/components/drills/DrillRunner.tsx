@@ -35,6 +35,7 @@ import { DrillPause, usePauseHolders } from "@/lib/drillPause";
 import { focusOf, MissedTags, useTagLabel } from "../Weakness";
 import { progressNow, ResultRewards } from "../Progress";
 import { newBadges, rankFor, STREAK_MILESTONES, type ProgressStats } from "@/stores/progress";
+import { lately } from "@/stats/stats";
 import { useNotes } from "@/stores/notes";
 import type { NoteQuestion } from "@/drills/notes/notes";
 import { useToday } from "@/lib/useToday";
@@ -101,6 +102,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   const [isNewBest, setIsNewBest] = useState(false);
   // Progress around saving the result: experience, rank and badges gained by this game.
   const [rewards, setRewards] = useState<{ before: ProgressStats; after: ProgressStats } | null>(null);
+  // The plays before this one, to set its accuracy against.
+  const [earlier, setEarlier] = useState<ReturnType<typeof lately> | null>(null);
   // A streak milestone banner (3, 5, 10 … in a row), cleared after a moment.
   const [milestone, setMilestone] = useState<number | null>(null);
   // With credits on, each round is paid when it starts: pass, today's free rounds, then credits.
@@ -192,7 +195,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   };
   const { score, total, tags, results, streak, bestStreak } = tally(log);
 
-  const finish = (entries: readonly Played[], seats: number, unranked: boolean) => {
+  const finish = (entries: readonly Played[], seats: number, { unranked, focused }: { unranked: boolean; focused: boolean }) => {
     go("over");
     saveRound(name, null);
     setMilestone(null);
@@ -200,7 +203,8 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     setExplain(false);
     const r = tally(entries);
     const before = progressNow();
-    const newBest = submitResult(variant, drill, { players: seats, score: r.score, total: r.total, tags: r.tags, streak: r.bestStreak, questions: entries.length, unranked });
+    setEarlier(focused ? null : lately(record));
+    const newBest = submitResult(variant, drill, { players: seats, score: r.score, total: r.total, tags: r.tags, streak: r.bestStreak, questions: entries.length, unranked, focused });
     const after = progressNow();
     setIsNewBest(newBest);
     setRewards({ before, after });
@@ -209,7 +213,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
   };
 
   // useCountdown keeps the latest callback, so this sees the final score.
-  const timer = useCountdown(phase === "playing" && !slow && !waiting && !replaying && !hint, () => finish(log, players, focus !== null));
+  const timer = useCountdown(phase === "playing" && !slow && !waiting && !replaying && !hint, () => finish(log, players, { unranked: focus !== null, focused: focus !== null }));
 
   /** House rules in a link or a saved round: only where they are not the default. */
   const sdOf = (rules: HouseRules) => (spec.high === "shortDeck" && !isDefaultRules(rules) ? encodeShortDeck(rules.shortDeck) : undefined);
@@ -286,7 +290,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
     table(saved.seed, saved.log, saved.untimed);
     timer.reset(saved.remaining);
     // All answered, and left before the result.
-    if (saved.untimed && saved.log.length >= UNTIMED_QUESTIONS) return finish(saved.log, setup.players, true);
+    if (saved.untimed && saved.log.length >= UNTIMED_QUESTIONS) return finish(saved.log, setup.players, { unranked: true, focused: setup.focus !== null });
     setHint(false);
     setCurrent(question(saved.seed, saved.log.length + 1, setup));
     go("playing");
@@ -333,7 +337,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
 
   const nextQuestion = () => {
     if (!current || !seed) return;
-    if (slow && log.length >= UNTIMED_QUESTIONS) return finish(log, players, true);
+    if (slow && log.length >= UNTIMED_QUESTIONS) return finish(log, players, { unranked: true, focused: focus !== null });
     setWaiting(false);
     setExplain(false);
     setCurrent(question(seed, current.n + 1));
@@ -473,6 +477,7 @@ export function DrillRunner({ variant, drill }: { variant: string; drill: DrillI
           onSetup={() => go("start")}
           onReview={() => openReview(Math.max(0, results.indexOf(false)))}
         >
+          {earlier && earlier.plays >= 3 && <p className="-my-1 break-keep text-sm text-white/75">{fill(t("resultBefore"), { n: earlier.plays, acc: Math.round((earlier.correct / earlier.total) * 100) })}</p>}
           <MissedTags
             drill={drill}
             answers={tags}

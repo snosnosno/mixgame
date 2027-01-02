@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { progressStats } from "./progress";
-import { addTags, applyAnswers, applyDaily, applyResult, dailyKey, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, recentTag, sanitizePersisted, STORAGE_KEY, TAG_RECENT, type DailyRecord, type DrillRecord } from "./records";
+import { addTags, applyAnswers, applyDaily, applyResult, dailyKey, LATELY, LEGACY_KEY, migrateLegacy, migrateStorage, pruneDaily, recentTag, sanitizePersisted, STORAGE_KEY, TAG_RECENT, type DailyRecord, type DrillRecord } from "./records";
 
 const legacy = JSON.stringify({
   state: { lang: "en", sound: false, highScores: { board: { 3: 12, 4: 7 }, hilo: { 2: 9 }, pot: {} } },
@@ -12,7 +12,7 @@ describe("applyResult", () => {
   it("starts a record and tracks the best per player count", () => {
     const first = applyResult(undefined, { players: 3, score: 5, total: 8, at });
     expect(first.isNewBest).toBe(true);
-    expect(first.record).toEqual({ best: { 3: 5 }, plays: 1, correct: 5, total: 8, lastPlayed: at.toISOString() });
+    expect(first.record).toEqual({ best: { 3: 5 }, plays: 1, correct: 5, total: 8, lastPlayed: at.toISOString(), lately: [[5, 8]] });
     const worse = applyResult(first.record, { players: 3, score: 4, total: 6, at });
     expect(worse.isNewBest).toBe(false);
     expect(worse.record.best).toEqual({ 3: 5 });
@@ -26,6 +26,16 @@ describe("applyResult", () => {
     const { record, isNewBest } = applyResult({ best: { 4: 7 }, plays: 3, correct: 20, total: 30, lastPlayed: null }, { players: 4, score: 10, total: 10, questions: 10, at: new Date(), unranked: true });
     expect(isNewBest).toBe(false);
     expect(record).toMatchObject({ best: { 4: 7 }, plays: 4, correct: 30, total: 40, perfects: 1 });
+  });
+
+  it("keeps the latest plays one by one, without the focus rounds", () => {
+    let r: DrillRecord | undefined;
+    for (let i = 1; i <= 12; i++) r = applyResult(r, { players: 4, score: i, total: 20, at }).record;
+    expect(r!.lately).toEqual(Array.from({ length: LATELY }, (_, i) => [i + 3, 20]));
+    expect(applyResult(r, { players: 4, score: 0, total: 20, at, unranked: true, focused: true }).record.lately).toEqual(r!.lately);
+    expect(applyResult(r, { players: 4, score: 0, total: 0, at }).record.lately).toEqual(r!.lately);
+    expect(sanitizePersisted({ records: { "plo/showdown": r } }).records!["plo/showdown"]).toEqual(r);
+    expect(sanitizePersisted({ records: { "plo/showdown": { ...r, lately: [[3, 2], "x", [1], [0, 0], [1, 2]] } } }).records!["plo/showdown"].lately).toEqual([[1, 2]]);
   });
 
   it("a score of zero is never a new best", () => {

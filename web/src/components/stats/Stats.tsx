@@ -97,7 +97,7 @@ export function Stats() {
                     <span className="min-w-0 truncate font-bold">
                       {getVariant(w.variant).short} · {drillName(w.drill)}
                     </span>
-                    <span className="tabular shrink-0 text-sm text-white/80">{fill(t("statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
+                    <span className="tabular shrink-0 text-sm text-white/80">{fill(t(w.recent ? "statsAccuracyLately" : "statsAccuracyOf"), { acc: pct(w.accuracy), total: w.total })}</span>
                   </StartLink>
                 </li>
               ))}

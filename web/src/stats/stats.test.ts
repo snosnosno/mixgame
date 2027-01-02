@@ -72,6 +72,16 @@ describe("stats aggregation (S12)", () => {
     expect(weakDrills({ "a/b": rec(10, 10) })).toEqual([]);
   });
 
+  it("weak drills go by the latest plays where they are enough: what got better leaves the list", () => {
+    const better = rec(40, 80, { lately: [[6, 6], [6, 6]] });
+    const worse = rec(90, 100, { lately: [[2, 6], [4, 6]] });
+    const few = rec(5, 20, { lately: [[3, 3]] });
+    expect(weakDrills({ "plo/showdown": better, "plo/potLimit": worse, "plo/sidePot": few })).toEqual([
+      { variant: "plo", drill: "sidePot", accuracy: 0.25, total: 20 },
+      { variant: "plo", drill: "potLimit", accuracy: 0.5, total: 12, recent: true },
+    ]);
+  });
+
   it("weak question types add up over the drill's games", () => {
     expect(weakTags(records)).toEqual([
       { variant: "stud", drill: "bringIn", tag: "showing", seen: 8, wrong: 4, rate: 0.5 },
