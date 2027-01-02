@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { confirmPick, playerTile, tableUp } from "./helpers";
+import { confirmPick, playerTile, tableUp, tapSeats } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -32,4 +32,16 @@ test("the explanation of an amount says where the one entered went wrong", async
   await page.getByRole("button", { name: "해설", exact: true }).click();
   await expect(page.getByRole("dialog").getByText("내 답 92,500")).toBeVisible();
   await expect(page.getByRole("dialog").getByText(/여기에 현재 베팅을 더해야/)).toBeVisible();
+});
+
+test("the explanation of a wrong side pot says what is wrong with it", async ({ page }) => {
+  await page.goto("/games/nlhe/sidePot/?seed=shot&players=5");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  for (const d of "100") await page.getByRole("button", { name: d, exact: true }).click();
+  await tapSeats(page, 1);
+  await page.getByRole("button", { name: "팟 확인" }).click();
+  await page.getByRole("button", { name: "해설", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("내 답 · 메인팟 100")).toBeVisible();
+  await expect(sheet.getByText(/이 팟에도 칩을 냈으니 받을 수 있습니다/)).toBeVisible();
 });

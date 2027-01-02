@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/poker/core/rng";
-import { minRaiseSlip, potLimitSlip } from "./amountSlip";
+import { buildPots } from "@/poker/betting/sidePots";
+import { getVariant } from "@/poker/variants/registry";
+import { minRaiseSlip, payoutSlip, potLimitSlip, sidePotSlips } from "./amountSlip";
 import { generateMinRaise, type NLQuestion } from "./noLimit/noLimit";
+import { generatePayout } from "./payout/payout";
 import { generatePotLimit, type PLQuestion } from "./potLimit/potLimit";
+import { generateSidePot, type SidePotQuestion } from "./sidePot/sidePot";
 
 // BB 1,000. UTG raised to 3,500, BTN to 12,000, BB to 40,000, SB folded 500: UTG says POT!.
 const pl = { deadPot: 0, currentBet: 40_000, own: 3_500, potMax: 132_500, answer: 132_500, allIn: false, target: 2, behind: [0, 0, 200_000, 0] } as unknown as PLQuestion;
@@ -47,5 +51,54 @@ describe("where a wrong minimum raise comes from", () => {
     expect(minRaiseSlip(q, 7_000)).toBe("call");
     expect(minRaiseSlip(q, 110_000)).toBe("zeros");
     expect(minRaiseSlip(q, 9_999)).toBeNull();
+  });
+});
+
+describe("where a wrong side pot comes from", () => {
+  // Seat 1 all in 1,000; seat 2 bet 5,000 (1,000 uncalled), seat 3 all in 4,000, seat 4 folded 2,000.
+  const seats = [{ amount: 1000, role: "allIn" }, { amount: 5000, role: "bet" }, { amount: 4000, role: "allIn" }, { amount: 2000, role: "fold" }] as SidePotQuestion["seats"];
+  const q: SidePotQuestion = { variant: "nlhe", players: 4, seats, result: buildPots(seats.map((s) => ({ amount: s.amount, folded: s.role === "fold" }))) };
+  const give = (...rows: [number, number[]][]) => sidePotSlips(q, { rows: rows.map(([amount, eligible]) => ({ amount: String(amount), eligible })), submitted: true });
+
+  it("names the slips of each pot", () => {
+    expect(q.result.pots.map((p) => p.amount)).toEqual([4000, 7000]);
+    expect(give([4000, [0, 1, 2]], [7000, [1, 2]])).toEqual([[], []]);
+    expect(give([3000, [0, 1, 2]], [6000, [1, 2]])).toEqual([[{ kind: "dead", amount: 1000 }], [{ kind: "dead", amount: 1000 }]]);
+    expect(give([4000, [0, 1, 2, 3]], [8000, [0, 1]])).toEqual([[{ kind: "folded", seats: [3] }], [{ kind: "noChips", seats: [0] }, { kind: "missing", seats: [2] }, { kind: "uncalled", amount: 1000 }]]);
+    expect(give([4000, [0, 1, 2]], [10000, [1, 2]])[1]).toEqual([{ kind: "whole" }]);
+    expect(give([4000, [0, 1, 2]], [11000, [1, 2]])[1]).toEqual([{ kind: "sum" }]);
+    expect(give([4000, [0, 1, 2]], [700, [1, 2]], [5, [1]])).toEqual([[], [{ kind: "zeros" }], []]);
+  });
+
+  it("finds nothing wrong in the right pots", () => {
+    for (let n = 0; n < 200; n++) {
+      const x = generateSidePot("nlhe", createRng(`slip:${n}`), { players: 6 });
+      expect(sidePotSlips(x, { rows: x.result.pots.map((p) => ({ amount: String(p.amount), eligible: p.eligible })), submitted: true }).flat()).toEqual([]);
+    }
+  });
+});
+
+describe("where a wrong payout comes from", () => {
+  const all = ["nlhe", "plo8", "badeucey", "plo8db"].flatMap((v) => Array.from({ length: 60 }, (_, n) => generatePayout(getVariant(v), createRng(`slip:${n}`), { players: 5 })));
+  const answer = (q: (typeof all)[number], change: (w: number) => number = () => 0) => ({ values: q.winners.map((w) => String(q.split.amounts[w] + change(w))), submitted: true });
+
+  it("only the odd chip went wrong", () => {
+    let tried = 0;
+    for (const q of all) {
+      expect(payoutSlip(q, answer(q))).toBeNull();
+      const odd = q.split.sides.find((s) => s.oddChips.length > 0 && s.winners.length > s.oddChips.length);
+      if (!odd) continue;
+      const from = odd.oddChips[0];
+      const to = odd.winners.find((w) => !odd.oddChips.includes(w))!;
+      expect(payoutSlip(q, answer(q, (w) => (w === to ? q.unit : w === from ? -q.unit : 0)))).toEqual({ kind: "oddChip", over: [to], under: [from] });
+      tried++;
+    }
+    expect(tried).toBeGreaterThan(20);
+  });
+
+  it("the winners got the same although the halves differ; nothing is said of a pot not given out", () => {
+    const q = all.find((x) => x.split.quartered && x.winners.length === 2 && (x.pot / x.unit) % 2 === 0)!;
+    expect(payoutSlip(q, { values: q.winners.map(() => String(q.pot / 2)), submitted: true })).toEqual({ kind: "even" });
+    expect(payoutSlip(q, { values: [String(q.pot / 2), ""], submitted: true })).toBeNull();
   });
 });

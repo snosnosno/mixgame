@@ -1,6 +1,8 @@
 "use client";
 
 import { payoutType } from "@/drills/questionTypes";
+import { payoutSlip } from "@/drills/amountSlip";
+import { MyAnswer } from "./SlipNote";
 import { useAutoExplain } from "@/lib/drillPause";
 import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { payoutCards } from "@/dealing/quiz/drillCards";
@@ -529,9 +531,10 @@ function CutTree({ q }: { q: PayoutQuestion }) {
 }
 
 /** The working: the cuts, then the chips in the pot, every odd chip and who gets it, and why. */
-export function PayoutExplain({ q }: { q: PayoutQuestion }) {
+export function PayoutExplain({ q, a }: { q: PayoutQuestion; a: PayoutAnswer }) {
   const { t } = useI18n();
   const name = (s: number) => seatLabel(t, s);
+  const slip = payoutSlip(q, a);
   const paid = q.split.sides;
   const lines: string[] = [fillText(t("poChips"), { pot: q.pot, stacks: stacksText(q.stacks) }), fillText(t("poUnitNote"), { unit: q.unit })];
   const boards = q.sides.some((s) => s.board) ? ([1, 2] as const) : ([undefined] as const);
@@ -565,6 +568,11 @@ export function PayoutExplain({ q }: { q: PayoutQuestion }) {
   }
   return (
     <div className="space-y-3">
+      {slip && (
+        <MyAnswer title={t("myAnswer")}>
+          <p>{slip.kind === "even" ? t("poSlip_even") : fillText(t("poSlip_oddChip"), { over: slip.over.map(name).join(", "), under: slip.under.map(name).join(", ") })}</p>
+        </MyAnswer>
+      )}
       <CutTree q={q} />
       <ol className="tabular list-decimal space-y-1 pl-5 text-[15px]">
         {lines.map((l, i) => (
@@ -609,7 +617,7 @@ function Review({ q, a }: { spec: VariantSpec; q: PayoutQuestion; a: PayoutAnswe
         </button>
       </div>
       <ExplainSheet open={open} title={t("explanation")} onClose={() => setOpen(false)}>
-        <PayoutExplain q={q} />
+        <PayoutExplain q={q} a={a} />
       </ExplainSheet>
     </>
   );
